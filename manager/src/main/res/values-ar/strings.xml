@@ -91,6 +91,7 @@
     <string name="enable">تفعيل</string>
     <string name="auto_pair_instructions">الاقتران دون كتابة رمز:\\n\\n1. خيارات المطوّر ← تصحيح الأخطاء اللاسلكي\\n2. إقران الجهاز باستخدام رمز الاقتران\\n\\nيقرأ Shizuku الرمز والمنفذ مباشرةً من مربع الحوار ويبدأ تشغيل نفسه. اترك مربع الحوار مفتوحًا حتى يكتمل الاقتران.
 </string>
+    <string name="auto_pair_instructions_watch">يفتح Shizuku خيارات المطور وتصحيح الأخطاء اللاسلكية، يقرأ رمز الإقران، ويبدأ. إبقاء مربع حوار النظام مفتوحا حتى ينتهي الإقران.</string>
     <string name="auto_pair_manual">يدوي
 </string>
     <string name="adb_pairing_developer_options">خيارات المطور</string>
@@ -159,6 +160,7 @@
 </string>
     <string name="apps_filter_empty">لا توجد تطبيقات تطابق عامل التصفية ده
 </string>
+    <string name="apps_filter_title">تصفية التطبيقات</string>
     <string name="apps_filter_all">الكل</string>
     <string name="apps_filter_granted">ممنوح</string>
     <string name="apps_filter_revoked">تم إلغاؤه
@@ -171,12 +173,14 @@
     <string name="app_management_sort_updated">تم التحديث
 </string>
     <string name="app_management_sort_alphabetical">ا-ي</string>
+    <string name="apps_sort_keep_in_place">إبقاء التطبيقات في مكانها</string>
     <string name="apps_processes_show">إظهار العمليات %1$d</string>
     <string name="apps_processes_hide">إخفاء عمليات %1$d</string>
     <string name="apps_process_pid">معرّف العملية %1$d</string>
     <string name="apps_process_api">واجهة برمجة التطبيقات %1$d</string>
     <string name="apps_process_allowed">مسموح</string>
     <string name="apps_process_not_allowed">غير مسموح</string>
+    <string name="apps_status_one_time">لمرة واحدة</string>
     <string name="apps_process_stop">إيقاف العملية</string>
     <string name="apps_process_stop_title">إيقاف العملية؟</string>
     <string name="apps_process_stop_message">إيقاف PID %1$d لـ %2$s؟ قد يبدأه التطبيق مرة أخرى.</string>
@@ -624,6 +628,7 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
     <string name="modules_install_from_file">تثبيت بواسطة ملف ZIP</string>
     <string name="modules_install_title">تثبيت وحدة</string>
     <string name="modules_settings">الوحدات</string>
+    <string name="modules_settings_item">إعدادات الوحدة</string>
     <string name="modules_settings_summary">ما الممكن للاضافه فعله، و ما مدي تأكدك من ما تريده</string>
     <string name="modules_access_full_summary_short">الخدمات و جسر واجهة الانترنت</string>
     <string name="modules_allow_background_summary_short">سكريبت خدمة يعمل بدون مراقبة</string>
@@ -822,6 +827,8 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
     <string name="settings_use_system_color_summary">اتبع لوحة النظام</string>
     <string name="settings_always_show_navigation_bar">إظهار شريط التنقل دائماً</string>
     <string name="settings_always_show_navigation_bar_summary">إبقاء شريط التبويب مرئي عند التمرير للأسفل.</string>
+    <string name="settings_show_scroll_to_top">إظهار التمرير إلى أعلى الزر</string>
+    <string name="settings_show_scroll_to_top_summary">إظهار الزر العائم الذي يرجع القوائم الطويلة إلى الأعلى.</string>
     <string name="settings_secure_quick_tiles">مربعات سريعة آمنة</string>
     <string name="settings_secure_quick_tiles_summary">منع التغييرات السريعة في المربعات عندما يكون الهاتف مقفلا.</string>
     <string name="settings_require_grant_authentication">تأكيد منح التطبيق</string>
@@ -892,6 +899,27 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
     <string name="settings_black_night_theme_summary">استخدام خلفية سوداء بالكامل في الوضع الداكن
 </string>
     <string name="settings_amoled_background_only">هيكون</string>
+    <string name="settings_amoled_background_only_summary">الاحتفاظ ببطاقات الحوار والقوائم في الألوان المظلمة العادية</string>
+    <string name="settings_accent_color">لون اللكنة</string>
+    <string name="settings_accent_color_summary">اختر لوحة مواد 3 عندما يكون لون النظام مغلق</string>
+    <string name="settings_palette_style">نمط لوحة الألوان</string>
+    <string name="settings_palette_tonal_spot">بقعة اللكنة</string>
+    <string name="settings_palette_vibrant">حيوية</string>
+    <string name="settings_palette_expressive">تعبيري</string>
+    <string name="settings_palette_monochrome">أحادي اللون</string>
+    <string name="settings_accent_indigo">أزرق نيلي</string>
+    <string name="settings_accent_purple">بنفسجي</string>
+    <string name="settings_accent_blue">أزرق</string>
+    <string name="settings_accent_teal">أزرق زيتوني</string>
+    <string name="settings_accent_green">أخضر</string>
+    <string name="settings_accent_orange">برتقالي</string>
+    <string name="settings_accent_pink">وردي</string>
+    <string name="settings_accent_custom">HEX... مخصص...</string>
+    <string name="settings_accent_custom_title">لون لكنة مخصص</string>
+    <string name="settings_accent_custom_hint">أدخل لون HEX المكون من 6 أرقام، على سبيل المثال #3F51B5</string>
+    <string name="settings_accent_custom_invalid">استخدم 6 أرقام HEX، على سبيل المثال #3F51B5</string>
+    <string name="settings_high_contrast">تباين عالي</string>
+    <string name="settings_high_contrast_summary">نص أقوى وألوان المخطط</string>
     <string name="settings_update_stable">مستقر</string>
     <string name="settings_update_beta">اختباري</string>
     <string name="settings_permissions">الأذونات</string>
@@ -996,6 +1024,9 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
         الميزة.</string>
     <string name="snackbar_action_fix">اصلاح</string>
     <string name="snackbar_update_available">يتوفر تحديث جديد</string>
+    <string name="update_notification_channel">تحديثات التطبيق</string>
+    <string name="update_notification_title">يتوفر تحديث شيزوكو</string>
+    <string name="update_notification_text">الإصدار %1$s متوفر. انقر لفتح شيزوكو.</string>
     <string name="snackbar_action_update">تحديث</string>
     <!-- Updates -->
     <string name="check_for_updates">تحقق من وجود تحديثات</string>
@@ -1069,8 +1100,10 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
     <string name="shell_backend_shizuku">شيزوكو</string>
     <string name="shell_backend_root">الجذر (Root)</string>
     <string name="shell_backend_shizuku_status">معرف شيزوكو، %1$d</string>
+    <string name="shell_backend_shizuku_status_short">المستخدم %1$d</string>
     <string name="shell_backend_root_status">الجذر، المعرّف الفريد 0</string>
     <string name="shell_backend_offline">لا يوجد أمر تشغيل نشط</string>
+    <string name="shell_backend_offline_short">لا يوجد مشغل</string>
     <string name="shell_needs_a_backend">ابدأ شيزوكو، أو اختر الروت على جهاز مُرفَّق بوصول الروت: أحد هذين الخيارين ينفذ الأوامر. يعمل الروت عندما يكون شيزوكو مُوقفًا.</string>
     <string name="shell_intro">يعمل كمعرّف المستخدم الذي يعمل به Shizuku (2000 عبر adb، 0 مع صلاحيات الجذر)، لذلك يصل إلى أي شيء يمكن لمعرّف المستخدم هذا الوصول إليه: /sdcard و/system وبيانات التطبيق مع صلاحيات الجذر. يفتح في /sdcard، أمر واحد في كل مرة؛ وبدون وجود tty خلفه، لن تعمل البرامج التي تحتاج إلى محطة طرفية (nano، موجه ssh) هنا.</string>
     <string name="shell_root_granted">الجذر متوفر: الأوامر تعمل كـ uid 0.</string>
@@ -1132,6 +1165,8 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
     <string name="shell_stop">إيقاف</string>
     <string name="shell_clear">مسح</string>
     <string name="shell_copy">نسخ</string>
+    <string name="shell_copy_too_large">الإخراج طويل جدًا للنسخ. استخدم الحفظ بدلاً من ذلك.</string>
+    <string name="shell_copy_failed">لا يمكن نسخ الإخراج. استخدم الحفظ بدلاً من ذلك.</string>
     <string name="shell_history_previous">الأمر السابق</string>
     <string name="shell_history_next">الأمر التالي</string>
     <!-- Watchdog -->
@@ -1369,6 +1404,8 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
     <string name="lab_switch_locked">اتاحة الهاتف لتغيير هذه السلسلة.</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
+    <string name="labs_quick_tiles">مربعات سريعة</string>
+    <string name="quick_tiles_summary">اختر أي بلاط Shizuku تظهر في لوحة الإعدادات السريعة. أيضًا سيؤدي التبديل إلى إزالتها من الظل إذا كانت موجودة بالفعل.</string>
     <string name="app_info_version">الإصدار</string>
     <string name="app_info_uid">معرّف المستخدم (UID)</string>
     <string name="app_info_target_sdk">إصدار SDK المستهدف</string>
