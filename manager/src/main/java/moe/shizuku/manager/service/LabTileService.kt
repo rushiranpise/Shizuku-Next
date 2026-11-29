@@ -26,7 +26,7 @@ import moe.shizuku.manager.manage.SwitchIcon
  *
  * The subclasses at the bottom of this file are nothing but which switch they are: everything a
  * tile does - reading the state when the shade is drawn, flipping it off the main thread, telling
- * the matching widget, and opening the app when the state cannot be read at all - is here once.
+ * the matching widget, and opening the app when the switch cannot be moved at all - is here once.
  *
  * The state is asked of whatever owns it rather than remembered, so a change made in the app, by
  * the widget, by another app writing the same setting, or by the platform is what the tile says
@@ -54,17 +54,18 @@ abstract class LabTileService(private val switch: LabSwitch) : TileService() {
         }
 
         scope.launch {
+            // A state that cannot be read is not a reason to do nothing: a redacted debug setting
+            // still writes without the server, so the tap turns it on. Only a feature that could
+            // not be moved at all - most often one that needs a server that is not there - lands
+            // here with nothing.
             val current = readState()
-            if (current == null) {
-                // Nothing can be switched: whatever owns this state cannot be asked, which for
-                // most of these means the server is not there. Opening the app is where that is
-                // fixed; the tile already says Unavailable, and a tap that did nothing would be
-                // read as a broken tile.
+            if (switch.toggle(this@LabTileService, current) == null) {
+                // Opening the app is where that is fixed; the tile already says Unavailable, and
+                // a tap that did nothing would be read as a broken tile.
                 withContext(Dispatchers.Main) { openApp() }
                 return@launch
             }
 
-            switch.apply(this@LabTileService, !current)
             LabSwitch.notifyChanged(this@LabTileService, switch)
 
             val state = readState()

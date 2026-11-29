@@ -2,6 +2,7 @@ package moe.shizuku.manager.manage
 
 import moe.shizuku.manager.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,6 +24,16 @@ class LabSwitchTest {
         assertEquals(R.string.lab_state_on, LabSwitch.Look.ON.label)
         assertEquals(R.string.lab_state_off, LabSwitch.Look.OFF.label)
         assertEquals(R.string.lab_state_unavailable, LabSwitch.Look.UNKNOWN.label)
+    }
+
+    @Test
+    fun `a tap on a state that could not be read turns the switch on`() {
+        // Android 17 redacts the debug settings, and a stopped server cannot read them back: the
+        // tile and the widget are tapped in exactly that state, and the tap must still do what the
+        // home screen's buttons do rather than nothing.
+        assertTrue(LabSwitch.tapTurnsOn(null))
+        assertTrue(LabSwitch.tapTurnsOn(false))
+        assertFalse(LabSwitch.tapTurnsOn(true))
     }
 
     @Test

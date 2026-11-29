@@ -70,16 +70,16 @@ abstract class LabWidgetProvider(private val switch: LabSwitch) : AppWidgetProvi
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                // A state that cannot be read is not one to invert: the click does nothing, and
-                // the card keeps saying that it does not know.
-                val current = readState()
-                if (current != null) {
-                    switch.apply(context, !current)
+                // A state that cannot be read is taken as off, so the click still turns a redacted
+                // debug setting on while the server is stopped: a click that did nothing at all
+                // was the same bug the home screen's buttons had.
+                val changed = switch.toggle(context, readState())
 
-                    val state = readState()
-                    drawNow(context, widgetIds(context), state)
-                    switch.announce(context, state)
-                }
+                // A read that still has no answer after the write keeps the card saying that it
+                // does not know, rather than naming a state the feature never reported.
+                val state = if (changed != null) readState() else null
+                drawNow(context, widgetIds(context), state)
+                switch.announce(context, state)
             } finally {
                 pending.finish()
             }

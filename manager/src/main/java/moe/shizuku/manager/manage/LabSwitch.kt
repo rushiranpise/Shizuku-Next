@@ -302,11 +302,19 @@ enum class LabSwitch(
         return if (readGlobal(key) == on) on else null
     }
 
-    /** Switches the feature to its other state, answering the new one, or null when it could not. */
-    fun toggle(context: Context): Boolean? {
-        val current = isOn() ?: return null
-        return apply(context, !current)
-    }
+    /**
+     * Switches the feature to its other state, answering the new one, or null when it could not be
+     * moved at all.
+     *
+     * [current] is what the surface knew when it was tapped: the state it read, or the one it was
+     * showing. A state that could not be read counts as off, which is what the home screen's
+     * buttons already do - Android 17 will not read the redacted settings back while the server is
+     * stopped, and a write to one still works there, so the tap turns it on where the old answer
+     * was a tap that did nothing. Off is also the direction that cannot cut debugging off under
+     * somebody who was using it.
+     */
+    fun toggle(context: Context, current: Boolean?): Boolean? =
+        apply(context, tapTurnsOn(current))
 
     /**
      * Says what the switch became, after a tap outside the app.
@@ -360,6 +368,15 @@ enum class LabSwitch(
 
         /** Which switch changed, as [LabSwitch.name]. */
         const val EXTRA_SWITCH = "moe.shizuku.manager.extra.LAB_SWITCH"
+
+        /**
+         * Whether a tap on a switch showing [current] turns it on.
+         *
+         * Anything but a known on counts as off: a redacted setting cannot be read back while the
+         * server is stopped, and the person tapping has already decided the state they see is not
+         * the one they want.
+         */
+        internal fun tapTurnsOn(current: Boolean?): Boolean = current != true
 
         /** Tells the widget for [switch] that the tile changed it. */
         fun notifyChanged(context: Context, switch: LabSwitch) {
