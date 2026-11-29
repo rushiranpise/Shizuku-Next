@@ -41,6 +41,12 @@ fun stopShizuku(context: Context): Boolean {
     // And the start the foreground service began before the unlock, if it is still going.
     LockedBootStartService.cancelRun("stopped by the user") {}
 
+    // A start that was under way is answered by this stop too. Left showing, its progress
+    // outlives the attempt: no worker is left to report an end, and Start stays unusable.
+    if (StartStatusReporter.status.value is StartStatus.Starting) {
+        StartStatusReporter.clear()
+    }
+
     if (!ShizukuStateMachine.isRunning()) return true
 
     ShizukuStateMachine.set(ShizukuStateMachine.State.STOPPING)

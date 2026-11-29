@@ -121,6 +121,7 @@ import moe.shizuku.manager.start.needsLocalHotspotPermissionFor
 import moe.shizuku.manager.start.needsLocalNetworkPermissionFor
 import moe.shizuku.manager.start.openAppSettings
 import moe.shizuku.manager.start.openAdbPortAndStart
+import moe.shizuku.manager.start.stopShizuku
 import moe.shizuku.manager.start.StartMethodGuard
 import moe.shizuku.manager.start.startMethodLabelRes
 import moe.shizuku.manager.starter.Starter
@@ -693,12 +694,9 @@ fun HomeScreen(bottomPadding: Dp) {
                         }
                     },
                     // One tap, no confirmation: stopping is a normal action and the
-                    // dialog only slowed it down.
-                    onStop = {
-                        ShizukuSettings.setManuallyStopped(true)
-                        ShizukuStateMachine.set(ShizukuStateMachine.State.STOPPING)
-                        runCatching { Shizuku.exit() }
-                    },
+                    // dialog only slowed it down. The shared stop also cancels a start that
+                    // is still queued, which a bare Shizuku.exit() cannot reach.
+                    onStop = { stopShizuku(context) },
                     // A bounce: forceStart replaces the running server instead of
                     // being ignored as "already running".
                     onRestart = {
@@ -1468,12 +1466,13 @@ private fun ServerActionButtons(
         }
 
         // Red: stopping is the destructive one, and the theme's error role stays red
-        // whatever the seed colour is.
+        // whatever the seed colour is. Enabled while a start is in flight as well: that is
+        // precisely when a start that hangs has to be called off.
         Button(
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = 56.dp),
-            enabled = running,
+            enabled = running || starting,
             onClick = onStop,
             shape = CircleShape,
             contentPadding = buttonPadding,
