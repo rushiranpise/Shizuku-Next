@@ -41,16 +41,24 @@ fun stopShizuku(context: Context): Boolean {
     // And the start the foreground service began before the unlock, if it is still going.
     LockedBootStartService.cancelRun("stopped by the user") {}
 
-    // A start that was under way is answered by this stop too. Left showing, its progress
-    // outlives the attempt: no worker is left to report an end, and Start stays unusable.
-    if (StartStatusReporter.status.value is StartStatus.Starting) {
-        StartStatusReporter.clear()
-    }
+    clearStartingStatus()
 
     if (!ShizukuStateMachine.isRunning()) return true
 
     ShizukuStateMachine.set(ShizukuStateMachine.State.STOPPING)
     return runCatching { Shizuku.exit() }.isSuccess
+}
+
+/**
+ * Ends the progress a start put on the screen.
+ *
+ * Every route that calls a start off needs this: no worker is left to report an end, and
+ * while the screen still shows a start in flight, Start stays unusable.
+ */
+fun clearStartingStatus() {
+    if (StartStatusReporter.status.value is StartStatus.Starting) {
+        StartStatusReporter.clear()
+    }
 }
 
 suspend fun openAdbPortAndStart(context: Context) {
