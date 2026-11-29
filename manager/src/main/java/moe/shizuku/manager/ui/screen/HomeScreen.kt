@@ -207,17 +207,22 @@ fun HomeScreen(bottomPadding: Dp) {
      * The same call the tiles use, so this row and a tile cannot disagree, and the state shown is
      * the one the platform ended up with: a setting adb refuses leaves the button where it was and
      * the toast says so, instead of a button that moved and a setting that did not.
+     *
+     * These settings are redacted on Android 17 and read through a shell that needs the server, so
+     * the read has no answer while Shizuku is stopped. A tap then flips what the button is showing:
+     * the button is the state the person is acting on, and a tap that did nothing at all was the
+     * reported bug.
      */
-    fun toggleSwitch(switch: LabSwitch, show: (Boolean) -> Unit) {
+    fun toggleSwitch(switch: LabSwitch, shown: Boolean, show: (Boolean) -> Unit) {
         scope.launch {
             val now = withContext(Dispatchers.IO) {
-                val current = switch.isOn()
-                if (current == null) null else {
-                    switch.apply(context, !current)
-                    switch.isOn()
-                }
+                val current = switch.isOn() ?: shown
+                switch.apply(context, !current)
+                switch.isOn()
             }
-            show(now ?: false)
+            // A read that still has no answer after the write must not turn the button off:
+            // the last state it had is the only honest one left.
+            show(now ?: shown)
             switch.announce(context, now)
         }
     }
@@ -313,9 +318,12 @@ fun HomeScreen(bottomPadding: Dp) {
         withContext(Dispatchers.IO) {
             // The redacted switches ask the shell, so they are read here rather than on the
             // main thread.
-            devOptions = LabSwitch.DEVELOPER_OPTIONS.isOn() ?: false
-            usbDebugging = LabSwitch.USB_DEBUGGING.isOn() ?: false
-            wirelessDebugging = LabSwitch.WIRELESS_DEBUGGING.isOn() ?: false
+            // An unreadable switch keeps the state the button already shows. Forcing it off
+            // made a stopped server look as if it had turned wireless debugging off, when the
+            // setting was still on in Developer options.
+            devOptions = LabSwitch.DEVELOPER_OPTIONS.isOn() ?: devOptions
+            usbDebugging = LabSwitch.USB_DEBUGGING.isOn() ?: usbDebugging
+            wirelessDebugging = LabSwitch.WIRELESS_DEBUGGING.isOn() ?: wirelessDebugging
             // Reset rather than keep: the card must not show the uid of a server that is
             // gone.
             uid = if (running) runCatching { Shizuku.getUid() }.getOrDefault(-1) else -1
@@ -720,11 +728,17 @@ fun HomeScreen(bottomPadding: Dp) {
                     devOptions = devOptions,
                     usbDebugging = usbDebugging,
                     wirelessDebugging = wirelessDebugging,
-                    onDevOptions = { toggleSwitch(LabSwitch.DEVELOPER_OPTIONS) { devOptions = it } },
-                    onUsbDebugging = { toggleSwitch(LabSwitch.USB_DEBUGGING) { usbDebugging = it } },
+                    onDevOptions = {
+                        toggleSwitch(LabSwitch.DEVELOPER_OPTIONS, devOptions) { devOptions = it }
+                    },
+                    onUsbDebugging = {
+                        toggleSwitch(LabSwitch.USB_DEBUGGING, usbDebugging) { usbDebugging = it }
+                    },
                     wirelessSupported = wirelessSupported,
                     onWirelessDebugging = {
-                        toggleSwitch(LabSwitch.WIRELESS_DEBUGGING) { wirelessDebugging = it }
+                        toggleSwitch(LabSwitch.WIRELESS_DEBUGGING, wirelessDebugging) {
+                            wirelessDebugging = it
+                        }
                     }
                 )
             }
