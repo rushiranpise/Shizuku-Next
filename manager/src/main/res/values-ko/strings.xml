@@ -173,6 +173,10 @@
     <string name="tab_rotation">회전</string>
     <string name="rotation_mode_off">끔</string>
     <string name="rotation_mode_auto">자동</string>
+    <string name="rotation_mode_portrait">세로</string>
+    <string name="rotation_mode_portrait_note">이 앱을 여는 동안 세로 화면을 강제합니다.</string>
+    <string name="rotation_mode_landscape">가로</string>
+    <string name="rotation_mode_landscape_note">이 앱을 여는 동안 가로 화면을 강제합니다.</string>
     <!-- Hiding: what apps can read about this device -->
     <string name="tab_hiding">숨김</string>
     <string name="tab_hide_developer_options">개발자 옵션 숨기기</string>
@@ -210,9 +214,16 @@
     <string name="power_bootloader">부트로더 모드로 다시 시작</string>
     <string name="power_off">전원 끄기</string>
     <string name="power_screen_off">화면 끄기</string>
+    <string name="power_confirm_title">정말 진행하시겠습니까?</string>
+    <string name="power_confirm">계속</string>
     <string name="power_soft_reboot">소프트 다시 시작</string>
     <string name="power_restart_system_ui">시스템 UI 다시 시작</string>
     <string name="tab_display">디스플레이</string>
+    <string name="display_apply">적용</string>
+    <string name="display_reset">초기화</string>
+    <string name="display_invalid">잘못된 값</string>
+    <string name="display_applied">%1$s 적용됨</string>
+    <string name="display_hz">%1$dHz</string>
     <string name="activities_apps_count">앱 %1$d개</string>
     <string name="activities_count">액티비티 %1$d개</string>
     <string name="activities_launcher">런처</string>
@@ -329,13 +340,53 @@
     <string name="log_session_deleted">%1$s 삭제됨</string>
     <string name="hiding_resume">재시작</string>
     <string name="tab_settings">설정</string>
+    <string name="home_status_started_default">기본</string>
+    <string name="uid_label">UID</string>
+    <string name="uid_name_format">(%1$s)</string>
+    <string name="uid_name_root">루트</string>
+    <string name="uid_name_system">시스템</string>
+    <string name="uid_name_shell">셸</string>
+    <string name="home_device_manager_version">관리자 버전</string>
+    <string name="home_device_android_version">Android 버전</string>
+    <string name="home_device_kernel_version">커널 버전</string>
+    <string name="home_device_model">기기 모델</string>
+    <string name="home_device_fingerprint">지문</string>
+    <string name="home_device_selinux">SELinux 상태</string>
+    <string name="home_device_seccomp">Seccomp 상태</string>
+    <string name="selinux_enforcing">강제</string>
+    <string name="selinux_permissive">허용</string>
+    <string name="selinux_disabled">꺼짐</string>
+    <string name="seccomp_disabled">꺼짐</string>
+    <string name="seccomp_strict">엄격</string>
+    <string name="seccomp_filter">필터</string>
+    <string name="status_value_none">-</string>
+    <string name="status_running_short">실행 중</string>
+    <string name="status_stopped_short">중지됨</string>
+    <string name="home_status_service_active">Shizuku 서비스가 활성화되었습니다</string>
+    <string name="home_status_service_stopped">Shizuku 서비스가 실행 중이 아닙니다</string>
     <string name="action_start">시작</string>
+    <string name="tools_stealth">스텔스 모드</string>
+    <string name="tools_modules">모듈</string>
+    <string name="tab_modules">모듈</string>
+    <string name="modules_catalog">모듈 찾기</string>
+    <string name="catalog_apps_title">앱 더보기</string>
+    <string name="catalog_search">앱, 주제, 언어 검색\u2026</string>
     <string name="catalog_filter_sort">정렬</string>
+    <string name="catalog_filter_category">분류</string>
     <string name="catalog_filter_updated">업데이트순</string>
+    <string name="catalog_filter_all_categories">모든 분류</string>
+    <string name="catalog_updated_any">전체 기간</string>
+    <string name="catalog_updated_last_7">최근 7일</string>
+    <string name="catalog_updated_last_30">최근 30일</string>
+    <string name="catalog_updated_last_90">최근 90일</string>
     <string name="modules_repo_retry">재시도</string>
+    <string name="modules_find_modules">모듈 찾기</string>
+    <string name="modules_settings">모듈</string>
+    <string name="modules_disabled">꺼짐</string>
     <string name="modules_sort">정렬</string>
     <string name="modules_action_short">액션</string>
     <string name="modules_service_short">서비스</string>
+    <string name="modules_service_running_short">실행 중</string>
     <string name="modules_access_full">전체 권한</string>
     <string name="settings_backup_restore_action">복구</string>
     <string name="intents_start">시작</string>
@@ -377,6 +428,7 @@
       The guided first run. Each page is one decision, and the sentences say what happens rather
       than what the app is worth: the app is Shizuku-Next, the service it manages is Shizuku.
     -->
+    <string name="setup_action_continue">계속</string>
     <string name="setup_usb_title">USB 디버깅</string>
     <string name="settings_help">돕다</string>
     <string name="settings_report_bug">버그 신고</string>
@@ -470,15 +522,20 @@
     <!-- Manage tab -->
     <string name="manage_search_hint">앱 검색</string>
     <string name="manage_filter_all">전체</string>
+    <string name="manage_filter_disabled">꺼짐</string>
     <string name="manage_filter_hidden">숨김</string>
     <string name="permissions_action_deny">거부</string>
+    <string name="manage_status_disabled">꺼짐</string>
     <string name="manage_status_hidden">숨김</string>
     <string name="manage_pin_app">앱 고정</string>
     <string name="manage_unpin_app">앱 고정 해제</string>
+    <string name="manage_bulk_apply">적용</string>
     <!-- One app, and what it may do on the device -->
     <string name="app_section_rotation">회전</string>
+    <string name="app_op_mode_default">기본</string>
     <string name="app_op_mode_deny">거부</string>
     <string name="app_action_enable">할 수 있게 하다</string>
+    <string name="app_bucket_default">기본</string>
     <string name="app_network_block">네트워크 액세스 차단</string>
     <!-- The whole firewall as one switch: the tile in the shade and the widget on the home
          screen. The per-app list is unaffected either way, which is what the off state says. -->
@@ -502,6 +559,7 @@
          answer: the state is on the control, but the control is not where the finger is. -->
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
+    <string name="app_info_uid">UID</string>
     <string name="app_info_updated">업데이트순</string>
     <string name="tab_accessibility">접근성</string>
     <string name="accessibility_boot">부팅 시 시작</string>
