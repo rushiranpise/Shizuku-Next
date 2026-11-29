@@ -76,6 +76,26 @@ Some features are experimental or device-dependent. Root, Samsung FOTA-agent sys
 
 See the [wiki](https://github.com/thedjchi/Shizuku/wiki) for setup and troubleshooting guidance.
 
+## Android TV and Fire TV
+
+Shizuku-Next runs on Android TV and Amazon Fire TV with a **wireless-only** start: there is no USB or root method on a TV, because a TV has no USB host and the classic ADB-over-TCP port is the wireless transport.
+
+**Amazon Fire TV** (every Fire OS release, from Fire OS 5 / Android 5.1 to Fire OS 16 / Android 16):
+
+1. Install Shizuku-Next on the Fire TV.
+2. Open **Settings → My Fire TV → Developer Options** and turn on **ADB Debugging**. This makes adbd listen on port 5555.
+3. Open Shizuku-Next and tap **Start**. Shizuku connects to adbd on this Fire TV over `127.0.0.1:5555`.
+4. The first connection shows an "Allow USB debugging?" dialog on screen. Choose **Always** and it stays silent after that.
+
+No computer, no pairing code, no Wi-Fi pairing — Fire OS does not have Android 11's TLS wireless debugging at all, so the classic port 5555 with RSA key auth is the only transport, and it needs nothing but the one-time accept.
+
+**Generic Android TV** (Google TV, AOSP TV, etc.):
+
+- On Android 13+ the platform's wireless debugging (TLS + mDNS) is used, same as a phone.
+- Below Android 13 the classic ADB TCP port is used. Enable **USB debugging** in Developer Options (which on a TV enables ADB over TCP), and tap Start. If the port is not 5555, set it under **Settings → TCP port**.
+
+The start method picker and the home screen show only the wireless method on a TV; USB, System and Root are hidden. The watchdog and start-on-boot use the loopback connection directly, so a TV recovers after a reboot without waiting for a network or an unlock.
+
 ## Privacy
 
 - No tracking or analytics.

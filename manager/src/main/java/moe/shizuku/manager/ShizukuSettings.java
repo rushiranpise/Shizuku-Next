@@ -223,11 +223,20 @@ public class ShizukuSettings {
         SharedPreferences prefs = getPreferences();
         if (prefs.contains(Keys.KEY_START_METHOD)) {
             int method = prefs.getInt(Keys.KEY_START_METHOD, StartMethod.WIRELESS);
-            // Wireless debugging is Android 11 and newer. A setting carried over from a newer
-            // device, or stored before this check existed, would otherwise send every start to
-            // a method this Android version cannot run. Android never becomes older, so the
-            // stored choice can be moved to USB for good.
+            // Wireless debugging (TLS) is Android 11 and newer on a phone. A setting carried over
+            // from a newer device, or stored before this check existed, would otherwise send every
+            // start to a method this Android version cannot run. Android never becomes older, so
+            // the stored choice can be moved to USB for good.
+            //
+            // A TV is the exception: it can always start wirelessly through the classic ADB TCP
+            // port (5555 on Fire TV, set by the platform or this app on others), which predates
+            // Android 11 and works on every version that ships adbd. So a TV never has its
+            // wireless choice taken away, even on Fire OS 7 (Android 9) where the platform's own
+            // wireless debugging does not exist.
+            boolean tvWirelessStart = EnvironmentUtils.isTelevision() &&
+                    EnvironmentUtils.supportsClassicAdbTcp();
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R
+                    && !tvWirelessStart
                     && (method == StartMethod.WIRELESS
                     || method == StartMethod.WIRELESS_NO_NETWORK)) {
                 method = StartMethod.USB;
@@ -236,19 +245,29 @@ public class ShizukuSettings {
             return method;
         }
 
-        // Nothing chosen yet, on a phone that has just been set up: follow how the server was
-        // last launched, which is what this did before there was a setting at all.
+        // Nothing chosen yet. Follow how the server was last launched, which is what this did
+        // before there was a setting at all.
         //
         // Written down here, on the first read, rather than worked out again on every read. The
         // last launch is an observation, and a wireless start made as the root fallback is an
         // observation too: reading it afresh meant that one fallback rewrote the method that was
         // never meant to be touched, so root coming back changed nothing and the app and the
         // watchdog kept starting over wireless. Frozen, the choice survives what a start does.
-        @StartMethod int method = getLastLaunchMode() == LaunchMethod.ROOT
-                ? StartMethod.ROOT
-                : Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-                ? StartMethod.WIRELESS
-                : StartMethod.USB;
+        //
+        // On a TV the default is always Wireless: a TV has no usable USB start (no USB host, and
+        // the USB method needs a computer to switch adbd to TCP), but it can always start over the
+        // classic TCP port - 5555 on Fire TV - so Wireless is the method that works out of the box.
+        @StartMethod int method;
+        if (getLastLaunchMode() == LaunchMethod.ROOT) {
+            method = StartMethod.ROOT;
+        } else if (EnvironmentUtils.isTelevision() &&
+                EnvironmentUtils.supportsClassicAdbTcp()) {
+            method = StartMethod.WIRELESS;
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            method = StartMethod.WIRELESS;
+        } else {
+            method = StartMethod.USB;
+        }
         prefs.edit().putInt(Keys.KEY_START_METHOD, method).apply();
         return method;
     }

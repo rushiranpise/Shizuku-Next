@@ -296,7 +296,14 @@ class AdbStartRun(
             // "TCP mode off" means don't keep a port open for wireless restarts but
             // a USB start exists to use that port, so it opens and keeps it instead of
             // closing the very thing it needs.
-            if (tcpPort > 0 && !ShizukuSettings.getTcpMode() && !usbMethod) {
+            //
+            // A TV without TLS (every Fire TV, and an Android TV below 13) has no wireless port
+            // to fall back to: the classic TCP port - 5555 on Fire TV - is the only transport, so
+            // closing it here would disconnect the very thing the start is about to connect to.
+            // Skip the close on a device where the classic port is the transport.
+            if (tcpPort > 0 && !ShizukuSettings.getTcpMode() && !usbMethod &&
+                EnvironmentUtils.isTlsSupported()
+            ) {
                 // Unattended, so the answer goes to the log: a port that could not be closed is the
                 // kind of thing only this would ever show.
                 Diag.info(AppConstants.TAG, "closing the port: ${AdbStarter.stopTcp(tcpPort)}")

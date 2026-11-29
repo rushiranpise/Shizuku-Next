@@ -46,10 +46,15 @@ fun Context.hasPermission(permission: String): Boolean =
  * Whether a start over [method] is going to need local-network discovery and so the
  * permission above. A wireless start discovers the TLS port; a USB start only needs that
  * discovery when the classic port is closed and it has to borrow a connection to open it.
+ *
+ * A TV without TLS (every Fire TV, and an Android TV below 13) connects to adbd on the
+ * classic loopback port (5555 on Fire TV) and does no mDNS discovery at all, so it needs
+ * neither local-network access nor the permission that gates it.
  */
 fun Context.needsLocalNetworkPermissionFor(@ShizukuSettings.StartMethod method: Int): Boolean {
     val permission = localNetworkPermission() ?: return false
     if (hasPermission(permission)) return false
+    if (!EnvironmentUtils.isTlsSupported()) return false
     return method == ShizukuSettings.StartMethod.WIRELESS ||
         EnvironmentUtils.getAdbTcpPort() <= 0
 }
@@ -122,10 +127,16 @@ fun Context.canWriteSecureSettings(): Boolean =
  * most for: with the toggle off there is no other way for it to come on, because the
  * Settings switch cannot be reached without a network and the write is what a device that
  * is offline needs.
+ *
+ * A TV without TLS (every Fire TV, and an Android TV below 13) never writes
+ * `adb_wifi_enabled`: its start goes straight to the classic loopback port (5555 on Fire TV)
+ * and Fire OS does not have the toggle at all, so the write would be a no-op and the missing
+ * permission must not gate the start.
  */
 fun Context.needsWriteSecureSettingsFor(@ShizukuSettings.StartMethod startMethod: Int): Boolean =
     (startMethod == ShizukuSettings.StartMethod.WIRELESS ||
         startMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK) &&
+        EnvironmentUtils.isTlsSupported() &&
         EnvironmentUtils.wirelessDebuggingState() == DebugSwitchState.OFF
 
 /**

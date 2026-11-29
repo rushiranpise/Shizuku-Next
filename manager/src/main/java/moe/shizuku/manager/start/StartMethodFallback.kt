@@ -42,6 +42,19 @@ object StartMethodGuard {
     fun supportsWirelessDebugging(sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
         sdkInt >= Build.VERSION_CODES.R
 
+    /**
+     * Whether the wireless start method can run here.
+     *
+     * On a phone this is Android 11's wireless debugging (TLS + mDNS + pairing), which arrived
+     * with Android 11. On a TV it is also the classic ADB-over-TCP port - 5555 on Fire TV, set
+     * by the platform or by this app on others - which predates Android 11 and works on every
+     * version that ships adbd. So a TV can always start wirelessly: through TLS where the
+     * platform has it (Android 13+ on a non-Fire TV) and through the classic port everywhere
+     * else, including Fire TV on Fire OS 5 (Android 5.1).
+     */
+    fun supportsWirelessStart(): Boolean =
+        supportsWirelessDebugging() || EnvironmentUtils.supportsClassicAdbTcp()
+
     private fun isWireless(@ShizukuSettings.StartMethod method: Int): Boolean =
         method == ShizukuSettings.StartMethod.WIRELESS ||
             method == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK
@@ -64,7 +77,7 @@ object StartMethodGuard {
 
         droppedRoot = configured == ShizukuSettings.StartMethod.ROOT
         val fallback =
-            if (supportsWirelessDebugging() &&
+            if (supportsWirelessStart() &&
                 (droppedRoot || configured == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK)
             ) {
                 ShizukuSettings.StartMethod.WIRELESS
@@ -75,7 +88,7 @@ object StartMethodGuard {
         Log.w(
             AppConstants.TAG,
             when {
-                droppedRoot && supportsWirelessDebugging() ->
+                droppedRoot && supportsWirelessStart() ->
                     "Root is not available on this device; using Wireless debugging for this start"
 
                 droppedRoot ->
@@ -92,12 +105,13 @@ object StartMethodGuard {
 
     /**
      * True when this device can run [method]. Root needs root access, and the wireless methods
-     * need Android 11. USB and system have no version or privilege requirement of their own.
+     * need either Android 11's wireless debugging or - on a TV - the classic ADB TCP port, which
+     * every TV has. USB and system have no version or privilege requirement of their own.
      */
     fun isAvailable(@ShizukuSettings.StartMethod method: Int): Boolean = when (method) {
-        ShizukuSettings.StartMethod.WIRELESS -> supportsWirelessDebugging()
+        ShizukuSettings.StartMethod.WIRELESS -> supportsWirelessStart()
 
-        ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK -> supportsWirelessDebugging()
+        ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK -> supportsWirelessStart()
 
         ShizukuSettings.StartMethod.ROOT ->
             runCatching { EnvironmentUtils.isRooted() }.getOrDefault(false) ||

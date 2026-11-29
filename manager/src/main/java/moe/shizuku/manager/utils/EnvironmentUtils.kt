@@ -57,7 +57,49 @@ object EnvironmentUtils {
                 appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK))
     }
 
+    /**
+     * Whether this device is an Amazon Fire TV.
+     *
+     * Fire OS is an AOSP fork that ships on every Fire TV stick and TV. It does not have Android
+     * 11's wireless debugging (TLS + mDNS + pairing code); instead, the "ADB Debugging" toggle in
+     * Developer Options makes adbd listen on the classic TCP port 5555, with no pairing code at
+     * all - only the one-time RSA key authorization dialog every classic ADB connection shows.
+     *
+     * The build model is the reliable marker: every Fire TV device reports a model that begins
+     * with "AFT" (AFTT, AFTM, AFTS, AFTB, AFTKA, AFTPR001, AFTBCR001, ...), and the manufacturer
+     * is "Amazon". Either answer is enough, because no non-Fire device matches either one.
+     */
+    @JvmStatic
+    fun isFireTv(): Boolean {
+        val model = Build.MODEL ?: ""
+        val manufacturer = Build.MANUFACTURER ?: ""
+        return model.startsWith("AFT", ignoreCase = true) ||
+            manufacturer.equals("Amazon", ignoreCase = true)
+    }
+
+    /**
+     * Whether this device can run adbd over the classic TCP port without Android 11's wireless
+     * debugging feature.
+     *
+     * The classic ADB-over-TCP mode (`setprop service.adb.tcp.port 5555` and `stop/start adbd`,
+     * or on Fire TV the "ADB Debugging" toggle) predates wireless debugging by years and exists on
+     * every Android version that ships adbd. A TV reports it through [isTelevision]; Fire TV in
+     * particular exposes it through the "ADB Debugging" toggle and listens on 5555 with no TLS and
+     * no pairing code, so the same AdbClient path that handles A_AUTH works there on every Fire OS
+     * release from Fire OS 5 (Android 5.1) onward.
+     *
+     * This is what makes a wireless-only start possible on a TV below Android 11, where the
+     * platform's own wireless debugging does not exist: the classic port is the wireless transport.
+     */
+    @JvmStatic
+    fun supportsClassicAdbTcp(): Boolean = isTelevision()
+
     fun isTlsSupported(): Boolean {
+        // Fire OS is an AOSP fork that never picked up Android 11's TLS wireless debugging. Its
+        // "ADB Debugging" toggle is the classic TCP port (5555) with RSA auth and no pairing, on
+        // every Fire OS release from Fire OS 5 (Android 5.1) to Fire OS 16 (Android 16). So a
+        // Fire TV never has a TLS port to find, regardless of the SDK level it reports.
+        if (isFireTv()) return false
         return if (isTelevision())
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
             else Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
@@ -122,6 +164,10 @@ object EnvironmentUtils {
             Build.TYPE == "userdebug" || Build.TYPE == "eng"
 
     fun getAdbTcpPort(): Int {
+        // Fire TV's "ADB Debugging" toggle always brings adbd up on the classic port 5555, on
+        // every Fire OS release. The system property is not set on Fire OS, so without this the
+        // port would read as -1 and the start would have nothing to connect to.
+        if (isFireTv()) return ShizukuSettings.getTcpPort()
         var port = SystemProperties.getInt("service.adb.tcp.port", -1)
         if (port == -1) port = SystemProperties.getInt("persist.adb.tcp.port", -1)
         if (port == -1 && isTelevision() && !isTlsSupported()) port = ShizukuSettings.getTcpPort()

@@ -485,6 +485,14 @@
     <string name="home_other_methods">Other start methods</string>
     <string name="home_hiding_active_note">Shizuku may stop while a hidden app is opened because hiding might turn off the debugging connection. Shizuku starts again when the app is closed.</string>
 
+    <!-- TV start helper card. Shown on the home screen in place of the "Other methods" section,
+         because a TV only starts wirelessly. The Fire TV variant names the toggle and port Fire
+         OS actually uses; the generic TV variant covers Android TV with the classic TCP port. -->
+    <string name="home_tv_start_title">Start via Wireless ADB</string>
+    <string name="home_tv_start_summary">Enable <b>USB debugging</b> in Developer Options, then tap Start. Shizuku connects to adbd on this TV over the local port (5555) — no computer or pairing code needed. The first connection asks you to allow it once.</string>
+    <string name="home_fire_tv_start_title">Start via ADB Debugging</string>
+    <string name="home_fire_tv_start_summary">Enable <b>ADB Debugging</b> in Settings → My Fire TV → Developer Options, then tap Start. Shizuku connects to adbd on this Fire TV over port 5555 — no computer, no pairing code, no Wi-Fi pairing. The first connection shows an allow dialog on screen; choose \"Always\" and it stays silent after that.</string>
+
     <string name="hiding_vpn_client_none">Not chosen: select the VPN app</string>
 
     <string name="hiding_notification_channel">Hiding</string>

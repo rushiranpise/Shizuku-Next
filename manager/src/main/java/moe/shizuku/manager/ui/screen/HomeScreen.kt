@@ -170,6 +170,15 @@ fun HomeScreen(bottomPadding: Dp) {
     // Wireless debugging is Android 11 and newer. Below that, the card would offer a start that
     // has no wireless debugging toggle or TLS port to reach.
     val wirelessSupported = remember { StartMethodGuard.supportsWirelessDebugging() }
+    // A TV always has the wireless start available through the classic ADB TCP port (5555 on Fire
+    // TV), even below Android 11. The home screen uses this to hide the USB/Root/System cards and
+    // the "ADB Debugging" toggle that does not exist on a TV, and to show the Fire TV helper card.
+    val television = remember { EnvironmentUtils.isTelevision() }
+    val fireTv = remember { EnvironmentUtils.isFireTv() }
+    // Fire OS has no "Wireless debugging" toggle (only "ADB Debugging", which is the classic
+    // USB-debugging setting), so the wireless-debugging switch is hidden on Fire TV even where the
+    // SDK level would otherwise allow it. The wireless start itself still works through port 5555.
+    val wirelessToggleAvailable = remember { wirelessSupported && !fireTv }
     var developerOptionsOn by remember { mutableStateOf(context.isDeveloperOptionsEnabled()) }
     // The three platform switches, read through the same objects the tiles and widgets use.
     // Android 17 redacts the raw read; those objects ask the shell for the real value, off the
@@ -553,13 +562,28 @@ fun HomeScreen(bottomPadding: Dp) {
                                     Button(
                                         modifier = Modifier.fillMaxWidth(),
                                         onClick = {
-                                            // Opens the port and starts over it; if that
-                                            // needs Wi-Fi, the card comes back offering
-                                            // Connect instead.
-                                            // Opening the port borrows the wireless
-                                            // connection, so it discovers the port too.
-                                            startWithRequiredPermissions(ShizukuSettings.StartMethod.USB) {
-                                                scope.launch { openAdbPortAndStart(context) }
+                                            if (television) {
+                                                // A TV has no USB path to open the port with, so
+                                                // the recovery is to retry the wireless start over
+                                                // the classic port (5555 on Fire TV). If ADB
+                                                // Debugging is still off the helper card above
+                                                // explains what to turn on.
+                                                startWithRequiredPermissions(ShizukuSettings.getStartMethod()) {
+                                                    ShizukuReceiverStarter.start(
+                                                        context,
+                                                        userInitiated = true,
+                                                        reason = "home-port-retry-tv"
+                                                    )
+                                                }
+                                            } else {
+                                                // Opens the port and starts over it; if that
+                                                // needs Wi-Fi, the card comes back offering
+                                                // Connect instead.
+                                                // Opening the port borrows the wireless
+                                                // connection, so it discovers the port too.
+                                                startWithRequiredPermissions(ShizukuSettings.StartMethod.USB) {
+                                                    scope.launch { openAdbPortAndStart(context) }
+                                                }
                                             }
                                         },
                                         colors = ButtonDefaults.buttonColors(
@@ -734,7 +758,7 @@ fun HomeScreen(bottomPadding: Dp) {
                     onUsbDebugging = {
                         toggleSwitch(LabSwitch.USB_DEBUGGING, usbDebugging) { usbDebugging = it }
                     },
-                    wirelessSupported = wirelessSupported,
+                    wirelessSupported = wirelessToggleAvailable,
                     onWirelessDebugging = {
                         toggleSwitch(LabSwitch.WIRELESS_DEBUGGING, wirelessDebugging) {
                             wirelessDebugging = it
@@ -742,6 +766,40 @@ fun HomeScreen(bottomPadding: Dp) {
                     }
                 )
             }
+            // On a TV the only start method is wireless (the classic ADB TCP port, 5555 on Fire
+            // TV), so the "Other methods" section that offers USB, Root and System on a phone is
+            // hidden here and a helper card takes its place. The helper explains what to turn on
+            // (Developer options > ADB Debugging on Fire TV; USB debugging on a generic Android TV)
+            // and that no pairing code is needed - the one thing that is different about a TV.
+            if (television) {
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        shape = MaterialTheme.shapes.large
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = stringResource(
+                                    if (fireTv) R.string.home_fire_tv_start_title
+                                    else R.string.home_tv_start_title
+                                ),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(
+                                    if (fireTv) R.string.home_fire_tv_start_summary
+                                    else R.string.home_tv_start_summary
+                                ).stripHtmlTags(),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+                }
+            }
+            if (!television) {
             item {
                 // The ways to start, as cards rather than rows: each one is a decision with
                 // a reason attached, so it gets an icon to be recognised by and a body that
@@ -882,6 +940,7 @@ fun HomeScreen(bottomPadding: Dp) {
                         )
                     }
                 }
+            }
             }
             item {
                 SegmentedColumn(modifier = Modifier.fillMaxWidth()) {

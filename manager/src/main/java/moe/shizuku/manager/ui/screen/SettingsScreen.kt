@@ -1832,23 +1832,29 @@ fun SettingsScreen(
         ChoiceDialog(
             title = stringResource(R.string.settings_start_method),
             options = buildList {
-                // Wireless debugging starts at Android 11, so the two wireless methods are
-                // offered only where the platform has something for them to connect to.
-                if (wirelessSupported) {
+                // On a TV the only start method is wireless (the classic ADB TCP port, 5555 on
+                // Fire TV), so USB, System and Root are not offered there. A TV has no USB host to
+                // switch adbd with, and the system/root methods are phone-only exploits.
+                val television = EnvironmentUtils.isTelevision()
+                // Wireless debugging starts at Android 11 on a phone; on a TV the classic TCP
+                // port stands in for it below that, so the wireless method is offered on every TV.
+                if (wirelessSupported || television) {
                     add(ShizukuSettings.StartMethod.WIRELESS.toString() to stringResource(R.string.start_method_wireless))
                 }
-                add(ShizukuSettings.StartMethod.USB.toString() to stringResource(R.string.start_method_usb))
-                add(ShizukuSettings.StartMethod.SYSTEM.toString() to stringResource(R.string.start_method_system))
-                // Offered only where it can work the same rule the home screen's root
-                // row follows.
-                if (rootAvailable) {
-                    add(ShizukuSettings.StartMethod.ROOT.toString() to stringResource(R.string.start_method_root))
+                if (!television) {
+                    add(ShizukuSettings.StartMethod.USB.toString() to stringResource(R.string.start_method_usb))
+                    add(ShizukuSettings.StartMethod.SYSTEM.toString() to stringResource(R.string.start_method_system))
+                    // Offered only where it can work the same rule the home screen's root
+                    // row follows.
+                    if (rootAvailable) {
+                        add(ShizukuSettings.StartMethod.ROOT.toString() to stringResource(R.string.start_method_root))
+                    }
                 }
                 // Offered only while the experiment behind it is on, which is what it is: the
                 // wireless start with that fight switched on. Turning the experiment off takes
                 // the default back to wireless debugging, so this cannot be chosen and then
                 // left meaning something else.
-                if (wirelessSupported && forceWireless) {
+                if ((wirelessSupported || television) && forceWireless) {
                     add(
                         ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK.toString() to
                             stringResource(R.string.start_method_wireless_no_network)
@@ -1858,7 +1864,7 @@ fun SettingsScreen(
             selected = startMethod.toString(),
             onDismiss = { startMethodDialog = false },
             onSelect = {
-                val value = it.toIntOrNull() ?: ShizukuSettings.StartMethod.USB
+                val value = it.toIntOrNull() ?: ShizukuSettings.StartMethod.WIRELESS
                 ShizukuSettings.setStartMethod(value)
                 startMethod = value
                 startMethodDialog = false

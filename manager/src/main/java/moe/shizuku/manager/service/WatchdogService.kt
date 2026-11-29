@@ -271,6 +271,10 @@ class WatchdogService : Service() {
         // the classic port already open is the same kind of start as the wireless one. The
         // wireless method itself still waits, because before the unlock it is made in a
         // foreground service this loop does not drive.
+        //
+        // A TV without TLS (every Fire TV, and an Android TV below 13) is the exception: its
+        // wireless start is a loopback TCP connection to adbd on port 5555, which needs no
+        // network, no settings write and no unlock, so the watchdog can restart it at once.
         val lockedMethod = ShizukuSettings.getStartMethod()
         when (decideStartNow(
             applicationContext.isUserUnlockedCompat(),
@@ -278,6 +282,10 @@ class WatchdogService : Service() {
             ShizukuSettings.getManuallyStopped(),
             canStartLocked = lockedMethod == ShizukuSettings.StartMethod.ROOT ||
                 (lockedMethod == ShizukuSettings.StartMethod.USB &&
+                    EnvironmentUtils.getAdbTcpPort() > 0) ||
+                ((lockedMethod == ShizukuSettings.StartMethod.WIRELESS ||
+                    lockedMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK) &&
+                    !EnvironmentUtils.isTlsSupported() &&
                     EnvironmentUtils.getAdbTcpPort() > 0)
         )) {
             StartNowDecision.START, StartNowDecision.START_LOCKED -> Unit
@@ -374,11 +382,22 @@ class WatchdogService : Service() {
                 val tcpPort = EnvironmentUtils.getAdbTcpPort()
                 val usbMethod =
                     ShizukuSettings.getStartMethod() == ShizukuSettings.StartMethod.USB
-                if (usbMethod && tcpPort > 0 && EnvironmentUtils.isUsbDebuggingEnabled()) {
+                // A TV without TLS (every Fire TV, and an Android TV below 13) starts over the
+                // classic loopback port, same as the USB method does, so the same direct restart
+                // applies: no mDNS, no settings writes, just the loopback TCP connection.
+                val tvClassicTcp = !EnvironmentUtils.isTlsSupported() &&
+                    (ShizukuSettings.getStartMethod() == ShizukuSettings.StartMethod.WIRELESS ||
+                        ShizukuSettings.getStartMethod() ==
+                            ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK) &&
+                    tcpPort > 0
+                if ((usbMethod && tcpPort > 0 && EnvironmentUtils.isUsbDebuggingEnabled()) ||
+                    tvClassicTcp
+                ) {
                     // Direct TCP restart for the USB method fastest path, no mDNS
                     // needed. A wireless setup must restart over TLS below: taking the
                     // classic port here is what made a wireless setup come back
-                    // reporting itself as USB debugging after a crash.
+                    // reporting itself as USB debugging after a crash. A TV without TLS
+                    // is the exception - the classic port is its only transport.
                     pendingRestart = false
                     AdbStarter.startAdb(applicationContext, tcpPort)
                     Starter.waitForBinder()
