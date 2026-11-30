@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-23",
+  "generated": "2026-11-30",
   "contributors": [
     {
       "name": "Rikka",
@@ -17,7 +17,7 @@
       "name": "Rushi Ranpise",
       "login": "rushiranpise",
       "avatarUrl": "https://avatars.githubusercontent.com/u/37355997?v=4",
-      "commits": 630,
+      "commits": 643,
       "areas": [
         "APP",
         "I18N",
@@ -154,6 +154,18 @@
       "languages": []
     },
     {
+      "name": "danko",
+      "login": "last-doc-x",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/222331475?v=4",
+      "commits": 5,
+      "areas": [
+        "I18N"
+      ],
+      "languages": [
+        "ru"
+      ]
+    },
+    {
       "name": "人工知能",
       "login": "Kaitul",
       "avatarUrl": "https://avatars.githubusercontent.com/u/42119227?v=4",
@@ -187,18 +199,6 @@
       ],
       "languages": [
         "th"
-      ]
-    },
-    {
-      "name": "danko",
-      "login": "last-doc-x",
-      "avatarUrl": "https://avatars.githubusercontent.com/u/222331475?v=4",
-      "commits": 4,
-      "areas": [
-        "I18N"
-      ],
-      "languages": [
-        "ru"
       ]
     },
     {
@@ -272,6 +272,26 @@
       "languages": [
         "hu"
       ]
+    },
+    {
+      "name": "AF93",
+      "login": "animefreak93",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/18374278?v=4",
+      "commits": 2,
+      "areas": [
+        "APP"
+      ],
+      "languages": []
+    },
+    {
+      "name": "Adarsh Sahu",
+      "login": "sahuadarsh0",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/25864174?v=4",
+      "commits": 2,
+      "areas": [
+        "APP"
+      ],
+      "languages": []
     },
     {
       "name": "AndroPlus",
