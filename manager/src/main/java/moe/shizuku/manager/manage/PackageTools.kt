@@ -699,13 +699,21 @@ object PackageTools {
         userId: Int = UserHandleCompat.myUserId()
     ): Int? {
         if (userId == UserHandleCompat.myUserId()) {
-            return runCatching {
-                context.packageManager.getApplicationInfo(packageName, 0).uid
-            }.getOrNull()
+            return InstalledPackages.one(context, packageName, 0)?.applicationInfo?.uid
         }
         return ShizukuSystemApis.getPackageInfoAsShell(packageName, 0L, userId)
             ?.applicationInfo?.uid
     }
+
+    /**
+     * Whether unblocking a key with no uid should be treated as done.
+     *
+     * When the shell is running, a missing uid means the package has been uninstalled, so there
+     * is no platform rule left to clear and the stale entry can be dropped. When the shell is
+     * stopped, a missing uid can just be hidden by package visibility or belong to another user.
+     */
+    internal fun unblockMissingUidApplied(blocked: Boolean, shellRunning: Boolean): Boolean =
+        !blocked && shellRunning
 
     /** The chain this app belongs to: the metered one when it is marked mobile-only. */
     private fun firewallChain(context: Context, key: String): Int =
@@ -736,6 +744,11 @@ object PackageTools {
         val chain = firewallChain(context, key)
         val uid = uidOf(context, packageName, userId)
         if (uid == null) {
+            if (unblockMissingUidApplied(blocked, ShizukuStateMachine.isRunning())) {
+                Diag.info(TAG, "Firewall $key: package is gone, dropping stale block")
+                rememberFirewallBlocked(context, key, false)
+                return true
+            }
             Diag.warn(TAG, "Firewall $key: no uid for the rule")
             return false
         }
@@ -852,6 +865,38 @@ object PackageTools {
             .getStringSet(PREF_FIREWALL_BLOCKED, emptySet())
             .orEmpty()
             .toSet()
+
+    /**
+     * Filters recorded firewall entries down to packages still on the device.
+     *
+     * Only drops missing entries when the shell is running and returned a non-empty package list:
+     * without the shell, package visibility hides user apps and work profiles are omitted, so a
+     * missing key there does not mean the app was uninstalled.
+     */
+    internal fun installedFirewallBlocked(
+        recorded: Set<String>,
+        installed: Set<String>,
+        shellRunning: Boolean
+    ): Set<String> =
+        if (!shellRunning || installed.isEmpty()) recorded else recorded intersect installed
+
+    /**
+     * The packages blocked with the firewall that are still installed, pruning stale records for
+     * apps uninstalled since they were blocked.
+     */
+    fun readFirewallBlockedInstalled(context: Context): Set<String> {
+        val recorded = readFirewallBlocked(context)
+        if (recorded.isEmpty()) return emptySet()
+
+        val shellRunning = ShizukuStateMachine.isRunning()
+        val active = installedFirewallBlocked(recorded, installedFirewallKeys(context), shellRunning)
+        if (active.size != recorded.size) {
+            ShizukuSettings.getPreferences().edit()
+                .putStringSet(PREF_FIREWALL_BLOCKED, active)
+                .apply()
+        }
+        return active
+    }
 
     /**
      * The blocked packages the platform no longer has blocked.
