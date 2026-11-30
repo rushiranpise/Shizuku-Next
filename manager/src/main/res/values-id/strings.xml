@@ -645,10 +645,34 @@ Tetapi ini bukan bagian API Android, jadi membikin yang lain tidak mempunyainya.
     <string name="start_failed_no_port">No wireless debugging port was found. Make sure wireless debugging is enabled and Wi-Fi is connected.</string>
     <string name="start_failed_no_port_no_permission">No wireless debugging port was found, and Shizuku can\'t turn wireless debugging on without WRITE_SECURE_SETTINGS: <b>adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS</b>. Or start Shizuku over USB debugging once it grants itself afterwards.</string>
     <string name="start_failed_no_auth">Wireless debugging is not allowed on this network. Pair the device again.</string>
+    <string name="action_dismiss">Abaikan</string>
+    <string name="action_connect_wifi">Terhubung</string>
+    <string name="action_pair">Pasangan</string>
+    <string name="start_failed_pairing_required">Perangkat ini tidak dipasangkan untuk proses debug nirkabel. Pasangkan kembali.</string>
+    <string name="start_failed_connection_lost">Koneksi ADB terputus saat memulai. Coba lagi.</string>
+    <string name="start_failed_usb_no_port">Tidak ada port ADB lokal yang terbuka Android menghapusnya setiap kali perangkat dimulai ulang, dan untuk membukanya kembali diperlukan koneksi. Sambungkan ke Wi-Fi agar Shizuku membukanya kembali melalui debugging nirkabel, jalankan <b>adb tcpip 5555</b> dari komputer, atau pilih <b>Mulai tanpa Wi-Fi</b> sebagai metode awal untuk memulai melalui debugging nirkabel.</string>
+    <string name="start_failed_usb_no_port_no_option">Tidak ada port ADB lokal yang terbuka.
+Android menghapusnya setiap kali perangkat dimulai ulang, dan untuk membukanya kembali diperlukan koneksi jaringan. Sambungkan ke Wi-Fi sekali, atau jalankan <b>adb tcpip 5555</b> dari komputer.</string>
+    <string name="start_failed_root_unavailable">Root tidak lagi tersedia di perangkat ini, jadi Shizuku tidak dapat dimulai melalui root. Pilih metode mulai yang lain.</string>
+    <string name="start_failed_adb_root">Root ADB tidak tersedia. Aktifkan USB debugging pada build yang dapat di-debug, atau pilih metode mulai lainnya.</string>
+    <string name="start_failed_system_needs_app">Metode memulai sistem harus dijalankan dari aplikasi.</string>
+    <string name="start_failed_system_no_exploit">Perangkat ini tidak menyertakan agen FOTA samsung (com.sdet.fotaagent), satu-satunya komponen yang dapat digunakan oleh metode mulai sistem, jadi tidak ada yang dapat ditingkatkan di sini.
+Ganti metode mulai sistem ke Perintah khusus: aplikasi akan menunjukkan perintah yang harus dijalankan menggunakan metode peningkatan hak akses yang tersedia di perangkat Anda.</string>
+    <string name="start_failed_no_binder">Layanan tidak muncul dalam satu menit. Kedua bagian menyimpan log:
+bagian pemula di bawah ShizukuServiceStarter dan bagian serah terima di bawah BinderSender. Pembaca logcat yang difilter untuk keduanya menunjukkan apakah bagian pemula berhasil memulai proses server dan apakah server pernah meminta binder.</string>
+    <string name="start_system_custom_copied">Perintah disalin ke papan klip.</string>
+    <string name="start_system_custom_copy_failed">Perintah tersebut ada di atas, siap disalin secara manual.</string>
     <string name="settings_section_wireless">Wireless debugging</string>
+    <string name="settings_section_tools">Alat</string>
     <string name="settings_backup_restore_action">Memulihkan</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_theme_light">Terang</string>
+    <string name="settings_theme_dark">Gelap</string>
+    <string name="intents_copy">Salin</string>
     <string name="intents_start">Mulai</string>
+    <string name="intents_stop">Berhenti</string>
     <string name="intents_package">Package</string>
+    <string name="app_management_action_select_all">Pilih semua</string>
     <!-- Terminal -->
     <string name="terminal_tutorial_miui">Pengguna telah melaporkan bahwa MIUI merusak Storage
         Access Framework yang digunakan oleh fungsi ekspor.</string>
@@ -729,11 +753,13 @@ Tetapi ini bukan bagian API Android, jadi membikin yang lain tidak mempunyainya.
     <!-- Toast -->
     <string name="toast_pairing_timeout">Layanan pemasangan Shizuku telah habis waktunya.</string>
     <!-- Dark Mode Setting Override -->
+    <string name="dark_theme">Tema</string>
     <string name="dark_theme_off">Selalu terang</string>
     <string name="dark_theme_on">Selalu gelap</string>
     <!-- About -->
     <!-- Start/Stop -->
     <string name="start">Mulai</string>
+    <string name="action_stop">Berhenti</string>
     <!-- Notification -->
     <string name="notification_channel_adb_pairing">Pemasangan debug nirkabel</string>
     <string name="notification_adb_pairing_input_paring_code">Masukkan kode penyambungan</string>
@@ -767,6 +793,8 @@ Tetapi ini bukan bagian API Android, jadi membikin yang lain tidak mempunyainya.
         WRITE_SECURE_SETTINGS untuk memulai saat boot. Ketuk untuk mempelajari cara memberikannya.</string>
     <!-- Shell -->
     <string name="shell_title">Shell</string>
+    <string name="shell_stop">Berhenti</string>
+    <string name="shell_copy">Salin</string>
     <!-- Watchdog -->
     <string name="watchdog_running">Watchdog sedang berjalan</string>
     <string name="watchdog_turn_off">Mematikan</string>
@@ -838,8 +866,11 @@ Tetapi ini bukan bagian API Android, jadi membikin yang lain tidak mempunyainya.
     <string name="app_info_updated">Updated</string>
     <string name="accessibility_boot">Mulai saat boot</string>
     <string name="accessibility_notification_channel">Layanan aksesibilitas</string>
+    <string name="wifi_passwords_connect">Terhubung</string>
     <string name="files_root_app_data">Data</string>
     <string name="files_sort">Sort</string>
+    <string name="files_action_select_all">Pilih semua</string>
+    <string name="files_action_copy">Salin</string>
     <string name="install_location_auto">Pilihan pengembang</string>
     <string name="install_source_shell">Shell</string>
 </resources>
