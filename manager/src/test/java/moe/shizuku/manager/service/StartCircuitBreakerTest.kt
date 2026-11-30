@@ -12,13 +12,20 @@ import org.junit.Test
  * has not got its Wi-Fi back yet is cut off, too patient and the loop the breaker exists to stop
  * simply runs a little longer.
  *
- * The intervals below are the real ones the service passes in - five attempts inside two minutes -
- * and the poll that feeds them is thirty seconds, so the timing used here is the timing that
- * happens rather than a convenient round number.
+ * The intervals below are the real ones the service passes in - five attempts inside the window it
+ * uses - and the poll that feeds them is thirty seconds, so the timing used here is the timing that
+ * happens rather than a convenient round number. The window is twenty minutes because the slowest
+ * real attempt, a forced no-network start, is about three minutes with the poll after it; at the
+ * two minutes the service used before, five of those could never fit and the breaker never opened
+ * (issue #302).
  */
 class StartCircuitBreakerTest {
 
-    private fun breaker() = StartCircuitBreaker(maxAttempts = 5, windowMs = 120_000L)
+    private fun breaker() = StartCircuitBreaker(maxAttempts = 5, windowMs = WINDOW_MS)
+
+    private companion object {
+        const val WINDOW_MS = 20 * 60_000L
+    }
 
     @Test
     fun `it stays closed while the attempts are fewer than the limit`() {
@@ -56,7 +63,7 @@ class StartCircuitBreakerTest {
         var now = 0L
         repeat(20) {
             assertFalse(breaker.record(now))
-            now += 130_000L // just past the window, every time
+            now += WINDOW_MS + 10_000L // just past the window, every time
         }
         assertFalse(breaker.open)
     }
@@ -67,9 +74,9 @@ class StartCircuitBreakerTest {
         val breaker = breaker()
         repeat(4) { breaker.record(it * 30_000L) }
 
-        // 120_000 is exactly windowMs after 0, so the first attempt is not yet dropped and this
-        // one opens the breaker.
-        assertTrue(breaker.record(120_000))
+        // WINDOW_MS is exactly the window after 0, so the first attempt is not yet dropped and
+        // this one opens the breaker.
+        assertTrue(breaker.record(WINDOW_MS))
     }
 
     @Test
@@ -77,8 +84,9 @@ class StartCircuitBreakerTest {
         val breaker = breaker()
         repeat(4) { breaker.record(it * 30_000L) }
 
-        // 120_001 drops the attempt at 0, leaving three, so this is the fourth and not the fifth.
-        assertFalse(breaker.record(120_001))
+        // One more than the window drops the attempt at 0, leaving three, so this is the fourth
+        // and not the fifth.
+        assertFalse(breaker.record(WINDOW_MS + 1))
         assertFalse(breaker.open)
     }
 

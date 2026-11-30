@@ -770,12 +770,18 @@ class WatchdogService : Service() {
 
         /**
          * The span those attempts have to fall inside, and it has to be wide enough for the
-         * retries themselves: the poll is 30s and the cooldown 15s, so a genuine outage being
-         * retried lands roughly one attempt per poll - a little under three attempts a minute,
-         * which is about a minute and a half to open the breaker. Narrower than this and the
-         * poll's own spacing would never fill it.
+         * retries themselves: the poll is 30s and the cooldown 15s, so a normal outage being
+         * retried lands roughly one attempt per poll, and the breaker opens a couple of minutes
+         * in.
+         *
+         * What sets the number is the slowest attempt there is. A forced no-network start brings
+         * a hotspot up, then searches for its port for up to 130s, so with the poll after it one
+         * attempt is about three minutes and five of them are about seventeen. At the old two
+         * minutes those five could never fall inside one window, so the breaker never opened and
+         * the restart loop it exists to stop ran on (issue #302). Twenty minutes covers the worst
+         * case and still ends the loop well inside an evening.
          */
-        private const val BREAKER_WINDOW_MS = 120_000L
+        private const val BREAKER_WINDOW_MS = 20 * 60_000L
 
         private const val NOTIFICATION_ID_WATCHDOG = 1001
         private const val NOTIFICATION_ID_CRASH = 1002

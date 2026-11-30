@@ -1,16 +1,19 @@
 package moe.shizuku.manager.worker
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.work.*
 import java.util.concurrent.TimeUnit
+import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter.WorkerState
 import moe.shizuku.manager.ktx.ensureWorkManager
 import moe.shizuku.manager.start.AdbStartRun
+import moe.shizuku.manager.start.StartRetryRule
 import moe.shizuku.manager.start.StartTransport
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.EnvironmentUtils
@@ -33,9 +36,52 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
         val adbRoot = inputData.getBoolean(KEY_ADB_ROOT, false)
         return when (AdbStartRun(applicationContext, this, adbRoot = adbRoot).execute(requestedMethod)) {
             AdbStartRun.Outcome.SUCCESS -> Result.success()
-            AdbStartRun.Outcome.RETRY -> Result.retry()
             AdbStartRun.Outcome.FAILURE -> Result.failure()
+            AdbStartRun.Outcome.RETRY -> retryOrGiveUp()
         }
+    }
+
+    /**
+     * Retries a failed attempt, until a start that forced wireless debugging has had its few tries.
+     *
+     * A forced start is the one with no network constraint (see [enqueue]), and its attempt is the
+     * expensive one: a hotspot, up to two minutes of writing the wireless debugging setting, and a
+     * search for a port the framework will not leave open without a network. Retrying that is what
+     * issue #302 was - a couple of minutes of heavy work, a backoff, and the same thing again for
+     * hours, because nothing counted the attempts. The count is WorkManager's own: a start somebody
+     * asks for, a boot start and a watchdog restart are each a new request with its own count, so
+     * the limit is per chain of unattended retries rather than per app install.
+     *
+     * A start that can use the network is left retrying as before: its worker waits for Wi-Fi
+     * instead of spending the attempt, so a retry is the wait, and a phone that joins a network an
+     * hour later still starts.
+     */
+    private fun retryOrGiveUp(): Result {
+        val forced = requestedMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK ||
+            ShizukuSettings.getForceWirelessDebugging()
+        val attemptsMade = runAttemptCount + 1
+        if (StartRetryRule.shouldRetry(forced, attemptsMade)) {
+            if (forced) {
+                Diag.info(
+                    AppConstants.TAG,
+                    "Forced wireless start failed (attempt $attemptsMade of " +
+                        "${StartRetryRule.FORCED_ATTEMPTS}); retrying"
+                )
+            }
+            return Result.retry()
+        }
+
+        // There is not going to be another attempt, so the ongoing notification must not go on
+        // saying it is waiting for a retry that will not come. The reason is the one the attempt
+        // already put on the status card; this says in the log why the attempts have ended.
+        Diag.warn(
+            AppConstants.TAG,
+            "Forced wireless start gave up: ${StartRetryRule.FORCED_ATTEMPTS} attempts could " +
+                "not turn wireless debugging on without a network"
+        )
+        (applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+            .cancel(ShizukuReceiverStarter.NOTIFICATION_ID)
+        return Result.failure()
     }
 
     override fun notify(state: WorkerState) =
