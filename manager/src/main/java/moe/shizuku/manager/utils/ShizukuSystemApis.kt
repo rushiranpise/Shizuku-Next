@@ -45,6 +45,15 @@ object ShizukuSystemApis {
         }
     }
 
+    fun getUsersOrNull(): List<UserInfoCompat>? {
+        if (!ShizukuStateMachine.isRunning()) return null
+        return runCatching {
+            UserManagerApis.getUsers(true, true, true).map { ui ->
+                UserInfoCompat(ui.id, ui.name)
+            }
+        }.getOrNull()
+    }
+
     fun getUserInfo(userId: Int): UserInfoCompat {
         return getUsers(useCache = true).firstOrNull { it.id == userId } ?: UserInfoCompat(
             UserHandleCompat.myUserId(),
@@ -83,6 +92,13 @@ object ShizukuSystemApis {
         }.getOrElse { emptyList() }
     }
 
+    fun getInstalledPackagesAsShellOrNull(flags: Long, userId: Int): List<PackageInfo>? {
+        if (!ShizukuStateMachine.isRunning()) return null
+        return runCatching {
+            PackageManagerApis.getInstalledPackages(flags, userId)?.list
+        }.getOrNull()
+    }
+
     /**
      * One package's record, read as the shell.
      *
@@ -95,6 +111,19 @@ object ShizukuSystemApis {
         return runCatching {
             PackageManagerApis.getPackageInfoNoThrow(packageName, flags, userId)
         }.getOrNull()
+    }
+
+    fun queryPackageInfoAsShell(
+        packageName: String,
+        flags: Long,
+        userId: Int
+    ): Result<PackageInfo?> {
+        if (!ShizukuStateMachine.isRunning()) {
+            return Result.failure(IllegalStateException("Shizuku is not running"))
+        }
+        return runCatching {
+            PackageManagerApis.getPackageInfo(packageName, flags, userId)
+        }
     }
 
     fun checkPermission(permName: String, pkgName: String, userId: Int): Int {
