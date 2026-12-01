@@ -165,7 +165,7 @@
     <string name="tab_labs">Laboratórios</string>
     <string name="lab_more_apps">Mais aplicativos</string>
     <string name="tab_firewall">Firewall</string>
-    <string name="tab_autostart">Início automático</string>
+    <string name="tab_autostart">Inicialização automática</string>
     <string name="labs_filter_allowed">Permitidos</string>
     <string name="labs_filter_blocked">Bloqueados</string>
     <string name="labs_blocked_count">%1$d bloqueado</string>
@@ -639,7 +639,7 @@
     <string name="start_system_custom_copied">Comando copiado para área de transferência.</string>
     <string name="start_system_custom_copy_failed">O comando está acima, pronto para copiar à mão.</string>
     <string name="settings_section_startup">Inicialização</string>
-    <string name="settings_section_startup_summary">Início automático ao ligar, monitoramento e método de ativação</string>
+    <string name="settings_section_startup_summary">Inicialização ao ligar, watchdog e método de inicialização</string>
     <string name="settings_section_wireless">Depuração por Wi‑Fi</string>
     <string name="settings_section_wireless_summary">Depuração por Wi-Fi, modo TCP e porta ADB</string>
     <string name="settings_section_tools">Ferramentas</string>
@@ -762,7 +762,7 @@
     <string name="settings_adb_without_developer_options_confirm">Desativar</string>
     <string name="settings_adb_without_developer_options_failed">Shizuku não pôde alterar as configurações. Conceda WRITE_SECURE_SETTINGS na página de permissões primeiro.</string>
     <string name="settings_wait_for_wifi">Aguardar por Wi-Fi</string>
-    <string name="settings_wait_for_wifi_summary">Início automático do Shizuku espera por uma conexão Wi-Fi ilimitada.</string>
+    <string name="settings_wait_for_wifi_summary">As reinicializações automáticas do Shizuku aguardam uma conexão Wi-Fi ilimitada.</string>
     <string name="settings_unavailable_while_forcing_wireless">Indisponível enquanto Iniciar sem Wi-Fi está ativado.</string>
     <string name="settings_force_wireless_debugging">Iniciar sem Wi-Fi (experimental)</string>
     <string name="settings_force_wireless_debugging_summary">Tenta iniciar o Shizuku sem Wi-Fi ou depuração USB. Compatível com Android 11 a 16. Isso também desativa a espera por Wi-Fi e a depuração por Wi-Fi automática.</string>
