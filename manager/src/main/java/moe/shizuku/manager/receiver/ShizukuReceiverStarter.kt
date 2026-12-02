@@ -496,6 +496,18 @@ object ShizukuReceiverStarter {
             // asking adbd, for the same reason [EnvironmentUtils.isRooted] does.
             Shell.getCachedShell()?.let { runCatching { it.close() } }
 
+            // The adbd route below is an ADB start, and it writes the debugging settings on the
+            // way. Off means this start stops here, with the reason, rather than turning any of
+            // them on.
+            if (!ShizukuSettings.getAdbFallback()) {
+                Diag.warn(AppConstants.TAG, "No root shell and the ADB fallback is off")
+                StartStatusReporter.failed(
+                    context.getString(R.string.start_failed_root_no_fallback)
+                )
+                ShizukuStateMachine.markStartFailed()
+                return@launch
+            }
+
             if (lockedStart) {
                 Diag.warn(
                     AppConstants.TAG,

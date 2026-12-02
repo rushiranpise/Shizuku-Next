@@ -234,6 +234,7 @@ fun SettingsScreen(
     var autoDisableUsb by remember { mutableStateOf(ShizukuSettings.getAutoDisableUsbDebugging()) }
     var autoDisableWireless by remember { mutableStateOf(ShizukuSettings.getAutoDisableWirelessDebugging()) }
     var startMethod by remember { mutableStateOf(ShizukuSettings.getStartMethod()) }
+    var adbFallback by remember { mutableStateOf(ShizukuSettings.getAdbFallback()) }
     // Wireless debugging starts at Android 11. On older devices the wireless methods and the
     // rows that only exist to manage wireless debugging are not offered at all.
     val wirelessSupported = remember { StartMethodGuard.supportsWirelessDebugging() }
@@ -493,7 +494,11 @@ fun SettingsScreen(
     // only while it cannot run. Both probes spawn a shell, hence off the main thread.
     var rootAvailable by remember { mutableStateOf(false) }
     var rootMethodDropped by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    // Keyed on the switch as well as the screen: flipping ADB fallback changes whether Root is
+    // available (adbd root counts only while the fallback is allowed) and whether resolve()
+    // falls back at all, so the row and the dialog have to be worked out again right there
+    // rather than when the screen is next opened.
+    LaunchedEffect(adbFallback) {
         withContext(Dispatchers.IO) {
             StartMethodGuard.isAvailable(ShizukuSettings.StartMethod.ROOT) to
                 StartMethodGuard.resolve()
@@ -700,6 +705,24 @@ fun SettingsScreen(
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                             },
                             onClick = { startMethodDialog = true }
+                        )
+                    }
+                    item {
+                        // A Root start normally stops at "no root"; this is the one switch that
+                        // lets it become an ADB start, which is also the only way that start
+                        // switches the debugging settings on.
+                        SegmentedListItem(
+                            centerSlots = true,
+                            leadingContent = { SettingsIcon(Icons.Outlined.Usb) },
+                            headlineContent = { Text(stringResource(R.string.settings_adb_fallback)) },
+                            supportingContent = {
+                                Text(stringResource(R.string.settings_adb_fallback_summary))
+                            },
+                            switchState = adbFallback,
+                            onSwitchChange = {
+                                ShizukuSettings.setAdbFallback(it)
+                                adbFallback = it
+                            }
                         )
                     }
                     item {

@@ -27,6 +27,11 @@ import moe.shizuku.manager.utils.EnvironmentUtils
  * switched back on, a reflash, an OTA reverted - and the next start after that has to use it again
  * without the user having to re-pick Root. A stored wireless method is migrated when it is read,
  * because Android never becomes older.
+ *
+ * The Root fallback is a choice now. With "Allow ADB fallback" off, a Root start is not replaced
+ * by an ADB one: [resolve] keeps Root, and the start fails with a message instead of switching
+ * wireless or USB debugging on. It is off by default, so choosing Root means root or a clear
+ * failure unless the user asks for the fallback.
  */
 object StartMethodGuard {
 
@@ -37,6 +42,9 @@ object StartMethodGuard {
     @Volatile
     var droppedRoot: Boolean = false
         private set
+
+    /** Whether the user lets a Root start without root fall back to an ADB start. */
+    fun allowsAdbFallback(): Boolean = ShizukuSettings.getAdbFallback()
 
     /** Wireless debugging exists from Android 11 onward. */
     fun supportsWirelessDebugging(sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
@@ -59,6 +67,18 @@ object StartMethodGuard {
     ): Int {
         if (isAvailable(configured)) {
             droppedRoot = false
+            return configured
+        }
+
+        // Root without a fallback is not a method to replace: the start is the one the user
+        // chose, and failing it with the reason is what they asked for. The stored choice stays
+        // Root so root coming back needs no re-pick.
+        if (configured == ShizukuSettings.StartMethod.ROOT && !allowsAdbFallback()) {
+            droppedRoot = false
+            Log.w(
+                AppConstants.TAG,
+                "Root is not available and the ADB fallback is off; the start will fail"
+            )
             return configured
         }
 
@@ -99,9 +119,11 @@ object StartMethodGuard {
 
         ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK -> supportsWirelessDebugging()
 
+        // adbd root is an ADB start, so it counts as root only while that fallback is allowed:
+        // otherwise picking Root on a debuggable build would still switch USB debugging on.
         ShizukuSettings.StartMethod.ROOT ->
             runCatching { EnvironmentUtils.isRooted() }.getOrDefault(false) ||
-                AdbRoot.isSupported()
+                (allowsAdbFallback() && AdbRoot.isSupported())
 
         else -> true
     }

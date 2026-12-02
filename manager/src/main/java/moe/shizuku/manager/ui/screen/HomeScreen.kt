@@ -826,7 +826,9 @@ fun HomeScreen(bottomPadding: Dp) {
                                 )
                             }
                         )
-                        if (rooted || adbRootSupported) {
+                        // adbd root is an ADB start, so the card is offered only while the
+                        // fallback that makes it a root start is allowed.
+                        if (rooted || (adbRootSupported && ShizukuSettings.getAdbFallback())) {
                             val rootDescription = stringResource(
                                 R.string.home_root_description,
                                 "<b><a href=\"${Helps.SUI.get()}\">Sui</a></b>",

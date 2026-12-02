@@ -93,6 +93,9 @@ public class ShizukuSettings {
         public static final String KEY_START_METHOD = "start_method";
         public static final String KEY_RUNNING_START_METHOD = "running_start_method";
         public static final String KEY_WAIT_FOR_WIFI = "wait_for_wifi";
+
+        /** Whether a Root start with no root may fall back to an ADB start. */
+        public static final String KEY_ADB_FALLBACK = "adb_fallback";
         public static final String KEY_FORCE_WIRELESS_DEBUGGING = "force_wireless_debugging";
         public static final String KEY_PERSIST_ADB_PORT = "persist_adb_port";
 
@@ -548,6 +551,21 @@ public class ShizukuSettings {
 
     public static void setWaitForWifi(boolean enable) {
         getPreferences().edit().putBoolean(Keys.KEY_WAIT_FOR_WIFI, enable).apply();
+    }
+
+    /**
+     * Whether a Root start with no root shell may fall back to wireless or USB debugging.
+     *
+     * Off by default: choosing Root then means root or a clear failure, rather than a start over
+     * ADB that switches the debugging settings on. The setting stays Root either way, so root
+     * coming back needs no re-pick.
+     */
+    public static boolean getAdbFallback() {
+        return getPreferences().getBoolean(Keys.KEY_ADB_FALLBACK, false);
+    }
+
+    public static void setAdbFallback(boolean enable) {
+        getPreferences().edit().putBoolean(Keys.KEY_ADB_FALLBACK, enable).apply();
     }
 
     /**
