@@ -35,6 +35,9 @@ import androidx.compose.ui.unit.dp
  * [leading] is for the lists whose options are apps rather than words, where the icon is what makes
  * a row findable; it sits after the radio so the radios line up down the list whichever way the
  * icons fall.
+ *
+ * [enabled] false keeps a stored choice visible without offering it again. The start method list
+ * uses it when the saved Root choice cannot run, so the dialog still shows what is in force.
  */
 @Composable
 fun ChoiceRow(
@@ -42,12 +45,19 @@ fun ChoiceRow(
     label: String,
     onClick: () -> Unit,
     supporting: String? = null,
-    leading: (@Composable () -> Unit)? = null
+    leading: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true
 ) {
-    val content = if (selected) {
+    val alpha = if (enabled) 1f else 0.38f
+    val content = (if (selected) {
         MaterialTheme.colorScheme.onSecondaryContainer
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
+    }).copy(alpha = alpha)
+    val container = if (selected) {
+        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = alpha)
+    } else {
+        Color.Transparent
     }
 
     Row(
@@ -56,14 +66,17 @@ fun ChoiceRow(
             // Clipped before the click and painted after it, so the ripple is inside the rounded
             // container rather than a rectangle behind it.
             .clip(MaterialTheme.shapes.small)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .background(
-                if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+            .selectable(
+                selected = selected,
+                enabled = enabled,
+                role = Role.RadioButton,
+                onClick = onClick
             )
+            .background(container)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RadioButton(selected = selected, onClick = null)
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
         Spacer(modifier = Modifier.width(12.dp))
         if (leading != null) {
             leading()

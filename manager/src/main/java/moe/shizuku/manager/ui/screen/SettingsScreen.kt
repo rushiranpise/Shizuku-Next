@@ -1925,6 +1925,11 @@ fun SettingsScreen(
     }
 
     if (startMethodDialog) {
+        val rootValue = ShizukuSettings.StartMethod.ROOT.toString()
+        // The row shows the method resolve() picked, which is Root when fallback is off and
+        // there is no root. The list has to show the same choice, even though it cannot run,
+        // rather than opening with nothing selected.
+        val rootUnavailable = startMethod == ShizukuSettings.StartMethod.ROOT && !rootAvailable
         ChoiceDialog(
             title = stringResource(R.string.settings_start_method),
             options = buildList {
@@ -1937,8 +1942,8 @@ fun SettingsScreen(
                 add(ShizukuSettings.StartMethod.SYSTEM.toString() to stringResource(R.string.start_method_system))
                 // Offered only where it can work the same rule the home screen's root
                 // row follows.
-                if (rootAvailable) {
-                    add(ShizukuSettings.StartMethod.ROOT.toString() to stringResource(R.string.start_method_root))
+                if (rootAvailable || rootUnavailable) {
+                    add(rootValue to stringResource(R.string.start_method_root))
                 }
                 // Offered only while the experiment behind it is on, which is what it is: the
                 // wireless start with that fight switched on. Turning the experiment off takes
@@ -1952,6 +1957,12 @@ fun SettingsScreen(
                 }
             },
             selected = startMethod.toString(),
+            unavailable = if (rootUnavailable) setOf(rootValue) else emptySet(),
+            supporting = if (rootUnavailable) {
+                mapOf(rootValue to stringResource(R.string.start_method_root_unavailable_detail))
+            } else {
+                emptyMap()
+            },
             onDismiss = { startMethodDialog = false },
             onSelect = {
                 val value = it.toIntOrNull() ?: ShizukuSettings.StartMethod.USB
@@ -2165,7 +2176,9 @@ private fun ChoiceDialog(
     selected: String,
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit,
-    confirmButton: (@Composable () -> Unit)? = null
+    confirmButton: (@Composable () -> Unit)? = null,
+    unavailable: Set<String> = emptySet(),
+    supporting: Map<String, String> = emptyMap()
 ) {
     if (LocalWatch.current) {
         Dialog(
@@ -2202,6 +2215,8 @@ private fun ChoiceDialog(
                             ChoiceRow(
                                 selected = value == selected,
                                 label = label,
+                                supporting = supporting[value],
+                                enabled = value !in unavailable,
                                 onClick = { onSelect(value) }
                             )
                         }
@@ -2242,6 +2257,8 @@ private fun ChoiceDialog(
                     ChoiceRow(
                         selected = value == selected,
                         label = label,
+                        supporting = supporting[value],
+                        enabled = value !in unavailable,
                         onClick = { onSelect(value) }
                     )
                 }
