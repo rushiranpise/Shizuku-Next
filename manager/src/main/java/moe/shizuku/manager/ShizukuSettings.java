@@ -30,13 +30,16 @@ public class ShizukuSettings {
     public static class Keys {
         public static final String KEY_START_ON_BOOT = "start_on_boot";
         public static final String KEY_ADB_WITHOUT_DEVELOPER_OPTIONS = "adb_without_developer_options";
+        public static final String KEY_ADB_WITHOUT_DEVELOPER_OPTIONS_AFTER_START = "adb_without_developer_options_after_start";
         public static final String KEY_WATCHDOG = "watchdog";
         public static final String KEY_SERVER_RAN_SINCE_BOOT = "server_ran_since_boot";
         public static final String KEY_BOOT_COUNT = "boot_count";
         public static final String KEY_TCP_MODE = "tcp_mode";
         public static final String KEY_TCP_PORT = "tcp_port";
         public static final String KEY_AUTO_DISABLE_USB_DEBUGGING = "auto_disable_usb_debugging";
+        public static final String KEY_AUTO_DISABLE_USB_DEBUGGING_AFTER_START = "auto_disable_usb_debugging_after_start";
         public static final String KEY_AUTO_DISABLE_WIRELESS_DEBUGGING = "auto_disable_wireless_debugging";
+        public static final String KEY_AUTO_DISABLE_WIRELESS_DEBUGGING_AFTER_START = "auto_disable_wireless_debugging_after_start";
 
         /** Whether the ringer mode is kept at its pre-lock value while the keyguard is up. */
         public static final String KEY_RINGER_LOCK = "ringer_lock";
@@ -308,12 +311,22 @@ public class ShizukuSettings {
         return getPreferences().getBoolean(Keys.KEY_AUTO_DISABLE_USB_DEBUGGING, false);
     }
 
+    /** Whether USB debugging is also switched off after Shizuku starts. */
+    public static boolean getAutoDisableUsbDebuggingAfterStart() {
+        return getPreferences().getBoolean(Keys.KEY_AUTO_DISABLE_USB_DEBUGGING_AFTER_START, false);
+    }
+
     /**
      * Wireless debugging is left on by default that is what lets Shizuku restart with
      * no Wi-Fi and USB debugging off so turning it off when stopping is opt-in.
      */
     public static boolean getAutoDisableWirelessDebugging() {
         return getPreferences().getBoolean(Keys.KEY_AUTO_DISABLE_WIRELESS_DEBUGGING, false);
+    }
+
+    /** Whether wireless debugging is also switched off after Shizuku starts. */
+    public static boolean getAutoDisableWirelessDebuggingAfterStart() {
+        return getPreferences().getBoolean(Keys.KEY_AUTO_DISABLE_WIRELESS_DEBUGGING_AFTER_START, false);
     }
 
     /** Whether the ringer mode is kept at its pre-lock value while the keyguard is up. */
@@ -408,6 +421,11 @@ public class ShizukuSettings {
      */
     public static boolean getAdbWithoutDeveloperOptions() {
         return getPreferences().getBoolean(Keys.KEY_ADB_WITHOUT_DEVELOPER_OPTIONS, false);
+    }
+
+    /** Whether Developer options is hidden again after Shizuku starts. */
+    public static boolean getAdbWithoutDeveloperOptionsAfterStart() {
+        return getPreferences().getBoolean(Keys.KEY_ADB_WITHOUT_DEVELOPER_OPTIONS_AFTER_START, false);
     }
 
     public static void setAdbWithoutDeveloperOptions(Context context, boolean enable) {

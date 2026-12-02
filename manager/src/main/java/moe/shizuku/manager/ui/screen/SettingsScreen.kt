@@ -232,7 +232,13 @@ fun SettingsScreen(
     var startOnBoot by remember { mutableStateOf(ShizukuSettings.getStartOnBoot(context)) }
     var watchdog by remember { mutableStateOf(ShizukuSettings.getWatchdog()) }
     var autoDisableUsb by remember { mutableStateOf(ShizukuSettings.getAutoDisableUsbDebugging()) }
+    var autoDisableUsbAfterStart by remember {
+        mutableStateOf(ShizukuSettings.getAutoDisableUsbDebuggingAfterStart())
+    }
     var autoDisableWireless by remember { mutableStateOf(ShizukuSettings.getAutoDisableWirelessDebugging()) }
+    var autoDisableWirelessAfterStart by remember {
+        mutableStateOf(ShizukuSettings.getAutoDisableWirelessDebuggingAfterStart())
+    }
     var startMethod by remember { mutableStateOf(ShizukuSettings.getStartMethod()) }
     var adbFallback by remember { mutableStateOf(ShizukuSettings.getAdbFallback()) }
     // Wireless debugging starts at Android 11. On older devices the wireless methods and the
@@ -352,6 +358,9 @@ fun SettingsScreen(
     }
     var adbWithoutDeveloperOptions by remember {
         mutableStateOf(ShizukuSettings.getAdbWithoutDeveloperOptions())
+    }
+    var adbWithoutDeveloperOptionsAfterStart by remember {
+        mutableStateOf(ShizukuSettings.getAdbWithoutDeveloperOptionsAfterStart())
     }
     var adbWithoutDeveloperOptionsPrompt by remember { mutableStateOf(false) }
 
@@ -637,6 +646,28 @@ fun SettingsScreen(
                                 }
                         )
                     }
+                    if (autoDisableUsb) {
+                        item {
+                            SegmentedListItem(
+                                centerSlots = true,
+                                leadingContent = { SettingsIcon(Icons.Outlined.Restore) },
+                                headlineContent = { Text(stringResource(R.string.settings_after_start)) },
+                                supportingContent = {
+                                    Text(stringResource(R.string.settings_auto_disable_usb_after_start_summary))
+                                },
+                                switchState = autoDisableUsbAfterStart,
+                                onSwitchChange =
+                                    {
+                                        ShizukuSettings.getPreferences().edit()
+                                            .putBoolean(
+                                                ShizukuSettings.Keys.KEY_AUTO_DISABLE_USB_DEBUGGING_AFTER_START,
+                                                it
+                                            ).apply()
+                                        autoDisableUsbAfterStart = it
+                                    }
+                            )
+                        }
+                    }
                     if (wirelessSupported) {
                         item {
                             SegmentedListItem(
@@ -669,6 +700,28 @@ fun SettingsScreen(
                                         autoDisableWireless = it
                                     }
                             )
+                        }
+                        if (autoDisableWireless) {
+                            item {
+                                SegmentedListItem(
+                                    centerSlots = true,
+                                    leadingContent = { SettingsIcon(Icons.Outlined.Restore) },
+                                    headlineContent = { Text(stringResource(R.string.settings_after_start)) },
+                                    supportingContent = {
+                                        Text(stringResource(R.string.settings_auto_disable_wireless_after_start_summary))
+                                    },
+                                    switchState = autoDisableWirelessAfterStart,
+                                    onSwitchChange =
+                                        {
+                                            ShizukuSettings.getPreferences().edit()
+                                                .putBoolean(
+                                                    ShizukuSettings.Keys.KEY_AUTO_DISABLE_WIRELESS_DEBUGGING_AFTER_START,
+                                                    it
+                                                ).apply()
+                                            autoDisableWirelessAfterStart = it
+                                        }
+                                )
+                            }
                         }
                     }
                     item {
@@ -747,6 +800,32 @@ fun SettingsScreen(
                                     }
                                 }
                         )
+                    }
+                    if (adbWithoutDeveloperOptions) {
+                        item {
+                            SegmentedListItem(
+                                centerSlots = true,
+                                leadingContent = { SettingsIcon(Icons.Outlined.Restore) },
+                                headlineContent = { Text(stringResource(R.string.settings_after_start)) },
+                                supportingContent = {
+                                    Text(
+                                        stringResource(
+                                            R.string.settings_adb_without_developer_options_after_start_summary
+                                        )
+                                    )
+                                },
+                                switchState = adbWithoutDeveloperOptionsAfterStart,
+                                onSwitchChange =
+                                    {
+                                        ShizukuSettings.getPreferences().edit()
+                                            .putBoolean(
+                                                ShizukuSettings.Keys.KEY_ADB_WITHOUT_DEVELOPER_OPTIONS_AFTER_START,
+                                                it
+                                            ).apply()
+                                        adbWithoutDeveloperOptionsAfterStart = it
+                                    }
+                            )
+                        }
                     }
                     item {
                         SegmentedListItem(

@@ -8,9 +8,13 @@ import android.provider.Settings
 import android.util.Log
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.manage.Hiding
@@ -18,11 +22,14 @@ import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.manage.HidingGrants
 import moe.shizuku.manager.manage.LabsReapply
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
+import moe.shizuku.manager.start.applyAdbWithoutDeveloperOptions
 import moe.shizuku.manager.start.grantLocalHotspotPermissionIfNeeded
 import moe.shizuku.manager.start.grantWriteSecureSettingsIfNeeded
+import moe.shizuku.manager.start.writeGlobalSetting
 import rikka.shizuku.Shizuku
 
 private val appContext = ShizukuApplication.appContext
+private val afterStartScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 /**
  * The same one-time handing over, for the two grants the hiding lists need.
@@ -118,6 +125,12 @@ object ShizukuStateMachine {
                 // second server on top of the one that is here now.
                 runCatching { ShizukuReceiverStarter.onServerRunning(appContext) }
                     .onFailure { Diag.warn("ShizukuStateMachine", "Could not drop the queued start", it) }
+                // Only a start that actually went through STARTING: a server that was already
+                // up when this process started is not a start, and applying the after-start
+                // toggles then would keep undoing the user's changes.
+                if (oldState == State.STARTING) {
+                    disableDebuggingTogglesAfterStartIfAsked()
+                }
             }
             // A deliberate stop (STOPPING -> STOPPED) is where the debugging toggles get
             // switched off, if the settings ask for it.
@@ -210,6 +223,60 @@ object ShizukuStateMachine {
             }
         } catch (e: Exception) {
             Log.w("ShizukuStateMachine", "Failed to disable the debugging toggles", e)
+        }
+    }
+
+    /**
+     * The opt-in half of the debugging rows: switch the settings off again after a real start.
+     *
+     * The writes run off the main thread because the ones the app may not make directly fall
+     * back to the server, which blocks on its answer.
+     */
+    private fun disableDebuggingTogglesAfterStartIfAsked() {
+        val usb = ShizukuSettings.getAutoDisableUsbDebugging() &&
+            ShizukuSettings.getAutoDisableUsbDebuggingAfterStart()
+        val wireless = ShizukuSettings.getAutoDisableWirelessDebugging() &&
+            ShizukuSettings.getAutoDisableWirelessDebuggingAfterStart()
+        val developer = ShizukuSettings.getAdbWithoutDeveloperOptions() &&
+            ShizukuSettings.getAdbWithoutDeveloperOptionsAfterStart()
+        if (!usb && !wireless && !developer) return
+
+        afterStartScope.launch {
+            try {
+                // Developer options first: turning them off keeps ADB and wireless debugging
+                // on, and the two below may then turn them off for the after-start state.
+                if (developer && !applyAdbWithoutDeveloperOptions(appContext)) {
+                    Diag.warn(
+                        "ShizukuStateMachine",
+                        "Could not hide Developer options after the start"
+                    )
+                }
+                // Start without Wi-Fi needs both toggles to raise adbd and keep its classic
+                // port, so the after-start state leaves them alone there.
+                val startWithoutWifi = ShizukuSettings.getForceWirelessDebugging()
+                if (usb && !startWithoutWifi &&
+                    !appContext.writeGlobalSetting(Settings.Global.ADB_ENABLED, 0)
+                ) {
+                    Diag.warn(
+                        "ShizukuStateMachine",
+                        "Could not disable USB debugging after the start"
+                    )
+                }
+                if (wireless && !startWithoutWifi &&
+                    !appContext.writeGlobalSetting("adb_wifi_enabled", 0)
+                ) {
+                    Diag.warn(
+                        "ShizukuStateMachine",
+                        "Could not disable wireless debugging after the start"
+                    )
+                }
+            } catch (e: Exception) {
+                Log.w(
+                    "ShizukuStateMachine",
+                    "Failed to disable the debugging toggles after the start",
+                    e
+                )
+            }
         }
     }
 
