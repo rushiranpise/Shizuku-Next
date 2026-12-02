@@ -126,6 +126,7 @@ import moe.shizuku.manager.ui.screen.AppToggleFeature
 import moe.shizuku.manager.ui.screen.InstallerScreen
 import moe.shizuku.manager.ui.screen.PowerScreen
 import moe.shizuku.manager.ui.screen.QuickTilesScreen
+import moe.shizuku.manager.ui.screen.RingerLockScreen
 import moe.shizuku.manager.ui.screen.RotationScreen
 import moe.shizuku.manager.ui.screen.IntentsScreen
 import moe.shizuku.manager.ui.screen.DeviceInfoScreen
@@ -180,6 +181,9 @@ enum class Detail(
     LOG,
     DEVICE_INFO,
     FORCE_DARK,
+
+    /** Holds the ringer mode while the keyguard is up, through the audio service's shell command. */
+    RINGER_LOCK,
     ACTIVITIES,
 
     /** Reboot, recovery, bootloader, power off and the sleep key, through the shell. */
@@ -394,6 +398,11 @@ fun ShizukuApp(onRunSetup: () -> Unit) {
                             )
 
                             Detail.FORCE_DARK -> ForceDarkScreen(
+                                bottomPadding = 0.dp,
+                                onBack = { detail = null }
+                            )
+
+                            Detail.RINGER_LOCK -> RingerLockScreen(
                                 bottomPadding = 0.dp,
                                 onBack = { detail = null }
                             )

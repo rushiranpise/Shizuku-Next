@@ -10,6 +10,7 @@ import moe.shizuku.manager.accessibility.AccessibilityKeepAliveService
 import moe.shizuku.manager.manage.AutoStartGate
 import moe.shizuku.manager.manage.PackageTools
 import moe.shizuku.manager.service.HidingWatchService
+import moe.shizuku.manager.service.RingerLockService
 import moe.shizuku.manager.shell.ShellBookmarks
 import moe.shizuku.manager.worker.UpdateCheckWorker
 import org.json.JSONArray
@@ -76,6 +77,7 @@ object SettingsBackup {
         "persist_adb_port_auto",
         "persist_adb_port_refused_build",
         "running_start_method",
+        "ringer_lock_mode",
         "server_ran_since_boot",
         "setup_done"
     )
@@ -249,6 +251,7 @@ object SettingsBackup {
         ShizukuSettings.setWatchdog(context, ShizukuSettings.getWatchdog())
         AccessibilityKeepAliveService.refresh(context)
         HidingWatchService.refresh(context)
+        RingerLockService.refresh(context)
         UpdateCheckWorker.schedule(context)
 
         if (backup.autostart != null && oldAutostart != null) {

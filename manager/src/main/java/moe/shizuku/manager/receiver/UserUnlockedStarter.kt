@@ -7,10 +7,12 @@ import android.content.IntentFilter
 import android.os.SystemClock
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ktx.ensureWorkManager
+import moe.shizuku.manager.manage.RingerLock
 import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.ktx.registerNotExportedReceiver
 import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.service.LockedBootStartService
+import moe.shizuku.manager.service.RingerLockService
 import moe.shizuku.manager.service.WatchdogService
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.BootTimeline
@@ -46,7 +48,7 @@ object UserUnlockedStarter {
     fun registerIfLocked(context: Context) {
         if (registered != null || context.isUserUnlockedCompat()) return
         if (!ShizukuSettings.getStartOnBoot(context) && !ShizukuSettings.getWatchdog() &&
-            !HidingWatchService.isArmed()
+            !HidingWatchService.isArmed() && !RingerLock.hasWorkToDo()
         ) return
 
         val app = context.applicationContext
@@ -105,6 +107,10 @@ object UserUnlockedStarter {
         // The hiding watch could not be started before the unlock either (see
         // [HidingWatchService.startIfArmed]), and this process will not run its start-up again.
         HidingWatchService.startIfArmed(context, "user unlocked")
+
+        // The sound lock cannot start before the unlock either, and it has to be running before
+        // the first lock to know the mode that lock should keep.
+        RingerLockService.startIfEnabled(context, "user unlocked")
     }
 
     private val watchScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

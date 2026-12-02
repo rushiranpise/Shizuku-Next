@@ -256,6 +256,20 @@
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">VPN client to Hide</string>
 
+    <string name="tab_sound_lock">Sound lock</string>
+    <string name="ringer_lock_summary">Keeps the ringer mode at the value it had before the device locked.</string>
+    <string name="ringer_lock_switch">Lock the ringer while locked</string>
+    <string name="ringer_lock_on_summary">A change made on the lock screen is put back.</string>
+    <string name="ringer_lock_off_summary">The ringer mode can be changed on the lock screen.</string>
+    <string name="ringer_lock_requirements">Uses the Shizuku shell, so Shizuku must be running. A change is reverted a moment after it is made rather than blocked. Needs Android 15 or newer.</string>
+    <string name="ringer_lock_notification_channel">Sound lock</string>
+    <string name="ringer_lock_notification_title">Sound mode locked</string>
+    <string name="ringer_lock_notification_text">Stays on %1$s while the device is locked.</string>
+    <string name="ringer_lock_notification_watching">Waiting for the device to lock.</string>
+    <string name="ringer_lock_mode_normal">Ring</string>
+    <string name="ringer_lock_mode_vibrate">Vibrate</string>
+    <string name="ringer_lock_mode_silent">Silent</string>
+
     <string name="tab_force_dark">Force dark mode</string>
     <string name="force_dark_gate">Force dark mode</string>
     <string name="force_dark_gate_disabled">Force dark mode is off</string>

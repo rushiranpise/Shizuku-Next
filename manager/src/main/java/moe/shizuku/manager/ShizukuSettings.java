@@ -37,6 +37,12 @@ public class ShizukuSettings {
         public static final String KEY_TCP_PORT = "tcp_port";
         public static final String KEY_AUTO_DISABLE_USB_DEBUGGING = "auto_disable_usb_debugging";
         public static final String KEY_AUTO_DISABLE_WIRELESS_DEBUGGING = "auto_disable_wireless_debugging";
+
+        /** Whether the ringer mode is kept at its pre-lock value while the keyguard is up. */
+        public static final String KEY_RINGER_LOCK = "ringer_lock";
+
+        /** The mode that watch is holding, or -1 when it is not holding one. */
+        public static final String KEY_RINGER_LOCK_MODE = "ringer_lock_mode";
         public static final String KEY_LANGUAGE = "language";
         public static final String KEY_TRANSLATION = "translation";
         public static final String KEY_TRANSLATION_CONTRIBUTORS = "translation_contributors";
@@ -306,7 +312,25 @@ public class ShizukuSettings {
     public static boolean getAutoDisableWirelessDebugging() {
         return getPreferences().getBoolean(Keys.KEY_AUTO_DISABLE_WIRELESS_DEBUGGING, false);
     }
-    
+
+    /** Whether the ringer mode is kept at its pre-lock value while the keyguard is up. */
+    public static boolean getRingerLock() {
+        return getPreferences().getBoolean(Keys.KEY_RINGER_LOCK, false);
+    }
+
+    public static void setRingerLock(boolean enable) {
+        getPreferences().edit().putBoolean(Keys.KEY_RINGER_LOCK, enable).apply();
+    }
+
+    /** The ringer mode the watch is holding, or -1 when it is not holding one. */
+    public static int getRingerLockMode() {
+        return getPreferences().getInt(Keys.KEY_RINGER_LOCK_MODE, -1);
+    }
+
+    public static void setRingerLockMode(int mode) {
+        getPreferences().edit().putInt(Keys.KEY_RINGER_LOCK_MODE, mode).apply();
+    }
+
     public static String getLastPromptedVersion() {
         return getPreferences().getString("lastPromptedVersion", "");
     }

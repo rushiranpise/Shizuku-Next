@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Tune
@@ -65,6 +66,7 @@ import moe.shizuku.manager.manage.FirewallChain
 import moe.shizuku.manager.manage.ForceDark
 import moe.shizuku.manager.manage.Hiding
 import moe.shizuku.manager.manage.PackageTools
+import moe.shizuku.manager.manage.RingerLock
 import moe.shizuku.manager.manage.RotationOverride
 import moe.shizuku.manager.ui.Detail
 import moe.shizuku.manager.ui.component.FeaturePlateIcon
@@ -155,6 +157,13 @@ fun LabsScreen(bottomPadding: Dp, onOpenDetail: (Detail) -> Unit) {
         LabEntry(R.string.tab_log, Icons.AutoMirrored.Outlined.ReceiptLong, Detail.LOG),
         LabEntry(R.string.tab_device_info, Icons.Outlined.PhoneAndroid, Detail.DEVICE_INFO),
         LabEntry(R.string.tab_force_dark, Icons.Outlined.DarkMode, Detail.FORCE_DARK),
+        // The audio service's own `set-ringer-mode` command arrived with Android 15; before it
+        // there is nothing this could hold the mode with, so the row is not offered.
+        if (RingerLock.isSupported()) {
+            LabEntry(R.string.tab_sound_lock, Icons.Outlined.Lock, Detail.RINGER_LOCK)
+        } else {
+            null
+        },
         LabEntry(R.string.tab_accessibility, Icons.Outlined.AccessibilityNew, Detail.ACCESSIBILITY),
         LabEntry(R.string.tab_activities, Icons.Outlined.Widgets, Detail.ACTIVITIES),
         LabEntry(R.string.labs_quick_tiles, Icons.Outlined.Tune, Detail.QUICK_TILES),
@@ -304,6 +313,10 @@ private fun activeFeatures(context: Context): Set<Detail> = buildSet {
     // The other switch in the list, and the same question asked of it: on, and with apps to act
     // on.
     if (ForceDark.hasWorkToDo()) add(Detail.FORCE_DARK)
+
+    // The sound lock is doing something whenever it is armed: the mode it holds is the one from
+    // before the lock, which is a state even while the phone is unlocked.
+    if (RingerLock.hasWorkToDo()) add(Detail.RINGER_LOCK)
 
     // The rotation row is doing something when its switch is on and any app has a mode.
     if (RotationOverride.isSupported() && RotationOverride.hasWorkToDo()) {

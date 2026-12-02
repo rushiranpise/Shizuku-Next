@@ -12,6 +12,7 @@ import moe.shizuku.manager.manage.Activities
 import moe.shizuku.manager.receiver.UserUnlockedStarter
 import moe.shizuku.manager.receiver.WatchdogAlarmReceiver
 import moe.shizuku.manager.service.HidingWatchService
+import moe.shizuku.manager.service.RingerLockService
 import moe.shizuku.manager.service.WatchdogService
 import moe.shizuku.manager.utils.AppLocale
 import moe.shizuku.manager.utils.BootTimeline
@@ -103,6 +104,9 @@ class ShizukuApplication : Application() {
         // started from the background - which is what the start it does is for. A process woken
         // before the first unlock cannot start it yet; UserUnlockedStarter does it at the unlock.
         HidingWatchService.startIfArmed(context, "process start")
+        // The sound lock has no keyguard change to listen to either, so the same process start,
+        // unlock and boot paths that bring the hiding watch back bring it back too.
+        RingerLockService.startIfEnabled(context, "process start")
 
         // An activity launched through the assistant is swapped out and swapped back within a
         // couple of seconds, and the only way that goes wrong for good is the process dying in

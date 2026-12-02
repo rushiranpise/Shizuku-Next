@@ -364,6 +364,19 @@
                 android:value="Watches which app is in the foreground so that the settings a listed app objects to are hidden while it is open, and restored when it leaves. The user turns this on by adding an app to a hiding list, and the ongoing notification it posts is where the settings can be restored." />
         </service>
 
+        <!-- Holds the ringer mode while the keyguard is up. It has to outlive the screen going
+             off, which is exactly when it is needed, so it is a foreground service; the ongoing
+             notification is also how the user can see that it is running. -->
+        <service
+            android:name=".service.RingerLockService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Holds the ringer mode at the value it had before the device locked, and puts it back if it is changed from the lock screen. The user turns this on with a switch, and the ongoing notification is where the watch can be stopped." />
+        </service>
+
         <!-- One tile per whole-feature switch. They call the same code the screens do, so a
              switch here cannot mean something else than the switch inside the app; the ones
              that need the server say Unavailable when it is not there rather than guessing.
