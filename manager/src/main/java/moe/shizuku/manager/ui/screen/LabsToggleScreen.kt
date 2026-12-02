@@ -523,9 +523,10 @@ fun LabsToggleScreen(
                         // the gate switched off: reporting off over apps the platform still blocks
                         // is a switch that says it worked while nothing changed, which is how this
                         // was reported (issue #101).
-                        val stayed = blocked.filterNot { app -> writeBlocked(app, false) }
+                        val current = PackageTools.readFirewallBlockedInstalled(context)
+                        val stayed = current.filterNot { app -> writeBlocked(app, false) }
                         if (stayed.isEmpty()) {
-                            BlockedGates.setKept(key, blocked)
+                            BlockedGates.setKept(key, current)
                             BlockedGates.setEnabled(key, false)
                         } else {
                             refused = true
@@ -1290,5 +1291,5 @@ private suspend fun readBlocked(
     feature == AppToggleFeature.AUTOSTART -> PackageTools.readOpDeniedInstalled(feature.op)
 
     // This app's own record; the platform cannot be asked for the list.
-    else -> PackageTools.readFirewallBlocked(context)
+    else -> PackageTools.readFirewallBlockedInstalled(context)
 }

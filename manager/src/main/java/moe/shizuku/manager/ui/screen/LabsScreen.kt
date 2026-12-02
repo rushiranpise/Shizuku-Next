@@ -295,7 +295,7 @@ private fun activeFeatures(context: Context): Set<Detail> = buildSet {
 
             feature == AppToggleFeature.AUTOSTART ->
                 PackageTools.readOpDeniedInstalled(feature.op).size
-            else -> PackageTools.readFirewallBlocked(context).size
+            else -> PackageTools.readFirewallBlockedInstalled(context).size
         }
 
         if (count > 0) add(detail)

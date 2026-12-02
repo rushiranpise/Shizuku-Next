@@ -687,25 +687,60 @@ object PackageTools {
         return key in readFirewallBlocked(context)
     }
 
+    private data class UidLookup(val uid: Int?, val confirmedAbsent: Boolean)
+
+    private data class FirewallEnumeration(
+        val installedKeys: Set<String>,
+        val enumeratedUsers: Set<Int>
+    )
+
+    private val firewallBlockedLock = Any()
+
+    private fun lookupUid(
+        context: Context,
+        packageName: String,
+        userId: Int = UserHandleCompat.myUserId()
+    ): UidLookup {
+        val shellResult = ShizukuSystemApis.queryPackageInfoAsShell(packageName, 0L, userId)
+        if (shellResult.isSuccess) {
+            val info = shellResult.getOrNull()
+            return if (info == null) {
+                UidLookup(uid = null, confirmedAbsent = true)
+            } else {
+                UidLookup(uid = info.applicationInfo?.uid, confirmedAbsent = false)
+            }
+        }
+        if (userId == UserHandleCompat.myUserId()) {
+            val localUid = runCatching {
+                context.packageManager.getPackageInfo(packageName, 0)?.applicationInfo?.uid
+            }.getOrNull()
+            if (localUid != null) {
+                return UidLookup(uid = localUid, confirmedAbsent = false)
+            }
+        }
+        return UidLookup(uid = null, confirmedAbsent = false)
+    }
+
     /**
      * The uid the platform's firewall knows a package by.
      *
-     * Asked of the local package manager rather than the shell: for an installed app it is the same
-     * number, and it costs nothing.
+     * Asked of the shell when running so apps hidden by package visibility or belonging to another
+     * user still resolve.
      */
     private fun uidOf(
         context: Context,
         packageName: String,
         userId: Int = UserHandleCompat.myUserId()
-    ): Int? {
-        if (userId == UserHandleCompat.myUserId()) {
-            return runCatching {
-                context.packageManager.getApplicationInfo(packageName, 0).uid
-            }.getOrNull()
-        }
-        return ShizukuSystemApis.getPackageInfoAsShell(packageName, 0L, userId)
-            ?.applicationInfo?.uid
-    }
+    ): Int? = lookupUid(context, packageName, userId).uid
+
+    /**
+     * Whether unblocking a key with no uid should be treated as done.
+     *
+     * Only when the shell lookup itself succeeded and confirmed the package is absent: a failed
+     * lookup or stopped shell must keep the record so a still-blocked app is not silently dropped.
+     */
+    internal fun unblockMissingUidApplied(blocked: Boolean, confirmedAbsent: Boolean): Boolean =
+        !blocked && confirmedAbsent
 
     /** The chain this app belongs to: the metered one when it is marked mobile-only. */
     private fun firewallChain(context: Context, key: String): Int =
@@ -734,8 +769,14 @@ object PackageTools {
         val packageName = FirewallKey.packageOf(key)
         val userId = FirewallKey.userIdOf(key)
         val chain = firewallChain(context, key)
-        val uid = uidOf(context, packageName, userId)
+        val lookup = lookupUid(context, packageName, userId)
+        val uid = lookup.uid
         if (uid == null) {
+            if (unblockMissingUidApplied(blocked, lookup.confirmedAbsent)) {
+                Diag.info(TAG, "Firewall $key: package is gone, dropping stale block")
+                rememberFirewallBlocked(context, key, false)
+                return true
+            }
             Diag.warn(TAG, "Firewall $key: no uid for the rule")
             return false
         }
@@ -854,6 +895,81 @@ object PackageTools {
             .toSet()
 
     /**
+     * Filters recorded firewall entries down to packages still on the device.
+     *
+     * Only prunes entries belonging to users whose shell package listing completed with results;
+     * entries for users whose listing failed or was skipped are preserved so a partial enumeration
+     * never drops a work-profile block.
+     */
+    internal fun installedFirewallBlocked(
+        recorded: Set<String>,
+        installed: Set<String>,
+        enumeratedUsers: Set<Int>
+    ): Set<String> {
+        if (enumeratedUsers.isEmpty()) return recorded
+        return recorded.filterTo(mutableSetOf()) { key ->
+            FirewallKey.userIdOf(key) !in enumeratedUsers || key in installed
+        }
+    }
+
+    /**
+     * Applies a prune snapshot to the latest recorded set without dropping entries added while
+     * package enumeration was in flight.
+     */
+    internal fun applyFirewallPrune(
+        current: Set<String>,
+        recordedBefore: Set<String>,
+        activeAfter: Set<String>
+    ): Set<String> = current - (recordedBefore - activeAfter)
+
+    private fun enumerateInstalledFirewallKeys(): FirewallEnumeration {
+        val users = ShizukuSystemApis.getUsersOrNull()
+            ?: return FirewallEnumeration(emptySet(), emptySet())
+        val installed = mutableSetOf<String>()
+        val enumeratedUsers = mutableSetOf<Int>()
+        for (user in users) {
+            val pkgs = ShizukuSystemApis.getInstalledPackagesAsShellOrNull(0L, user.id)
+                ?: continue
+            if (pkgs.isEmpty()) continue
+            enumeratedUsers.add(user.id)
+            for (pi in pkgs) {
+                val uid = pi.applicationInfo?.uid ?: continue
+                installed.add(FirewallKey.fromUid(uid, pi.packageName))
+            }
+        }
+        return FirewallEnumeration(installed, enumeratedUsers)
+    }
+
+    /**
+     * The packages blocked with the firewall that are still installed, pruning stale records for
+     * apps uninstalled since they were blocked.
+     */
+    fun readFirewallBlockedInstalled(context: Context): Set<String> {
+        val recorded = readFirewallBlocked(context)
+        if (recorded.isEmpty()) return emptySet()
+
+        val enumeration = enumerateInstalledFirewallKeys()
+        val active = installedFirewallBlocked(
+            recorded,
+            enumeration.installedKeys,
+            enumeration.enumeratedUsers
+        )
+        val stale = recorded - active
+        if (stale.isEmpty()) return active
+
+        return synchronized(firewallBlockedLock) {
+            val current = readFirewallBlocked(context)
+            val updated = applyFirewallPrune(current, recorded, active)
+            if (updated.size != current.size) {
+                ShizukuSettings.getPreferences().edit()
+                    .putStringSet(PREF_FIREWALL_BLOCKED, updated)
+                    .apply()
+            }
+            updated
+        }
+    }
+
+    /**
      * The blocked packages the platform no longer has blocked.
      *
      * Recorded by this app, still installed, and not blocked where the platform was asked - the
@@ -907,11 +1023,13 @@ object PackageTools {
         key: String,
         blocked: Boolean
     ) {
-        val known = readFirewallBlocked(context).toMutableSet()
-        if (blocked) known.add(key) else known.remove(key)
-        ShizukuSettings.getPreferences().edit()
-            .putStringSet(PREF_FIREWALL_BLOCKED, known)
-            .apply()
+        synchronized(firewallBlockedLock) {
+            val known = readFirewallBlocked(context).toMutableSet()
+            if (blocked) known.add(key) else known.remove(key)
+            ShizukuSettings.getPreferences().edit()
+                .putStringSet(PREF_FIREWALL_BLOCKED, known)
+                .apply()
+        }
     }
 
     fun forceStop(context: Context, packageName: String): Boolean =
