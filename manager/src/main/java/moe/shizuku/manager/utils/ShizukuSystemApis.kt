@@ -61,6 +61,21 @@ object ShizukuSystemApis {
         )
     }
 
+    /**
+     * One user's record, read as the shell.
+     *
+     * Success with a null record means the user does not exist, which is the only confirmation a
+     * firewall entry for that user can be pruned on. A failed lookup keeps it.
+     */
+    fun queryUserInfoAsShell(userId: Int): Result<UserInfoCompat?> {
+        if (!ShizukuStateMachine.isRunning()) {
+            return Result.failure(IllegalStateException("Shizuku is not running"))
+        }
+        return runCatching {
+            UserManagerApis.getUserInfo(userId)?.let { UserInfoCompat(it.id, it.name) }
+        }
+    }
+
     fun getInstalledPackages(flags: Long, userId: Int): List<PackageInfo> {
         return if (!ShizukuStateMachine.isRunning()) {
             ArrayList()

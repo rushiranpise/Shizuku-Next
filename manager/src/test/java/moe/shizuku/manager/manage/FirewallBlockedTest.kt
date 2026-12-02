@@ -45,6 +45,42 @@ class FirewallBlockedTest {
     }
 
     @Test
+    fun `entries for a deleted profile are dropped`() {
+        val active = PackageTools.installedFirewallBlocked(
+            recorded = setOf("com.example.installed", "10:com.example.work"),
+            installed = setOf("com.example.installed"),
+            enumeratedUsers = setOf(0),
+            deletedUsers = setOf(10)
+        )
+
+        assertEquals(setOf("com.example.installed"), active)
+    }
+
+    @Test
+    fun `a deleted profile is dropped even when no package listing succeeded`() {
+        val active = PackageTools.installedFirewallBlocked(
+            recorded = setOf("10:com.example.work"),
+            installed = emptySet(),
+            enumeratedUsers = emptySet(),
+            deletedUsers = setOf(10)
+        )
+
+        assertEquals(emptySet<String>(), active)
+    }
+
+    @Test
+    fun `entries for a profile that still exists are kept`() {
+        val active = PackageTools.installedFirewallBlocked(
+            recorded = setOf("com.example.installed", "10:com.example.work"),
+            installed = setOf("com.example.installed"),
+            enumeratedUsers = setOf(0),
+            deletedUsers = emptySet()
+        )
+
+        assertEquals(setOf("com.example.installed", "10:com.example.work"), active)
+    }
+
+    @Test
     fun `pruning preserves entries recorded while enumeration was running`() {
         val updated = PackageTools.applyFirewallPrune(
             current = setOf("com.example.installed", "com.example.uninstalled", "com.example.added"),

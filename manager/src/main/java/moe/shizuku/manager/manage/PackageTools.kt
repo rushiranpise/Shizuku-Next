@@ -691,7 +691,8 @@ object PackageTools {
 
     private data class FirewallEnumeration(
         val installedKeys: Set<String>,
-        val enumeratedUsers: Set<Int>
+        val enumeratedUsers: Set<Int>,
+        val deletedUsers: Set<Int>
     )
 
     private val firewallBlockedLock = Any()
@@ -899,16 +900,20 @@ object PackageTools {
      *
      * Only prunes entries belonging to users whose shell package listing completed with results;
      * entries for users whose listing failed or was skipped are preserved so a partial enumeration
-     * never drops a work-profile block.
+     * never drops a work-profile block. An entry is also dropped when the shell confirms its user
+     * no longer exists, which is what a removed work profile leaves behind.
      */
     internal fun installedFirewallBlocked(
         recorded: Set<String>,
         installed: Set<String>,
-        enumeratedUsers: Set<Int>
+        enumeratedUsers: Set<Int>,
+        deletedUsers: Set<Int> = emptySet()
     ): Set<String> {
-        if (enumeratedUsers.isEmpty()) return recorded
+        if (enumeratedUsers.isEmpty() && deletedUsers.isEmpty()) return recorded
         return recorded.filterTo(mutableSetOf()) { key ->
-            FirewallKey.userIdOf(key) !in enumeratedUsers || key in installed
+            val userId = FirewallKey.userIdOf(key)
+            userId !in deletedUsers &&
+                (userId !in enumeratedUsers || key in installed)
         }
     }
 
@@ -922,9 +927,9 @@ object PackageTools {
         activeAfter: Set<String>
     ): Set<String> = current - (recordedBefore - activeAfter)
 
-    private fun enumerateInstalledFirewallKeys(): FirewallEnumeration {
+    private fun enumerateInstalledFirewallKeys(recorded: Set<String>): FirewallEnumeration {
         val users = ShizukuSystemApis.getUsersOrNull()
-            ?: return FirewallEnumeration(emptySet(), emptySet())
+            ?: return FirewallEnumeration(emptySet(), emptySet(), emptySet())
         val installed = mutableSetOf<String>()
         val enumeratedUsers = mutableSetOf<Int>()
         for (user in users) {
@@ -937,7 +942,17 @@ object PackageTools {
                 installed.add(FirewallKey.fromUid(uid, pi.packageName))
             }
         }
-        return FirewallEnumeration(installed, enumeratedUsers)
+        // A user missing from the list above can be deleted or just filtered out of it, so each
+        // one is asked for directly: only a successful lookup with no record confirms deletion.
+        val knownUsers = users.mapTo(mutableSetOf()) { it.id }
+        val deletedUsers = recorded
+            .mapTo(mutableSetOf()) { FirewallKey.userIdOf(it) }
+            .filterNot { it in knownUsers }
+            .filterTo(mutableSetOf()) { userId ->
+                val info = ShizukuSystemApis.queryUserInfoAsShell(userId)
+                info.isSuccess && info.getOrNull() == null
+            }
+        return FirewallEnumeration(installed, enumeratedUsers, deletedUsers)
     }
 
     /**
@@ -948,11 +963,12 @@ object PackageTools {
         val recorded = readFirewallBlocked(context)
         if (recorded.isEmpty()) return emptySet()
 
-        val enumeration = enumerateInstalledFirewallKeys()
+        val enumeration = enumerateInstalledFirewallKeys(recorded)
         val active = installedFirewallBlocked(
             recorded,
             enumeration.installedKeys,
-            enumeration.enumeratedUsers
+            enumeration.enumeratedUsers,
+            enumeration.deletedUsers
         )
         val stale = recorded - active
         if (stale.isEmpty()) return active
