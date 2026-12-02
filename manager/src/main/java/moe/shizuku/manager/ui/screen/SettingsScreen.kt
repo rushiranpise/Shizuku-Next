@@ -258,15 +258,10 @@ fun SettingsScreen(
             runCatching { AdbPortPersistence.needsClassicPortFallback(context) }.getOrDefault(false)
         }
     }
-    // Force-wireless can be switched on before detection finishes, when the switch's handler
-    // still saw no fallback and left TCP mode off; the TCP row is then disabled while off.
-    // Catch that order once the answer is in. Devices without the fallback are left alone.
-    LaunchedEffect(classicPortFallback, forceWireless) {
-        if (classicPortFallback && forceWireless && !tcpMode) {
-            ShizukuSettings.setTcpMode(true)
-            tcpMode = true
-        }
-    }
+    // Start without Wi-Fi switches TCP mode on where it needs the classic port, but the switch
+    // stays the user's after that. The warning in the row says what turning it off costs.
+    val forceWirelessNeedsTcp =
+        forceWireless && (EnvironmentUtils.isAdbWifiOverhauled() || classicPortFallback)
     // The persistent ADB port follows the start method and TCP mode as they change: written where
     // the start without Wi-Fi needs it (switching to that method while the server runs must not wait
     // for the next start with a network), taken back when the fallback wrote it and the start no
@@ -652,23 +647,21 @@ fun SettingsScreen(
                                     Text(
                                         stringResource(
                                             when {
-                                                forceWirelessActive ->
-                                                    R.string.settings_unavailable_while_forcing_wireless
-
                                                 !writeSecureSettings ->
                                                     R.string.settings_needs_write_secure_settings
+
+                                                forceWirelessActive ->
+                                                    R.string.settings_forced_off_override
 
                                                 else -> R.string.settings_auto_disable_wireless_debugging_summary
                                             }
                                         )
                                     )
                                 },
-                                // Turning wireless debugging off when Shizuku stops is the one
-                                // thing the experiment cannot survive, so this row is not offered
-                                // while it is on rather than flipped and then flipped back.
-                                switchState = autoDisableWireless && !forceWirelessActive,
-                                switchEnabled =
-                                    !forceWirelessActive && (autoDisableWireless || writeSecureSettings),
+                                // Start without Wi-Fi turns this off once, but it stays the
+                                // user's setting: overriding it may stop that start working.
+                                switchState = autoDisableWireless,
+                                switchEnabled = autoDisableWireless || writeSecureSettings,
                                 onSwitchChange =
                                     {
                                         ShizukuSettings.getPreferences().edit()
@@ -763,15 +756,14 @@ fun SettingsScreen(
                             supportingContent = {
                                 Text(
                                     stringResource(
-                                        if (forceWirelessActive) R.string.settings_unavailable_while_forcing_wireless
+                                        if (forceWirelessActive) R.string.settings_forced_off_override
                                         else R.string.settings_wait_for_wifi_summary
                                     )
                                 )
                             },
-                            // Waiting for a network is what the experiment starts without,
-                            // so asking for both at once is not a state worth offering.
-                            switchState = waitForWifi && !forceWirelessActive,
-                            switchEnabled = !forceWirelessActive,
+                            // Start without Wi-Fi turns this off once, but the user can put it
+                            // back: the two together may stop that start from working.
+                            switchState = waitForWifi,
                             onSwitchChange =
                                 {
                                     ShizukuSettings.setWaitForWifi(it)
@@ -807,12 +799,12 @@ fun SettingsScreen(
                             switchEnabled = forceWireless || writeSecureSettings,
                             onSwitchChange =
                                 { checked ->
-                                    // The two settings this one cannot work with are turned
-                                    // off along with it, and both are rows in this same
-                                    // list, so nothing moves out of sight: waiting for a
-                                    // network is the thing the attempt is trying to start
-                                    // without, and turning wireless debugging off when
-                                    // Shizuku stops would undo it on the way out.
+                                    // The two settings this one normally turns off are still
+                                    // turned off here, and both are rows in this same list,
+                                    // so the user can put them back: waiting for a network
+                                    // is the thing the attempt is trying to start without,
+                                    // and turning wireless debugging off when Shizuku stops
+                                    // would undo it on the way out.
                                     if (checked) {
                                         ShizukuSettings.setWaitForWifi(false)
                                         waitForWifi = false
@@ -896,16 +888,18 @@ fun SettingsScreen(
                             centerSlots = true,
                             leadingContent = { SettingsIcon(Icons.Outlined.Link) },
                             headlineContent = { Text(stringResource(R.string.settings_tcp_mode)) },
-                            supportingContent = { Text(stringResource(R.string.settings_tcp_mode_summary)) },
+                            supportingContent = {
+                                Text(
+                                    stringResource(
+                                        if (forceWirelessNeedsTcp) R.string.settings_forced_on_override
+                                        else R.string.settings_tcp_mode_summary
+                                    )
+                                )
+                            },
                             switchState = tcpMode,
-                            // On Android 17, on and not switchable off while the start without Wi-Fi
-                            // is on: there that start runs over the classic port this keeps open,
-                            // so a mode that cannot work without it must not leave it off. The same
-                            // on a device whose start without Wi-Fi rests on the classic port. On any
-                            // other device it stays the user's setting.
-                            switchEnabled =
-                                !(forceWireless &&
-                                    (EnvironmentUtils.isAdbWifiOverhauled() || classicPortFallback)),
+                            // Start without Wi-Fi turns this on where it needs the classic port,
+                            // but the switch stays the user's: turning it off may stop that
+                            // start, and that is the user's call.
                             onSwitchChange =
                                 { checked ->
                                     when {

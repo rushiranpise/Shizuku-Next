@@ -238,7 +238,8 @@ class AdbStartRun(
                 // (see [AdbPortPersistence.needsClassicPortFallback]): a head unit whose one radio
                 // drops Wi-Fi for a hotspot, or whose SELinux is not enforced. The port kept across
                 // reboots there (see [AdbPortPersistence.reconcile]) needs TCP mode to stay open.
-                val overhauled = EnvironmentUtils.isAdbWifiOverhauled()
+                // Selecting Start without Wi-Fi switches it on; turning it back off afterwards is
+                // the user's override and is left alone here.
                 val displaces = ClientWifi.hotspotDisplacesClient(applicationContext)
                 val selinuxNotEnforced = AdbPortPersistence.selinuxNotEnforced()
                 val classicFallback = classicPortFallback(displaces, selinuxNotEnforced)
@@ -250,17 +251,6 @@ class AdbStartRun(
                         "classic port fallback = $classicFallback, " +
                         "classic port property = ${EnvironmentUtils.getAdbTcpPort().takeIf { it > 0 } ?: "unset"}"
                 )
-                if ((overhauled || classicFallback) && !ShizukuSettings.getTcpMode()) {
-                    ShizukuSettings.setTcpMode(true)
-                    Diag.info(
-                        AppConstants.TAG,
-                        if (overhauled) {
-                            "Start without Wi-Fi: switched TCP mode on for Android 17"
-                        } else {
-                            "Start without Wi-Fi: switched TCP mode on, this device starts over the classic port"
-                        }
-                    )
-                }
                 // There the start rests on the key adbd already trusts, over the classic port, at
                 // every cold boot - and a key that has not connected for a week is dropped by
                 // default, which for a car left parked is the start without a network gone until
@@ -479,25 +469,16 @@ class AdbStartRun(
             }
 
             // Discovery can be where the hotspot is first seen to take Wi-Fi down, changing the
-            // fallback answer after the decision above. Ask again before the TCP mode check below:
+            // fallback answer after the decision above. Ask again before the port decision below:
             // otherwise this start has learned the device needs the classic port but leaves it
-            // unopened, and the no-network start it was for stays broken until a later start with
-            // Wi-Fi. Only the no-network method may switch TCP mode on here; every other start
-            // leaves it to the user.
+            // unopened. TCP mode is not switched on here: it was switched on when Start without
+            // Wi-Fi was selected, and turning it back off is the user's override.
             if (withoutNetwork) {
                 val fallbackNow = classicPortFallback(
                     ClientWifi.hotspotDisplacesClient(applicationContext),
                     AdbPortPersistence.selinuxNotEnforced()
                 )
                 if (fallbackNow) {
-                    if (!ShizukuSettings.getTcpMode()) {
-                        ShizukuSettings.setTcpMode(true)
-                        Diag.info(
-                            AppConstants.TAG,
-                            "Start without Wi-Fi: discovery showed the classic port fallback; " +
-                                "TCP mode is on"
-                        )
-                    }
                     // The same key timeout the earlier fallback decision keeps.
                     applicationContext.writeGlobalLongSetting("adb_allowed_connection_time", 0L)
                 }
