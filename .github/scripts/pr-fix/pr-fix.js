@@ -198,20 +198,6 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
 
   if (patch.changes.length === 0) {
     core.info('The model proposed no changes');
-    if (isMaintainer) {
-      await reply({
-        github,
-        owner,
-        repo,
-        pullNumber,
-        comment,
-        body: [
-          MARKER,
-          'No code change was identified for this comment, so nothing was pushed.',
-          ...(patch.reason ? ['', `Reason: ${clean(patch.reason, 600)}`] : []),
-        ].join('\n'),
-      });
-    }
     return;
   }
 

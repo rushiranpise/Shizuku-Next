@@ -44,16 +44,6 @@ function buildFailureComment({ tail }) {
   ].join('\n');
 }
 
-function noChangeComment({ reason }) {
-  return [
-    MARKER,
-    '### No automated fix',
-    '',
-    'The model could not find a safe change in the files it read, so nothing was pushed.',
-    ...(reason ? ['', `Reason: ${clean(reason, 600)}`] : []),
-  ].join('\n');
-}
-
 function applyFailureComment({ reason }) {
   return [
     MARKER,
@@ -108,14 +98,6 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
     github.rest.issues.createComment({ owner, repo, issue_number: issueNumber, body });
 
   if (code.files.length === 0) {
-    await comment(
-      [
-        MARKER,
-        '### No automated fix',
-        '',
-        'No source file matched this report, so nothing was changed.',
-      ].join('\n')
-    );
     core.info('No source file matched the report');
     return;
   }
@@ -135,7 +117,6 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
   });
 
   if (patch.changes.length === 0) {
-    await comment(noChangeComment({ reason: patch.reason }));
     core.info('The model proposed no changes');
     return;
   }
@@ -154,7 +135,6 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
     ignoreReturnCode: true,
   });
   if (status.stdout.trim() === '') {
-    await comment(noChangeComment({ reason: 'The proposed edits left the files unchanged' }));
     core.info('The edits left the files unchanged');
     return;
   }
@@ -223,6 +203,5 @@ Object.assign(module.exports, {
   applyFailureComment,
   buildFailureComment,
   clean,
-  noChangeComment,
   pullRequestBody,
 });
