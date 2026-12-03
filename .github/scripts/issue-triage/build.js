@@ -1,11 +1,14 @@
 // Builds the manager, the module almost every fix touches. A change is only proposed when this
 // passes, so an automated pull request starts from something that compiles. It is not a test of
 // the behaviour: that still needs a device.
-const BUILD_ARGS = ['--console=plain', ':manager:assembleDebug'];
+//
+// lintDebug is listed first because it fails on a call to an API newer than minSdk, which is a crash
+// the compiler does not catch, and that failure should be read before the build runs.
+const BUILD_ARGS = ['--console=plain', ':manager:lintDebug', ':manager:assembleDebug'];
 const MAX_BUFFER = 32 * 1024 * 1024;
 
 async function buildManager({ exec, root, core }) {
-  core.info('Building :manager:assembleDebug');
+  core.info('Linting and building :manager:lintDebug and :manager:assembleDebug');
   const result = await exec.getExecOutput('./gradlew', BUILD_ARGS, {
     cwd: root,
     ignoreReturnCode: true,

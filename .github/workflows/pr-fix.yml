@@ -1,8 +1,8 @@
 name: AI pull request fix
 
 # Addresses a review comment or a conversation comment on a pull request: CodeRabbit's inline
-# findings and summaries, and any comment by a maintainer. The change is built first and then
-# pushed to the pull request's own branch, so the pull request updates in place.
+# findings and summaries, and any comment by a maintainer. The change is linted and built first and
+# then pushed to the pull request's own branch, so the pull request updates in place.
 #
 # Only branches in this repository are changed: the workflow token cannot push to a fork, so a
 # pull request from one is left alone.

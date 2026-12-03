@@ -1,8 +1,9 @@
 name: AI issue fix
 
 # Manual only. A maintainer picks an issue, the model proposes edits in the files that a keyword
-# search matched, :manager:assembleDebug decides whether they are usable, and a draft pull
-# request is opened. Nothing is merged, and a change that does not compile is never pushed.
+# search matched, :manager:lintDebug and :manager:assembleDebug decide whether they are usable, and
+# a draft pull request is opened. Nothing is merged, and a change that does not compile or calls an
+# API newer than minSdk is never pushed.
 #
 # The model is tried in the same order as the triage: 100milionseek first, the free OpenRouter
 # models when it is unavailable. Setup is the same too: add HMS_API_KEY and optionally
