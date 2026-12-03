@@ -1,0 +1,68 @@
+name: AI issue fix
+
+# Manual only. A maintainer picks an issue, the model proposes edits in the files that a keyword
+# search matched, :manager:assembleDebug decides whether they are usable, and a draft pull
+# request is opened. Nothing is merged, and a change that does not compile is never pushed.
+#
+# The model is tried in the same order as the triage: 100milionseek first, the free OpenRouter
+# models when it is unavailable. Setup is the same too: add HMS_API_KEY and optionally
+# OPENROUTER_API_KEY as repository secrets.
+#
+# Run it from Actions tab > AI issue fix > Run workflow, with the issue number.
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Issue number to fix
+        required: true
+        type: number
+      dry_run:
+        description: Build the proposed change without pushing a branch or opening a pull request
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  fix:
+    name: Fix issue
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The branch is pushed from this checkout, so the token has to stay configured.
+          fetch-depth: 1
+          submodules: recursive
+
+      - name: Accept Android licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Propose and build the fix
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          HMS_API_KEY: ${{ secrets.HMS_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          ISSUE_TRIAGE_MODEL: ${{ vars.ISSUE_TRIAGE_MODEL }}
+          ISSUE_TRIAGE_OPENROUTER_MODEL: ${{ vars.ISSUE_TRIAGE_OPENROUTER_MODEL }}
+        with:
+          script: |
+            const run = require('./.github/scripts/issue-fix/fix.js');
+            await run({ github, context, core, exec });

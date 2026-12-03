@@ -8,6 +8,10 @@ name: Issue triage
 # and asks for the missing details, and checks a closed issue again when its author edits it or
 # replies. Issues with logs, screenshots or other attachments are never closed.
 #
+# A bug that stays open also gets one short comment saying whether the sources that a keyword
+# search matched look like the cause, or like a setup or usage problem. That is a hint, not a
+# diagnosis, and it is the same code search the fix workflow uses.
+#
 # Setup: create a key at https://100milionseek.top/signup and add it as the secret HMS_API_KEY.
 # Optionally add an OpenRouter key as OPENROUTER_API_KEY. Without either key the run only warns
 # and changes nothing.
@@ -50,11 +54,12 @@ jobs:
       issues: write
 
     steps:
+      # The whole tree, because the verdict below comes from a keyword search over the sources.
+      # Shallow, and without credentials: this job only reads.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: .github/scripts/issue-triage
-          sparse-checkout-cone-mode: false
+          fetch-depth: 1
           persist-credentials: false
 
       - name: Triage issue
