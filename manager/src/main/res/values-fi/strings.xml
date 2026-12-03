@@ -193,6 +193,7 @@
     <string name="hiding_signal_private_dns">Yksityinen DNS</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">VPN asiakas piilottaa</string>
+    <string name="ringer_lock_mode_vibrate">Värinä</string>
     <string name="tab_force_dark">Pakota tumma tila</string>
     <string name="force_dark_gate">Pakota tumma tila</string>
     <string name="force_dark_gate_disabled">Pakota tumma tila pois päältä</string>
@@ -546,7 +547,6 @@
     <string name="settings_adb_without_developer_options_failed">Shizuku ei voinut muuttaa asetuksia. Myönnä WRITE_SECURE_SETTINGS käyttöoikeussivulla ensin.</string>
     <string name="settings_wait_for_wifi">Odota Wi-Fi-yhteyttä</string>
     <string name="settings_wait_for_wifi_summary">Automaattinen Shizuku käynnistää uudelleen odottamaan mittaamatonta Wi-Fi-yhteyttä.</string>
-    <string name="settings_unavailable_while_forcing_wireless">Ei käytettävissä, kun käynnistät ilman Wi-Fi-yhteyttä.</string>
     <string name="settings_force_wireless_debugging">Käynnistä ilman Wi-Fi-yhteyttä (kokeellinen)</string>
     <string name="settings_force_wireless_debugging_summary">Yrittää käynnistää Shizukun ilman Wi-Fi- tai USB-vianetsintää. Tämä poistaa myös Wi-Fi-yhteyden odottamisen ja automaattisen langattoman vianjäljityksen.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the

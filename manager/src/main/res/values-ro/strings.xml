@@ -249,6 +249,7 @@
     <string name="hiding_signal_private_dns">DNS privat</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">Client VPN pentru a ascunde</string>
+    <string name="ringer_lock_mode_vibrate">Vibrează</string>
     <string name="tab_force_dark">Mod întunecat forțat</string>
     <string name="force_dark_gate">Mod întunecat forțat</string>
     <string name="force_dark_gate_disabled">Modulul întunecat forțat este dezactivat</string>
@@ -777,7 +778,6 @@
     <string name="settings_adb_without_developer_options_failed">Shizuku nu a putut modifica setările. Acordă mai întâi WRITE_SECURE_SETTINGS pe pagina de permisiuni.</string>
     <string name="settings_wait_for_wifi">Așteaptă Wi-Fi</string>
     <string name="settings_wait_for_wifi_summary">Shizuku repornește automat în așteptarea unei conexiuni Wi-Fi nelimitate.</string>
-    <string name="settings_unavailable_while_forcing_wireless">Indisponibil cât timp este activată opțiunea Pornire fără Wi-Fi.</string>
     <string name="settings_force_wireless_debugging">Pornește fără Wi-Fi (experimental)</string>
     <string name="settings_force_wireless_debugging_summary">Încearcă să pornească Shizuku fără depanare Wi-Fi sau USB. Aceasta dezactivează și așteptarea Wi-Fi și depanarea automată wireless.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the

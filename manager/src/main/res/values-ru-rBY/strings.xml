@@ -268,7 +268,6 @@
     <string name="settings_adb_without_developer_options_failed">Shizuku не удалось изменить настройки. Сначала выдайте WRITE_SECURE_SETTINGS на странице разрешений.</string>
     <string name="settings_wait_for_wifi">Ждать Wi-Fi</string>
     <string name="settings_wait_for_wifi_summary">Автоматические перезапуски Shizuku ожидают подключения к Wi-Fi без тарификации по объёму данных.</string>
-    <string name="settings_unavailable_while_forcing_wireless">Недоступно, пока включён запуск без Wi-Fi.</string>
     <string name="settings_force_wireless_debugging">Запуск без Wi-Fi (экспериментальная функция)</string>
     <string name="settings_force_wireless_debugging_summary">Пытается запустить Shizuku без Wi-Fi или отладки по USB. При этом также отключаются ожидание Wi-Fi и автоматическая беспроводная отладка.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the

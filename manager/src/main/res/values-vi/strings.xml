@@ -178,6 +178,7 @@
     <string name="rotation_mode_off_note">Sử dụng hướng của ứng dụng.</string>
     <string name="rotation_mode_auto">Tự động</string>
     <string name="rotation_mode_portrait_note">Buộc xoay ngang màn hình khi ứng dụng này đang mở.</string>
+    <string name="rotation_mode_landscape">Nằm ngang</string>
     <string name="rotation_mode_landscape_note">Buộc xoay ngang khi ứng dụng này đang mở.</string>
     <!-- Hiding: what apps can read about this device -->
     <string name="tab_hiding">Ẩn</string>
@@ -195,6 +196,7 @@
     <string name="hiding_gate_kept">%1$d được giữ nguyên</string>
     <string name="hiding_filter_hidden">Ẩn</string>
     <string name="hiding_open_with_hiding">Mở với cài đặt ẩn</string>
+    <string name="hiding_filter_shown">Hiện</string>
     <string name="hiding_filter_empty">Không có gì bị ẩn.</string>
     <string name="hiding_restore">Khôi phục</string>
     <string name="hiding_signal_developer_options">Tùy chọn nhà phát triển</string>
@@ -203,6 +205,7 @@
     <string name="hiding_signal_accessibility">Dịch vụ tiếp cận</string>
     <string name="hiding_signal_private_dns">DNS riêng tư</string>
     <string name="hiding_signal_vpn">VPN</string>
+    <string name="hiding_vpn_client">Ẩn VPN</string>
     <string name="force_dark_gate_disabled">Buộc tắt chế độ tối</string>
     <string name="force_dark_system_theme">Chuyển sang chủ đề hệ thống khác</string>
     <string name="force_dark_toggled">Buộc đóng ứng dụng</string>
@@ -568,7 +571,6 @@
     <string name="settings_adb_without_developer_options_failed">Shizuku không thể thay đổi cài đặt. Trước tiên, hãy cấp quyền WRITE_SECURE_SETTINGS trên trang quyền.</string>
     <string name="settings_wait_for_wifi">Chờ kết nối Wi-Fi</string>
     <string name="settings_wait_for_wifi_summary">Quá trình tự động khởi động lại Shizuku sẽ chờ kết nối Wi-Fi không giới hạn dung lượng.</string>
-    <string name="settings_unavailable_while_forcing_wireless">Không khả dụng khi tính năng Bắt đầu không cần Wi-Fi đang bật.</string>
     <string name="settings_force_wireless_debugging">Bắt đầu không cần Wi-Fi (thử nghiệm)</string>
     <string name="settings_force_wireless_debugging_summary">Thử khởi chạy Shizuku mà không cần kết nối Wi-Fi hoặc gỡ lỗi USB. Tính năng này cũng sẽ tắt chế độ chờ Wi-Fi và tự động gỡ lỗi không dây.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the

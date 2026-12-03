@@ -239,6 +239,7 @@
     <string name="hiding_signal_private_dns">Soukromá DNS</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">Skrytí klienta VPN</string>
+    <string name="ringer_lock_mode_vibrate">Vibrace</string>
     <string name="tab_force_dark">Vynutit tmavý režim</string>
     <string name="force_dark_gate">Vynutit tmavý režim</string>
     <string name="force_dark_gate_disabled">Vynutit tmavý režim je vypnutý</string>
@@ -767,7 +768,6 @@
     <string name="settings_adb_without_developer_options_failed">Shizuku se nepodařilo změnit nastavení. Nejprve udělte WRITE_SECURE_SETTINGS na stránce s oprávněními.</string>
     <string name="settings_wait_for_wifi">Čekat na Wi-Fi</string>
     <string name="settings_wait_for_wifi_summary">Automatický Shizuku restartuje čeká na neomezené Wi-Fi připojení.</string>
-    <string name="settings_unavailable_while_forcing_wireless">Nedostupné, když je zapnutý start bez Wi-Fi.</string>
     <string name="settings_force_wireless_debugging">Spustit bez Wi-Fi (experimentální)</string>
     <string name="settings_force_wireless_debugging_summary">Snaží se spustit Shizuku bez ladění Wi-Fi nebo USB. To také vypne čekání na Wi-Fi a automatické bezdrátové ladění.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the

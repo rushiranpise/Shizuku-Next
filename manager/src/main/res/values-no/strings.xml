@@ -165,6 +165,7 @@
     <string name="hiding_signal_private_dns">Privat DNS</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">VPN-klient som skal skjule</string>
+    <string name="ringer_lock_mode_vibrate">Vibrer</string>
     <string name="tab_force_dark">Tving mørk modus</string>
     <string name="force_dark_gate">Tving mørk modus</string>
     <string name="force_dark_gate_disabled">Tving mørk modus er av</string>
@@ -516,7 +517,6 @@
     <string name="settings_adb_without_developer_options_failed">Shizuku kunne ikke endre innstillingene. Grant WRITE_SECURE_SETTINGS på tillatelsessiden først.</string>
     <string name="settings_wait_for_wifi">Vent på Wi-Fi</string>
     <string name="settings_wait_for_wifi_summary">Automatisk Shizuku starter på nytt med en ikke-forbruksmålt Wi-Fi-tilkobling.</string>
-    <string name="settings_unavailable_while_forcing_wireless">Utilgjengelig når Wi-Fi startes uten at Wi-Fi er på.</string>
     <string name="settings_force_wireless_debugging">Start uten Wi-Fi (eksperimentell)</string>
     <string name="settings_force_wireless_debugging_summary">Prøver å starte Shizuku uten Wi-Fi eller USB feilretting. Det skrur også av Wi-Fi vente og automatisk trådløs feilsøking.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the
