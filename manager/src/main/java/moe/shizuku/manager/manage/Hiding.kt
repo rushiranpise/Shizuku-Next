@@ -622,15 +622,9 @@ object Hiding {
                     if (isHidden(signal)) hidingFor = inFront
                 }
 
-                // The values go back; the list stays, because the list is the rule and the
-                // reason this happened, not a record of it.
-                //
-                // Without a record there is still no excuse for leaving it hidden, so the
-                // signal's own visible value is written instead. This is not hypothetical:
-                // hiding USB debugging kills adbd and with it the Shizuku server, this app
-                // restarts Shizuku, and its start moves wireless debugging on the way - so the
-                // setting ends up hidden by something that never recorded what it replaced.
-                // Measured on the device, at 16:19, wireless debugging left off that way.
+                // Only signals this app hid are put back; a setting that is already off with no
+                // record belongs to the user or to another setting such as "Disable Developer
+                // options" and must be left alone.
                 else -> putBack(signal)
             }
         }
@@ -1145,17 +1139,13 @@ object Hiding {
     fun restoreAll(): Boolean = Signal.entries.fold(true) { all, signal -> restore(signal) && all }
 
     /**
-     * Puts a signal back if anything of it is hidden, record or not.
+     * Puts a signal back only when this app recorded hiding it.
      *
-     * Asking [isHidden] alone was not enough. A hide that only got half its keys written - which
-     * is what a refused or normalised accessibility write leaves behind - is not hidden by that
-     * question, so the watch put nothing back and the master accessibility switch stayed off.
+     * Never writes a default visible value for an unrecorded off setting: that overwrote
+     * "Disable Developer options" and any debugging switch the user turned off themselves.
      */
     private fun putBack(signal: Signal) {
-        when {
-            hasRecord(signal) -> restore(signal)
-            isHidden(signal) -> reveal(signal)
-        }
+        if (hasRecord(signal)) restore(signal)
     }
 
     /**
@@ -1170,10 +1160,13 @@ object Hiding {
      */
     private fun trustworthy(key: SettingKey, value: String?): Boolean = value != key.hidden
 
-    /** Whether a record of what to put back is being held for this signal. */
+    /** Whether this app holds a record (saved originals, VPN client, or redacted marker) for [signal]. */
     private fun hasRecord(signal: Signal): Boolean = when (signal) {
         Signal.VPN -> rememberedVpnClient() != null
-        else -> originals(signal).isNotEmpty()
+        else -> originals(signal).isNotEmpty() || run {
+            val hidden = hiddenKeys()
+            signal.keys.any { isRedacted(it) && it.id in hidden }
+        }
     }
 
     /** Whether a signal is hidden, or a record says it is being hidden right now. */
@@ -1334,34 +1327,6 @@ object Hiding {
             "-a com.nebula.clashmi.action.CONNECT " +
             "-n com.nebula.clashmi/com.nebula.clashmi.AutomationCommandReceiver"
     )
-
-    /**
-     * Brings a signal back into view when there is nothing recorded to restore it to.
-     *
-     * This exists because a record was once thrown away for a signal that was visible at the
-     * moment, on the reasoning that a spent record has no meaning. It has one: the setting can
-     * be hidden again by something outside this app - the platform, or this app's own Shizuku
-     * start - and without the record the watch knows the setting is hidden and has nothing to
-     * write to un-hide it, so it stays hidden for good.
-     */
-    private fun reveal(signal: Signal): Boolean {
-        if (signal == Signal.VPN) return bringVpnBack()
-
-        var applied = true
-        signal.keys.forEach { key ->
-            val visible = key.visible ?: run {
-                Diag.warn(TAG, "${key.id} is hidden and nothing was recorded for it")
-                return@forEach
-            }
-            if (!writeKey(key, visible)) {
-                Diag.warn(TAG, "bringing ${key.id} back would not take")
-                applied = false
-            } else {
-                markHidden(key, false)
-            }
-        }
-        return applied
-    }
 
     private fun originals(signal: Signal): MutableMap<String, String?> =
         ShizukuSettings.getPreferences()
