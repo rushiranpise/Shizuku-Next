@@ -140,6 +140,7 @@ The debug task builds a debuggable server. In Android Studio, enable **Always in
 - [KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next) - the card, chip and tab layout the modules list and the Material 3 interface follow.
 - [MMRL](https://github.com/MMRLApp/MMRL) - the label component whose default accent colour the module cards' size chip follows.
 - All upstream contributors and Crowdin translators.
+- [![Powered by 100milionseek](https://100milionseek.top/badge.svg)](https://100milionseek.top)
 
 ## License
 
