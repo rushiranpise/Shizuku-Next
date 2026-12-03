@@ -10,7 +10,7 @@ const MAX_FIND_CHARS = 20000;
 const MAX_REPLACE_CHARS = 40000;
 const MAX_SUMMARY_CHARS = 400;
 
-const PATCH_SYSTEM_PROMPT = `You fix bugs in Shizuku Next, an Android app written in Kotlin.
+const PATCH_SYSTEM_PROMPT = `You fix bugs and implement small feature requests in Shizuku Next, an Android app written in Kotlin.
 The user message is a JSON object with a report and the contents of the source files that a
 keyword search matched.
 
@@ -24,7 +24,8 @@ Reply with only a JSON object, without markdown, with exactly these fields:
 summary: one sentence, in the imperative, describing the fix. It is used as the pull request
 description. At most 300 characters.
 
-changes: the smallest set of edits that fixes the reported problem.
+changes: the smallest set of edits that fixes the reported problem or adds the requested
+behavior in the same style as the shown files.
 - path must be exactly one of the paths in candidate_files.
 - find must be copied exactly from that file's content, including indentation, and must occur
   exactly once in the file. Never use an ellipsis or a shortened snippet.

@@ -12,6 +12,10 @@ name: Issue triage
 # search matched look like the cause, or like a setup or usage problem. That is a hint, not a
 # diagnosis, and it is the same code search the fix workflow uses.
 #
+# A valid bug whose sources match, or a feature, then starts the issue fix, which opens a
+# draft pull request when its change builds. CodeRabbit's findings on that pull request are
+# addressed by the pull request fix. Starting a workflow needs actions: write.
+#
 # Setup: create a key at https://100milionseek.top/signup and add it as the secret HMS_API_KEY.
 # Optionally add an OpenRouter key as OPENROUTER_API_KEY. Without either key the run only warns
 # and changes nothing.
@@ -50,6 +54,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      actions: write
       contents: read
       issues: write
 

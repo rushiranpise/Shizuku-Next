@@ -61,6 +61,9 @@ const MISSING_INFO_TEXT = {
 
 const DEFAULT_MISSING_INFO = ['description', 'steps_to_reproduce'];
 
+// The workflow the triage starts for an issue that stays open.
+const FIX_WORKFLOW = 'issue-fix.yml';
+
 const SYSTEM_PROMPT = `You triage GitHub issues of Shizuku Next, an Android app that runs a privileged service started over ADB, root or by hand.
 Users report bugs, request features and ask questions.
 
@@ -218,13 +221,25 @@ function validateTitle(title, type) {
   return `${TITLE_PREFIXES[type]}${match[1] || ''}: ${match[2]}`;
 }
 
-function closeComment(missing) {
+/**
+ * Turns the model's reason into one safe line for a markdown comment.
+ */
+function cleanReason(text, maxChars = 300) {
+  return String(text || '')
+    .replace(/\s+/g, ' ')
+    .replace(/[<>]/g, '')
+    .slice(0, maxChars)
+    .trim();
+}
+
+function closeComment(missing, reason) {
   const keys = missing.length > 0 ? missing : DEFAULT_MISSING_INFO;
   return [
     closedMarker(0),
     'This issue was closed automatically because it does not have enough information to act on. Please add:',
     '',
     ...keys.map((key) => `- ${MISSING_INFO_TEXT[key]}`),
+    ...(reason ? ['', `Reason: ${cleanReason(reason)}`] : []),
     '',
     'Edit the issue or reply here, and it will be checked again and reopened if there is enough information.',
   ].join('\n');
@@ -234,7 +249,7 @@ function closeComment(missing) {
  * The one comment that says what the code search suggests. The file paths come from the files
  * that were read, never from the reply, so nothing invented is shown.
  */
-function assessmentComment({ assessment, files }) {
+function assessmentComment({ assessment, files, reason }) {
   const lines = [ASSESSMENT_MARKER, '### Automated check', ''];
   if (assessment === 'code') {
     lines.push(
@@ -253,6 +268,7 @@ function assessmentComment({ assessment, files }) {
       'This is a guess from the report and a keyword search over the sources, not a verified diagnosis. A maintainer still has to confirm it.'
     );
   }
+  if (reason) lines.push('', `Reason: ${cleanReason(reason)}`);
   return lines.join('\n');
 }
 
@@ -360,6 +376,24 @@ async function findTask({ github, context, core, owner, repo, issue, includeMain
   return { task: 'recheck', closedComment, rechecks, comments };
 }
 
+/**
+ * Starts the fix workflow for an issue that stays open. It reads the same sources and opens a
+ * draft pull request, so this is only asked for a valid bug or feature.
+ */
+async function startFix({ github, core, context, owner, repo, issueNumber }) {
+  try {
+    await github.rest.actions.createWorkflowDispatch({
+      owner,
+      repo,
+      workflow_id: FIX_WORKFLOW,
+      ref: context.payload.repository?.default_branch || 'master',
+      inputs: { issue_number: String(issueNumber) },
+    });
+  } catch (error) {
+    core.warning(`Could not start the automated fix for #${issueNumber}: ${error.message}`);
+  }
+}
+
 async function run({ github, context, core, fetchImpl, retryDelayMs }) {
   const { owner, repo } = context.repo;
   const issueNumber = Number(context.payload.issue?.number ?? context.payload.inputs?.issue_number);
@@ -446,7 +480,29 @@ async function run({ github, context, core, fetchImpl, retryDelayMs }) {
       description: `Comment: ${decision.assessment === 'code' ? 'code side' : 'not code side'}${
         likelyFiles.length > 0 ? ` (${likelyFiles.join(', ')})` : ''
       }`,
-      run: () => comment(assessmentComment({ assessment: decision.assessment, files: likelyFiles })),
+      run: () =>
+        comment(
+          assessmentComment({
+            assessment: decision.assessment,
+            files: likelyFiles,
+            reason: decision.reason,
+          })
+        ),
+    });
+  }
+
+  // A valid bug whose sources match, or a feature, is worth a try: the fix reads the same
+  // sources and opens a draft pull request when its change builds. A setup problem and a
+  // question need no change.
+  if (
+    task === 'triage' &&
+    !close &&
+    !dryRun &&
+    (decision.type === 'feature' || (decision.type === 'bug' && decision.assessment === 'code'))
+  ) {
+    actions.push({
+      description: `Start the automated ${decision.type === 'feature' ? 'feature' : 'fix'}`,
+      run: () => startFix({ github, core, context, owner, repo, issueNumber }),
     });
   }
 
@@ -473,7 +529,7 @@ async function run({ github, context, core, fetchImpl, retryDelayMs }) {
     actions.push({
       description: `Close and ask for: ${(decision.missingInfo.length > 0 ? decision.missingInfo : DEFAULT_MISSING_INFO).join(', ')}`,
       run: async () => {
-        await comment(closeComment(decision.missingInfo));
+        await comment(closeComment(decision.missingInfo, decision.reason));
         await update({ state: 'closed', state_reason: 'not_planned' });
       },
     });
@@ -510,5 +566,6 @@ Object.assign(module.exports, {
   hasEvidence,
   parseDecision,
   parseModels,
+  startFix,
   validateTitle,
 });

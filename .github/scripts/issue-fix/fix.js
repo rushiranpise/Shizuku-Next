@@ -1,6 +1,7 @@
-// Manual issue fix: a maintainer picks an issue, the model proposes edits in the files that a
-// keyword search matched, the build is the gate, and a draft pull request is opened. Nothing is
-// merged automatically, and nothing is pushed when the build fails.
+// Issue fix, started by the triage for an issue that stays open, or by a maintainer. The model
+// proposes edits in the files that a keyword search matched, the build is the gate, and a draft
+// pull request is opened. Nothing is merged automatically, and nothing is pushed when the build
+// fails. CodeRabbit's findings on that pull request are addressed by the pull request fix.
 //
 // The issue text is written by anyone, so it is only ever data in the prompt: the reply is
 // checked, the paths are limited to the files that were read, and every edit must replace a
@@ -155,6 +156,22 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
     return;
   }
 
+  // The triage rewrites the title, so its prefix says what the change is.
+  const type = /^feat(?:\(|:)/i.test(issue.title) ? 'feat' : 'fix';
+  const files = changed.map((file) => `\`${file}\``).join(', ');
+  const findings = await comment(
+    [
+      MARKER,
+      '### Automated fix',
+      '',
+      patch.summary || 'Automated change for this report.',
+      '',
+      `Files: ${files}`,
+      '',
+      'Opening a draft pull request.',
+    ].join('\n')
+  );
+
   const branch = `ai/fix-${issueNumber}-${context.runId}`;
   try {
     await exec.exec('git', ['config', 'user.name', 'github-actions[bot]'], { cwd: workspace });
@@ -163,7 +180,7 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
     });
     await exec.exec('git', ['checkout', '-b', branch], { cwd: workspace });
     await exec.exec('git', ['add', '-A'], { cwd: workspace });
-    await exec.exec('git', ['commit', '-m', `fix: apply suggested fix for #${issueNumber}`], {
+    await exec.exec('git', ['commit', '-m', `${type}: apply the automated change for #${issueNumber}`], {
       cwd: workspace,
     });
     await exec.exec('git', ['push', 'origin', `HEAD:refs/heads/${branch}`], { cwd: workspace });
@@ -191,9 +208,21 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
     body: pullRequestBody({ issueNumber, summary: patch.summary, files: changed }),
   });
 
-  await comment(
-    [MARKER, `A draft pull request with an automated fix is up: #${pr.number}.`].join('\n')
-  );
+  await github.rest.issues.updateComment({
+    owner,
+    repo,
+    comment_id: findings.data.id,
+    body: [
+      MARKER,
+      '### Automated fix',
+      '',
+      patch.summary || 'Automated change for this report.',
+      '',
+      `Files: ${files}`,
+      '',
+      `Draft pull request: #${pr.number}`,
+    ].join('\n'),
+  });
   core.info(`Opened draft #${pr.number} from ${branch}`);
 }
 
