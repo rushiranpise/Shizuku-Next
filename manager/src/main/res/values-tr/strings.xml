@@ -255,6 +255,7 @@
     <string name="hiding_signal_private_dns">Özel DNS</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">Gizlenecek VPN istemcisi</string>
+    <string name="ringer_lock_mode_vibrate">Titreşim</string>
     <string name="tab_force_dark">Koyu moda zorla</string>
     <string name="force_dark_gate">Koyu moda zorla</string>
     <string name="force_dark_gate_disabled">Koyu moda zorlama kapalı</string>
@@ -790,7 +791,6 @@
     <string name="settings_adb_without_developer_options_failed">Shizuku ayarları değiştiremedi. Önce izinler sayfasından WRITE_SECURE_SETTINGS iznini verin.</string>
     <string name="settings_wait_for_wifi">Wi-Fi için bekle</string>
     <string name="settings_wait_for_wifi_summary">Otomatik Shizuku yeniden başlatmaları için kotasız bir Wi-Fi bağlantısı beklenir.</string>
-    <string name="settings_unavailable_while_forcing_wireless">Wi-Fi olmadan başlatma seçeneği açıkken kullanılamaz.</string>
     <string name="settings_force_wireless_debugging">Wi-Fi olmadan başlat (deneysel)</string>
     <string name="settings_force_wireless_debugging_summary">Wi-Fi veya USB hata ayıklama kullanılmadan Shizuku başlatılmaya çalışılır. Bu işlem, Wi-Fi bekleme süresini ve otomatik kablosuz hata ayıklamayı da devre dışı bırakır.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the

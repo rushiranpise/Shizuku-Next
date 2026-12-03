@@ -239,6 +239,7 @@
     <string name="hiding_signal_private_dns">Приватний DNS</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">VPN-клієнт для приховування</string>
+    <string name="ringer_lock_mode_vibrate">Вібрація</string>
     <string name="tab_force_dark">Примусовий темний режим</string>
     <string name="force_dark_gate">Примусовий темний режим</string>
     <string name="force_dark_gate_disabled">Примусовий темний режим вимкнено</string>
@@ -678,7 +679,6 @@
     <string name="settings_adb_without_developer_options_failed">Shizuku не вдалося змінити налаштування. Спершу надайте дозвіл WRITE_SECURE_SETTINGS на сторінці дозволів.</string>
     <string name="settings_wait_for_wifi">Очікувати на Wi-Fi</string>
     <string name="settings_wait_for_wifi_summary">Shizuku автоматично перезапуститься, щойно з’явиться доступ до безлімітного Wi-Fi з’єднання.</string>
-    <string name="settings_unavailable_while_forcing_wireless">Недоступно, поки ввімкнено «Запускати без Wi-Fi».</string>
     <string name="settings_force_wireless_debugging">Запускати без Wi-Fi (експериментально)</string>
     <string name="settings_force_wireless_debugging_summary">Намагається запустити Shizuku без Wi-Fi або налагодження через USB. Це також вимикає очікування на Wi-Fi та автоматичне налагодження через бездротову мережу.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the

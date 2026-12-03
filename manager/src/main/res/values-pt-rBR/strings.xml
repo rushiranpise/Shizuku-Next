@@ -235,6 +235,7 @@
     <string name="hiding_signal_private_dns">DNS privado</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">Cliente VPN para ocultar</string>
+    <string name="ringer_lock_mode_vibrate">Vibrar</string>
     <string name="tab_force_dark">Forçar o modo escuro</string>
     <string name="force_dark_gate">Forçar o modo escuro</string>
     <string name="force_dark_gate_disabled">O modo escuro forçado está desativado</string>
@@ -763,7 +764,6 @@
     <string name="settings_adb_without_developer_options_failed">Shizuku não pôde alterar as configurações. Conceda WRITE_SECURE_SETTINGS na página de permissões primeiro.</string>
     <string name="settings_wait_for_wifi">Aguardar por Wi-Fi</string>
     <string name="settings_wait_for_wifi_summary">As reinicializações automáticas do Shizuku aguardam uma conexão Wi-Fi ilimitada.</string>
-    <string name="settings_unavailable_while_forcing_wireless">Indisponível enquanto Iniciar sem Wi-Fi está ativado.</string>
     <string name="settings_force_wireless_debugging">Iniciar sem Wi-Fi (experimental)</string>
     <string name="settings_force_wireless_debugging_summary">Tenta iniciar o Shizuku sem Wi-Fi ou depuração USB. Compatível com Android 11 a 16. Isso também desativa a espera por Wi-Fi e a depuração por Wi-Fi automática.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the

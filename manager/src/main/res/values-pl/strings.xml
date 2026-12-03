@@ -166,6 +166,7 @@
     <string name="hiding_signal_private_dns">Prywatny DNS</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">Klient VPN do ukrycia</string>
+    <string name="ringer_lock_mode_vibrate">Wibracje</string>
     <string name="tab_force_dark">Wymuś tryb ciemny</string>
     <string name="force_dark_gate">Wymuś tryb ciemny</string>
     <string name="force_dark_gate_disabled">Tryb ciemny jest wyłączony</string>
@@ -518,7 +519,6 @@
     <string name="settings_adb_without_developer_options_failed">Shizuku nie można zmienić ustawień. Udziel WRITE_SECURE_SETTINGS na stronie uprawnień.</string>
     <string name="settings_wait_for_wifi">Poczekaj na Wi-Fi</string>
     <string name="settings_wait_for_wifi_summary">Automatycznie Shizuku zrestartuje czekanie na niezliczone połączenie Wi-Fi.</string>
-    <string name="settings_unavailable_while_forcing_wireless">Niedostępne podczas uruchamiania bez Wi-Fi jest włączone.</string>
     <string name="settings_force_wireless_debugging">Uruchom bez Wi-Fi (eksperymentalnie)</string>
     <string name="settings_force_wireless_debugging_summary">Próbuje uruchomić Shizuku bez debugowania Wi-Fi lub USB. Wyłącza to również automatyczne debugowanie Wi-Fi czekanie i bezprzewodowe debugowanie.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the

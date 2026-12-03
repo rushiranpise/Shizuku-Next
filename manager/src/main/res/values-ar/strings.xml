@@ -275,6 +275,7 @@
     <string name="hiding_signal_private_dns">DNS الخاص</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">تطبيق VPN للإخفاء</string>
+    <string name="ringer_lock_mode_vibrate">اهتزاز</string>
     <string name="tab_force_dark">فرض الوضع المظلم</string>
     <string name="force_dark_gate">فرض الوضع المظلم</string>
     <string name="force_dark_gate_disabled">وضع الظلام الاجباري متوفف</string>
@@ -859,7 +860,6 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
     <string name="settings_adb_without_developer_options_failed">تعذر على Shizuku تغيير الإعدادات. منح WRITE_SECURE_SETTINGS في صفحة الأذونات أولاً.</string>
     <string name="settings_wait_for_wifi">إنتظار Wi-Fi</string>
     <string name="settings_wait_for_wifi_summary">إعادة تشغيل شيزوكو تلقائياً بانتظار اتصال Wi-Fi غير مقيد.</string>
-    <string name="settings_unavailable_while_forcing_wireless">غير متوفر أثناء عدم تشغيل الشبكة اللاسلكية Wi-Fi.</string>
     <string name="settings_force_wireless_debugging">البدء بدون Wi-Fi (تجريبي)</string>
     <string name="settings_force_wireless_debugging_summary">يحاول بدء تشغيل Shizuku بدون تصحيح أخطاء Wi-Fi أو USB. وهذا ايضا يوقف انتظار Wi-Fi و تصحيح أخطاء لاسلكية تلقائية.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the

@@ -235,6 +235,7 @@
     <string name="hiding_signal_private_dns">Частный DNS</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">VPN-клиент для скрытия</string>
+    <string name="ringer_lock_mode_vibrate">Вибрация</string>
     <string name="tab_force_dark">Тёмный режим</string>
     <string name="force_dark_gate">Тёмный режим</string>
     <string name="force_dark_gate_disabled">Принудительный тёмный режим выключен</string>
@@ -751,7 +752,6 @@
     <string name="settings_adb_without_developer_options_failed">Shizuku не удалось изменить настройки. Сначала выдайте разрешение WRITE_SECURE_SETTINGS на странице разрешений.</string>
     <string name="settings_wait_for_wifi">Ждать Wi-Fi</string>
     <string name="settings_wait_for_wifi_summary">Автоматические перезапуски Shizuku ожидают подключения к сети Wi-Fi без тарификации.</string>
-    <string name="settings_unavailable_while_forcing_wireless">Недоступно, пока включён «Запуск без Wi-Fi».</string>
     <string name="settings_force_wireless_debugging">Запуск без Wi-Fi (экспериментально)</string>
     <string name="settings_force_wireless_debugging_summary">Пытается запустить Shizuku без Wi-Fi и без отладки по USB. Также отключает ожидание Wi-Fi и автоматическое включение беспроводной отладки.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the

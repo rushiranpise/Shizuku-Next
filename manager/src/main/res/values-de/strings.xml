@@ -160,6 +160,7 @@
     <string name="hiding_signal_accessibility">Bedienungshilfen</string>
     <string name="hiding_signal_private_dns">Privates DNS</string>
     <string name="hiding_vpn_client">Zu verbergender VPN-Client</string>
+    <string name="ringer_lock_mode_vibrate">Vibrieren</string>
     <string name="tab_force_dark">Dunkles Design erzwingen</string>
     <string name="force_dark_gate">Dunkles Design erzwingen</string>
     <string name="force_dark_gate_disabled">Erzwungenes dunkles Design ist aus</string>
@@ -566,7 +567,6 @@
     <string name="settings_adb_without_developer_options_failed">Shizuku konnte die Einstellungen nicht ändern. Erteilen Sie zuerst auf der Seite „Berechtigungen“ die Berechtigung WRITE_SECURE_SETTINGS.</string>
     <string name="settings_wait_for_wifi">Auf WLAN warten</string>
     <string name="settings_wait_for_wifi_summary">Automatische Neustarts von Shizuku warten auf eine nicht kostenpflichtige WLAN-Verbindung.</string>
-    <string name="settings_unavailable_while_forcing_wireless">Nicht verfügbar, solange „Ohne WLAN starten“ aktiviert ist.</string>
     <string name="settings_force_wireless_debugging">Ohne WLAN starten (experimentell)</string>
     <string name="settings_force_wireless_debugging_summary">Versucht, Shizuku ohne WLAN oder USB-Debugging zu starten. Dadurch werden auch das Warten auf WLAN und das automatische Debugging über WLAN ausgeschaltet.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the
