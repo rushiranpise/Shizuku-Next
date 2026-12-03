@@ -1,0 +1,206 @@
+name: PR build
+
+# The repository owner comments /build on a pull request to run this. Nothing runs on a push.
+#
+# The pull request code is built with the release signing secrets, so the owner-only gate is what
+# keeps a run intentional. That also means a pull request from a fork can change the build scripts
+# before the owner comments /build, so only run this on code that has been looked at.
+#
+# The APKs are uploaded for 7 days and one comment on the pull request is updated on every run,
+# so the links always point at the newest build instead of piling up comments.
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+concurrency:
+  group: pr-build-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build PR APKs
+    if: >-
+      github.event.issue.pull_request != null &&
+      github.event.comment.user.login == github.repository_owner &&
+      startsWith(github.event.comment.body, '/build')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      pr_number: ${{ steps.pr.outputs.number }}
+      head_sha: ${{ steps.pr.outputs.sha }}
+      debug_apk_url: ${{ steps.debug_apk.outputs['artifact-url'] }}
+      release_apk_url: ${{ steps.release_apk.outputs['artifact-url'] }}
+
+    steps:
+      - name: Resolve pull request head
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        shell: bash
+        run: |
+          sha="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.head.sha')"
+
+          if [[ -z "$sha" ]]; then
+            echo "::error::Could not resolve the pull request head."
+            exit 1
+          fi
+
+          {
+            echo "number=${PR_NUMBER}"
+            echo "sha=${sha}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Checkout pull request
+        uses: actions/checkout@v6
+        with:
+          ref: refs/pull/${{ steps.pr.outputs.number }}/head
+          fetch-depth: 1
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Accept Android licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Validate signing secrets
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+          KEYSTORE_ALIAS_PASSWORD: ${{ secrets.KEYSTORE_ALIAS_PASSWORD }}
+        shell: bash
+        run: |
+          missing=0
+          for name in KEYSTORE KEYSTORE_PASSWORD KEYSTORE_ALIAS KEYSTORE_ALIAS_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing repository secret: ${name}"
+              missing=1
+            fi
+          done
+
+          [[ "$missing" -eq 0 ]] || exit 1
+
+      # The same two files the release workflow writes, so a build here is signed exactly like a
+      # release and can be installed over the app.
+      - name: Create signing.properties
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEYSTORE_ALIAS_PASSWORD }}
+        shell: bash
+        run: |
+          printf 'KEYSTORE_PASSWORD=%s\n' "$STORE_PASSWORD" > signing.properties
+          printf 'KEYSTORE_ALIAS=%s\n' "$KEY_ALIAS" >> signing.properties
+          printf 'KEYSTORE_ALIAS_PASSWORD=%s\n' "$KEY_PASSWORD" >> signing.properties
+          printf 'KEYSTORE_FILE=../key.jks\n' >> signing.properties
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > key.jks
+
+      - name: Build debug and release APKs
+        shell: bash
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --console=plain :manager:testDebugUnitTest :manager:assembleDebug :manager:assembleRelease
+
+      - name: Collect APKs
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        shell: bash
+        run: |
+          rm -rf dist
+          mkdir -p dist
+
+          debug="$(find manager/build/outputs/apk/debug -type f -name '*.apk' -print -quit)"
+          release="$(find manager/build/outputs/apk/release -type f -name '*.apk' -print -quit)"
+          if [[ -z "$debug" || -z "$release" ]]; then
+            echo "::error::An APK was not built."
+            exit 1
+          fi
+
+          cp "$debug" "dist/pr-${PR_NUMBER}-debug.apk"
+          cp "$release" "dist/pr-${PR_NUMBER}-release.apk"
+          ls -l dist
+
+      - name: Upload debug APK
+        id: debug_apk
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/pr-${{ steps.pr.outputs.number }}-debug.apk
+          archive: false
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+      - name: Upload release APK
+        id: release_apk
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/pr-${{ steps.pr.outputs.number }}-release.apk
+          archive: false
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  comment:
+    name: Comment APK links
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+      pull-requests: write
+
+    steps:
+      - name: Comment links on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.build.outputs.pr_number }}
+          HEAD_SHA: ${{ needs.build.outputs.head_sha }}
+          DEBUG_APK_URL: ${{ needs.build.outputs.debug_apk_url }}
+          RELEASE_APK_URL: ${{ needs.build.outputs.release_apk_url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
+        run: |
+          if [[ -z "$DEBUG_APK_URL" || -z "$RELEASE_APK_URL" ]]; then
+            echo "::error::Missing APK artifact URLs."
+            exit 1
+          fi
+          short_sha="${HEAD_SHA:0:7}"
+          body="$(cat <<EOF
+          <!-- shizuku-pr-build -->
+          **Test build for \`${short_sha}\` is ready.**
+
+          - [Debug APK](${DEBUG_APK_URL})
+          - [Release APK](${RELEASE_APK_URL})
+
+          Both APKs are signed with the release key. The links need a GitHub login and expire
+          after 7 days. Comment \`/build\` again after new commits to refresh them.
+          [Workflow run](${RUN_URL})
+          EOF
+          )"
+
+          comment_id="$(gh api "repos/${REPOSITORY}/issues/${PR_NUMBER}/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- shizuku-pr-build -->"))) | .id' \
+            | tail -n 1)"
+
+          if [[ -n "$comment_id" ]]; then
+            gh api -X PATCH "repos/${REPOSITORY}/issues/comments/${comment_id}" -f body="$body" >/dev/null
+          else
+            gh api -X POST "repos/${REPOSITORY}/issues/${PR_NUMBER}/comments" -f body="$body" >/dev/null
+          fi
