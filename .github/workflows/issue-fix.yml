@@ -2,9 +2,10 @@ name: AI issue fix
 
 # Started by the issue triage for an issue that stays open, or by a maintainer from the Actions
 # tab. The model proposes edits in the files that a keyword search matched, :manager:lintDebug and
-# :manager:assembleDebug decide whether they are usable, and a draft pull request is opened.
-# Nothing is merged, and a change that does not compile or calls an API newer than minSdk is never
-# pushed. CodeRabbit's findings on that pull request are addressed by the pull request fix.
+# :manager:assembleDebug decide whether they are usable, and a pull request is opened ready for
+# review. Nothing is merged, and a change that does not compile or calls an API newer than minSdk
+# is never pushed. CodeRabbit skips draft pull requests by default, and its findings on that pull
+# request are addressed by the pull request fix.
 #
 # The model is tried in the same order as the triage: 100milionseek first, the free OpenRouter
 # models when it is unavailable. Setup is the same too: add HMS_API_KEY and optionally

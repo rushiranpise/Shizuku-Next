@@ -378,7 +378,7 @@ async function findTask({ github, context, core, owner, repo, issue, includeMain
 
 /**
  * Starts the fix workflow for an issue that stays open. It reads the same sources and opens a
- * draft pull request, so this is only asked for a valid bug or feature.
+ * pull request ready for review, so this is only asked for a valid bug or feature.
  */
 async function startFix({ github, core, context, owner, repo, issueNumber }) {
   try {
@@ -492,8 +492,8 @@ async function run({ github, context, core, fetchImpl, retryDelayMs }) {
   }
 
   // A valid bug whose sources match, or a feature, is worth a try: the fix reads the same
-  // sources and opens a draft pull request when its change builds. A setup problem and a
-  // question need no change.
+  // sources and opens a pull request ready for review when its change builds. A setup problem
+  // and a question need no change.
   if (
     task === 'triage' &&
     !close &&

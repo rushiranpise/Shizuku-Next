@@ -1,7 +1,8 @@
 // Issue fix, started by the triage for an issue that stays open, or by a maintainer. The model
-// proposes edits in the files that a keyword search matched, the build is the gate, and a draft
-// pull request is opened. Nothing is merged automatically, and nothing is pushed when the build
-// fails. CodeRabbit's findings on that pull request are addressed by the pull request fix.
+// proposes edits in the files that a keyword search matched, the build is the gate, and a pull
+// request is opened ready for review. Nothing is merged automatically, and nothing is pushed when
+// the build fails. CodeRabbit skips drafts by default, so the pull request is not one; its
+// findings on it are addressed by the pull request fix.
 //
 // The issue text is written by anyone, so it is only ever data in the prompt: the reply is
 // checked, the paths are limited to the files that were read, and every edit must replace a
@@ -168,7 +169,7 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
       '',
       `Files: ${files}`,
       '',
-      'Opening a draft pull request.',
+      'Opening a pull request for review.',
     ].join('\n')
   );
 
@@ -204,7 +205,9 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
     title: clean(issue.title, 200) || `Fix #${issueNumber}`,
     head: branch,
     base: repoInfo.default_branch,
-    draft: true,
+    // CodeRabbit skips draft pull requests by default, and its findings are what starts the
+    // pull request fix, so this one opens ready for review.
+    draft: false,
     body: pullRequestBody({ issueNumber, summary: patch.summary, files: changed }),
   });
 
@@ -220,10 +223,10 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
       '',
       `Files: ${files}`,
       '',
-      `Draft pull request: #${pr.number}`,
+      `Pull request: #${pr.number}`,
     ].join('\n'),
   });
-  core.info(`Opened draft #${pr.number} from ${branch}`);
+  core.info(`Opened #${pr.number} from ${branch}`);
 }
 
 module.exports = run;
