@@ -61,8 +61,10 @@ const MISSING_INFO_TEXT = {
 
 const DEFAULT_MISSING_INFO = ['description', 'steps_to_reproduce'];
 
-// The workflow the triage starts for an issue that stays open.
+// The workflow the triage starts for an issue that stays open, and the branch prefix its fix
+// pushes, so a second run can see that one is already there.
 const FIX_WORKFLOW = 'issue-fix.yml';
+const FIX_BRANCH_PREFIX = 'ai/fix-';
 
 const SYSTEM_PROMPT = `You triage GitHub issues of Shizuku Next, an Android app that runs a privileged service started over ADB, root or by hand.
 Users report bugs, request features and ask questions.
@@ -377,11 +379,39 @@ async function findTask({ github, context, core, owner, repo, issue, includeMain
 }
 
 /**
+ * Whether an automated fix for the issue is already there: the open pull request it opened, or
+ * the branch it pushed before opening one.
+ */
+async function hasExistingFix({ github, owner, repo, issueNumber }) {
+  const prefix = `${FIX_BRANCH_PREFIX}${issueNumber}-`;
+
+  const pulls = await github.paginate(github.rest.pulls.list, {
+    owner,
+    repo,
+    state: 'open',
+    per_page: 100,
+  });
+  if (pulls.some((pull) => pull.head?.ref?.startsWith(prefix))) return true;
+
+  const branches = await github.paginate(github.rest.repos.listBranches, {
+    owner,
+    repo,
+    per_page: 100,
+  });
+  return branches.some((branch) => branch.name.startsWith(prefix));
+}
+
+/**
  * Starts the fix workflow for an issue that stays open. It reads the same sources and opens a
  * pull request ready for review, so this is only asked for a valid bug or feature.
  */
 async function startFix({ github, core, context, owner, repo, issueNumber }) {
   try {
+    if (await hasExistingFix({ github, owner, repo, issueNumber })) {
+      core.info(`#${issueNumber} already has an automated fix, not starting another`);
+      return;
+    }
+
     await github.rest.actions.createWorkflowDispatch({
       owner,
       repo,
@@ -565,6 +595,7 @@ Object.assign(module.exports, {
   buildProviders,
   hasEvidence,
   parseDecision,
+  hasExistingFix,
   parseModels,
   startFix,
   validateTitle,
