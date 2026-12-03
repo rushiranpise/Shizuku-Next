@@ -1,5 +1,6 @@
-// Addresses a review comment or a maintainer comment on a pull request: CodeRabbit's inline
-// findings and conversation summaries are both handled, as is any comment by a maintainer.
+// Addresses a comment on a pull request that asks for a change: CodeRabbit's inline findings and a
+// maintainer's review or conversation comment. CodeRabbit's summaries are ignored, and the
+// workflow also filters out acknowledgements such as "thanks".
 //
 // Only branches in this repository are changed. The workflow token cannot push to a fork, so a
 // pull request from one is left alone. The fix is pushed to the pull request's own branch, which
@@ -73,6 +74,14 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
   const workspace = root || process.env.GITHUB_WORKSPACE || process.cwd();
   const url = runUrl(context);
   const isMaintainer = MAINTAINER_ASSOCIATIONS.has(comment.author_association);
+  const fromCodeRabbit = comment.user?.login === 'coderabbitai[bot]';
+
+  // The workflow already ignores CodeRabbit summaries; this keeps the script from spending a
+  // request and a build on one if it is ever run directly.
+  if (fromCodeRabbit && !comment.path) {
+    core.info('A CodeRabbit summary is not a fix request, nothing to do');
+    return;
+  }
 
   const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: pullNumber });
   if (pr.state !== 'open') {
@@ -84,7 +93,6 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
     return;
   }
 
-  const fromCodeRabbit = comment.user?.login === 'coderabbitai[bot]';
   if (fromCodeRabbit) {
     const commits = await github.paginate(github.rest.pulls.listCommits, {
       owner,

@@ -1,8 +1,10 @@
 name: AI pull request fix
 
-# Addresses a review comment or a conversation comment on a pull request: CodeRabbit's inline
-# findings and summaries, and any comment by a maintainer. The change is linted and built first and
-# then pushed to the pull request's own branch, so the pull request updates in place.
+# Addresses a comment on a pull request when it asks for a change: CodeRabbit's inline findings, and
+# a maintainer's review or conversation comment. CodeRabbit's summaries are ignored, and so is a
+# maintainer's "thanks" or "looks good", so a long build does not run for a comment with nothing to
+# do. The change is linted and built first and then pushed to the pull request's own branch, so the
+# pull request updates in place.
 #
 # Only branches in this repository are changed: the workflow token cannot push to a fork, so a
 # pull request from one is left alone.
@@ -21,17 +23,88 @@ on:
 permissions: {}
 
 jobs:
-  fix:
-    name: Address the comment
-    # An inline review comment always belongs to a pull request; a conversation comment only
-    # when it is written on one. The bot's own replies never start another run, and neither does
-    # a comment by anyone other than a maintainer or CodeRabbit.
+  gate:
+    name: Is this a change request?
+    # CodeRabbit only counts when it attaches a finding to a line; its summaries are conversation
+    # comments. A maintainer's comment is read below before the build job is allowed to start. The
+    # bot's own replies never start anything.
     if: >-
       github.event.comment.user.login != 'github-actions[bot]' &&
-      (github.event_name == 'pull_request_review_comment' ||
-      (github.event_name == 'issue_comment' && github.event.issue.pull_request)) &&
+      ((github.event_name == 'pull_request_review_comment' &&
       (github.event.comment.user.login == 'coderabbitai[bot]' ||
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))) ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+
+    steps:
+      - name: Check what the comment asks for
+        id: check
+        env:
+          COMMENT_AUTHOR: ${{ github.event.comment.user.login }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          COMMENT_PATH: ${{ github.event.comment.path }}
+        shell: bash
+        run: |
+          # CodeRabbit is only a finding when it is attached to a line. Its summaries are
+          # conversation comments and are never a fix request.
+          if [[ "$COMMENT_AUTHOR" == "coderabbitai[bot]" ]]; then
+            [[ -n "$COMMENT_PATH" ]] && run=true || run=false
+            echo "run=$run" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # A suggestion block is a change even without words around it.
+          if [[ "$COMMENT_BODY" == *'```suggestion'* ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          text="$(printf '%s' "$COMMENT_BODY" | tr '[:upper:]' '[:lower:]' | tr '\n' ' ' | tr -s ' ')"
+          text="${text# }"
+          text="${text% }"
+
+          # A slash command belongs to another workflow (/build), not to a fix request.
+          if [[ "$text" == /* ]]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Drop a leading acknowledgement, so "thanks, can you fix" is still a request.
+          while [[ "$text" =~ ^(thanks|thank\ you|thx|ty|lgtm|looks\ good|nice\ work|nice|great|awesome|perfect|approved|ok|okay)[[:space:]!.,:-]* ]]; do
+            text="${text:${#BASH_REMATCH[0]}}"
+          done
+
+          if [[ -z "$text" ]]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # What remains of "thanks for the review" is not a request.
+          if [[ "$text" =~ ^for[[:space:]]+(the[[:space:]]+)?(fix|review|help|pr|update|work)[[:space:]!.,]*$ ]]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # An explicit request, an imperative aimed at something in the change, or a report of
+          # something being wrong. Anything else is left for a person.
+          if [[ "$text" =~ (please|pls|can[[:space:]]+you|could[[:space:]]+you|would[[:space:]]+you|should|needs?[[:space:]]+to|let\'?s|suggest|consider|nit) ]] ||
+            [[ "$text" =~ (fix|change|update|rename|remove|replace|revert|move|add|drop|use|make)[[:space:]]+(this|that|it|the|these|those|a|an) ]] ||
+            [[ "$text" =~ (wrong|broken|missing|fails?|failure|error|typo) ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "run=false" >> "$GITHUB_OUTPUT"
+
+  fix:
+    name: Address the comment
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     concurrency:
       group: ai-pr-fix-${{ github.event.pull_request.number || github.event.issue.number }}
     runs-on: ubuntu-latest
