@@ -417,7 +417,8 @@ async function findTask({ github, context, core, owner, repo, issue, includeMain
 
 /**
  * Whether an automated fix for the issue is already there: the open pull request it opened, or
- * the branch it pushed before opening one.
+ * the branch it pushed before opening one. A branch whose pull request was closed or merged is a
+ * leftover of an earlier attempt and does not block a new fix.
  */
 async function hasExistingFix({ github, owner, repo, issueNumber }) {
   const prefix = `${FIX_BRANCH_PREFIX}${issueNumber}-`;
@@ -435,7 +436,28 @@ async function hasExistingFix({ github, owner, repo, issueNumber }) {
     repo,
     per_page: 100,
   });
-  return branches.some((branch) => branch.name.startsWith(prefix));
+
+  for (const branch of branches.filter((item) => item.name.startsWith(prefix))) {
+    let branchPulls;
+    try {
+      branchPulls = await github.paginate(github.rest.pulls.list, {
+        owner,
+        repo,
+        state: 'all',
+        head: `${owner}:${branch.name}`,
+        per_page: 100,
+      });
+    } catch (error) {
+      // The state is unknown, so block: two fixes for one issue are worse than a skipped one.
+      return true;
+    }
+
+    // A branch without a pull request is still being prepared, so it counts. One whose pull
+    // requests are all closed or merged is a leftover and does not.
+    if (branchPulls.length === 0 || branchPulls.some((pull) => pull.state === 'open')) return true;
+  }
+
+  return false;
 }
 
 /**
