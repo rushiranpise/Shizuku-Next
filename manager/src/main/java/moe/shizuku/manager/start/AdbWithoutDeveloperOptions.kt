@@ -14,22 +14,25 @@ private const val DEVELOPMENT_SETTINGS_ENABLED = "development_settings_enabled"
 private const val ADB_WIFI_ENABLED = "adb_wifi_enabled"
 
 /**
- * Turns Developer options off and puts back the two ADB settings it takes with it.
+ * Turns Developer options off and keeps the ADB toggle(s) needed by the configured start method.
  *
- * Apps that refuse to run on a device with Developer options on check that one flag, but
- * the ADB settings are not part of the flag: adbd keeps running if [Settings.Global.ADB_ENABLED]
- * and wireless debugging are still on, so Shizuku can start and restart itself on a device
- * that looks clean to them. It is the same thing System UI Tuner's "Enable ADB" does.
+ * Apps that refuse to run on a device with Developer options on check that one flag (and often
+ * [Settings.Global.ADB_ENABLED] too), so a Wireless start leaves USB debugging untouched rather
+ * than forcing it on, and a USB start leaves wireless debugging untouched.
  *
  * Returns false when the writes were refused, which in practice means this app has no
  * WRITE_SECURE_SETTINGS yet (the permissions page says how to give it one).
  */
 fun applyAdbWithoutDeveloperOptions(context: Context): Boolean {
+    val method = ShizukuSettings.getStartMethod()
+    val keepUsb = method != ShizukuSettings.StartMethod.WIRELESS
+    val keepWireless = method != ShizukuSettings.StartMethod.USB
+
     // The flag first: turning it off from here does not clear the ADB settings, but if some
     // system build does clear them, the writes below still land after it.
     val developerOptionsOff = context.writeGlobalSetting(DEVELOPMENT_SETTINGS_ENABLED, 0)
-    val adb = context.writeGlobalSetting(Settings.Global.ADB_ENABLED, 1)
-    val wireless = context.writeGlobalSetting(ADB_WIFI_ENABLED, 1)
+    val adb = !keepUsb || context.writeGlobalSetting(Settings.Global.ADB_ENABLED, 1)
+    val wireless = !keepWireless || context.writeGlobalSetting(ADB_WIFI_ENABLED, 1)
 
     if (!developerOptionsOff || !adb || !wireless) {
         Log.w(
