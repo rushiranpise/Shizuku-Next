@@ -9,6 +9,10 @@ const PRIMARY = {
   keyEnv: 'HMS_API_KEY',
   modelEnv: 'ISSUE_TRIAGE_MODEL',
   defaultModels: ['deepseek-v4.1-flash-free'],
+  // Thinking shares max_tokens with the reply, and on a long prompt it can use all of them,
+  // which leaves content null and finish_reason "length" behind. These tasks need the JSON
+  // reply, not the reasoning.
+  reasoningEffort: 'none',
 };
 
 const FALLBACK = {
@@ -62,11 +66,12 @@ function extractJson(content) {
   return JSON.parse(content.slice(start, end + 1));
 }
 
-async function requestChat({
+async   function requestChat({
   url,
   model,
   messages,
   apiKey,
+  reasoningEffort,
   fetchImpl = fetch,
   maxTokens = 2000,
   timeoutMs = DEFAULT_TIMEOUT_MS,
@@ -79,6 +84,7 @@ async function requestChat({
       messages,
       temperature: 0,
       max_tokens: maxTokens,
+      ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
       stream: false,
     }),
     signal: AbortSignal.timeout(timeoutMs),
@@ -96,7 +102,10 @@ async function requestChat({
   if (data.error) throw new Error(`Provider error: ${JSON.stringify(data.error).slice(0, 500)}`);
 
   const content = data.choices?.[0]?.message?.content;
-  if (typeof content !== 'string') throw new Error('The reply has no text');
+  if (typeof content !== 'string') {
+    const finish = data.choices?.[0]?.finish_reason;
+    throw new Error(`The reply has no text${finish ? ` (finish reason: ${finish})` : ''}`);
+  }
   return content;
 }
 
@@ -133,6 +142,9 @@ async function askProviders({
           model,
           messages,
           apiKey: provider.key,
+          // The setting belongs to the model, so a replacement picked through the model
+          // variable does not get a parameter it may not know.
+          reasoningEffort: /deepseek/i.test(model) ? provider.reasoningEffort : undefined,
           fetchImpl,
           maxTokens,
           timeoutMs,
