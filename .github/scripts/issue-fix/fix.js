@@ -29,11 +29,7 @@ function htmlEscape(text) {
   return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function runUrl(context) {
-  return `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-}
-
-function buildFailureComment({ tail, model, url }) {
+function buildFailureComment({ tail }) {
   return [
     MARKER,
     '### Automated fix did not build',
@@ -45,26 +41,20 @@ function buildFailureComment({ tail, model, url }) {
     `<pre>${htmlEscape(tail)}</pre>`,
     '',
     '</details>',
-    '',
-    `Model: ${model}`,
-    `Run: ${url}`,
   ].join('\n');
 }
 
-function noChangeComment({ reason, model, url }) {
+function noChangeComment({ reason }) {
   return [
     MARKER,
     '### No automated fix',
     '',
     'The model could not find a safe change in the files it read, so nothing was pushed.',
     ...(reason ? ['', `Reason: ${clean(reason, 600)}`] : []),
-    '',
-    `Model: ${model}`,
-    `Run: ${url}`,
   ].join('\n');
 }
 
-function applyFailureComment({ reason, model, url }) {
+function applyFailureComment({ reason }) {
   return [
     MARKER,
     '### Automated fix was not applied',
@@ -72,25 +62,19 @@ function applyFailureComment({ reason, model, url }) {
     'The change the model proposed did not match the sources exactly, so nothing was pushed. ' +
       'This usually happens when a snippet occurs more than once or was shortened.',
     ...(reason ? ['', `Reason: ${clean(reason, 600)}`] : []),
-    '',
-    `Model: ${model}`,
-    `Run: ${url}`,
   ].join('\n');
 }
 
-function pullRequestBody({ issueNumber, summary, model, files, url }) {
+function pullRequestBody({ issueNumber, summary, files }) {
   return [
     `Closes #${issueNumber}`,
     '',
     summary || 'Automated change for the linked issue.',
     '',
-    `Model: ${model}`,
     `Files: ${files.map((file) => `\`${file}\``).join(', ')}`,
     '',
     'The change comes from a keyword search over the sources and is only checked by compiling, ' +
       'not on a device. Review before merging.',
-    '',
-    `Run: ${url}`,
   ].join('\n');
 }
 
@@ -102,8 +86,6 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
   const workspace = root || process.env.GITHUB_WORKSPACE || process.cwd();
   const dryRun =
     context.payload.inputs?.dry_run === true || String(context.payload.inputs?.dry_run) === 'true';
-  const url = runUrl(context);
-
   const providers = buildProviders();
   if (providers.length === 0) {
     core.setFailed('Neither HMS_API_KEY nor OPENROUTER_API_KEY is set, so no fix can be proposed');
@@ -132,15 +114,13 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
         '### No automated fix',
         '',
         'No source file matched this report, so nothing was changed.',
-        '',
-        `Run: ${url}`,
       ].join('\n')
     );
     core.info('No source file matched the report');
     return;
   }
 
-  const { value: patch, model } = await askProviders({
+  const { value: patch } = await askProviders({
     providers,
     messages: buildPatchMessages({
       subject: { kind: 'issue', title: issue.title, body: issue.body || '' },
@@ -155,7 +135,7 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
   });
 
   if (patch.changes.length === 0) {
-    await comment(noChangeComment({ reason: patch.reason, model, url }));
+    await comment(noChangeComment({ reason: patch.reason }));
     core.info('The model proposed no changes');
     return;
   }
@@ -164,7 +144,7 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
   try {
     changed = applyChanges({ root: workspace, changes: patch.changes, allowedPaths: code.paths });
   } catch (error) {
-    await comment(applyFailureComment({ reason: error.message, model, url }));
+    await comment(applyFailureComment({ reason: error.message }));
     core.setFailed(`The proposed change was not applied: ${error.message}`);
     return;
   }
@@ -174,14 +154,14 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
     ignoreReturnCode: true,
   });
   if (status.stdout.trim() === '') {
-    await comment(noChangeComment({ reason: 'The proposed edits left the files unchanged', model, url }));
+    await comment(noChangeComment({ reason: 'The proposed edits left the files unchanged' }));
     core.info('The edits left the files unchanged');
     return;
   }
 
   const build = await buildManager({ exec, root: workspace, core });
   if (build.exitCode !== 0) {
-    await comment(buildFailureComment({ tail: buildTail(build), model, url }));
+    await comment(buildFailureComment({ tail: buildTail(build) }));
     core.setFailed('The proposed fix did not build');
     return;
   }
@@ -190,7 +170,7 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
     core.info(`Dry run: ${changed.join(', ')} changed and built, nothing pushed`);
     await core.summary
       .addHeading('Issue fix dry run', 3)
-      .addList([`Issue: #${issueNumber}`, `Model: ${model}`, `Files: ${changed.join(', ')}`])
+      .addList([`Issue: #${issueNumber}`, `Files: ${changed.join(', ')}`])
       .write();
     return;
   }
@@ -214,8 +194,6 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
         '### Automated fix was not pushed',
         '',
         `The build passed, but the branch could not be pushed: ${clean(error.message, 300)}`,
-        '',
-        `Run: ${url}`,
       ].join('\n')
     );
     core.setFailed(`The branch was not pushed: ${error.message}`);
@@ -230,7 +208,7 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
     head: branch,
     base: repoInfo.default_branch,
     draft: true,
-    body: pullRequestBody({ issueNumber, summary: patch.summary, model, files: changed, url }),
+    body: pullRequestBody({ issueNumber, summary: patch.summary, files: changed }),
   });
 
   await comment(

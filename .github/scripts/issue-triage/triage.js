@@ -234,7 +234,7 @@ function closeComment(missing) {
  * The one comment that says what the code search suggests. The file paths come from the files
  * that were read, never from the reply, so nothing invented is shown.
  */
-function assessmentComment({ assessment, files, model }) {
+function assessmentComment({ assessment, files }) {
   const lines = [ASSESSMENT_MARKER, '### Automated check', ''];
   if (assessment === 'code') {
     lines.push(
@@ -253,7 +253,6 @@ function assessmentComment({ assessment, files, model }) {
       'This is a guess from the report and a keyword search over the sources, not a verified diagnosis. A maintainer still has to confirm it.'
     );
   }
-  lines.push('', `Checked with ${model}.`);
   return lines.join('\n');
 }
 
@@ -407,7 +406,7 @@ async function run({ github, context, core, fetchImpl, retryDelayMs }) {
       ? comments.filter((comment) => comment.user?.id === issue.user.id).map((comment) => comment.body || '')
       : [];
 
-  const { value: decision, model } = await askProviders({
+  const { value: decision } = await askProviders({
     providers,
     messages: buildMessages({ title: issue.title, body: issue.body, authorComments, code }),
     core,
@@ -447,7 +446,7 @@ async function run({ github, context, core, fetchImpl, retryDelayMs }) {
       description: `Comment: ${decision.assessment === 'code' ? 'code side' : 'not code side'}${
         likelyFiles.length > 0 ? ` (${likelyFiles.join(', ')})` : ''
       }`,
-      run: () => comment(assessmentComment({ assessment: decision.assessment, files: likelyFiles, model })),
+      run: () => comment(assessmentComment({ assessment: decision.assessment, files: likelyFiles })),
     });
   }
 
@@ -481,7 +480,6 @@ async function run({ github, context, core, fetchImpl, retryDelayMs }) {
   }
 
   const lines = [
-    `Model: ${model}`,
     `Type: ${decision.type}`,
     ...(decision.type === 'bug'
       ? [`Assessment: ${decision.assessment}${likelyFiles.length > 0 ? ` (${likelyFiles.join(', ')})` : ''}`]

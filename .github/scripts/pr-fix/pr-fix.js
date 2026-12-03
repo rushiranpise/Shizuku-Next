@@ -41,10 +41,6 @@ function htmlEscape(text) {
   return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function runUrl(context) {
-  return `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-}
-
 async function reply({ github, owner, repo, pullNumber, comment, body }) {
   // An inline review comment has a thread to answer in; a conversation comment is answered on
   // the pull request itself.
@@ -72,7 +68,6 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
   }
 
   const workspace = root || process.env.GITHUB_WORKSPACE || process.cwd();
-  const url = runUrl(context);
   const isMaintainer = MAINTAINER_ASSOCIATIONS.has(comment.author_association);
   const fromCodeRabbit = comment.user?.login === 'coderabbitai[bot]';
 
@@ -182,7 +177,7 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
     return;
   }
 
-  const { value: patch, model } = await askProviders({
+  const { value: patch } = await askProviders({
     providers,
     messages: buildPatchMessages({
       subject: {
@@ -214,8 +209,6 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
           MARKER,
           'No code change was identified for this comment, so nothing was pushed.',
           ...(patch.reason ? ['', `Reason: ${clean(patch.reason, 600)}`] : []),
-          '',
-          `Model: ${model}`,
         ].join('\n'),
       });
     }
@@ -242,7 +235,6 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
         'The automated change did not match the sources exactly, so nothing was pushed.',
         '',
         `Reason: ${clean(error.message, 500)}`,
-        `Run: ${url}`,
       ].join('\n'),
     });
     return;
@@ -276,9 +268,6 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
         `<pre>${htmlEscape(buildTail(build))}</pre>`,
         '',
         '</details>',
-        '',
-        `Model: ${model}`,
-        `Run: ${url}`,
       ].join('\n'),
     });
     core.setFailed('The proposed fix did not build');
@@ -317,7 +306,6 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
         'The change compiled, but it could not be pushed to this branch.',
         '',
         `Reason: ${clean(error.message, 300)}`,
-        `Run: ${url}`,
       ].join('\n'),
     });
     core.setFailed(`The branch was not pushed: ${error.message}`);
@@ -336,8 +324,6 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
     body: [
       MARKER,
       `Addressed in ${sha}: ${clean(patch.summary, 300) || 'automated change'}`,
-      '',
-      `Model: ${model}`,
     ].join('\n'),
   });
   core.info(`Pushed ${sha} to ${branch}: ${changedPaths.join(', ')}`);
