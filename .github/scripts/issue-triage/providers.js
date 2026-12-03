@@ -30,6 +30,10 @@ const FALLBACK = {
 const DEFAULT_TIMEOUT_MS = 90 * 1000;
 const DEFAULT_RETRY_DELAY_MS = 20 * 1000;
 
+// What a proxy that does not forward reasoning_effort answers 400 with: the name of the
+// parameter, or that it is an unknown field.
+const REJECTED_PARAMETER = /reasoning_effort|unknown|unsupported|unrecognized|unexpected|not permitted/i;
+
 function parseModels(value, defaults) {
   const models = (value || '').split(',').map((model) => model.trim()).filter(Boolean);
   return models.length > 0 ? models : defaults;
@@ -66,16 +70,7 @@ function extractJson(content) {
   return JSON.parse(content.slice(start, end + 1));
 }
 
-async   function requestChat({
-  url,
-  model,
-  messages,
-  apiKey,
-  reasoningEffort,
-  fetchImpl = fetch,
-  maxTokens = 2000,
-  timeoutMs = DEFAULT_TIMEOUT_MS,
-}) {
+async function postChat({ url, model, messages, apiKey, reasoningEffort, fetchImpl, maxTokens, timeoutMs }) {
   const response = await fetchImpl(url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
@@ -89,8 +84,45 @@ async   function requestChat({
     }),
     signal: AbortSignal.timeout(timeoutMs),
   });
+  return { response, text: await response.text() };
+}
 
-  const text = await response.text();
+async function requestChat({
+  url,
+  model,
+  messages,
+  apiKey,
+  reasoningEffort,
+  fetchImpl = fetch,
+  maxTokens = 2000,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+}) {
+  let { response, text } = await postChat({
+    url,
+    model,
+    messages,
+    apiKey,
+    reasoningEffort,
+    fetchImpl,
+    maxTokens,
+    timeoutMs,
+  });
+
+  // Not every proxy forwards the parameter, and the ones that do not refuse the whole request.
+  // A 400 that names it means it alone was the problem, so one more try without it keeps
+  // triage and the fixes on the primary endpoint.
+  if (!response.ok && response.status === 400 && reasoningEffort && REJECTED_PARAMETER.test(text)) {
+    ({ response, text } = await postChat({
+      url,
+      model,
+      messages,
+      apiKey,
+      fetchImpl,
+      maxTokens,
+      timeoutMs,
+    }));
+  }
+
   if (!response.ok) {
     const error = new Error(`HTTP ${response.status}: ${text.slice(0, 500)}`);
     error.status = response.status;
