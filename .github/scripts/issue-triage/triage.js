@@ -2,8 +2,9 @@
 // free OpenRouter models as a fallback. See .github/workflows/issue-triage.yml.
 //
 // - New issues get a title that matches the body.
-// - A bug report gets one short comment saying whether the sources that matched it look like the
-//   cause, or like a setup or usage problem.
+// - Every issue that stays open gets one short comment saying what it was classified as and what
+//   the sources that matched it show: whether a bug looks code side, setup or usage side, or
+//   unclear, and where a feature request would land.
 // - Issues without enough information to act on are closed, with a comment that asks for the
 //   details. An edit or comment of the author after that gets the issue checked again, which can
 //   reopen it. This happens at most MAX_RECHECKS times.
@@ -41,8 +42,7 @@ const MAX_RECHECKS = 2;
 const closedMarker = (rechecks) => `<!-- issue-triage:closed rechecks=${rechecks} -->`;
 const CLOSED_MARKER_PATTERN = /^<!-- issue-triage:closed rechecks=(\d+) -->/;
 
-// Starts the comment that says whether the reported bug looks code side, so an edit or another
-// run does not say it again.
+// Starts the verdict comment, so an edit or another run does not say it again.
 const ASSESSMENT_MARKER = '<!-- issue-triage:assessment -->';
 
 const TITLE_PREFIXES = { bug: 'bug', feature: 'feat', question: 'question' };
@@ -251,9 +251,27 @@ function closeComment(missing, reason) {
  * The one comment that says what the code search suggests. The file paths come from the files
  * that were read, never from the reply, so nothing invented is shown.
  */
-function assessmentComment({ assessment, files, reason }) {
+function assessmentComment({ type, assessment, files = [], matchedFiles = [], reason }) {
   const lines = [ASSESSMENT_MARKER, '### Automated check', ''];
-  if (assessment === 'code') {
+  if (type === 'feature') {
+    lines.push(
+      'This is a feature request for new behaviour, so it is not caused by a problem in the current code.'
+    );
+    if (matchedFiles.length > 0) {
+      lines.push(
+        '',
+        `The keyword search matched ${matchedFiles.map((file) => `\`${file}\``).join(', ')}.`
+      );
+    }
+    lines.push(
+      '',
+      'This is a guess from the request and a keyword search over the sources. A maintainer still has to decide whether to add it.'
+    );
+  } else if (type === 'question') {
+    lines.push(
+      'This is a question rather than a bug report or a feature request, so no change in the app is needed.'
+    );
+  } else if (assessment === 'code') {
     lines.push(
       files.length > 0
         ? `This looks like a problem in the app's code, most likely in ${files.map((file) => `\`${file}\``).join(', ')}.`
@@ -263,15 +281,34 @@ function assessmentComment({ assessment, files, reason }) {
       '',
       'This is a guess from the report and a keyword search over the sources, not a verified diagnosis. A maintainer still has to confirm the cause.'
     );
-  } else {
+  } else if (assessment === 'user') {
     lines.push(
       "This looks like a setup, device or usage problem rather than a bug in the app's code.",
       '',
       'This is a guess from the report and a keyword search over the sources, not a verified diagnosis. A maintainer still has to confirm it.'
     );
+  } else {
+    lines.push(
+      'The sources that matched this report do not show the part of the app it is about, or the report does not say enough to place it.',
+      '',
+      'This is a guess from the report and a keyword search over the sources, not a verified diagnosis. A maintainer still has to look at it.'
+    );
   }
   if (reason) lines.push('', `Reason: ${cleanReason(reason)}`);
   return lines.join('\n');
+}
+
+/**
+ * The short label of the verdict, for the run summary.
+ */
+function verdictLabel({ type, assessment, files }) {
+  if (type === 'feature') return 'feature request';
+  if (type === 'question') return 'question';
+  if (assessment === 'code') {
+    return `code side${files.length > 0 ? ` (${files.join(', ')})` : ''}`;
+  }
+  if (assessment === 'user') return 'not code side';
+  return 'sources unclear';
 }
 
 const LAST_RECHECK_COMMENT =
@@ -492,29 +529,24 @@ async function run({ github, context, core, fetchImpl, retryDelayMs }) {
     actions.push({ description: `Rename to: ${title}`, run: () => update({ title }) });
   }
 
-  // One verdict per issue, only for a bug that stays open: a closed report gets the comment that
-  // asks for the missing details instead. The files are checked against candidate_files, so a
-  // path the model made up is never shown.
+  // Every issue that stays open gets exactly one verdict comment, so its reason and what the
+  // sources show are always there. A closed report gets the comment that asks for the missing
+  // details instead. The files are checked against candidate_files, so a path the model made up
+  // is never shown.
   const likelyFiles = decision.likelyFiles.filter((file) => code.paths.includes(file));
   const assessed = comments.some(
     (comment) => comment.user?.login === BOT_LOGIN && (comment.body || '').includes(ASSESSMENT_MARKER)
   );
-  if (
-    task === 'triage' &&
-    decision.type === 'bug' &&
-    !close &&
-    !assessed &&
-    (decision.assessment === 'code' || decision.assessment === 'user')
-  ) {
+  if (task === 'triage' && !close && !assessed) {
     actions.push({
-      description: `Comment: ${decision.assessment === 'code' ? 'code side' : 'not code side'}${
-        likelyFiles.length > 0 ? ` (${likelyFiles.join(', ')})` : ''
-      }`,
+      description: `Comment: ${verdictLabel({ ...decision, files: likelyFiles })}`,
       run: () =>
         comment(
           assessmentComment({
+            type: decision.type,
             assessment: decision.assessment,
             files: likelyFiles,
+            matchedFiles: code.paths.slice(0, 3),
             reason: decision.reason,
           })
         ),

@@ -8,9 +8,10 @@ name: Issue triage
 # and asks for the missing details, and checks a closed issue again when its author edits it or
 # replies. Issues with logs, screenshots or other attachments are never closed.
 #
-# A bug that stays open also gets one short comment saying whether the sources that a keyword
-# search matched look like the cause, or like a setup or usage problem. That is a hint, not a
-# diagnosis, and it is the same code search the fix workflow uses.
+# Every issue that stays open also gets one short comment, at most one per issue, saying what it
+# was classified as and what the sources that a keyword search matched show: whether a bug looks
+# code side, setup or usage side, or unclear, and where a feature request would land. That is a
+# hint, not a diagnosis, and it is the same code search the fix workflow uses.
 #
 # A valid bug whose sources match, or a feature, then starts the issue fix, which opens a pull
 # request ready for review when its change builds. CodeRabbit skips draft pull requests by
