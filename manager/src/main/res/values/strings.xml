@@ -1347,11 +1347,19 @@
     <string name="firewall_mobile_only_failed">Could not change the mobile data rule</string>
     <string name="firewall_smart_title">Smart Foreground</string>
     <string name="firewall_smart_summary">Temporarily allows the selected app in focus while the screen is unlocked. If monitoring is interrupted, the last exception can remain until Shizuku reconnects.</string>
-    <string name="firewall_smart_running">Watching the focused app while Shizuku is running</string>
+    <string name="firewall_smart_running">Applying dynamic firewall rules while Shizuku is running</string>
     <string name="firewall_smart_unavailable">Waiting for firewall access or foreground app detection</string>
-    <string name="firewall_smart_restoring">Waiting to restore the previous network block</string>
-    <string name="firewall_smart_stop">Stop Smart Foreground</string>
-    <string name="firewall_smart_change_failed">Could not change Smart Foreground</string>
+    <string name="firewall_smart_restoring">Waiting to restore network blocks</string>
+    <string name="firewall_smart_stop">Stop dynamic firewall rules</string>
+    <string name="firewall_smart_change_failed">Could not change the firewall mode</string>
+    <string name="firewall_mode_title">Firewall mode</string>
+    <string name="firewall_mode_summary">Choose how selected apps are blocked.</string>
+    <string name="firewall_default_title">Default</string>
+    <string name="firewall_hybrid_title">Hybrid</string>
+    <string name="firewall_hybrid_summary">Choose a policy for each selected app. If monitoring is interrupted, temporary access can remain until Shizuku reconnects.</string>
+    <string name="firewall_app_always_block">Always block</string>
+    <string name="firewall_app_foreground_only">Foreground only</string>
+    <string name="firewall_app_screen_lock">Block when locked</string>
 
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->

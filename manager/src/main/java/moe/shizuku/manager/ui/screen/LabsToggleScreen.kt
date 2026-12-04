@@ -25,6 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -53,6 +54,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -87,13 +89,16 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.AutoStartGate
 import moe.shizuku.manager.manage.BlockedGates
 import moe.shizuku.manager.manage.FirewallChain
+import moe.shizuku.manager.manage.FirewallAppMode
 import moe.shizuku.manager.manage.FirewallKey
+import moe.shizuku.manager.manage.FirewallMode
 import moe.shizuku.manager.manage.Hiding
 import moe.shizuku.manager.manage.HidingGrants
 import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.manage.PackageTools
 import moe.shizuku.manager.manage.PinnedApps
 import moe.shizuku.manager.manage.Signal
+import moe.shizuku.manager.manage.SmartForegroundFirewall
 import moe.shizuku.manager.manage.firewallKey
 import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.service.SmartForegroundFirewallService
@@ -268,6 +273,8 @@ fun LabsToggleScreen(
     val sort = rememberAppSort(feature.name)
     var version by remember { mutableIntStateOf(0) }
     var running by remember { mutableStateOf(ShizukuStateMachine.isRunning()) }
+    val firewallMode by SmartForegroundFirewallService.mode.collectAsState()
+    var changedAppModes by remember { mutableStateOf<Map<String, FirewallAppMode>>(emptyMap()) }
     var vpnClient by remember { mutableStateOf(Hiding.chosenVpnClient()) }
     var gateOn by remember {
         mutableStateOf(
@@ -744,7 +751,7 @@ fun LabsToggleScreen(
         val contentAlpha = if (gateOn) 1f else GateOffAlpha
 
         if (feature == AppToggleFeature.FIREWALL && FirewallChain.canReadRule()) {
-            SmartForegroundFirewallSwitch(enabled = gateOn && running)
+            FirewallModePicker(mode = firewallMode, enabled = gateOn && running)
         }
 
         if (feature.signal == Signal.VPN) {
@@ -942,7 +949,31 @@ fun LabsToggleScreen(
                     SegmentedCard {
                         ListItem(
                             leadingContent = { AppIcon(pi) },
-                            headlineContent = { Text(appLabel(pm, pi)) },
+                            headlineContent = {
+                                Column {
+                                    Text(appLabel(pm, pi))
+                                    if (feature == AppToggleFeature.FIREWALL && isBlocked &&
+                                        firewallMode == FirewallMode.HYBRID
+                                    ) {
+                                        val mode = changedAppModes[slot] ?: SmartForegroundFirewall.appMode(slot)
+                                        FirewallAppModePicker(mode, enabled = gateOn && running) { selected ->
+                                            scope.launch {
+                                                val changed = withContext(Dispatchers.IO) {
+                                                    SmartForegroundFirewall.setAppMode(context, slot, selected)
+                                                }
+                                                if (changed) {
+                                                    changedAppModes = changedAppModes + (slot to selected)
+                                                } else {
+                                                    Toast.makeText(
+                                                        context, R.string.firewall_smart_change_failed,
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
                             supportingContent = {
                                 AppRowLine(pi.packageLine()) {
                                     // Hiding an app while it is starting is the only way that works
@@ -1302,46 +1333,88 @@ private suspend fun readBlocked(
 }
 
 @Composable
-private fun SmartForegroundFirewallSwitch(enabled: Boolean) {
+private fun FirewallModePicker(mode: FirewallMode, enabled: Boolean) {
     val context = LocalContext.current
     val status by SmartForegroundFirewallService.status.collectAsState()
-    val active = status != SmartForegroundFirewallService.Status.OFF
+    var expanded by remember { mutableStateOf(false) }
+    val canChoose = (enabled || mode != FirewallMode.DEFAULT) &&
+        status != SmartForegroundFirewallService.Status.STARTING
+    val summary = when (status) {
+        SmartForegroundFirewallService.Status.RESTORING -> R.string.firewall_smart_restoring
+        SmartForegroundFirewallService.Status.UNAVAILABLE -> R.string.firewall_smart_unavailable
+        else -> when (mode) {
+            FirewallMode.DEFAULT -> R.string.firewall_mode_summary
+            FirewallMode.SMART_FOREGROUND -> R.string.firewall_smart_summary
+            FirewallMode.HYBRID -> R.string.firewall_hybrid_summary
+        }
+    }
     SegmentedCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
         ListItem(
-            headlineContent = { Text(stringResource(R.string.firewall_smart_title)) },
-            supportingContent = {
-                Text(
-                    stringResource(
-                        when (status) {
-                            SmartForegroundFirewallService.Status.RESTORING ->
-                                R.string.firewall_smart_restoring
-                            SmartForegroundFirewallService.Status.UNAVAILABLE ->
-                                R.string.firewall_smart_unavailable
-                            else -> R.string.firewall_smart_summary
-                        }
-                    )
-                )
-            },
+            modifier = Modifier.clickable(enabled = canChoose) { expanded = true },
+            headlineContent = { Text(stringResource(mode.label)) },
+            supportingContent = { Text(stringResource(summary)) },
             trailingContent = {
-                ExpressiveSwitch(
-                    checked = active,
-                    enabled = (enabled || active) &&
-                        status != SmartForegroundFirewallService.Status.STARTING,
-                    onCheckedChange = { on ->
-                        val changed = if (on) {
-                            SmartForegroundFirewallService.start(context)
-                        } else {
-                            SmartForegroundFirewallService.stop(context)
-                        }
-                        if (!changed) {
-                            Toast.makeText(
-                                context, R.string.firewall_smart_change_failed, Toast.LENGTH_SHORT
-                            ).show()
+                Box {
+                    Icon(Icons.Filled.ArrowDropDown, stringResource(R.string.firewall_mode_title))
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        FirewallMode.entries.forEach { choice ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(choice.label)) },
+                                enabled = choice != mode && (enabled || choice == FirewallMode.DEFAULT),
+                                onClick = {
+                                    expanded = false
+                                    if (!SmartForegroundFirewallService.selectMode(context, choice)) {
+                                        Toast.makeText(
+                                            context, R.string.firewall_smart_change_failed,
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            )
                         }
                     }
-                )
+                }
             },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent)
         )
     }
 }
+
+@Composable
+private fun FirewallAppModePicker(
+    mode: FirewallAppMode, enabled: Boolean, onSelect: (FirewallAppMode) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { expanded = true }, enabled = enabled) {
+            Text(stringResource(mode.label))
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            FirewallAppMode.entries.forEach { choice ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(choice.label)) },
+                    enabled = choice != mode,
+                    onClick = {
+                        expanded = false
+                        onSelect(choice)
+                    }
+                )
+            }
+        }
+    }
+}
+
+private val FirewallMode.label: Int
+    get() = when (this) {
+        FirewallMode.DEFAULT -> R.string.firewall_default_title
+        FirewallMode.SMART_FOREGROUND -> R.string.firewall_smart_title
+        FirewallMode.HYBRID -> R.string.firewall_hybrid_title
+    }
+
+private val FirewallAppMode.label: Int
+    get() = when (this) {
+        FirewallAppMode.ALWAYS_BLOCK -> R.string.firewall_app_always_block
+        FirewallAppMode.FOREGROUND_ONLY -> R.string.firewall_app_foreground_only
+        FirewallAppMode.SCREEN_LOCK -> R.string.firewall_app_screen_lock
+    }

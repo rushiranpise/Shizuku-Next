@@ -28,12 +28,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.FirewallChain
+import moe.shizuku.manager.manage.FirewallMode
 import moe.shizuku.manager.manage.SmartForegroundFirewall
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.createChannelCompat
 import rikka.shizuku.Shizuku
 
-/** Watches only while the user has requested Smart Foreground. Never starts Shizuku. */
+/** Applies dynamic firewall policies only during a user-started session. Never starts Shizuku. */
 class SmartForegroundFirewallService : Service() {
 
     enum class Status { OFF, STARTING, WATCHING, UNAVAILABLE, RESTORING }
@@ -41,25 +42,25 @@ class SmartForegroundFirewallService : Service() {
     companion object {
         private const val CHANNEL_ID = "smart_foreground_firewall"
         private const val NOTIFICATION_ID = 1455
-        private const val STOP = "moe.shizuku.manager.action.STOP_SMART_FOREGROUND_FIREWALL"
+        private const val MODE = "firewall_mode"
         private const val POLL_MS = 1000L
 
         private val mutableStatus = MutableStateFlow(Status.OFF)
         val status = mutableStatus.asStateFlow()
+        private val mutableMode = MutableStateFlow(FirewallMode.DEFAULT)
+        val mode = mutableMode.asStateFlow()
 
-        fun start(context: Context): Boolean {
-            if (!FirewallChain.canReadRule()) return false
+        fun selectMode(context: Context, mode: FirewallMode): Boolean {
+            val intent = Intent(context, SmartForegroundFirewallService::class.java)
+                .putExtra(MODE, mode.name)
+            if (mode == FirewallMode.DEFAULT) return runCatching { context.startService(intent) }.isSuccess
+            if (!FirewallChain.canReadRule() || !Shizuku.pingBinder()) return false
+            val previous = mutableStatus.value
             mutableStatus.value = Status.STARTING
             return runCatching {
-                ContextCompat.startForegroundService(
-                    context, Intent(context, SmartForegroundFirewallService::class.java)
-                )
-            }.onFailure { mutableStatus.value = Status.OFF }.isSuccess
+                ContextCompat.startForegroundService(context, intent)
+            }.onFailure { mutableStatus.value = previous }.isSuccess
         }
-
-        fun stop(context: Context): Boolean = runCatching {
-            context.startService(Intent(context, SmartForegroundFirewallService::class.java).setAction(STOP))
-        }.isSuccess
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -67,9 +68,9 @@ class SmartForegroundFirewallService : Service() {
     private var lastStartId = 0
 
     @Volatile
-    private var requested = false
+    private var requestedMode = FirewallMode.DEFAULT
     private val binderDead = Shizuku.OnBinderDeadListener {
-        requested = false
+        requestedMode = FirewallMode.DEFAULT
         wake.trySend(Unit)
     }
 
@@ -85,11 +86,11 @@ class SmartForegroundFirewallService : Service() {
         super.onCreate()
         val notifications = getSystemService(NotificationManager::class.java)
         notifications.createChannelCompat(
-            CHANNEL_ID, getString(R.string.firewall_smart_title),
+            CHANNEL_ID, getString(R.string.firewall_mode_title),
             NotificationManager.IMPORTANCE_LOW, showBadge = false
         )
         ServiceCompat.startForeground(
-            this, NOTIFICATION_ID, notification(Status.STARTING),
+            this, NOTIFICATION_ID, notification(Status.STARTING, FirewallMode.DEFAULT),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
         )
         Shizuku.addBinderDeadListener(binderDead)
@@ -104,18 +105,22 @@ class SmartForegroundFirewallService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val firstStart = lastStartId == 0
         lastStartId = startId
-        // A sticky restart restores the last block and ends the session.
-        requested = intent != null && intent.action != STOP && Shizuku.pingBinder()
+        // A sticky restart restores outstanding blocks and ends the session.
+        val name = intent?.getStringExtra(MODE)
+        requestedMode = FirewallMode.entries.firstOrNull { it.name == name && Shizuku.pingBinder() }
+            ?: FirewallMode.DEFAULT
+        mutableMode.value = requestedMode
         if (firstStart) scope.launch { watch() }
         wake.trySend(Unit)
         return START_STICKY
     }
 
     override fun onDestroy() {
-        requested = false
+        requestedMode = FirewallMode.DEFAULT
         scope.cancel()
         Shizuku.removeBinderDeadListener(binderDead)
         unregisterReceiver(screen)
+        mutableMode.value = FirewallMode.DEFAULT
         mutableStatus.value = Status.OFF
         super.onDestroy()
     }
@@ -124,21 +129,22 @@ class SmartForegroundFirewallService : Service() {
         var recovered = false
         while (scope.isActive) {
             val startId = lastStartId
+            val currentMode = requestedMode
             val status = withContext(Dispatchers.IO) {
                 try {
                     val context = this@SmartForegroundFirewallService
-                    if (!recovered || !requested) {
+                    if (!recovered || currentMode == FirewallMode.DEFAULT) {
                         recovered = SmartForegroundFirewall.restoreBlock(context)
                         if (!recovered) return@withContext Status.RESTORING
-                        if (!requested) return@withContext Status.OFF
+                        if (currentMode == FirewallMode.DEFAULT) return@withContext Status.OFF
                     }
-                    when (SmartForegroundFirewall.reconcile(context) { requested }) {
+                    when (SmartForegroundFirewall.reconcile(context, currentMode) { requestedMode == currentMode }) {
                         SmartForegroundFirewall.Pass.WATCHING -> Status.WATCHING
                         SmartForegroundFirewall.Pass.UNAVAILABLE -> Status.UNAVAILABLE
                         SmartForegroundFirewall.Pass.RESTORING -> Status.RESTORING
                     }
                 } catch (e: IOException) {
-                    Diag.warn("SmartForeground", "Could not read the firewall recovery record", e)
+                    Diag.warn("Firewall", "Could not read the firewall recovery record", e)
                     Status.RESTORING
                 }
             }
@@ -147,22 +153,24 @@ class SmartForegroundFirewallService : Service() {
                 stopSelfResult(startId)
                 return
             }
-            if (status != mutableStatus.value) {
+            if (status != mutableStatus.value || requestedMode != mutableMode.value) {
                 mutableStatus.value = status
+                mutableMode.value = requestedMode
                 getSystemService(NotificationManager::class.java).notify(
-                    NOTIFICATION_ID, notification(status)
+                    NOTIFICATION_ID, notification(status, requestedMode)
                 )
             }
             withTimeoutOrNull(POLL_MS) { wake.receive() }
         }
     }
 
-    private fun notification(status: Status): Notification {
+    private fun notification(status: Status, mode: FirewallMode): Notification {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
         val stop = PendingIntent.getService(
-            this, 0, Intent(this, SmartForegroundFirewallService::class.java).setAction(STOP),
+            this, 0, Intent(this, SmartForegroundFirewallService::class.java)
+                .putExtra(MODE, FirewallMode.DEFAULT.name),
             PendingIntent.FLAG_IMMUTABLE
         )
         val message = when (status) {
@@ -172,7 +180,11 @@ class SmartForegroundFirewallService : Service() {
         }
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_tile_firewall)
-            .setContentTitle(getString(R.string.firewall_smart_title))
+            .setContentTitle(getString(when (mode) {
+                FirewallMode.DEFAULT -> R.string.firewall_mode_title
+                FirewallMode.SMART_FOREGROUND -> R.string.firewall_smart_title
+                FirewallMode.HYBRID -> R.string.firewall_hybrid_title
+            }))
             .setContentText(getString(message))
             .setContentIntent(open)
             .setOngoing(true)

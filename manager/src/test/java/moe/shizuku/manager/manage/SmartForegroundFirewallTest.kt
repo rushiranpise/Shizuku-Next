@@ -1,5 +1,6 @@
 package moe.shizuku.manager.manage
 
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -46,5 +47,46 @@ class SmartForegroundFirewallTest {
             SmartForegroundFirewall.ForegroundApp(0, "com.example.reader"),
             SmartForegroundFirewall.foregroundApp(output)
         )
+    }
+
+    @Test
+    fun `hybrid applies each policy independently and matches the exact profile`() {
+        val selected = mapOf(
+            "com.example.blocked" to FirewallAppMode.ALWAYS_BLOCK,
+            "10:com.example.focus" to FirewallAppMode.FOREGROUND_ONLY,
+            "com.example.screen" to FirewallAppMode.SCREEN_LOCK,
+            "10:com.example.screen" to FirewallAppMode.SCREEN_LOCK
+        )
+        val screenExceptions = setOf("com.example.screen", "10:com.example.screen")
+        assertEquals(
+            screenExceptions + "10:com.example.focus",
+            SmartForegroundFirewall.exceptionKeys(selected, "10:com.example.focus", unlocked = true)
+        )
+        for (focus in listOf("com.example.focus", "com.example.blocked", null)) {
+            assertEquals(
+                screenExceptions,
+                SmartForegroundFirewall.exceptionKeys(selected, focus, unlocked = true)
+            )
+        }
+        assertEquals(
+            emptySet<String>(),
+            SmartForegroundFirewall.exceptionKeys(selected, "10:com.example.focus", unlocked = false)
+        )
+    }
+
+    @Test
+    fun `recovery reads both a legacy exception and a hybrid batch`() {
+        val first = listOf("com.example.screen", "10123", "9")
+        val second = listOf("10:com.example.focus", "1010123", "12")
+        val firstRule = SmartForegroundFirewall.ExceptionRule("com.example.screen", 10123, 9)
+        val secondRule = SmartForegroundFirewall.ExceptionRule("10:com.example.focus", 1010123, 12)
+
+        assertEquals(setOf(firstRule), SmartForegroundFirewall.decodeRules(first))
+        assertEquals(setOf(firstRule, secondRule), SmartForegroundFirewall.decodeRules(first + second))
+    }
+
+    @Test(expected = IOException::class)
+    fun `a truncated hybrid record cannot be treated as restored`() {
+        SmartForegroundFirewall.decodeRules(listOf("com.example.screen", "10123", "9", "10:com.example.focus"))
     }
 }
