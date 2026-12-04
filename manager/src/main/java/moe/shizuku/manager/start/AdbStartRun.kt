@@ -693,14 +693,12 @@ class AdbStartRun(
                         StartFailureKind.GENERIC
 
                 is TimeoutException ->
-                    // A fresh install has never connected to adbd, so it has never paired
-                    // either, and the first wireless start finds no port before it can reach
-                    // the handshake that would say so. Reporting that as a missing port left
-                    // the pairing flow unreachable on the one install that needs it, which is
-                    // what made a clean install look stuck on a retry. A recorded port means an
-                    // earlier start did connect, so this is not a pairing problem then.
+                    // A fresh install has no ADB port to try, so its first wireless start
+                    // times out before the handshake that would report pairing as required.
+                    // With no port on record the pairing flow is the next step, so report
+                    // that instead of a missing port. A port on record means one was tried,
+                    // and this is a port or connection problem rather than a fresh install.
                     if (requestedMethod != ShizukuSettings.StartMethod.USB &&
-                        !ShizukuSettings.getAdbPaired() &&
                         ShizukuSettings.getLastAdbPort() <= 0
                     ) {
                         applicationContext.getString(R.string.start_failed_pairing_required) to

@@ -529,7 +529,6 @@ class AdbPairingAccessibilityService : AccessibilityService() {
                     }
 
                     Diag.info(TAG, "Paired from the pairing dialog, starting Shizuku")
-                    ShizukuSettings.setAdbPaired(true)
                     onPaired()
                 }
         }

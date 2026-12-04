@@ -179,7 +179,6 @@ class ViewModel(application: Application) : AndroidViewModel(application) {
                 it.printStackTrace()
             }.onSuccess {
                 if (it) {
-                    ShizukuSettings.setAdbPaired(true)
                     _result.postValue(null)
                 }
             }

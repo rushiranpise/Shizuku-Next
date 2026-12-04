@@ -88,9 +88,6 @@ public class ShizukuSettings {
         public static final String KEY_MANUALLY_STOPPED = "manually_stopped";
         public static final String KEY_LAST_ADB_TRANSPORT = "last_adb_transport";
 
-        /** Whether a pairing has ever succeeded on this install. */
-        public static final String KEY_ADB_PAIRED = "adb_paired";
-
         /** The port a start last reached adbd on, whatever kind of port it was. */
         public static final String KEY_LAST_ADB_PORT = "last_adb_port";
 
@@ -544,21 +541,6 @@ public class ShizukuSettings {
      */
     public static int getLastAdbPort() {
         return getPreferences().getInt(Keys.KEY_LAST_ADB_PORT, -1);
-    }
-
-    /**
-     * Whether a pairing has succeeded since this install's data was created.
-     *
-     * A wireless start that finds no port cannot tell a fresh install from one whose pairing
-     * is fine but whose port is not announced. The pairing flow is for the first case only, and
-     * this is what keeps it from coming back after it has already done its job.
-     */
-    public static boolean getAdbPaired() {
-        return getPreferences().getBoolean(Keys.KEY_ADB_PAIRED, false);
-    }
-
-    public static void setAdbPaired(boolean paired) {
-        getPreferences().edit().putBoolean(Keys.KEY_ADB_PAIRED, paired).apply();
     }
 
     public static void setLastAdbPort(int port) {
