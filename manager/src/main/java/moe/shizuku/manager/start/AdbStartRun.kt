@@ -693,18 +693,31 @@ class AdbStartRun(
                         StartFailureKind.GENERIC
 
                 is TimeoutException ->
-                    // Without WRITE_SECURE_SETTINGS the toggle above couldn't be switched
-                    // on, so the honest reason is the permission, not the network.
-                    applicationContext.getString(
-                        if (applicationContext.hasWriteSecureSettings()) {
-                            R.string.start_failed_no_port
-                        } else {
-                            R.string.start_failed_no_port_no_permission
-                        },
-                        // The name the app is installed under now: a hidden copy told to
-                        // grant the build-time name is told about a package that is not there.
-                        applicationContext.packageName
-                    ) to StartFailureKind.GENERIC
+                    // A fresh install has never connected to adbd, so it has never paired
+                    // either, and the first wireless start finds no port before it can reach
+                    // the handshake that would say so. Reporting that as a missing port left
+                    // the pairing flow unreachable on the one install that needs it, which is
+                    // what made a clean install look stuck on a retry. A recorded port means an
+                    // earlier start did connect, so this is not a pairing problem then.
+                    if (requestedMethod != ShizukuSettings.StartMethod.USB &&
+                        ShizukuSettings.getLastAdbPort() <= 0
+                    ) {
+                        applicationContext.getString(R.string.start_failed_pairing_required) to
+                            StartFailureKind.PAIRING
+                    } else {
+                        // Without WRITE_SECURE_SETTINGS the toggle above couldn't be switched
+                        // on, so the honest reason is the permission, not the network.
+                        applicationContext.getString(
+                            if (applicationContext.hasWriteSecureSettings()) {
+                                R.string.start_failed_no_port
+                            } else {
+                                R.string.start_failed_no_port_no_permission
+                            },
+                            // The name the app is installed under now: a hidden copy told to
+                            // grant the build-time name is told about a package that is not there.
+                            applicationContext.packageName
+                        ) to StartFailureKind.GENERIC
+                    }
 
                 is SecurityException ->
                     applicationContext.getString(R.string.start_failed_no_auth) to
