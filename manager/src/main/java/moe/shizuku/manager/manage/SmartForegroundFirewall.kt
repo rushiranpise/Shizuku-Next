@@ -19,7 +19,7 @@ import moe.shizuku.manager.utils.runShellCommand
 import rikka.shizuku.Shizuku
 
 /**
- * Temporarily lifts selected deny rules. The saved block list is also the policy after
+ * Temporarily lifts the foreground app's deny rule. The saved block list is also the policy after
  * stopping the watch. Only the exact UID and chain that were verified blocked may be opened.
  */
 object SmartForegroundFirewall {
@@ -35,10 +35,11 @@ object SmartForegroundFirewall {
 
     enum class Pass { WATCHING, UNAVAILABLE, RESTORING }
 
-    fun appMode(key: String): FirewallAppMode {
-        val saved = ShizukuSettings.getPreferences().getString(APP_MODE_PREFIX + key, null)
-        return FirewallAppMode.entries.firstOrNull { it.name == saved } ?: FirewallAppMode.ALWAYS_BLOCK
-    }
+    fun appMode(key: String): FirewallAppMode =
+        decodeAppMode(ShizukuSettings.getPreferences().getString(APP_MODE_PREFIX + key, null))
+
+    internal fun decodeAppMode(saved: String?): FirewallAppMode =
+        FirewallAppMode.entries.firstOrNull { it.name == saved } ?: FirewallAppMode.ALWAYS_BLOCK
 
     fun setAppMode(context: Context, key: String, mode: FirewallAppMode): Boolean =
         synchronized(PackageTools.firewallBlockedLock) {
@@ -54,17 +55,11 @@ object SmartForegroundFirewall {
             true
         }
 
-    internal fun exceptionKeys(
+    internal fun exceptionKey(
         policies: Map<String, FirewallAppMode>,
         foregroundKey: String?,
         unlocked: Boolean
-    ): Set<String> {
-        if (!unlocked) return emptySet()
-        return policies.filter { (key, mode) ->
-            mode == FirewallAppMode.SCREEN_LOCK ||
-                (mode == FirewallAppMode.FOREGROUND_ONLY && key == foregroundKey)
-        }.keys
-    }
+    ): String? = foregroundKey?.takeIf { unlocked && policies[it] == FirewallAppMode.FOREGROUND_ONLY }
 
     private fun policies(context: Context, mode: FirewallMode): Map<String, FirewallAppMode> {
         val selected = PackageTools.readFirewallBlocked(context)
@@ -125,51 +120,41 @@ object SmartForegroundFirewall {
 
             val foregroundKey = app?.takeIf { sampleIsFresh() }
                 ?.let { FirewallKey.of(it.userId, it.packageName) }
-            val wanted = exceptionKeys(currentPolicies, foregroundKey, chainOn == true && canOpen())
-                .mapNotNullTo(mutableSetOf()) { key ->
-                    eligibleUid(context, key)?.let { ExceptionRule(key, it, PackageTools.firewallChain(context, key)) }
+            val wanted = exceptionKey(currentPolicies, foregroundKey, chainOn == true && canOpen())
+                ?.let { key ->
+                    eligibleUid(context, key)?.let {
+                        ExceptionRule(key, it, PackageTools.firewallChain(context, key))
+                    }
                 }
-            val retained = previous intersect wanted
+            val retained = if (wanted != null && wanted in previous) setOf(wanted) else emptySet()
             if (!restoreRules(context, journal, previous, retained)) return@synchronized Pass.RESTORING
 
-            var unavailable = chainOn == null || (canSample && app == null)
-            val additions = (wanted - retained).filterTo(mutableSetOf()) { rule ->
-                when (FirewallApi.isBlocked(FirewallApi.blockedRule(rule.uid, rule.chain))) {
-                    true -> true
-                    false -> false
-                    null -> {
-                        unavailable = true
-                        false
-                    }
-                }
-            }
-            if (additions.isEmpty()) {
-                if (!canOpen() && !restoreRules(context, journal, retained, emptySet())) {
+            if (chainOn == null || (canSample && app == null)) return@synchronized Pass.UNAVAILABLE
+            if (wanted == null) return@synchronized Pass.WATCHING
+            if (retained.isNotEmpty()) {
+                if ((!canOpen() || !sampleIsFresh()) && !restoreRules(context, journal, retained, emptySet())) {
                     return@synchronized Pass.RESTORING
                 }
-                return@synchronized if (unavailable) Pass.UNAVAILABLE else Pass.WATCHING
+                return@synchronized Pass.WATCHING
             }
+            when (FirewallApi.isBlocked(FirewallApi.blockedRule(wanted.uid, wanted.chain))) {
+                false -> return@synchronized Pass.WATCHING
+                null -> return@synchronized Pass.UNAVAILABLE
+                true -> Unit
+            }
+
             // Write the recovery record before touching Android. A crash during either Binder
             // call leaves enough information to reapply the block on the next connection.
-            val recorded = retained + additions
+            val recorded = setOf(wanted)
             if (!write(journal, recorded)) return@synchronized Pass.UNAVAILABLE
-            val opened = retained.toMutableSet()
-            if (FirewallApi.chainEnabled() == true) {
-                for (rule in additions) {
-                    if (!canOpen()) break
-                    if (currentPolicies[rule.key] == FirewallAppMode.FOREGROUND_ONLY && !sampleIsFresh()) continue
-                    if (FirewallApi.setBlocked(rule.uid, false, rule.chain) &&
-                        FirewallApi.isBlocked(FirewallApi.blockedRule(rule.uid, rule.chain)) == false
-                    ) {
-                        opened.add(rule)
-                    } else {
-                        unavailable = true
-                    }
-                }
+            if (FirewallApi.chainEnabled() != true || !canOpen() || !sampleIsFresh()) {
+                return@synchronized if (write(journal, emptySet())) Pass.WATCHING else Pass.RESTORING
             }
-            val keep = if (canOpen()) opened else emptySet()
-            if (!restoreRules(context, journal, recorded, keep)) return@synchronized Pass.RESTORING
-            if (unavailable) Pass.UNAVAILABLE else Pass.WATCHING
+            val opened = FirewallApi.setBlocked(wanted.uid, false, wanted.chain) &&
+                FirewallApi.isBlocked(FirewallApi.blockedRule(wanted.uid, wanted.chain)) == false
+            if (opened && canOpen()) return@synchronized Pass.WATCHING
+            if (!restoreRules(context, journal, recorded, emptySet())) return@synchronized Pass.RESTORING
+            if (opened) Pass.WATCHING else Pass.UNAVAILABLE
         }
     }
 
@@ -226,7 +211,7 @@ object SmartForegroundFirewall {
         return decodeRules(fields)
     }
 
-    // Keep the original three-line format so upgrades can restore an outstanding exception.
+    // Keep reading multiple records so upgrades can restore exceptions from older Hybrid sessions.
     internal fun decodeRules(fields: List<String>): Set<ExceptionRule> {
         return fields.chunked(3).mapTo(mutableSetOf()) { record ->
             val key = record[0]

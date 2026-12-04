@@ -1374,5 +1374,4 @@
     <string name="firewall_hybrid_summary">Задайте правило для каждого выбранного приложения. При сбое временный доступ может сохраниться до восстановления связи с Shizuku.</string>
     <string name="firewall_app_always_block">Всегда блокировать</string>
     <string name="firewall_app_foreground_only">Только в фокусе</string>
-    <string name="firewall_app_screen_lock">Блокировать при блокировке экрана</string>
 </resources>

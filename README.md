@@ -59,7 +59,7 @@ The firewall uses Android's OEM deny chain 3. It can exist from Android 11, but 
 
 **Smart Foreground** is optional on Android 14 and newer and requires a ROM with readable firewall rules. It temporarily lifts the selected app's block while Android reports it in focus and the screen is unlocked. Other selected apps, packages sharing a UID, and copies outside the manager's Android profile group keep their blocks. The service checks about once a second and uses the existing firewall without occupying the VPN slot. Its notification lets you end the session and restore the block.
 
-**Hybrid** lets each selected app use its own rule. **Always block** keeps the saved block. **Foreground only** lifts it for the focused app while the screen is unlocked. **Block when locked** lifts it while the screen is on and unlocked, including when the app is in the background. Rules are saved separately for each Android profile. Returning to **Default** restores the selected apps' static blocks.
+**Hybrid** lets each selected app use its own rule. **Always block** keeps the saved block. **Foreground only** lifts it for the focused app while the screen is unlocked. Rules are saved separately for each Android profile. Returning to **Default** restores the selected apps' static blocks.
 
 If Android stops the monitor or Shizuku becomes unavailable, temporary exceptions can remain until the manager can reach Shizuku and restore them. Dynamic modes do not start Shizuku or enable ADB. Avoid running two rule managers against the same chain and UID, because Android stores one rule for that pair and cannot distinguish their policies.
 

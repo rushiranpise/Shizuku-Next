@@ -8,6 +8,5 @@ enum class FirewallMode {
 
 enum class FirewallAppMode {
     ALWAYS_BLOCK,
-    FOREGROUND_ONLY,
-    SCREEN_LOCK
+    FOREGROUND_ONLY
 }

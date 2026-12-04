@@ -54,28 +54,29 @@ class SmartForegroundFirewallTest {
         val selected = mapOf(
             "com.example.blocked" to FirewallAppMode.ALWAYS_BLOCK,
             "10:com.example.focus" to FirewallAppMode.FOREGROUND_ONLY,
-            "com.example.screen" to FirewallAppMode.SCREEN_LOCK,
-            "10:com.example.screen" to FirewallAppMode.SCREEN_LOCK
+            "com.example.other" to FirewallAppMode.FOREGROUND_ONLY
         )
-        val screenExceptions = setOf("com.example.screen", "10:com.example.screen")
         assertEquals(
-            screenExceptions + "10:com.example.focus",
-            SmartForegroundFirewall.exceptionKeys(selected, "10:com.example.focus", unlocked = true)
+            "10:com.example.focus",
+            SmartForegroundFirewall.exceptionKey(selected, "10:com.example.focus", unlocked = true)
         )
         for (focus in listOf("com.example.focus", "com.example.blocked", null)) {
-            assertEquals(
-                screenExceptions,
-                SmartForegroundFirewall.exceptionKeys(selected, focus, unlocked = true)
-            )
+            assertNull(SmartForegroundFirewall.exceptionKey(selected, focus, unlocked = true))
         }
+        assertNull(SmartForegroundFirewall.exceptionKey(selected, "10:com.example.focus", unlocked = false))
+    }
+
+    @Test
+    fun `a saved screen-lock policy falls back to always block`() {
+        assertEquals(FirewallAppMode.ALWAYS_BLOCK, SmartForegroundFirewall.decodeAppMode("SCREEN_LOCK"))
         assertEquals(
-            emptySet<String>(),
-            SmartForegroundFirewall.exceptionKeys(selected, "10:com.example.focus", unlocked = false)
+            FirewallAppMode.FOREGROUND_ONLY,
+            SmartForegroundFirewall.decodeAppMode("FOREGROUND_ONLY")
         )
     }
 
     @Test
-    fun `recovery reads both a legacy exception and a hybrid batch`() {
+    fun `recovery reads a single exception and an older hybrid batch`() {
         val first = listOf("com.example.screen", "10123", "9")
         val second = listOf("10:com.example.focus", "1010123", "12")
         val firstRule = SmartForegroundFirewall.ExceptionRule("com.example.screen", 10123, 9)

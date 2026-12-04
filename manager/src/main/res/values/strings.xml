@@ -1359,7 +1359,6 @@
     <string name="firewall_hybrid_summary">Choose a policy for each selected app. If monitoring is interrupted, temporary access can remain until Shizuku reconnects.</string>
     <string name="firewall_app_always_block">Always block</string>
     <string name="firewall_app_foreground_only">Foreground only</string>
-    <string name="firewall_app_screen_lock">Block when locked</string>
 
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->

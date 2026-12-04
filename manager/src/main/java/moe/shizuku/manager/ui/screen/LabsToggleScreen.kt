@@ -1416,5 +1416,4 @@ private val FirewallAppMode.label: Int
     get() = when (this) {
         FirewallAppMode.ALWAYS_BLOCK -> R.string.firewall_app_always_block
         FirewallAppMode.FOREGROUND_ONLY -> R.string.firewall_app_foreground_only
-        FirewallAppMode.SCREEN_LOCK -> R.string.firewall_app_screen_lock
     }
