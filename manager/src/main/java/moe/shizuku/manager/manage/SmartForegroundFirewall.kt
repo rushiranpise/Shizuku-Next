@@ -117,6 +117,7 @@ object SmartForegroundFirewall {
             val currentPolicies = policies(context, mode)
             fun sampleIsFresh() = SystemClock.elapsedRealtime() - sampledAt < MAX_SAMPLE_AGE_MS
             fun canOpen() = mayAllow() && unlockedScreen(context)
+            fun foregroundStillValid() = canOpen() && sampleIsFresh()
 
             val foregroundKey = app?.takeIf { sampleIsFresh() }
                 ?.let { FirewallKey.of(it.userId, it.packageName) }
@@ -131,13 +132,14 @@ object SmartForegroundFirewall {
 
             if (chainOn == null || (canSample && app == null)) return@synchronized Pass.UNAVAILABLE
             if (wanted == null) return@synchronized Pass.WATCHING
-            if (retained.isNotEmpty()) {
-                if ((!canOpen() || !sampleIsFresh()) && !restoreRules(context, journal, retained, emptySet())) {
+            val blocked = FirewallApi.isBlocked(FirewallApi.blockedRule(wanted.uid, wanted.chain))
+            if (retained.isNotEmpty() && (blocked == null || !foregroundStillValid())) {
+                if (!restoreRules(context, journal, retained, emptySet())) {
                     return@synchronized Pass.RESTORING
                 }
-                return@synchronized Pass.WATCHING
+                return@synchronized if (blocked == null) Pass.UNAVAILABLE else Pass.WATCHING
             }
-            when (FirewallApi.isBlocked(FirewallApi.blockedRule(wanted.uid, wanted.chain))) {
+            when (blocked) {
                 false -> return@synchronized Pass.WATCHING
                 null -> return@synchronized Pass.UNAVAILABLE
                 true -> Unit
@@ -147,12 +149,12 @@ object SmartForegroundFirewall {
             // call leaves enough information to reapply the block on the next connection.
             val recorded = setOf(wanted)
             if (!write(journal, recorded)) return@synchronized Pass.UNAVAILABLE
-            if (FirewallApi.chainEnabled() != true || !canOpen() || !sampleIsFresh()) {
+            if (FirewallApi.chainEnabled() != true || !foregroundStillValid()) {
                 return@synchronized if (write(journal, emptySet())) Pass.WATCHING else Pass.RESTORING
             }
             val opened = FirewallApi.setBlocked(wanted.uid, false, wanted.chain) &&
                 FirewallApi.isBlocked(FirewallApi.blockedRule(wanted.uid, wanted.chain)) == false
-            if (opened && canOpen()) return@synchronized Pass.WATCHING
+            if (opened && foregroundStillValid()) return@synchronized Pass.WATCHING
             if (!restoreRules(context, journal, recorded, emptySet())) return@synchronized Pass.RESTORING
             if (opened) Pass.WATCHING else Pass.UNAVAILABLE
         }
