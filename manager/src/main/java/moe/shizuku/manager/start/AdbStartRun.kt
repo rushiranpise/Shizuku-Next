@@ -700,6 +700,7 @@ class AdbStartRun(
                     // what made a clean install look stuck on a retry. A recorded port means an
                     // earlier start did connect, so this is not a pairing problem then.
                     if (requestedMethod != ShizukuSettings.StartMethod.USB &&
+                        !ShizukuSettings.getAdbPaired() &&
                         ShizukuSettings.getLastAdbPort() <= 0
                     ) {
                         applicationContext.getString(R.string.start_failed_pairing_required) to

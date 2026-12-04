@@ -207,6 +207,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
                     findText(root, PAIR_CODE_TEXT)
                 }
                 if (pairRow != null) {
+                    rememberWirelessPort(root)
                     if (clickRow(pairRow, PAIR_CODE_TARGET)) {
                         driveDone = true
                         return
@@ -244,6 +245,33 @@ class AdbPairingAccessibilityService : AccessibilityService() {
                 Diag.warn(TAG, "No pairing row found in Settings after $DRIVE_ATTEMPTS attempts")
             }
         }
+    }
+
+    /**
+     * Remembers the port the Wireless debugging page prints, for the start that follows pairing.
+     *
+     * On some phones adbd does not announce a connect port over mDNS right after pairing - the
+     * pairing service is found and the connect service is not - and the port cannot be read from
+     * its property by an app. The page the pairing row sits on prints the same `host:port`, so it
+     * is taken from there and the start after pairing has a port to use instead of searching for
+     * one that is not announced.
+     */
+    private fun rememberWirelessPort(root: AccessibilityNodeInfo) {
+        val texts = mutableListOf<String>()
+        collectText(root, texts)
+        val port = texts.asSequence()
+            .mapNotNull { HOST_PORT_REGEX.find(it) }
+            .mapNotNull { it.groupValues[2].toIntOrNull() }
+            .firstOrNull { it in 1..65535 } ?: return
+        val boot = EnvironmentUtils.getBootCount()
+        if (ShizukuSettings.getLastAdbPort() == port &&
+            ShizukuSettings.getLastAdbPortBoot() == boot
+        ) {
+            return
+        }
+        ShizukuSettings.setLastAdbPort(port)
+        ShizukuSettings.setLastAdbPortBoot(boot)
+        Diag.info(TAG, "Wireless debugging page shows port $port; remembering it for the start")
     }
 
     private fun settingsRoot(): AccessibilityNodeInfo? {
@@ -501,6 +529,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
                     }
 
                     Diag.info(TAG, "Paired from the pairing dialog, starting Shizuku")
+                    ShizukuSettings.setAdbPaired(true)
                     onPaired()
                 }
         }
