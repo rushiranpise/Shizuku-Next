@@ -1345,6 +1345,13 @@
     <string name="firewall_mobile_only_on">Mobile data only</string>
     <string name="firewall_mobile_only_off">All networks</string>
     <string name="firewall_mobile_only_failed">Could not change the mobile data rule</string>
+    <string name="firewall_smart_title">Smart Foreground</string>
+    <string name="firewall_smart_summary">Temporarily allows the selected app in focus while the screen is unlocked. If monitoring is interrupted, the last exception can remain until Shizuku reconnects.</string>
+    <string name="firewall_smart_running">Watching the focused app while Shizuku is running</string>
+    <string name="firewall_smart_unavailable">Waiting for firewall access or foreground app detection</string>
+    <string name="firewall_smart_restoring">Waiting to restore the previous network block</string>
+    <string name="firewall_smart_stop">Stop Smart Foreground</string>
+    <string name="firewall_smart_change_failed">Could not change Smart Foreground</string>
 
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->

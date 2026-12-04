@@ -56,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -85,6 +86,7 @@ import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.AutoStartGate
 import moe.shizuku.manager.manage.BlockedGates
+import moe.shizuku.manager.manage.FirewallChain
 import moe.shizuku.manager.manage.FirewallKey
 import moe.shizuku.manager.manage.Hiding
 import moe.shizuku.manager.manage.HidingGrants
@@ -94,6 +96,7 @@ import moe.shizuku.manager.manage.PinnedApps
 import moe.shizuku.manager.manage.Signal
 import moe.shizuku.manager.manage.firewallKey
 import moe.shizuku.manager.service.HidingWatchService
+import moe.shizuku.manager.service.SmartForegroundFirewallService
 import moe.shizuku.manager.ui.component.AppFilterChip
 import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.ui.component.rowKey
@@ -740,6 +743,10 @@ fun LabsToggleScreen(
         // an app off a list is one of the reasons to come back to one that is switched off.
         val contentAlpha = if (gateOn) 1f else GateOffAlpha
 
+        if (feature == AppToggleFeature.FIREWALL && FirewallChain.canReadRule()) {
+            SmartForegroundFirewallSwitch(enabled = gateOn && running)
+        }
+
         if (feature.signal == Signal.VPN) {
             SegmentedCard(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -1292,4 +1299,49 @@ private suspend fun readBlocked(
 
     // This app's own record; the platform cannot be asked for the list.
     else -> PackageTools.readFirewallBlockedInstalled(context)
+}
+
+@Composable
+private fun SmartForegroundFirewallSwitch(enabled: Boolean) {
+    val context = LocalContext.current
+    val status by SmartForegroundFirewallService.status.collectAsState()
+    val active = status != SmartForegroundFirewallService.Status.OFF
+    SegmentedCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.firewall_smart_title)) },
+            supportingContent = {
+                Text(
+                    stringResource(
+                        when (status) {
+                            SmartForegroundFirewallService.Status.RESTORING ->
+                                R.string.firewall_smart_restoring
+                            SmartForegroundFirewallService.Status.UNAVAILABLE ->
+                                R.string.firewall_smart_unavailable
+                            else -> R.string.firewall_smart_summary
+                        }
+                    )
+                )
+            },
+            trailingContent = {
+                ExpressiveSwitch(
+                    checked = active,
+                    enabled = (enabled || active) &&
+                        status != SmartForegroundFirewallService.Status.STARTING,
+                    onCheckedChange = { on ->
+                        val changed = if (on) {
+                            SmartForegroundFirewallService.start(context)
+                        } else {
+                            SmartForegroundFirewallService.stop(context)
+                        }
+                        if (!changed) {
+                            Toast.makeText(
+                                context, R.string.firewall_smart_change_failed, Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                )
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+        )
+    }
 }
