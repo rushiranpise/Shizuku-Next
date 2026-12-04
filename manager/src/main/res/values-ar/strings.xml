@@ -275,6 +275,8 @@
     <string name="hiding_signal_private_dns">DNS الخاص</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">تطبيق VPN للإخفاء</string>
+    <string name="ringer_lock_summary">Keeps the ringer mode at the value it had before the device locked.</string>
+    <string name="ringer_lock_switch">Lock the ringer while locked</string>
     <string name="ringer_lock_mode_vibrate">اهتزاز</string>
     <string name="tab_force_dark">فرض الوضع المظلم</string>
     <string name="force_dark_gate">فرض الوضع المظلم</string>

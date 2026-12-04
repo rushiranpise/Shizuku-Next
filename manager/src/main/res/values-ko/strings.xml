@@ -196,9 +196,13 @@
     <string name="hiding_signal_private_dns">프라이빗 DNS</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">숨길 VPN 클라이언트</string>
+    <string name="ringer_lock_mode_normal">소리</string>
+    <string name="ringer_lock_mode_vibrate">진동</string>
+    <string name="ringer_lock_mode_silent">무음</string>
     <string name="tab_force_dark">다크 모드 강제 적용</string>
     <string name="force_dark_gate">다크 모드 강제 적용</string>
     <string name="force_dark_gate_disabled">다크 모드 강제 적용이 꺼져 있습니다</string>
+    <string name="force_dark_gate_off">꺼짐</string>
     <string name="force_dark_count">%1$d개 적용됨</string>
     <string name="force_dark_filter_forced">적용됨</string>
     <string name="force_dark_filter_not">적용 안 됨</string>
@@ -219,10 +223,20 @@
     <string name="power_soft_reboot">소프트 다시 시작</string>
     <string name="power_restart_system_ui">시스템 UI 다시 시작</string>
     <string name="tab_display">디스플레이</string>
+    <string name="display_resolution">해상도</string>
+    <string name="display_resolution_summary">픽셀 단위의 화면 크기입니다 (너비 x 높이). 물리적인 화면이 아니라 시스템이 화면을 얼마나 크게 그릴지 변경합니다.</string>
+    <string name="display_density">밀도</string>
+    <string name="display_density_summary">화면 상 항목의 크기를 제어합니다. 큰 값을 쓰면 작아지고, 작은 값을 쓰면 커집니다.</string>
+    <string name="display_min_refresh">최소 화면 주사율</string>
+    <string name="display_min_refresh_summary">화면이 사용할 수 있는 최소 주사율을 Hz 단위로 입력합니다. 최대 주사율로 설정해 화면을 해당 주사율로 고정할 수 있습니다.</string>
+    <string name="display_max_refresh">최대 화면 주사율</string>
+    <string name="display_max_refresh_summary">화면이 사용할 수 있는 최대 주사율을 Hz 단위로 입력합니다.</string>
+    <string name="display_current">현재: %1$s</string>
     <string name="display_apply">적용</string>
     <string name="display_reset">초기화</string>
     <string name="display_invalid">잘못된 값</string>
     <string name="display_applied">%1$s 적용됨</string>
+    <string name="display_failed">%1$s 변경 실패</string>
     <string name="display_hz">%1$dHz</string>
     <string name="activities_apps_count">앱 %1$d개</string>
     <string name="activities_count">액티비티 %1$d개</string>
@@ -326,6 +340,9 @@
     <string name="log_save">저장</string>
     <string name="log_clear">삭제</string>
     <string name="log_cleared">로그 삭제됨</string>
+    <string name="log_nothing_to_save">저장할 항목이 없습니다.</string>
+    <string name="log_share_failed">로그 공유 실패</string>
+    <string name="log_pulled">logcat에서 %1$d행 가져옴</string>
     <string name="log_tab_app">이 앱</string>
     <string name="log_tab_capture">기록</string>
     <string name="log_tab_saved">저장됨</string>
@@ -334,10 +351,20 @@
     <string name="log_capture_device">전체 장치</string>
     <string name="log_capture_choose">녹화할 앱</string>
     <string name="log_capture_choose_hint">앱 검색</string>
+    <string name="log_capture_running">%1$s 녹화 중 · %2$d행 · %3$s</string>
+    <string name="log_capture_idle">아무것도 기록되지 않습니다.</string>
+    <string name="log_capture_waiting">기록 중. 아직 로그에 아무것도 기록되지 않았습니다.</string>
+    <string name="log_capture_empty">아직 아무것도 기록되지 않았습니다.</string>
     <string name="log_capture_jump">최근 크래시</string>
+    <string name="log_capture_stopped_size">기록 중지됨: 크기 제한에 도달했습니다.</string>
+    <string name="log_capture_stopped_time">기록 중지됨: 시간 제한에 도달했습니다.</string>
+    <string name="log_capture_stopped_ended">기록 중지됨: 로그 스트림이 종료되었습니다.</string>
+    <string name="log_filter_crashes">충돌</string>
+    <string name="log_saved_empty">아직 아무것도 기록되지 않았습니다.</string>
     <string name="log_session_share">공유</string>
     <string name="log_session_delete">삭제</string>
     <string name="log_session_deleted">%1$s 삭제됨</string>
+    <string name="log_session_running">기록중</string>
     <string name="hiding_resume">재시작</string>
     <string name="tab_settings">설정</string>
     <string name="home_status_started_default">기본</string>
@@ -382,14 +409,46 @@
     <string name="modules_repo_retry">재시도</string>
     <string name="modules_find_modules">모듈 찾기</string>
     <string name="modules_settings">모듈</string>
+    <string name="modules_card_line">버전: %1$s - %2$s</string>
+    <string name="modules_card_version">버전: %1$s</string>
+    <string name="modules_card_author">제작자: %1$s</string>
+    <string name="modules_card_id">ID: %1$s</string>
     <string name="modules_disabled">꺼짐</string>
+    <string name="modules_trust">신뢰</string>
+    <string name="modules_untrust">신뢰 해제</string>
+    <string name="modules_full_trust">전체 신뢰</string>
+    <string name="module_update_available">업데이트 가능</string>
+    <string name="modules_update">업데이트</string>
     <string name="modules_sort">정렬</string>
+    <string name="modules_action_stop">중지</string>
     <string name="modules_action_short">액션</string>
     <string name="modules_service_short">서비스</string>
     <string name="modules_service_running_short">실행 중</string>
     <string name="modules_access_full">전체 권한</string>
+    <string name="modules_service_start">서비스 시작</string>
+    <string name="modules_service_stop">서비스 중지</string>
+    <string name="modules_web_ui">WebUI 열기</string>
+    <string name="intents_title">인텐트</string>
+    <string name="about_package">패키지</string>
+    <string name="check_for_updates_now">지금 확인</string>
+    <string name="start_failed">Shizuku를 시작하지 못함</string>
+    <string name="action_open_wireless_debugging">무선 디버깅</string>
+    <string name="action_dismiss">무시</string>
+    <string name="action_connect_wifi">연결</string>
+    <string name="action_pair">페어링</string>
+    <string name="settings_section_wireless">무선 디버깅</string>
     <string name="settings_backup_restore_action">복구</string>
+    <string name="settings_section_about">정보</string>
+    <string name="settings_theme">테마</string>
+    <string name="settings_theme_system">시스템 따름</string>
+    <string name="settings_theme_light">밝게</string>
+    <string name="settings_theme_dark">어둡게</string>
+    <string name="intents_token">인증 토큰</string>
+    <string name="intents_copy">복사</string>
+    <string name="intents_regenerate">재생성</string>
     <string name="intents_start">시작</string>
+    <string name="intents_stop">중지</string>
+    <string name="intents_package">패키지</string>
     <!-- Terminal -->
     <string name="terminal_tutorial_miui">사용자들은 MIUI가 내보내기 기능에서 사용되는 Storage Access Framework를
         손상시킨다고 보고했습니다.</string>
@@ -408,7 +467,13 @@
     <string name="settings_start_on_boot">부팅 시 시작</string>
     <string name="settings_watchdog">지키는 개</string>
     <string name="settings_watchdog_summary">Shizuku가 충돌하면 자동으로 다시 시작합니다.</string>
+    <string name="start_method_wireless_no_network">Wi-Fi 없이</string>
+    <string name="start_method_wireless">무선</string>
+    <string name="start_method_usb">USB</string>
+    <string name="start_method_system">시스템</string>
+    <string name="start_method_root">루트</string>
     <string name="transport_adb">adb</string>
+    <string name="settings_wait_for_wifi">Wi-Fi 대기</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the
          same thing about the permission the write needs. -->
     <string name="settings_tcp_mode">TCP 모드</string>
@@ -423,12 +488,16 @@
     <string name="settings_language">언어</string>
     <string name="settings_black_night_theme">검은 테마</string>
     <string name="settings_black_night_theme_summary">어두운 테마가 사용될 때 검은 테마를 사용</string>
+    <string name="settings_accent_color">강조 색상</string>
+    <string name="settings_palette_style">팔레트 스타일</string>
     <string name="permissions_action_settings">설정</string>
     <!--
       The guided first run. Each page is one decision, and the sentences say what happens rather
       than what the app is worth: the app is Shizuku-Next, the service it manages is Shizuku.
     -->
     <string name="setup_action_continue">계속</string>
+    <string name="setup_root_title">루트</string>
+    <string name="setup_wireless_title">무선 디버깅</string>
     <string name="setup_usb_title">USB 디버깅</string>
     <string name="settings_help">돕다</string>
     <string name="settings_report_bug">버그 신고</string>
@@ -462,11 +531,14 @@
     <!-- Toast -->
     <string name="toast_pairing_timeout">시즈쿠 페어링 서비스가 시간 초과되었다.</string>
     <!-- Dark Mode Setting Override -->
+    <string name="dark_theme">테마</string>
     <string name="dark_theme_off">항상 가볍다</string>
     <string name="dark_theme_on">항상 어둡다</string>
+    <string name="follow_system">시스템 따름</string>
     <!-- About -->
     <!-- Start/Stop -->
     <string name="start">시작</string>
+    <string name="action_stop">중지</string>
     <!-- Notification -->
     <string name="notification_channel_adb_pairing">무선 디버깅 페어링</string>
     <string name="notification_adb_pairing_input_paring_code">페어링 코드 입력</string>
@@ -498,6 +570,9 @@
         WRITE_SECURE_SETTINGS 권한이 필요합니다. 탭하여 권한을 부여하는 방법을 알아보세요.</string>
     <!-- Shell -->
     <string name="shell_title">셸</string>
+    <string name="shell_backend_root">루트</string>
+    <string name="shell_stop">중지</string>
+    <string name="shell_copy">복사</string>
     <!-- Watchdog -->
     <string name="watchdog_running">워치독이 실행 중입니다</string>
     <string name="watchdog_turn_off">끄세요</string>
@@ -522,8 +597,10 @@
     <!-- Manage tab -->
     <string name="manage_search_hint">앱 검색</string>
     <string name="manage_filter_all">전체</string>
+    <string name="manage_filter_system">시스템</string>
     <string name="manage_filter_disabled">꺼짐</string>
     <string name="manage_filter_hidden">숨김</string>
+    <string name="manage_status_system">시스템</string>
     <string name="permissions_action_deny">거부</string>
     <string name="manage_status_disabled">꺼짐</string>
     <string name="manage_status_hidden">숨김</string>
@@ -548,6 +625,7 @@
          three settings. Named apart so a shade with both in it does not ask which is which. -->
     <string name="lab_switch_developer_options">개발자 옵션</string>
     <string name="lab_switch_usb_debugging">USB 디버깅</string>
+    <string name="lab_switch_wireless_debugging">무선 디버깅</string>
     <string name="lab_switch_hide_developer_options">개발자 옵션 숨기기</string>
     <string name="lab_switch_hide_usb_debugging">USB 디버깅 숨기기</string>
     <string name="lab_switch_hide_wireless_debugging">무선 디버깅 숨기기</string>
@@ -555,6 +633,7 @@
          because three share one row; the tile picker spells them out in full. -->
     <string name="home_switch_dev_options">개발자 옵션</string>
     <string name="home_switch_usb">USB 디버깅</string>
+    <string name="home_switch_wireless">무선 디버깅</string>
     <!-- Said after a switch outside the app is tapped, since a tile or a widget gives no other
          answer: the state is on the control, but the control is not where the finger is. -->
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
@@ -567,8 +646,12 @@
     <string name="accessibility_filter_on">켬</string>
     <string name="accessibility_no_match">검색 결과와 일치하는 서비스가 없습니다.</string>
     <string name="accessibility_notification_channel">접근성 서비스</string>
+    <string name="wifi_passwords_connect">연결</string>
     <string name="files_root_app_data">데이터</string>
+    <string name="files_root_system">시스템</string>
+    <string name="files_root_root">루트</string>
     <string name="files_sort">정렬</string>
+    <string name="files_action_copy">복사</string>
     <string name="install_location_auto">자동</string>
     <string name="install_source_shell">셸</string>
 </resources>

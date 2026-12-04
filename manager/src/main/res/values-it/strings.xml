@@ -235,7 +235,19 @@
     <string name="hiding_signal_private_dns">DNS privato</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">Client VPN da nascondere</string>
+    <string name="tab_sound_lock">Blocco suoneria</string>
+    <string name="ringer_lock_summary">Mantiene la modalità suoneria al valore che aveva prima del blocco del dispositivo.</string>
+    <string name="ringer_lock_switch">Blocca la suoneria a schermo bloccato</string>
+    <string name="ringer_lock_on_summary">Una modifica effettuata nella schermata di blocco viene annullata.</string>
+    <string name="ringer_lock_off_summary">La modalità suoneria può essere modificata sulla schermata di blocco.</string>
+    <string name="ringer_lock_requirements">Utilizza la shell di Shizuku, quindi Shizuku deve essere in esecuzione. Le modifiche vengono annullate un istante dopo essere state effettuate anziché bloccate. Richiede Android 15 o versioni successive.</string>
+    <string name="ringer_lock_notification_channel">Blocco suoneria</string>
+    <string name="ringer_lock_notification_title">Modalità suoneria bloccata</string>
+    <string name="ringer_lock_notification_text">Rimane su %1$s mentre il dispositivo è bloccato.</string>
+    <string name="ringer_lock_notification_watching">In attesa del blocco del dispositivo.</string>
+    <string name="ringer_lock_mode_normal">Suoneria</string>
     <string name="ringer_lock_mode_vibrate">Vibrazione</string>
+    <string name="ringer_lock_mode_silent">Silenzioso</string>
     <string name="tab_force_dark">Forza modalità scura</string>
     <string name="force_dark_gate">Forza modalità scura</string>
     <string name="force_dark_gate_disabled">Forza modalità scura è disattivata</string>
@@ -630,6 +642,7 @@
     <string name="start_failed_usb_no_port">Nessuna porta ADB locale è aperta: Android la chiude a ogni riavvio e, per riaprirla, serve una connessione di cui servirsi. Connettiti al Wi-Fi e Shizuku la riaprirà tramite il debug wireless, esegui <b>adb tcpip 5555</b> da un computer, oppure scegli <b>Avvia senza Wi-Fi</b> come metodo di avvio per avviare invece tramite il debug wireless.</string>
     <string name="start_failed_usb_no_port_no_option">Nessuna porta ADB locale è aperta. Android la chiude a ogni riavvio e, per riaprirla, serve una connessione di rete a cui appoggiarsi. Connettiti una volta a una rete Wi-Fi oppure esegui <b>adb tcpip 5555</b> da un computer.</string>
     <string name="start_failed_root_unavailable">Il root non è più disponibile su questo dispositivo, quindi Shizuku non può avviarsi tramite root. Scegli un altro metodo di avvio.</string>
+    <string name="start_failed_root_no_fallback">Il root non è disponibile e l\'opzione Consenti fallback ADB è disattivata. Attivala in Impostazioni &gt; Avvio, oppure scegli un altro metodo di avvio.</string>
     <string name="start_failed_adb_root">Il root ADB non è disponibile. Attiva il debug USB su una build debuggable oppure scegli un altro metodo di avvio.</string>
     <string name="start_failed_system_needs_app">Il metodo di avvio di sistema deve essere eseguito dall\'app.</string>
     <string name="start_failed_system_no_exploit">Questo dispositivo non include l\'agente FOTA di Samsung (com.sdet.fotaagent), che è l\'unico componente utilizzabile dal metodo di avvio di sistema, quindi non è presente nulla con cui elevare i privilegi. Imposta il metodo di avvio di sistema su Comando personalizzato: l\'app ti mostrerà cosa eseguire con un\'elevazione dei privilegi disponibile sul tuo dispositivo.</string>
@@ -746,7 +759,10 @@
     <string name="settings_watchdog_summary">Riavvia Shizuku automaticamente se si arresta in modo anomalo</string>
     <string name="settings_auto_disable_wireless_debugging">Disabilita debug wireless</string>
     <string name="settings_auto_disable_wireless_debugging_summary">Spegni il debug wireless quando Shizuku si arresta.</string>
+    <string name="settings_auto_disable_wireless_after_start_summary">Disattiva il debug wireless dopo ogni avvio, non solo dopo un avvio TCP. Non viene applicato quando l\'opzione Avvia senza Wi-Fi è attiva.</string>
     <string name="settings_start_method">Metodo di avvio predefinito</string>
+    <string name="settings_adb_fallback">Consenti fallback ADB</string>
+    <string name="settings_adb_fallback_summary">Se il root non è disponibile, avvia invece tramite debug wireless o USB. Se disattivata, l\'avvio non riesce e le impostazioni ADB non vengono modificate.</string>
     <string name="settings_start_method_root_unavailable">Questo dispositivo non ha accesso root, quindi gli avvii ricorrono al debug wireless.</string>
     <string name="settings_start_method_root_unavailable_usb">Questo dispositivo non ha accesso root, quindi gli avvii ricorrono alla USB.</string>
     <string name="start_method_wireless_no_network">Senza Wi-Fi</string>
@@ -754,9 +770,11 @@
     <string name="start_method_usb">USB</string>
     <string name="start_method_system">Sistema</string>
     <string name="start_method_root">Root</string>
+    <string name="start_method_root_unavailable_detail">Il root non è disponibile: questo dispositivo non dispone dei permessi di root. Scegli un altro metodo oppure attiva Consenti fallback ADB.</string>
     <string name="transport_adb">adb</string>
     <string name="settings_adb_without_developer_options">Disabilita opzioni sviluppatore</string>
     <string name="settings_adb_without_developer_options_summary">Disattiva le opzioni sviluppatore ma mantiene le impostazioni ADB necessarie per Shizuku. Shizuku continuerà a funzionare, e queste impostazioni verrano ripristinate dopo ogni riavvio.</string>
+    <string name="settings_adb_without_developer_options_after_start_summary">Nascondi nuovamente le opzioni sviluppatore dopo l\'avvio di Shizuku.</string>
     <string name="start_failed_developer_options_off">Le opzioni sviluppatore sono disattivate perché ADB senza opzioni sviluppatore è abilitato</string>
     <string name="action_turn_on_developer_options">Attiva opzioni sviluppatore</string>
     <string name="toast_developer_options_required">Disattiva ADB senza opzioni sviluppatore</string>
@@ -766,6 +784,8 @@
     <string name="settings_adb_without_developer_options_failed">Shizuku non può cambiare le impostazioni. Concedi prima WRITE_SECURE_SETTINGS nella pagina delle autorizzazioni.</string>
     <string name="settings_wait_for_wifi">Attendi il Wi-Fi</string>
     <string name="settings_wait_for_wifi_summary">Il riavvio automatico di Shizuku attende una connessione Wi-Fi non a consumo.</string>
+    <string name="settings_forced_off_override">Avvia senza Wi-Fi normalmente disattiva questa opzione. Puoi modificarla, ma quell\'avvio potrebbe smettere di funzionare.</string>
+    <string name="settings_forced_on_override">Avvia senza Wi-Fi richiede che questa opzione sia attiva. Puoi disattivarla, ma quell\'avvio smetterà di funzionare.</string>
     <string name="settings_force_wireless_debugging">Avvia senza Wi-Fi (sperimentale)</string>
     <string name="settings_force_wireless_debugging_summary">Tenta di avviare Shizuku senza debug wireless o USB. Questo disattiva anche l\'attesa Wi-Fi e il debug wireless automatico.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the
@@ -796,6 +816,8 @@
     <string name="settings_tcp_port">Porta TCP</string>
     <string name="settings_auto_disable_usb_debugging">Disabilita debug USB</string>
     <string name="settings_auto_disable_usb_debugging_summary">Disabilita il debug USB all\'arresto di Shizuku</string>
+    <string name="settings_after_start">Dopo l\'avvio di Shizuku</string>
+    <string name="settings_auto_disable_usb_after_start_summary">Disattiva il debug USB dopo l\'avvio di Shizuku. Non applicato se Avvia senza Wi-Fi è attivo.</string>
     <string name="settings_language">Lingua</string>
     <string name="settings_language_system">Predefinita di sistema</string>
     <string name="settings_black_night_theme">Nero AMOLED</string>

@@ -255,6 +255,8 @@
     <string name="hiding_signal_private_dns">Özel DNS</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">Gizlenecek VPN istemcisi</string>
+    <string name="tab_sound_lock">Ses kilidi</string>
+    <string name="ringer_lock_notification_channel">Ses kilidi</string>
     <string name="ringer_lock_mode_vibrate">Titreşim</string>
     <string name="tab_force_dark">Koyu moda zorla</string>
     <string name="force_dark_gate">Koyu moda zorla</string>

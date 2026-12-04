@@ -233,7 +233,19 @@
     <string name="hiding_signal_private_dns">私人 DNS</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">要隱藏的 VPN 客戶端</string>
+    <string name="tab_sound_lock">音效鎖定</string>
+    <string name="ringer_lock_summary">將響鈴模式維持在裝置鎖定前的狀態。</string>
+    <string name="ringer_lock_switch">裝置鎖定時鎖定響鈴模式</string>
+    <string name="ringer_lock_on_summary">在鎖定畫面上所做的變更將會被還原。</string>
+    <string name="ringer_lock_off_summary">允許在鎖定畫面上變更響鈴模式。</string>
+    <string name="ringer_lock_requirements">此功能使用 Shizuku shell，因此 Shizuku 必須處於執行狀態。變更不會被直接阻擋，而是在變更後片刻自動還原。需要 Android 15 或更新版本。</string>
+    <string name="ringer_lock_notification_channel">音效鎖定</string>
+    <string name="ringer_lock_notification_title">音效模式已鎖定</string>
+    <string name="ringer_lock_notification_text">裝置鎖定期間將維持在「%1$s」模式。</string>
+    <string name="ringer_lock_notification_watching">正在等待裝置鎖定。</string>
+    <string name="ringer_lock_mode_normal">鈴聲</string>
     <string name="ringer_lock_mode_vibrate">振動</string>
+    <string name="ringer_lock_mode_silent">靜音</string>
     <string name="tab_force_dark">強制深色模式</string>
     <string name="force_dark_gate">強制深色模式</string>
     <string name="force_dark_gate_disabled">強制深色模式已關閉</string>
@@ -628,6 +640,7 @@
     <string name="start_failed_usb_no_port">沒有已開啟的本地 ADB 連接埠——Android 每次重啟都會清除它，重新開啟需要借用一次連線。連線 Wi-Fi 後 Shizuku 會透過無線偵錯重新開啟；也可以在電腦上執行 <b>adb tcpip 5555</b>，或將啟動方式設為 <b>無 Wi-Fi 啟動</b> 改由無線偵錯啟動。</string>
     <string name="start_failed_usb_no_port_no_option">沒有已開啟的本地 ADB 連接埠。Android 每次重新啟動都會清除它，重新開啟需要借用網路連線。請連線一次 Wi-Fi，或在電腦上執行 <b>adb tcpip 5555</b>。</string>
     <string name="start_failed_root_unavailable">此裝置不再有 root，Shizuku 無法透過 root 啟動。請選擇其他啟動方式。</string>
+    <string name="start_failed_root_no_fallback">無法使用 Root 權限，且「允許 ADB 備援」已關閉。請前往「設定 &gt; 啟動」開啟此選項，或選擇其他啟動方式。</string>
     <string name="start_failed_adb_root">ADB root 無法使用。請在可偵錯的版本上啟用 USB 偵錯，或選擇其他啟動方式。</string>
     <string name="start_failed_system_needs_app">系統啟動方式必須在應用程式內使用。</string>
     <string name="start_failed_system_no_exploit">此裝置沒有搭載三星 FOTA agent（com.sdet.fotaagent），而那是系統啟動方式唯一能利用的元件，這裡沒有可用來提權的東西。請將系統啟動方式切換為自訂命令：應用程式會給出你這臺裝置上確實有的提權方式所對應的命令。</string>
@@ -742,7 +755,10 @@
     <string name="settings_watchdog_summary">如果 Shizuku 崩潰，則自動重新啟動</string>
     <string name="settings_auto_disable_wireless_debugging">關閉無線偵錯</string>
     <string name="settings_auto_disable_wireless_debugging_summary">Shizuku 停止時關閉無線偵錯。</string>
+    <string name="settings_auto_disable_wireless_after_start_summary">每次啟動後皆關閉無線偵錯，而不僅限於 TCP 啟動。開啟「無 Wi-Fi 啟動」時不適用。</string>
     <string name="settings_start_method">預設啟動方式</string>
+    <string name="settings_adb_fallback">允許 ADB 備援</string>
+    <string name="settings_adb_fallback_summary">當無法使用 Root 權限時，改透過無線或 USB 偵錯啟動。若關閉，啟動將會失敗且不更動 ADB 設定。</string>
     <string name="settings_start_method_root_unavailable">此裝置無法使用 root，將改用無線偵錯啟動。</string>
     <string name="settings_start_method_root_unavailable_usb">此裝置沒有 root，因此啟動會改用 USB。</string>
     <string name="start_method_wireless_no_network">無 Wi-Fi</string>
@@ -750,9 +766,11 @@
     <string name="start_method_usb">USB</string>
     <string name="start_method_system">系統</string>
     <string name="start_method_root">Root</string>
+    <string name="start_method_root_unavailable_detail">無法使用 Root 權限：此裝置未取得 Root 權限。請選擇其他方式，或開啟「允許 ADB 備援」。</string>
     <string name="transport_adb">adb</string>
     <string name="settings_adb_without_developer_options">關閉開發人員選項</string>
     <string name="settings_adb_without_developer_options_summary">關閉開發人員選項，但保留 Shizuku 需要的 ADB 設定。Shizuku 會繼續執行，這些設定會在每次重啟後還原。</string>
+    <string name="settings_adb_without_developer_options_after_start_summary">在 Shizuku 啟動後再次隱藏「開發人員選項」。</string>
     <string name="start_failed_developer_options_off">開發人員選項已關閉，因為啟用了無開發人員選項的 ADB</string>
     <string name="action_turn_on_developer_options">開啟開發人員選項</string>
     <string name="toast_developer_options_required">關閉無開發人員選項的 ADB</string>
@@ -762,6 +780,8 @@
     <string name="settings_adb_without_developer_options_failed">Shizuku 無法更改設定。請先在權限頁面授予 WRITE_SECURE_SETTINGS。</string>
     <string name="settings_wait_for_wifi">等待 Wi-Fi</string>
     <string name="settings_wait_for_wifi_summary">Shizuku 自動重啟時會等待不按流量計費的 Wi-Fi 連線。</string>
+    <string name="settings_forced_off_override">「無 Wi-Fi 啟動」通常會關閉此項目。您可以更改設定，但該啟動方式可能會因此失效。</string>
+    <string name="settings_forced_on_override">「無 Wi-Fi 啟動」在此需要開啟此項目。您可以將其關閉，但該啟動方式將會失效。</string>
     <string name="settings_force_wireless_debugging">不使用 Wi-Fi 啟動（實驗性）</string>
     <string name="settings_force_wireless_debugging_summary">嘗試在沒有 Wi-Fi 或 USB 偵錯的情況下啟動 Shizuku。這也會關閉 Wi-Fi 等候和自動無線偵錯功能。</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the
@@ -792,6 +812,8 @@
     <string name="settings_tcp_port">TCP 連接埠</string>
     <string name="settings_auto_disable_usb_debugging">關閉 USB 偵錯</string>
     <string name="settings_auto_disable_usb_debugging_summary">停止 Shizuku 時關閉 USB 偵錯</string>
+    <string name="settings_after_start">Shizuku 啟動後</string>
+    <string name="settings_auto_disable_usb_after_start_summary">在 Shizuku 啟動後關閉 USB 偵錯。開啟「無 Wi-Fi 啟動」時不適用。</string>
     <string name="settings_language">語言</string>
     <string name="settings_language_system">系統預設</string>
     <string name="settings_black_night_theme">Amoled 純黑主題</string>

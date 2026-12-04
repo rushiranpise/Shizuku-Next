@@ -239,7 +239,19 @@
     <string name="hiding_signal_private_dns">Soukromá DNS</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">Skrytí klienta VPN</string>
+    <string name="tab_sound_lock">Zvukový zámek</string>
+    <string name="ringer_lock_summary">Udržuje režim vyzvánění na hodnotě, která byla nastavena před uzamčením zařízení.</string>
+    <string name="ringer_lock_switch">Uzamknout hlasitost vyzvánění během uzamčení zařízení</string>
+    <string name="ringer_lock_on_summary">Změna provedená na zamykací obrazovce je vrácena.</string>
+    <string name="ringer_lock_off_summary">Režim vyzvánění lze změnit na zamykací obrazovce.</string>
+    <string name="ringer_lock_requirements">Využívá prostředí Shizuku, proto musí být Shizuku spuštěno. Změna se neblokuje, ale je vrácena zpět krátce po jejím provedení. Vyžaduje Android 15 nebo novější.</string>
+    <string name="ringer_lock_notification_channel">Zvukový zámek</string>
+    <string name="ringer_lock_notification_title">Režim zvuku uzamčen</string>
+    <string name="ringer_lock_notification_text">Zůstává na %1$s, když je zařízení uzamčeno.</string>
+    <string name="ringer_lock_notification_watching">Čekání na zamknutí zařízení.</string>
+    <string name="ringer_lock_mode_normal">Vyzvánění</string>
     <string name="ringer_lock_mode_vibrate">Vibrace</string>
+    <string name="ringer_lock_mode_silent">Tichý režim</string>
     <string name="tab_force_dark">Vynutit tmavý režim</string>
     <string name="force_dark_gate">Vynutit tmavý režim</string>
     <string name="force_dark_gate_disabled">Vynutit tmavý režim je vypnutý</string>
@@ -634,6 +646,7 @@
     <string name="start_failed_usb_no_port">Žádný lokální port ADB není otevřený – systém Android jej při každém restartu uzavře a jeho opětovné otevření vyžaduje připojení k síti. Připojte se k Wi-Fi a Shizuku port znovu otevře prostřednictvím bezdrátového ladění, spusťte na počítači příkaz <b>adb tcpip 5555</b>, nebo jako způsob spuštění vyberte možnost <b>Spustit bez Wi-Fi</b>, aby se spustilo bezdrátové ladění.</string>
     <string name="start_failed_usb_no_port_no_option">Žádný lokální ADB port není otevřen. Android jej vymaže při každém restartu a opětovné otevření vyžaduje připojení k síti. Připojte se k Wi-Fi jednou, nebo spusťte <b>adb tcpip 5555</b> z počítače.</string>
     <string name="start_failed_root_unavailable">Root již není na tomto zařízení k dispozici, takže Shizuku nemůže začínat přes root. Vyberte jinou metodu spuštění.</string>
+    <string name="start_failed_root_no_fallback">Oprávnění Root není k dispozici a možnost „Povolit náhradní řešení ADB“ je vypnutá. Zapněte ji v Nastavení &gt; Spuštění nebo vyberte jiný způsob spuštění.</string>
     <string name="start_failed_adb_root">ADB root není dostupný. Povolte ladění USB na sestavení nebo vyberte jinou metodu spuštění.</string>
     <string name="start_failed_system_needs_app">Metoda startu systému musí být spuštěna z aplikace.</string>
     <string name="start_failed_system_no_exploit">Toto zařízení neodesílá agenta Samsung FOTA (com.sdet. otaagent), který je jedinou komponentou, kterou systém může použít jako startovací metodu, takže zde není nic co eskalovat. Přepněte metodu startu systému na vlastní příkaz: aplikace vám ukáže, co má běžet s eskalací, kterou vaše zařízení má.</string>
@@ -748,7 +761,10 @@
     <string name="settings_watchdog_summary">Automaticky restartovat Shizuku v případě pádu</string>
     <string name="settings_auto_disable_wireless_debugging">Zakázat bezdrátové ladění</string>
     <string name="settings_auto_disable_wireless_debugging_summary">Vypnout bezdrátové ladění při zastavení Shizuku.</string>
+    <string name="settings_auto_disable_wireless_after_start_summary">Bezdrátové ladění také vypínejte po každém spuštění, nejen po spuštění TCP. Tato funkce se neuplatní, pokud je zapnuta volba „Spustit bez Wi-Fi“.</string>
     <string name="settings_start_method">Výchozí metoda startu</string>
+    <string name="settings_adb_fallback">Povolit záložní ADB</string>
+    <string name="settings_adb_fallback_summary">Pokud není k dispozici oprávnění Root, spusťte místo toho ladění přes bezdrátové připojení nebo USB. Volba „Off“ spouštění zruší a nastavení ADB ponechá beze změny.</string>
     <string name="settings_start_method_root_unavailable">Toto zařízení nemá root, takže se začíná vracet k bezdrátovému ladění.</string>
     <string name="settings_start_method_root_unavailable_usb">Toto zařízení nemá root, takže se začíná vracet zpět na USB.</string>
     <string name="start_method_wireless_no_network">Bez Wi-Fi</string>
@@ -756,9 +772,11 @@
     <string name="start_method_usb">USB</string>
     <string name="start_method_system">Systém</string>
     <string name="start_method_root">Root</string>
+    <string name="start_method_root_unavailable_detail">Root není k dispozici: toto zařízení nemá root. Zvolte jinou metodu nebo zapněte funkci Povolit záložní ADB.</string>
     <string name="transport_adb">adb</string>
     <string name="settings_adb_without_developer_options">Zakázat možnosti vývojáře</string>
     <string name="settings_adb_without_developer_options_summary">Vypne možnosti vývojáře, ale udržuje ADB nastavení Shizuku potřebuje. Shizuku bude fungovat a tato nastavení budou obnovena po každém restartu.</string>
+    <string name="settings_adb_without_developer_options_after_start_summary">Po startu Shizuku znovu skrýt možnosti vývojáře.</string>
     <string name="start_failed_developer_options_off">Vývojářské možnosti jsou vypnuty, protože je povoleno ADB bez možností Vývojáře</string>
     <string name="action_turn_on_developer_options">Zapnout možnosti vývojáře</string>
     <string name="toast_developer_options_required">Vypnout ADB bez možností vývojáře</string>
@@ -768,6 +786,8 @@
     <string name="settings_adb_without_developer_options_failed">Shizuku se nepodařilo změnit nastavení. Nejprve udělte WRITE_SECURE_SETTINGS na stránce s oprávněními.</string>
     <string name="settings_wait_for_wifi">Čekat na Wi-Fi</string>
     <string name="settings_wait_for_wifi_summary">Automatický Shizuku restartuje čeká na neomezené Wi-Fi připojení.</string>
+    <string name="settings_forced_off_override">Spuštění bez Wi-Fi tuto funkci obvykle vypne. Můžete to změnit, ale daný způsob spuštění pak možná přestane fungovat.</string>
+    <string name="settings_forced_on_override">Spuštění bez Wi-Fi to tady vyžaduje. Můžete to vypnout, ale pak už to spouštění nebude fungovat.</string>
     <string name="settings_force_wireless_debugging">Spustit bez Wi-Fi (experimentální)</string>
     <string name="settings_force_wireless_debugging_summary">Snaží se spustit Shizuku bez ladění Wi-Fi nebo USB. To také vypne čekání na Wi-Fi a automatické bezdrátové ladění.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the
@@ -798,6 +818,8 @@
     <string name="settings_tcp_port">TCP port</string>
     <string name="settings_auto_disable_usb_debugging">Zakázat ladění USB</string>
     <string name="settings_auto_disable_usb_debugging_summary">Zakázat ladění USB při zastavení Shizuku</string>
+    <string name="settings_after_start">Po spuštění Shizuku</string>
+    <string name="settings_auto_disable_usb_after_start_summary">Po spuštění aplikace Shizuku vypněte ladění přes USB. Tato funkce se neuplatní, pokud je zapnuta možnost „Spustit bez Wi-Fi“.</string>
     <string name="settings_language">Jazyk</string>
     <string name="settings_language_system">Výchozí nastavení systému</string>
     <string name="settings_black_night_theme">Motiv černé noci</string>
