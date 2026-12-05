@@ -1297,6 +1297,7 @@
     <string name="firewall_mobile_only_on">Sadece mobil veri</string>
     <string name="firewall_mobile_only_off">Tüm ağlar</string>
     <string name="firewall_mobile_only_failed">Mobil veri kuralı değiştirilemedi</string>
+    <string name="firewall_default_title">Varsayılan</string>
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->
     <string name="lab_state_on">Açık</string>

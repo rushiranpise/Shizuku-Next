@@ -141,6 +141,7 @@
     <string name="app_management_sort_last_added">최근 추가순</string>
     <string name="app_management_sort_updated">업데이트순</string>
     <string name="app_management_sort_alphabetical">A-Z</string>
+    <string name="apps_sort_keep_in_place">앱 제자리에 유지</string>
     <string name="apps_processes_show">프로세스 %1$d개 표시</string>
     <string name="apps_processes_hide">프로세스 %1$d개 숨김</string>
     <string name="apps_process_pid">PID %1$d</string>
@@ -149,6 +150,8 @@
     <string name="apps_process_not_allowed">허용 안 됨</string>
     <string name="apps_process_stop">프로세스 중지</string>
     <string name="apps_process_stop_title">프로세스를 중지하시겠습니까?</string>
+    <string name="apps_process_stop_message">%2$s의 %1$d번 PID를 중단하시겠습니까? 앱에서 다시 시작할 수도 있습니다.</string>
+    <string name="apps_process_stop_failed">프로세스를 중단하지 못했습니다.</string>
     <plurals name="apps_processes_count">
         <item quantity="other">프로세스 %1$d개</item>
     </plurals>
@@ -163,16 +166,38 @@
     <string name="labs_filter_allowed">허용됨</string>
     <string name="labs_filter_blocked">차단됨</string>
     <string name="labs_blocked_count">%1$d개 차단됨</string>
+    <string name="labs_bulk_actions">일괄 작업</string>
+    <string name="labs_bulk_allow_all">표시된 항목 모두 허용</string>
+    <string name="labs_bulk_block_all">표시된 항목 모두 차단</string>
+    <string name="labs_bulk_confirm_title">일괄 변경</string>
+    <string name="labs_bulk_confirm_count">업데이트할 앱: %1$d</string>
+    <string name="labs_bulk_confirm_state">새 상태: %1$s</string>
+    <string name="labs_bulk_confirm_pinned">고정한 앱 건너뜀: %1$d</string>
+    <string name="labs_bulk_confirm_warning">이 목록에 있는 앱만 변경됩니다. 고정한 앱은 그대로 유지합니다.</string>
     <string name="labs_bulk_progress_title">앱 업데이트 중</string>
+    <string name="labs_bulk_progress">%1$d / %2$d 변경 중...</string>
+    <string name="labs_bulk_result_title">일괄 업데이트 완료</string>
+    <string name="labs_bulk_result_summary">변경: %1$d, 실패: %2$d.</string>
+    <string name="labs_bulk_failed_hint">일부 앱에서 변경을 승인하지 않았습니다. 해당 앱의 상태는 변경되지 않았습니다.</string>
     <string name="labs_bulk_apply">적용</string>
     <string name="labs_bulk_done">완료</string>
+    <string name="labs_pinned_note">고정한 앱은 상단에 머물며 일괄 변경 시 건너뜁니다.</string>
     <string name="labs_pin_app">앱 고정</string>
     <string name="labs_unpin_app">앱 고정 해제</string>
     <string name="labs_clear_pins">고정된 앱 지우기</string>
     <!-- Per-app rotation override for apps that force landscape -->
     <string name="tab_rotation">회전</string>
+    <string name="rotation_count">%1$d개 설정됨</string>
+    <string name="rotation_gate_off">꺼짐, %1$d개 설정됨</string>
+    <string name="rotation_gate_disabled">회전 꺼짐</string>
+    <string name="rotation_filter_configured">설정됨</string>
+    <string name="rotation_empty">회전 모드를 설정한 앱이 없습니다.</string>
+    <string name="rotation_needs_shizuku">회전을 변경하려면 Shizuku를 시작하세요.</string>
+    <string name="rotation_mode_title">회전 모드</string>
     <string name="rotation_mode_off">끔</string>
+    <string name="rotation_mode_off_note">앱 자체의 방향을 사용합니다.</string>
     <string name="rotation_mode_auto">자동</string>
+    <string name="rotation_mode_auto_note">시스템 회전을 따릅니다. 앱에서 이를 무시하면 가로나 세로 설정을 사용하세요.</string>
     <string name="rotation_mode_portrait">세로</string>
     <string name="rotation_mode_portrait_note">이 앱을 여는 동안 세로 화면을 강제합니다.</string>
     <string name="rotation_mode_landscape">가로</string>
@@ -185,8 +210,11 @@
     <string name="tab_hide_accessibility">접근성 숨기기</string>
     <string name="tab_hide_private_dns">프라이빗 DNS 숨기기</string>
     <string name="tab_hide_vpn">VPN 숨기기</string>
+    <string name="hiding_hidden_count">%1$d 숨김</string>
     <string name="hiding_gate">사용함</string>
     <string name="hiding_gate_disabled">사용 안 함</string>
+    <string name="hiding_restart_on_open">실행 시 닫고 다시 열기</string>
+    <string name="hiding_restart_on_open_summary">목록의 앱을 실행할 때 닫고 다시 열어서, 숨긴 상태의 설정을 읽도록 합니다. 앱에서 저장하지 않은 편집이 있다면 손실될 수 있습니다.</string>
     <string name="hiding_filter_hidden">숨김</string>
     <string name="hiding_restore">복구</string>
     <string name="hiding_signal_developer_options">개발자 옵션</string>
@@ -277,7 +305,11 @@
     <string name="intent_refused">인텐트를 시작할 수 없습니다.</string>
     <string name="intent_flag_new_document">새 문서</string>
     <string name="intent_flag_no_animation">애니메이션 없음</string>
+    <string name="intent_flag_grant_read">읽기 허용</string>
+    <string name="intent_flag_grant_write">쓰기 허용</string>
     <string name="tab_device_info">장치 정보</string>
+    <string name="device_refresh">새로고침</string>
+    <string name="scroll_to_top">맨 위로 스크롤</string>
     <string name="device_battery">배터리</string>
     <string name="device_status">상태</string>
     <string name="device_temperature">온도</string>
@@ -329,7 +361,7 @@
     <string name="device_server">서버</string>
     <string name="device_start_method">시작 방법</string>
     <string name="device_transport">전송 방식</string>
-    <string name="device_watchdog">지키는 개</string>
+    <string name="device_watchdog">워치독</string>
     <string name="device_app_in_front">포그라운드 앱</string>
     <string name="device_thermal">온도</string>
     <string name="device_cpu">CPU</string>
@@ -367,6 +399,7 @@
     <string name="log_session_running">기록중</string>
     <string name="hiding_resume">재시작</string>
     <string name="tab_settings">설정</string>
+    <string name="home_status_started_with">현재</string>
     <string name="home_status_started_default">기본</string>
     <string name="uid_label">UID</string>
     <string name="uid_name_format">(%1$s)</string>
@@ -406,9 +439,18 @@
     <string name="catalog_updated_last_7">최근 7일</string>
     <string name="catalog_updated_last_30">최근 30일</string>
     <string name="catalog_updated_last_90">최근 90일</string>
+    <string name="catalog_apk_installed">%1$s 설치됨</string>
+    <string name="catalog_install_failed">설치를 시작하지 못했습니다.</string>
+    <string name="catalog_view_github">GitHub에서 보기</string>
     <string name="modules_repo_retry">재시도</string>
+    <string name="modules_repo_latest_version">최신 버전</string>
+    <string name="modules_repo_loading">불러오는 중...</string>
     <string name="modules_find_modules">모듈 찾기</string>
+    <string name="modules_install_from_file">파일에서 설치</string>
+    <string name="modules_install_title">모듈 설치</string>
     <string name="modules_settings">모듈</string>
+    <string name="modules_settings_item">모듈 설정</string>
+    <string name="modules_catalog_install">설치</string>
     <string name="modules_card_line">버전: %1$s - %2$s</string>
     <string name="modules_card_version">버전: %1$s</string>
     <string name="modules_card_author">제작자: %1$s</string>
@@ -424,10 +466,21 @@
     <string name="modules_action_short">액션</string>
     <string name="modules_service_short">서비스</string>
     <string name="modules_service_running_short">실행 중</string>
+    <string name="modules_install">모듈 설치</string>
+    <string name="modules_installed">%1$s 설치됨</string>
     <string name="modules_access_full">전체 권한</string>
+    <string name="modules_row_summary">%1$s - %2$s</string>
     <string name="modules_service_start">서비스 시작</string>
     <string name="modules_service_stop">서비스 중지</string>
     <string name="modules_web_ui">WebUI 열기</string>
+    <string name="modules_delete">삭제</string>
+    <string name="modules_review_title">이 명령을 실행하시겠습니까?</string>
+    <string name="modules_review_message">%1$s에서 Shizuku에 실행 요청:</string>
+    <string name="modules_review_approve">실행</string>
+    <string name="modules_review_trust">%1$s 신뢰, 다시 묻지 않음</string>
+    <string name="modules_result_title">%1$s</string>
+    <string name="modules_result_exit">종료 코드 %1$d</string>
+    <string name="tools_battery">배터리 최적화</string>
     <string name="intents_title">인텐트</string>
     <string name="about_package">패키지</string>
     <string name="check_for_updates_now">지금 확인</string>
@@ -436,19 +489,59 @@
     <string name="action_dismiss">무시</string>
     <string name="action_connect_wifi">연결</string>
     <string name="action_pair">페어링</string>
+    <string name="settings_section_startup">시작</string>
+    <string name="settings_section_startup_summary">부팅 시 시작, 워치독, 시작 방식</string>
     <string name="settings_section_wireless">무선 디버깅</string>
+    <string name="settings_section_wireless_summary">무선 디버깅, TCP 모드, ADB 포트</string>
+    <string name="settings_section_tools">도구</string>
+    <string name="settings_section_tools_summary">권한, 설정, 백업, 터미널, 인텐트</string>
+    <string name="settings_backup_section">백업 및 복원</string>
+    <string name="settings_backup_export">설정 백업</string>
+    <string name="settings_backup_export_summary">앱 설정, 실험실 목록, 셸 북마크를 JSON 파일로 저장합니다.</string>
+    <string name="settings_backup_restore">설정 복원</string>
+    <string name="settings_backup_restore_summary">앱 설정, 실험실 목록, 셸 북마크를 백업 파일의 것으로 교체합니다.</string>
+    <string name="settings_backup_exported">설정 %1$d개를 저장했습니다.</string>
+    <string name="settings_backup_export_failed">백업을 저장하지 못했습니다.</string>
+    <string name="settings_backup_unreadable">해당 파일은 Shizuku 설정 백업이 아닙니다.</string>
+    <string name="settings_backup_restore_title">설정을 복원하시겠습니까?</string>
+    <string name="settings_backup_restore_message">설정 %1$d개와 목록을 교체합니다.</string>
     <string name="settings_backup_restore_action">복구</string>
+    <string name="settings_backup_restored">설정 %1$d개를 복원했습니다. 변경 사항을 적용하려면 Shizuku를 재시작하세요.</string>
+    <string name="settings_backup_restore_failed">백업을 복원하지 못했습니다.</string>
+    <string name="settings_section_appearance">외관</string>
+    <string name="settings_section_appearance_summary">테마, 색상, 언어, 탐색 막대</string>
     <string name="settings_section_about">정보</string>
     <string name="settings_theme">테마</string>
     <string name="settings_theme_system">시스템 따름</string>
     <string name="settings_theme_light">밝게</string>
     <string name="settings_theme_dark">어둡게</string>
+    <string name="intents_require_token">인증 토큰 요구</string>
+    <string name="intents_require_token_summary">시작 및 중단 인텐트에 아래의 토큰을 요구합니다. 토큰 없이 전송하려면 이 설정을 끄세요.</string>
     <string name="intents_token">인증 토큰</string>
     <string name="intents_copy">복사</string>
     <string name="intents_regenerate">재생성</string>
     <string name="intents_start">시작</string>
     <string name="intents_stop">중지</string>
+    <string name="intents_watchdog_on">워치독 켜기</string>
+    <string name="intents_watchdog_off">워치독 끄기</string>
+    <string name="intents_watchdog_toggle">워치독 토글</string>
+    <string name="intents_adb_command">컴퓨터를 통해 시작</string>
+    <string name="intents_status_broadcast">상태 브로드캐스트</string>
+    <string name="intents_values">자동화 앱용</string>
     <string name="intents_package">패키지</string>
+    <string name="intents_action_for">%1$s 활동</string>
+    <string name="home_battery_warning">Shizuku가 백그라운드에서 종료될 수 있습니다. 배터리 최적화를 무시하려면 허용하세요.</string>
+    <string name="batch_selected_count">%1$d개 선택함</string>
+    <string name="app_management_action_select_all">모두 선택</string>
+    <string name="app_management_action_grant">부여</string>
+    <string name="app_management_action_revoke">회수</string>
+    <string name="app_management_batch_grant_title">권한 부여</string>
+    <string name="app_management_batch_revoke_title">권한 회수</string>
+    <string name="app_management_batch_message">선택한 앱 %1$d개에 적용하시겠습니까?</string>
+    <string name="app_management_toggle_all_message">목록의 모든 앱 %1$d개에 적용하시겠습니까?</string>
+    <string name="app_management_batch_granted">앱 %1$d개에 권한을 부여했습니다</string>
+    <string name="app_management_batch_revoked">앱 %1$d개의 권한을 회수했습니다</string>
+    <string name="action_undo">되돌리기</string>
     <!-- Terminal -->
     <string name="terminal_tutorial_miui">사용자들은 MIUI가 내보내기 기능에서 사용되는 Storage Access Framework를
         손상시킨다고 보고했습니다.</string>
@@ -463,9 +556,15 @@
         있습니다.</string>
     <string name="terminal_tutorial_3">다음 명령으로 셸을 엽니다.</string>
     <!-- Stealth -->
+    <string name="stealth_package_name">패키지 이름 (선택)</string>
+    <string name="stealth_display_name">표시 이름 (선택)</string>
+    <string name="stealth_uninstall_required">제거 필요</string>
+    <string name="stealth_uninstall_message">이제 시스템이 Shizuku를 제거하는 창을 표시할 것입니다. 제거한 뒤, 복제본을 설치하세요.</string>
+    <string name="stealth_uninstall">제거</string>
     <!-- Settings -->
     <string name="settings_start_on_boot">부팅 시 시작</string>
-    <string name="settings_watchdog">지키는 개</string>
+    <string name="settings_use_system_color">시스템 테마 색상 사용</string>
+    <string name="settings_watchdog">워치독</string>
     <string name="settings_watchdog_summary">Shizuku가 충돌하면 자동으로 다시 시작합니다.</string>
     <string name="start_method_wireless_no_network">Wi-Fi 없이</string>
     <string name="start_method_wireless">무선</string>
@@ -490,30 +589,70 @@
     <string name="settings_black_night_theme_summary">어두운 테마가 사용될 때 검은 테마를 사용</string>
     <string name="settings_accent_color">강조 색상</string>
     <string name="settings_palette_style">팔레트 스타일</string>
+    <string name="settings_accent_indigo">남색</string>
+    <string name="settings_accent_purple">보라</string>
+    <string name="settings_accent_blue">파랑</string>
+    <string name="settings_accent_teal">청록</string>
+    <string name="settings_accent_green">초록</string>
+    <string name="settings_accent_orange">주황</string>
+    <string name="settings_accent_pink">분홍</string>
+    <string name="settings_accent_custom">맞춤 HEX...</string>
+    <string name="settings_accent_custom_title">맞춤 강조 색상</string>
+    <string name="settings_accent_custom_hint">6자리 HEX 색상을 입력하세요. 예: #3F51B5</string>
+    <string name="settings_accent_custom_invalid">6자리 HEX를 사용하세요. 예: #3F51B5</string>
+    <string name="settings_high_contrast">고대비</string>
+    <string name="settings_high_contrast_summary">글자 및 외곽선 색상 더 진하게</string>
+    <string name="settings_update_stable">안정</string>
+    <string name="settings_update_beta">개발</string>
+    <string name="settings_permissions">권한</string>
     <string name="permissions_action_settings">설정</string>
+    <string name="permissions_open_settings_hint">Android에서 다시 요청하지 않습니다. 앱 정보 → 권한에서 켜세요.</string>
+    <string name="permissions_notifications">알림</string>
     <!--
       The guided first run. Each page is one decision, and the sentences say what happens rather
       than what the app is worth: the app is Shizuku-Next, the service it manages is Shizuku.
     -->
+    <string name="setup_step">%1$d / %2$d단계</string>
+    <string name="setup_action_skip">건너뛰기</string>
     <string name="setup_action_continue">계속</string>
+    <string name="setup_action_done">완료</string>
+    <string name="setup_welcome_title">Shizuku-Next 사용을 환영합니다</string>
     <string name="setup_root_title">루트</string>
     <string name="setup_wireless_title">무선 디버깅</string>
     <string name="setup_usb_title">USB 디버깅</string>
     <string name="settings_help">돕다</string>
+    <string name="crowdin_url">https://crowdin.com/project/Shizuku-Next</string>
     <string name="settings_report_bug">버그 신고</string>
+    <string name="settings_support_coffee">커피 사 주기</string>
+    <string name="settings_support_coffee_note">Shizuku-Next의 개발 지원</string>
+    <string name="settings_contributors">기여자</string>
+    <string name="settings_contributors_hint">드래그로 탐색 · 두 손가락으로 확대 · 눌러서 세부정보 표시</string>
     <!--
       A plural, not a plain string: most of the people on this wall are here for a single commit,
       so the singular is read more often than the plural is.
     -->
+    <plurals name="contributor_commits">
+        <item quantity="other">커밋 %1$d건</item>
+    </plurals>
+    <string name="contributor_view_github">GitHub에서 보기</string>
+    <string name="contributor_details_close">닫기</string>
     <!-- Which part of the project a contributor's commits touched, shown as a badge. -->
     <string name="contributor_area_app">앱</string>
     <string name="contributor_area_server">서버</string>
+    <string name="contributor_area_adb">ADB</string>
+    <string name="contributor_area_build">빌드</string>
+    <string name="contributor_area_i18n">번역</string>
+    <string name="contributor_area_docs">문서</string>
     <!--
       A contributor's summary is composed from what the credits generator found - the areas they
       worked in, and the languages they translated into. There is deliberately no string per
       person: a new contributor is described the moment the generator sees them, and %1$s/%2$s are
       filled with the area names above and with language names the platform already localises.
     -->
+    <string name="contributor_summary_code">%1$s 부분을 작업했습니다.</string>
+    <string name="contributor_summary_translations">앱을 %1$s 언어로 번역했습니다.</string>
+    <string name="contributor_summary_code_translations">%1$s 부분을 작업했으며, 앱을 %2$s 언어를 번역했습니다.</string>
+    <string name="contributor_summary_default">기여자</string>
     <string name="settings_legacy_pairing">레거시 페어링</string>
     <string name="settings_legacy_pairing_summary">알림 대신 대화 상자에 페어링 코드를 입력하세요.</string>
     <!-- Bug Report Dialog -->
@@ -524,10 +663,19 @@
     <string name="bug_report_dialog_link_wiki">위키</string>
     <string name="bug_report_dialog_issues">버그가 이미 보고되었는지 확인하려면 ^1을 모두 검색해 보세요.</string>
     <string name="bug_report_dialog_link_issues">기존 문제</string>
+    <string name="bug_report_dialog_method">^1에 이슈를 제출해 주세요.</string>
+    <string name="bug_report_dialog_log_note">이슈에 로그가 필요하면, 아래에서 전체 로그를 공유해 첨부하세요.</string>
+    <string name="bug_report_dialog_share_log">로그 공유</string>
     <!-- Snackbar -->
     <string name="snackbar_battery_optimization_settings">이 기능을 사용하려면 배터리 최적화를 비활성화하세요.</string>
     <string name="snackbar_action_fix">고치다</string>
+    <string name="snackbar_update_available">새 업데이트 있음</string>
+    <string name="update_notification_channel">앱 업데이트</string>
+    <string name="update_notification_title">Shizuku 업데이트 있음</string>
+    <string name="update_notification_text">%1$s 버전을 이용할 수 있습니다. 눌러서 Shizuku를 여세요.</string>
+    <string name="snackbar_action_update">업데이트</string>
     <!-- Updates -->
+    <string name="check_for_updates">업데이트 확인</string>
     <!-- Toast -->
     <string name="toast_pairing_timeout">시즈쿠 페어링 서비스가 시간 초과되었다.</string>
     <!-- Dark Mode Setting Override -->
@@ -571,7 +719,50 @@
     <!-- Shell -->
     <string name="shell_title">셸</string>
     <string name="shell_backend_root">루트</string>
+    <string name="shell_search">검색</string>
+    <string name="shell_search_hint">찾기</string>
+    <string name="shell_search_position">%1$d / %2$d</string>
+    <string name="shell_search_previous">이전 일치</string>
+    <string name="shell_search_next">다음 일치</string>
+    <string name="shell_search_close">검색 닫기</string>
+    <string name="shell_more">더보기</string>
+    <string name="shell_save_output">저장</string>
+    <string name="shell_output_saved">저장함</string>
+    <string name="shell_output_save_failed">저장 실패</string>
+    <string name="shell_expand">펼치기</string>
+    <string name="shell_collapse">접기</string>
+    <string name="shell_library">라이브러리</string>
+    <string name="shell_library_hint">명령 검색</string>
+    <string name="shell_library_empty">일치하는 명령이 없습니다.</string>
+    <string name="shell_variables_pick_app">앱 선택</string>
+    <string name="shell_history">기록</string>
+    <string name="shell_history_empty">아직 실행한 것이 없습니다. 실행한 명령이 최신순으로 여기에 표시됩니다.</string>
+    <string name="shell_history_clear">지우기</string>
+    <string name="shell_history_run">이 명령 실행</string>
+    <string name="shell_history_forget">기록에서 제거</string>
+    <string name="shell_bookmarks">저장함</string>
+    <string name="shell_bookmark_save">이 명령 저장</string>
+    <string name="shell_bookmark_saved">저장함</string>
+    <string name="shell_bookmark_deleted_name">%1$s 삭제함</string>
+    <string name="shell_bookmark_run">실행</string>
+    <string name="shell_bookmark_rename">이름 변경</string>
+    <string name="shell_bookmark_delete">삭제</string>
+    <string name="shell_bookmark_name_hint">이름</string>
+    <string name="shell_bookmark_sort_newest">최신순</string>
+    <string name="shell_bookmark_sort_name">이름</string>
+    <string name="shell_bookmark_empty">아직 저장한 것이 없습니다. 명령을 입력한 뒤 북마크 버튼을 눌러 저장하세요.</string>
+    <string name="shell_quick_battery">배터리</string>
+    <string name="shell_quick_storage">저장공간</string>
+    <string name="shell_quick_device">기기</string>
+    <string name="shell_quick_apps">내 앱</string>
+    <string name="shell_quick_grant">권한 부여</string>
+    <string name="shell_quick_revoke">권한 회수</string>
+    <string name="shell_quick_app_ops">앱 권한</string>
+    <string name="shell_quick_force_stop">강제 종료</string>
+    <string name="shell_paste">명령 붙여넣기</string>
+    <string name="shell_run">실행</string>
     <string name="shell_stop">중지</string>
+    <string name="shell_clear">지우기</string>
     <string name="shell_copy">복사</string>
     <!-- Watchdog -->
     <string name="watchdog_running">워치독이 실행 중입니다</string>
@@ -595,6 +786,7 @@
     <string name="dialog_requesting_legacy_button_open_shizuku">Shizuku 열기</string>
     <string name="wadb_notification_attempt_now">재시도</string>
     <!-- Manage tab -->
+    <string name="tab_manage">앱 권한</string>
     <string name="manage_search_hint">앱 검색</string>
     <string name="manage_filter_all">전체</string>
     <string name="manage_filter_system">시스템</string>
@@ -604,23 +796,122 @@
     <string name="permissions_action_deny">거부</string>
     <string name="manage_status_disabled">꺼짐</string>
     <string name="manage_status_hidden">숨김</string>
+    <string name="manage_selected_count">%1$d개 선택함</string>
+    <string name="manage_bulk_action">앱 권한 설정</string>
+    <string name="manage_bulk_title">앱 권한 설정</string>
     <string name="manage_pin_app">앱 고정</string>
     <string name="manage_unpin_app">앱 고정 해제</string>
     <string name="manage_bulk_apply">적용</string>
+    <string name="manage_bulk_confirm_title">일괄 변경 검토</string>
+    <string name="manage_bulk_confirm_op">앱 권한: %1$s</string>
+    <string name="manage_bulk_progress_title">앱 권한 적용 중</string>
+    <string name="manage_bulk_progress">%1$d / %2$d 변경 중...</string>
+    <string name="manage_bulk_result_title">일괄 설정 결과</string>
+    <string name="manage_bulk_result_summary">변경: %1$d, 실패: %2$d.</string>
+    <string name="manage_bulk_result_changed">변경함</string>
+    <string name="manage_bulk_result_failed">실패함</string>
+    <string name="manage_bulk_result_failed_hint">실패한 권한은 앱이 지원하지 않거나 Android에서 차단했을 수 있습니다.</string>
+    <string name="manage_bulk_failures_only">실패만</string>
+    <string name="manage_bulk_done_action">완료</string>
     <!-- One app, and what it may do on the device -->
+    <string name="app_detail_missing">이 앱은 더 이상 설치되어 있지 않습니다.</string>
+    <string name="app_open_info">앱 정보</string>
+    <string name="app_section_permissions">시스템 권한</string>
+    <string name="app_section_runtime">런타임 권한</string>
+    <string name="app_section_ops">앱 권한</string>
     <string name="app_section_rotation">회전</string>
+    <string name="app_rotation_changed">회전 변경함</string>
+    <string name="app_section_actions">활동</string>
+    <string name="app_section_battery">배터리</string>
+    <string name="app_section_info">정보</string>
+    <string name="app_permissions_none">이 앱에는 시스템 권한이 없습니다.</string>
+    <string name="app_permission_locked">%1$s, ADB로 변경할 수 없음</string>
+    <string name="app_permission_granted">권한 부여함</string>
+    <string name="app_permission_revoked">권한 회수함</string>
+    <string name="app_grant_confirm_title">%2$s에 %1$s 권한을 부여하시겠습니까?</string>
+    <string name="app_grant_confirm_message">앱에 ADB 수준의 권한을 부여합니다. 신뢰하는 앱에만 부여하세요.</string>
+    <string name="app_grant_confirm_ok">부여</string>
+    <string name="app_action_failed">Android에서 거부했습니다. 변경 사항이 없습니다.</string>
+    <string name="app_ops_needs_shizuku">앱 권한을 읽고 변경하려면 Shizuku를 시작하세요.</string>
+    <string name="app_op_background">백그라운드에서 실행</string>
+    <string name="app_op_background_note">거부하면 백그라운드 실행이 중단됩니다.</string>
+    <string name="app_op_any_background">부팅 시 자동 시작</string>
+    <string name="app_op_any_background_note">앱이 부팅 또는 백그라운드 브로드캐스트 시 실행되는 것을 막습니다.</string>
+    <string name="app_op_foreground">포그라운드 서비스</string>
+    <string name="app_op_foreground_note">거부하면 포그라운드 서비스가 중단됩니다.</string>
+    <string name="app_op_notifications">알림 표시</string>
+    <string name="app_op_notifications_note">거부하면 알림을 숨깁니다.</string>
+    <string name="app_op_clipboard">클립보드 읽기</string>
+    <string name="app_op_clipboard_note">거부하면 클립보드 읽기가 중단됩니다.</string>
+    <string name="app_op_overlay">다른 앱 위에 표시</string>
+    <string name="app_op_overlay_note">거부하면 다른 앱 위에 표시하는 동작을 중단합니다. 일부 앱은 작동하려면 이 권한이 필요합니다.</string>
+    <string name="app_op_install">다른 앱 설치</string>
+    <string name="app_op_install_note">거부하면 APK 설치가 중단됩니다.</string>
+    <string name="app_op_toast">토스트 표시</string>
+    <string name="app_op_toast_note">거부하면 다른 앱 위에 표시하는 작은 팝업 메시지의 표시를 중단합니다.</string>
+    <string name="app_op_project_media">화면 캡처</string>
+    <string name="app_op_project_media_note">거부하면 화면 녹화 및 캐스팅을 중단합니다.</string>
+    <string name="app_op_record_audio">음성 녹음</string>
+    <string name="app_op_record_audio_note">거부하면 권한은 부여된 상태로 유지되지만 녹화 결과는 비어 있게 됩니다. 권한 거부 응답을 허용하지 않는 앱에 필요한 기능입니다.</string>
+    <string name="app_op_camera">카메라 사용</string>
+    <string name="app_op_camera_note">카메라에도 비슷한 발상을 적용합니다. 권한은 그대로지만, 사진을 보내지 않습니다.</string>
+    <string name="app_op_vibrate">진동</string>
+    <string name="app_op_vibrate_note">거부하면 진동 모듈 사용이 중단됩니다.</string>
+    <string name="app_op_mock_location">가짜 위치</string>
+    <string name="app_op_mock_location_note">거부하면 다른 앱에 임의 위치를 제공하지 않습니다.</string>
+    <string name="app_op_set">앱 권한 변경함</string>
     <string name="app_op_mode_default">기본</string>
+    <string name="app_op_mode_allow">허용</string>
+    <string name="app_op_mode_ignore">무시</string>
     <string name="app_op_mode_deny">거부</string>
+    <string name="app_action_force_stop">강제 종료</string>
+    <string name="app_action_force_stop_note">지금 바로 종료합니다. 나중에 시작될 수도 있습니다.</string>
+    <string name="app_action_disable">사용 안 함</string>
     <string name="app_action_enable">할 수 있게 하다</string>
+    <string name="app_action_disable_note">다시 사용으로 설정할 때까지 비활성화합니다.</string>
+    <string name="app_action_clear_data">데이터 지우기</string>
+    <string name="app_action_clear_data_note">앱의 파일, 설정, 계정을 삭제합니다.</string>
+    <string name="app_action_uninstall">이 사용자에서 제거</string>
+    <string name="app_action_uninstall_note">앱을 제거하지만 데이터를 유지합니다.</string>
+    <string name="app_action_restore">시스템 앱 복원</string>
+    <string name="app_action_restore_note">이 사용자의 제거된 시스템 앱을 복원합니다.</string>
+    <string name="app_section_data">앱 데이터</string>
+    <string name="app_data_note">OBB 및 Android/data를 내보냅니다. 앱 내부 데이터는 루트 권한이 필요하며 포함되지 않습니다.</string>
+    <string name="app_data_needs_shizuku">앱 데이터를 내보내거나 가져오려면 Shizuku를 시작하세요.</string>
+    <string name="app_data_export">앱 데이터 내보내기</string>
+    <string name="app_data_export_note">앱을 중지하고 OBB 및 외장 데이터를 ZIP 파일로 저장합니다.</string>
+    <string name="app_data_import">앱 데이터 가져오기</string>
+    <string name="app_data_import_note">앱을 중지하고 OBB 및 외장 데이터를 ZIP 파일 데이터로 교체합니다.</string>
+    <string name="app_data_none">이 앱에는 내보낼 OBB나 외장 데이터가 없습니다.</string>
+    <string name="app_data_exporting">앱 데이터 내보내는 중</string>
+    <string name="app_data_importing">앱 데이터 가져오는 중</string>
+    <string name="app_data_preparing">준비 중...</string>
+    <string name="app_data_exported">앱 데이터를 내보냈습니다.</string>
+    <string name="app_data_imported">앱 데이터를 가져왔습니다. 사용하려면 앱을 시작하세요.</string>
+    <string name="app_data_export_failed">앱 데이터 내보내기 실패: %1$s</string>
+    <string name="app_data_import_failed">앱 데이터 가져오기 실패: %1$s</string>
+    <string name="app_data_cancelled">취소되었습니다.</string>
+    <string name="app_data_import_title">앱 데이터를 가져오시겠습니까?</string>
+    <string name="app_data_import_message">%1$s의 OBB 및 외장 데이터를 압축 파일 데이터로 교체하시겠습니까? 압축 파일에 없는 부분은 그대로 둡니다.</string>
+    <string name="app_data_import_action">가져오기</string>
+    <string name="app_confirm_title">정말입니까?</string>
+    <string name="app_battery_needs_shizuku">배터리 설정을 변경하려면 Shizuku를 시작하세요.</string>
+    <string name="app_battery_bucket">대기 버킷</string>
+    <string name="app_battery_pick_title">대기 버킷</string>
+    <string name="app_bucket_active">제한 없음</string>
+    <string name="app_bucket_active_note">백그라운드에서 자유롭게 실행할 수 있습니다.</string>
     <string name="app_bucket_default">기본</string>
+    <string name="app_bucket_default_note">Android에서 사용량을 결정합니다.</string>
     <string name="app_network_block">네트워크 액세스 차단</string>
     <!-- The whole firewall as one switch: the tile in the shade and the widget on the home
          screen. The per-app list is unaffected either way, which is what the off state says. -->
     <string name="firewall_tile_label">방화벽</string>
+    <string name="firewall_mobile_only_off">모든 네트워크</string>
+    <string name="firewall_default_title">기본</string>
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->
     <!-- The switches in the shade and on the home screen that are not about one app. -->
-    <string name="lab_switch_watchdog">지키는 개</string>
+    <string name="lab_switch_watchdog">워치독</string>
     <!-- The three platform settings themselves, and the hiding switches that are about the same
          three settings. Named apart so a shade with both in it does not ask which is which. -->
     <string name="lab_switch_developer_options">개발자 옵션</string>
@@ -640,18 +931,81 @@
          picker offers. -->
     <string name="app_info_uid">UID</string>
     <string name="app_info_updated">업데이트순</string>
+    <string name="app_info_yes">네</string>
+    <string name="app_info_no">아니오</string>
+    <string name="tab_wifi_passwords">Wi-Fi 비밀번호</string>
     <string name="tab_accessibility">접근성</string>
     <string name="accessibility_boot">부팅 시 시작</string>
     <string name="accessibility_filter_off">끔</string>
     <string name="accessibility_filter_on">켬</string>
     <string name="accessibility_no_match">검색 결과와 일치하는 서비스가 없습니다.</string>
     <string name="accessibility_notification_channel">접근성 서비스</string>
+    <string name="wifi_passwords_show">비밀번호 표시</string>
+    <string name="wifi_passwords_hide">비밀번호 숨김</string>
+    <string name="wifi_passwords_copy">비밀번호 복사</string>
+    <string name="wifi_passwords_none">비밀번호 없음</string>
+    <string name="wifi_passwords_empty">저장한 네트워크가 없습니다.</string>
+    <string name="wifi_passwords_search_hint">네트워크 검색</string>
+    <string name="wifi_passwords_no_match">저장한 네트워크를 찾지 못했습니다.</string>
+    <string name="wifi_passwords_actions">네트워크 동작</string>
+    <string name="wifi_passwords_all_actions">모든 네트워크</string>
+    <string name="wifi_passwords_connected">연결됨</string>
     <string name="wifi_passwords_connect">연결</string>
+    <string name="wifi_passwords_wifi_off">Wi-Fi가 꺼져 있습니다. 켜고 다시 시도하세요.</string>
+    <string name="wifi_passwords_wifi_off_hint">Wi-Fi가 꺼져 있습니다. 연결하려면 켜세요.</string>
+    <string name="wifi_passwords_connected_toast">%1$s에 연결됨</string>
+    <string name="wifi_passwords_forget">삭제</string>
+    <string name="wifi_passwords_forget_all">모든 네트워크 삭제</string>
+    <string name="wifi_passwords_forget_all_message">현재 네트워크를 포함해 저장한 모든 네트워크를 삭제합니다. 되돌릴 수 없습니다.</string>
+    <string name="wifi_passwords_forgot_all">네트워크 %1$d개 삭제함</string>
+    <string name="wifi_passwords_action_failed">동작에 실패했습니다. 로그에서 세부정보를 확인하세요.</string>
+    <string name="wifi_backup_export">네트워크 내보내기</string>
+    <string name="wifi_backup_import">네트워크 가져오기</string>
+    <string name="wifi_backup_format_plain">평문</string>
+    <string name="wifi_backup_format_compressed">압축</string>
+    <string name="wifi_backup_password">비밀번호</string>
+    <string name="wifi_backup_password_hint">암호화하지 않은 파일을 생성하려면 비워 두세요.</string>
+    <string name="wifi_backup_needs_android8">비밀번호 암호화에는 Android 8 이상이 필요합니다.</string>
+    <string name="wifi_backup_exported">네트워크 %1$d개 내보냄</string>
+    <string name="wifi_backup_imported">네트워크 %1$d/%2$d개 추가함</string>
+    <string name="wifi_backup_unreadable">파일을 읽지 못했거나, 비밀번호가 잘못되었습니다. 로그에서 세부정보를 확인하세요.</string>
+    <string name="wifi_backup_unwritable">파일을 쓰지 못했습니다. 로그에서 세부정보를 확인하세요.</string>
+    <string name="tab_files">파일</string>
     <string name="files_root_app_data">데이터</string>
     <string name="files_root_system">시스템</string>
     <string name="files_root_root">루트</string>
     <string name="files_sort">정렬</string>
+    <string name="files_selected_count">%1$d개 선택함</string>
+    <string name="files_action_select_all">모두 선택</string>
+    <string name="files_action_rename">이름 변경</string>
     <string name="files_action_copy">복사</string>
+    <string name="files_action_delete">삭제</string>
+    <string name="files_field_name">이름</string>
+    <string name="install_action">설치</string>
+    <string name="install_running">설치 중\u2026</string>
+    <string name="install_done">설치했습니다.</string>
+    <string name="install_open">앱 열기</string>
+    <string name="install_open_failed">앱을 열지 못했습니다.</string>
+    <string name="install_options_heading">설치 옵션</string>
+    <string name="install_instant">인스턴트 앱으로 설치</string>
+    <string name="install_instant_desc">전체 앱을 설치하거나 런처에 추가하지 않고 실행합니다.</string>
+    <string name="install_rollback">롤백 유지</string>
+    <string name="install_rollback_desc">나중에 복원할 수 있도록 이전 버전을 유지합니다.</string>
+    <string name="install_ignore_dexopt">Dexopt 프로필 무시</string>
+    <string name="install_ignore_dexopt_desc">최적화 시 앱의 프로필을 사용하지 않습니다.</string>
+    <string name="install_dexopt">Dexopt</string>
+    <string name="install_dexopt_default">플랫폼 기본값</string>
+    <string name="install_referrer">리퍼러</string>
+    <string name="install_referrer_desc">앱에 설치 소스를 알려주는 URI입니다.</string>
+    <string name="install_details_reading">패키지 읽는 중\u2026</string>
+    <string name="install_details_unreadable">이 파일은 유효한 앱 패키지가 아닙니다.</string>
+    <string name="install_details_version">버전</string>
+    <string name="install_details_target">대상 SDK</string>
+    <string name="install_details_permissions">권한 (%1$d)</string>
+    <string name="install_details_installed">설치됨</string>
+    <string name="install_details_not_installed">미설치</string>
+    <string name="install_details_not_installed_note">교체할 앱이 설치되지 않았습니다.</string>
+    <string name="install_failed">실패: %1$s</string>
     <string name="install_location_auto">자동</string>
     <string name="install_source_shell">셸</string>
 </resources>

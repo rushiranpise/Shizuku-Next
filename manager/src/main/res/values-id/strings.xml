@@ -258,6 +258,19 @@
     <string name="hiding_signal_private_dns">DNS Pribadi</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">Klien VPN disembunyikan</string>
+    <string name="tab_sound_lock">Suara kunci</string>
+    <string name="ringer_lock_summary">Mempertahankan mode dering pada nilai yang dimilikinya sebelum perangkat terkunci.</string>
+    <string name="ringer_lock_switch">Kunci dering saat terkunci</string>
+    <string name="ringer_lock_on_summary">Perubahan yang dilakukan di layar kunci akan dikembalikan semula.</string>
+    <string name="ringer_lock_off_summary">Mode dering dapat diubah di layar kunci.</string>
+    <string name="ringer_lock_requirements">Menggunakan shell Shizuku, jadi Shizuku harus berjalan. Perubahan akan dikembalikan sesaat setelah dilakukan, bukan diblokir. Membutuhkan Android 15 atau yang lebih baru.</string>
+    <string name="ringer_lock_notification_channel">Suara kunci</string>
+    <string name="ringer_lock_notification_title">Mode suara terkunci</string>
+    <string name="ringer_lock_notification_text">Tetap dalam %1$s saat perangkat terkunci.</string>
+    <string name="ringer_lock_notification_watching">Menunggu perangkat terkunci.</string>
+    <string name="ringer_lock_mode_normal">Dering</string>
+    <string name="ringer_lock_mode_vibrate">Getaran</string>
+    <string name="ringer_lock_mode_silent">Senyap</string>
     <string name="tab_force_dark">Paksa mode gelap</string>
     <string name="force_dark_gate">Paksa mode gelap</string>
     <string name="force_dark_gate_disabled">Mode gelap paksa dinonaktifkan</string>
@@ -654,25 +667,65 @@ Tetapi ini bukan bagian API Android, jadi membikin yang lain tidak mempunyainya.
     <string name="start_failed_usb_no_port_no_option">Tidak ada port ADB lokal yang terbuka.
 Android menghapusnya setiap kali perangkat dimulai ulang, dan untuk membukanya kembali diperlukan koneksi jaringan. Sambungkan ke Wi-Fi sekali, atau jalankan <b>adb tcpip 5555</b> dari komputer.</string>
     <string name="start_failed_root_unavailable">Root tidak lagi tersedia di perangkat ini, jadi Shizuku tidak dapat dimulai melalui root. Pilih metode mulai yang lain.</string>
+    <string name="start_failed_root_no_fallback">Akses root tidak tersedia, dan Izinkan fallback ADB dimatikan. Aktifkan di Pengaturan &gt; Startup, atau pilih metode startup lain.</string>
     <string name="start_failed_adb_root">Root ADB tidak tersedia. Aktifkan USB debugging pada build yang dapat di-debug, atau pilih metode mulai lainnya.</string>
     <string name="start_failed_system_needs_app">Metode memulai sistem harus dijalankan dari aplikasi.</string>
     <string name="start_failed_system_no_exploit">Perangkat ini tidak menyertakan agen FOTA samsung (com.sdet.fotaagent), satu-satunya komponen yang dapat digunakan oleh metode mulai sistem, jadi tidak ada yang dapat ditingkatkan di sini.
 Ganti metode mulai sistem ke Perintah khusus: aplikasi akan menunjukkan perintah yang harus dijalankan menggunakan metode peningkatan hak akses yang tersedia di perangkat Anda.</string>
     <string name="start_failed_no_binder">Layanan tidak muncul dalam satu menit. Kedua bagian menyimpan log:
 bagian pemula di bawah ShizukuServiceStarter dan bagian serah terima di bawah BinderSender. Pembaca logcat yang difilter untuk keduanya menunjukkan apakah bagian pemula berhasil memulai proses server dan apakah server pernah meminta binder.</string>
+    <string name="start_system_custom_intro">Lakukan eskalasi dengan cara apa pun yang Anda bisa, menggunakan exploit Anda sendiri, otomatisasi, atau shell root, dan jalankan perintah ini: perintah ini meluncurkan layanan sebagai uid sistem. Aplikasi sedang menunggu hingga layanan tersebut muncul.</string>
+    <string name="start_system_custom_lookup">Jalankan perintah ini di tempat shell mungkin meminta pengelola paket. Perintah ini menyelesaikan pengeksekusian pada saat dijalankan, sehingga pembaruan yang memindahkannya tidak dapat merusak perintah:</string>
+    <string name="start_system_custom_plain">Dan yang satu ini mungkin tidak ada, berupa jalur absolut yang diketahui aplikasi saat ini:</string>
     <string name="start_system_custom_copied">Perintah disalin ke papan klip.</string>
     <string name="start_system_custom_copy_failed">Perintah tersebut ada di atas, siap disalin secara manual.</string>
+    <string name="settings_section_startup">Pengaktifan</string>
+    <string name="settings_section_startup_summary">Saat boot, watchdog, dan metode mulai</string>
     <string name="settings_section_wireless">Wireless debugging</string>
+    <string name="settings_section_wireless_summary">Debugging nirkabel, mode TCP, dan port ADB</string>
     <string name="settings_section_tools">Alat</string>
+    <string name="settings_section_tools_summary">Perizinan, pengaturan, pencadangan, terminal, dan perintah</string>
+    <string name="settings_backup_section">Cadangkan dan pulihkan</string>
+    <string name="settings_backup_export">Cadangkan pengaturan</string>
+    <string name="settings_backup_export_summary">Simpan pengaturan aplikasi, daftar Labs, dan bookmark shell ke dalam berkas JSON.</string>
+    <string name="settings_backup_restore">Pulihkan pengaturan</string>
+    <string name="settings_backup_restore_summary">Pulihkan pengaturan aplikasi, daftar Labs, dan bookmark shell dari berkas cadangan.</string>
+    <string name="settings_backup_exported">Menyimpan %1$d pengaturan.</string>
+    <string name="settings_backup_export_failed">Tidak dapat menyimpan cadangan.</string>
+    <string name="settings_backup_unreadable">Berkas bukan cadangan pengaturan Shizuku.</string>
+    <string name="settings_backup_restore_title">Pulihkan pengaturan?</string>
+    <string name="settings_backup_restore_message">Ini menggantikan %1$d pengaturan dan daftar.</string>
     <string name="settings_backup_restore_action">Memulihkan</string>
+    <string name="settings_backup_restored">Memulihkan %1$d pengaturan. Muat ulang Shizuku untuk menerapkan perubahan.</string>
+    <string name="settings_backup_restore_failed">Tidak dapat memulihkan cadangan.</string>
+    <string name="settings_section_appearance">Tampilan</string>
+    <string name="settings_section_appearance_summary">Tema, warna, bahasa dan bilah navigasi</string>
+    <string name="settings_section_about">Tentang</string>
     <string name="settings_theme">Tema</string>
+    <string name="settings_theme_system">Ikuti sistem</string>
     <string name="settings_theme_light">Terang</string>
     <string name="settings_theme_dark">Gelap</string>
+    <string name="intents_description">Aplikasi otomatisasi dapat mengontrol Shizuku menggunakan siaran ini. Token autentikasi harus disertakan dalam ekstra \"auth\".</string>
+    <string name="intents_require_token">Memerlukan token autentikasi</string>
+    <string name="intents_require_token_summary">Perintah mulai dan hentikan memerlukan token di bawah ini. Matikan opsi ini untuk mengirimkannya tanpa token.</string>
+    <string name="intents_token">Token autentikasi</string>
     <string name="intents_copy">Salin</string>
+    <string name="intents_regenerate">Hasilkan ulang</string>
     <string name="intents_start">Mulai</string>
     <string name="intents_stop">Berhenti</string>
+    <string name="intents_adb_command">Mulai melalui Komputer</string>
+    <string name="intents_status_broadcast">Status siaran</string>
+    <string name="intents_status_broadcast_extra">status ekstra: 1 = berjalan, 0 = tidak</string>
+    <string name="labs_gate_stays_on">Beberapa aplikasi tidak dapat diubah, sehingga daftar tetap aktif</string>
+    <string name="intents_values">Untuk aplikasi otomatisasi</string>
     <string name="intents_package">Package</string>
+    <string name="intents_action_for">%1$s tindakan</string>
+    <string name="home_battery_warning">Shizuku mungkin dimatikan di latar belakang. Izinkan untuk mengabaikan pengoptimalan baterai.</string>
+    <string name="batch_selected_count">%1$d dipilih</string>
     <string name="app_management_action_select_all">Pilih semua</string>
+    <string name="app_management_action_grant">Izinkan</string>
+    <string name="app_management_action_revoke">Cabut</string>
+    <string name="app_management_batch_grant_title">Izinkan perizinan</string>
     <!-- Terminal -->
     <string name="terminal_tutorial_miui">Pengguna telah melaporkan bahwa MIUI merusak Storage
         Access Framework yang digunakan oleh fungsi ekspor.</string>
@@ -693,9 +746,44 @@ bagian pemula di bawah ShizukuServiceStarter dan bagian serah terima di bawah Bi
     <string name="settings_start_on_boot">Mulai saat boot</string>
     <string name="settings_watchdog">Penjaga</string>
     <string name="settings_watchdog_summary">Mulai ulang Shizuku secara otomatis jika macet</string>
+    <string name="settings_start_method_root_unavailable_usb">Perangkat ini tidak memiliki akses root, sehingga pengaktifan dialihkan ke USB.</string>
+    <string name="start_method_wireless_no_network">Tanpa Wi-Fi</string>
+    <string name="start_method_wireless">Nirkabel</string>
+    <string name="start_method_system">Sistem</string>
+    <string name="start_method_root_unavailable_detail">Root tidak tersedia: perangkat ini tidak memiliki akses root. Pilih metode lain, atau aktifkan pengalihan Izinkan ADB.</string>
     <string name="transport_adb">adb</string>
+    <string name="settings_adb_without_developer_options">Nonaktifkan opsi pengembang</string>
+    <string name="settings_adb_without_developer_options_summary">Mematikan opsi pengembang tetapi mempertahankan pengaturan ADB yang dibutuhkan Shizuku. Shizuku akan tetap berfungsi, dan pengaturan ini akan dipulihkan setiap kali mulai ulang.</string>
+    <string name="settings_adb_without_developer_options_after_start_summary">Sembunyikan kembali opsi pengembang setelah Shizuku dimulai.</string>
+    <string name="start_failed_developer_options_off">Opsi pengembang mati karena ADB tanpa opsi pengembang aktif</string>
+    <string name="action_turn_on_developer_options">Nyalakan opsi pengembang</string>
+    <string name="toast_developer_options_required">Matikan ADB tanpa opsi pengembang</string>
+    <string name="settings_adb_without_developer_options_confirm_title">Matikan opsi pengembang?</string>
+    <string name="settings_adb_without_developer_options_confirm_message">Shizuku akan tetap berfungsi dan memulihkan pengaturan ADB-nya setelah mulai ulang. Anda tidak akan dapat membuka opsi pengembang untuk mengubah pengaturan debugging USB atau nirkabel atau memasangkan perangkat baru. Matikan opsi pengembang?</string>
+    <string name="settings_adb_without_developer_options_confirm">Matikan</string>
+    <string name="settings_adb_without_developer_options_failed">Shizuku tidak dapat mengubah pengaturan. Izinkan WRITE_SECURE_SETTINGS terlebih dahulu di halaman perizinan.</string>
+    <string name="settings_wait_for_wifi">Tunggu WiFi</string>
+    <string name="settings_wait_for_wifi_summary">Muat ulang Shizuku otomatis menunggu koneksi Wi-Fi tidak terukur.</string>
+    <string name="settings_forced_off_override">Mulai tanpa Wi-Fi biasanya akan mematikan ini. Anda dapat mengubahnya, tetapi proses mulai tersebut mungkin akan berhenti berfungsi.</string>
+    <string name="settings_forced_on_override">Mulai tanpa Wi-Fi membutuhkan ini. Anda dapat mematikannya, tetapi proses mulai tersebut akan berhenti berfungsi.</string>
+    <string name="settings_force_wireless_debugging">Mulai tanpa Wi-Fi (uji coba)</string>
+    <string name="settings_force_wireless_debugging_summary">Mencoba memulai Shizuku tanpa Wi-Fi atau debugging USB. Didukung pada Android 11 hingga 16. Ini akan mematikan tunggu Wi-Fi dan debugging nirkabel otomatis sekali; Anda dapat menyalakannya kembali.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the
          same thing about the permission the write needs. -->
+    <string name="settings_needs_write_secure_settings">Membutuhkan izin WRITE_SECURE_SETTINGS. Mulai Shizuku sekali untuk mengizinkan, lalu kembali lagi.</string>
+    <string name="state_on">Nyala</string>
+    <string name="state_off">Mati</string>
+    <string name="settings_persist_adb_port">Pertahankan port ADB setelah mulai ulang</string>
+    <string name="settings_persist_adb_port_summary">Pertahankan port ADB tetap terbuka setiap kali mulai ulang, sehingga Shizuku dapat dimulai tanpa Wi-Fi atau hotspot.</string>
+    <string name="settings_persist_adb_port_ok">Port ADB akan tetap terbuka setelah mulai ulang</string>
+    <string name="settings_persist_adb_port_refused">Android menolak ini. Shizuku harus dijalankan sebagai root atau pengguna sistem.</string>
+    <string name="settings_persist_adb_port_unavailable">Mulai Shizuku terlebih dahulu. Pengaturan ini hanya dapat diubah melalui Shizuku.</string>
+    <string name="settings_system_start_method">Sistem metode mulai</string>
+    <string name="settings_system_start_method_exploit">Samsung (Agen FOTA)</string>
+    <string name="settings_system_start_method_custom">Perintah khusus</string>
+    <string name="home_system_title">Mulai melalui UID Sistem</string>
+    <string name="home_system_summary">Jalankan Shizuku sebagai pengguna sistem (UID 1000) dan bukan sebagai adb: Hanya Samsung, melalui agen FOTA yang mengirimkan build tersebut</string>
+    <string name="home_adb_command_summary">Mulai Shizuku dari komputer melalui ADB. Ketuk untuk menyalin perintah</string>
     <string name="settings_tcp_mode">modus TCP</string>
     <string name="settings_tcp_mode_summary">"Memungkinkan Shizuku untuk memulai ulang tanpa Wi-Fi.
         (Shizuku harus sudah memulai sekali sejak di-reboot)"</string>
@@ -756,6 +844,7 @@ bagian pemula di bawah ShizukuServiceStarter dan bagian serah terima di bawah Bi
     <string name="dark_theme">Tema</string>
     <string name="dark_theme_off">Selalu terang</string>
     <string name="dark_theme_on">Selalu gelap</string>
+    <string name="follow_system">Ikuti sistem</string>
     <!-- About -->
     <!-- Start/Stop -->
     <string name="start">Mulai</string>
@@ -793,6 +882,7 @@ bagian pemula di bawah ShizukuServiceStarter dan bagian serah terima di bawah Bi
         WRITE_SECURE_SETTINGS untuk memulai saat boot. Ketuk untuk mempelajari cara memberikannya.</string>
     <!-- Shell -->
     <string name="shell_title">Shell</string>
+    <string name="shell_quick_grant">Izinkan perizinan</string>
     <string name="shell_stop">Berhenti</string>
     <string name="shell_copy">Salin</string>
     <!-- Watchdog -->
@@ -804,6 +894,7 @@ bagian pemula di bawah ShizukuServiceStarter dan bagian serah terima di bawah Bi
     <string name="watchdog_shizuku_crashed_action_turn_off_alerts">Matikan Peringatan</string>
     <string name="watchdog_given_up_action_start">Mulai</string>
     <!-- Misc -->
+    <string name="off">Mati</string>
     <string name="dialog_cannot_open_browser_title">Tidak bisa membuka browser</string>
     <string name="toast_copied_to_clipboard">Disalin ke papan klip</string>
     <string name="accessibility_service_description">Menyediakan dukungan pemasangan untuk perangkat
@@ -821,11 +912,14 @@ bagian pemula di bawah ShizukuServiceStarter dan bagian serah terima di bawah Bi
     <!-- Manage tab -->
     <string name="manage_search_hint">Search apps</string>
     <string name="manage_filter_all">All</string>
+    <string name="manage_filter_system">Sistem</string>
     <string name="manage_filter_disabled">Disabled</string>
     <string name="manage_filter_hidden">Hidden</string>
+    <string name="manage_status_system">Sistem</string>
     <string name="permissions_action_deny">Tolak</string>
     <string name="manage_status_disabled">Disabled</string>
     <string name="manage_status_hidden">Hidden</string>
+    <string name="manage_selected_count">%1$d dipilih</string>
     <string name="manage_pin_app">Sematan aplikasi</string>
     <string name="manage_unpin_app">Lepaskan pin aplikasi</string>
     <string name="manage_bulk_apply">Terapkan</string>
@@ -833,6 +927,7 @@ bagian pemula di bawah ShizukuServiceStarter dan bagian serah terima di bawah Bi
     <string name="manage_bulk_result_summary">Diubah: %1$d, gagal: %2$d.</string>
     <!-- One app, and what it may do on the device -->
     <string name="app_section_rotation">Rotasi</string>
+    <string name="app_grant_confirm_ok">Izinkan</string>
     <string name="app_op_mode_default">Default</string>
     <string name="app_op_mode_deny">Tolak</string>
     <string name="app_action_enable">Memungkinkan</string>
@@ -840,8 +935,11 @@ bagian pemula di bawah ShizukuServiceStarter dan bagian serah terima di bawah Bi
     <!-- The whole firewall as one switch: the tile in the shade and the widget on the home
          screen. The per-app list is unaffected either way, which is what the off state says. -->
     <string name="firewall_tile_label">Firewall</string>
+    <string name="firewall_default_title">Default</string>
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->
+    <string name="lab_state_on">Nyala</string>
+    <string name="lab_state_off">Mati</string>
     <!-- The switches in the shade and on the home screen that are not about one app. -->
     <string name="lab_switch_hiding">Hiding</string>
     <string name="lab_switch_watchdog">Penjaga</string>
@@ -865,10 +963,14 @@ bagian pemula di bawah ShizukuServiceStarter dan bagian serah terima di bawah Bi
     <string name="app_info_uid">UID</string>
     <string name="app_info_updated">Updated</string>
     <string name="accessibility_boot">Mulai saat boot</string>
+    <string name="accessibility_filter_off">Mati</string>
+    <string name="accessibility_filter_on">Nyala</string>
     <string name="accessibility_notification_channel">Layanan aksesibilitas</string>
     <string name="wifi_passwords_connect">Terhubung</string>
     <string name="files_root_app_data">Data</string>
+    <string name="files_root_system">Sistem</string>
     <string name="files_sort">Sort</string>
+    <string name="files_selected_count">%1$d dipilih</string>
     <string name="files_action_select_all">Pilih semua</string>
     <string name="files_action_copy">Salin</string>
     <string name="install_location_auto">Pilihan pengembang</string>

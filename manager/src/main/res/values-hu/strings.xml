@@ -1277,6 +1277,7 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="firewall_mobile_only_on">Csak mobiladat</string>
     <string name="firewall_mobile_only_off">Összes hálózat</string>
     <string name="firewall_mobile_only_failed">Nem sikerült módosítani a mobiladatra vonatkozó szabályt</string>
+    <string name="firewall_default_title">Alapértelmezett</string>
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->
     <string name="lab_state_on">Be</string>

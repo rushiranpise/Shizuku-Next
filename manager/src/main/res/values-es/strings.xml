@@ -1282,6 +1282,20 @@
     <string name="firewall_mobile_only_on">Solo datos móviles</string>
     <string name="firewall_mobile_only_off">Todas las redes</string>
     <string name="firewall_mobile_only_failed">No se pudo cambiar la regla de datos móviles</string>
+    <string name="firewall_smart_title">Primer plano inteligente</string>
+    <string name="firewall_smart_summary">Permite temporalmente que la aplicación seleccionada en primer plano funcione mientras la pantalla está desbloqueada. Si se interrumpe la monitorización, la última excepción puede mantenerse activa hasta que Shizuku vuelva a conectarse.</string>
+    <string name="firewall_smart_running">Aplicando reglas dinámicas del cortafuegos mientras Shizuku está en ejecución</string>
+    <string name="firewall_smart_unavailable">Esperando acceso al cortafuegos o la detección de una aplicación en primer plano</string>
+    <string name="firewall_smart_restoring">Esperando para restaurar los bloqueos de red</string>
+    <string name="firewall_smart_stop">Detener las reglas dinámicas del cortafuegos</string>
+    <string name="firewall_smart_change_failed">No se pudo cambiar el modo del cortafuegos</string>
+    <string name="firewall_mode_title">Modo del cortafuegos</string>
+    <string name="firewall_mode_summary">Elija cómo se bloquean las aplicaciones seleccionadas.</string>
+    <string name="firewall_default_title">Predeterminado</string>
+    <string name="firewall_hybrid_title">Híbrido</string>
+    <string name="firewall_hybrid_summary">Elija una política para cada aplicación seleccionada. Si se interrumpe la monitorización, el acceso temporal puede mantenerse activo hasta que Shizuku vuelva a conectarse.</string>
+    <string name="firewall_app_always_block">Bloquear siempre</string>
+    <string name="firewall_app_foreground_only">Solo en primer plano</string>
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->
     <string name="lab_state_on">Activado</string>

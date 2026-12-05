@@ -249,7 +249,19 @@
     <string name="hiding_signal_private_dns">DNS privat</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">Client VPN pentru a ascunde</string>
+    <string name="tab_sound_lock">Blocare sunet</string>
+    <string name="ringer_lock_summary">Menține modul de sonerie la valoarea pe care o avea înainte ca dispozitivul să se blocheze.</string>
+    <string name="ringer_lock_switch">Blochează soneria în timp ce ecranul este blocat</string>
+    <string name="ringer_lock_on_summary">O modificare efectuată pe ecranul de blocare este anulată.</string>
+    <string name="ringer_lock_off_summary">Modul sonerie poate fi modificat pe ecranul de blocare.</string>
+    <string name="ringer_lock_requirements">Utilizează shell-ul Shizuku, așa că Shizuku trebuie să fie pornit. O modificare este anulată imediat după ce a fost efectuată, în loc să fie blocată. Necesită Android 15 sau o versiune mai recentă.</string>
+    <string name="ringer_lock_notification_channel">Blocare sunet</string>
+    <string name="ringer_lock_notification_title">Modul de sunet blocat</string>
+    <string name="ringer_lock_notification_text">Rămâne la %1$s cât timp dispozitivul este blocat.</string>
+    <string name="ringer_lock_notification_watching">Se așteaptă blocarea dispozitivului.</string>
+    <string name="ringer_lock_mode_normal">Sunet</string>
     <string name="ringer_lock_mode_vibrate">Vibrează</string>
+    <string name="ringer_lock_mode_silent">Silențios</string>
     <string name="tab_force_dark">Mod întunecat forțat</string>
     <string name="force_dark_gate">Mod întunecat forțat</string>
     <string name="force_dark_gate_disabled">Modulul întunecat forțat este dezactivat</string>
@@ -644,6 +656,7 @@
     <string name="start_failed_usb_no_port">Nici un port ADB local nu este deschis Android la fiecare repornire și redeschiderea are nevoie de o conexiune pentru a împrumuta. Conectați-vă la Wi-Fi și Shizuku îl va redeschide prin depanare wireless, rulați <b>adb tcpip 5555</b> de pe un computer, sau alege <b>Pornește fără Wi-Fi</b> ca metodă de început pentru a porni prin depanare wireless.</string>
     <string name="start_failed_usb_no_port_no_option">Nu este deschis niciun port ADB local. Android îl închide la fiecare repornire, iar redeschiderea acestuia necesită o conexiune la rețea pentru a o utiliza. Conectează-te o dată la Wi-Fi sau execută comanda <b>adb tcpip 5555</b> de pe un computer.</string>
     <string name="start_failed_root_unavailable">Accesul la root nu mai este disponibil pe acest dispozitiv, deci Shizuku nu poate porni. Alege o altă metodă de pornire.</string>
+    <string name="start_failed_root_no_fallback">Accesul root nu este disponibil, iar opțiunea „Permite utilizarea ADB ca soluție de rezervă” este dezactivată. Activează-o în Setări &gt; Pornire sau alege o altă metodă de pornire.</string>
     <string name="start_failed_adb_root">Drepturile de root pentru ADB nu sunt disponibile. Activează depanarea prin USB pe o versiune care permite depanarea sau alege o altă metodă de pornire.</string>
     <string name="start_failed_system_needs_app">Metoda de pornire a sistemului trebuie să fie pornită din aplicație.</string>
     <string name="start_failed_system_no_exploit">Acest dispozitiv nu livrează agentul Samsung FOTA (com.sdet. otaagent), care este singura componentă pe care o poate folosi metoda de pornire a sistemului, astfel încât nu este nimic de mărit cu aici. Comutați metoda de pornire a sistemului la comandă personalizată: aplicația vă va arăta ce să rulați cu o escaladare pe care o are dispozitivul dvs.</string>
@@ -758,7 +771,10 @@
     <string name="settings_watchdog_summary">Repornește automat Shizuku dacă se blochează</string>
     <string name="settings_auto_disable_wireless_debugging">Dezactivează depanarea fără fir</string>
     <string name="settings_auto_disable_wireless_debugging_summary">Dezactivează depanarea wireless atunci când Shizuku se oprește.</string>
+    <string name="settings_auto_disable_wireless_after_start_summary">De asemenea, dezactivează depanarea wireless după fiecare pornire, nu doar la pornirea TCP. Această setare nu se aplică atunci când opțiunea „Pornire fără Wi-Fi” este activată.</string>
     <string name="settings_start_method">Metoda de pornire implicită</string>
+    <string name="settings_adb_fallback">Permite redirecționarea către ADB</string>
+    <string name="settings_adb_fallback_summary">Când accesul la Root nu este disponibil, pornește procesul prin depanare wireless sau prin USB. Opțiunea „Oprit” anulează pornirea și nu modifică setările ADB.</string>
     <string name="settings_start_method_root_unavailable">Acest dispozitiv nu are acces la root, așa că revine la depanarea fără fir.</string>
     <string name="settings_start_method_root_unavailable_usb">Acest dispozitiv nu are acces root, așa că se trece la conexiunea USB.</string>
     <string name="start_method_wireless_no_network">Fără Wi-Fi</string>
@@ -766,9 +782,11 @@
     <string name="start_method_usb">USB</string>
     <string name="start_method_system">Sistem</string>
     <string name="start_method_root">Root</string>
+    <string name="start_method_root_unavailable_detail">Accesul root nu sunt disponibil: acest dispozitiv nu are acces root. Alege o altă metodă sau activează opțiunea „Permite utilizarea ADB ca soluție de rezervă”.</string>
     <string name="transport_adb">adb</string>
     <string name="settings_adb_without_developer_options">Dezactivează opțiunile pentru dezvoltatori</string>
     <string name="settings_adb_without_developer_options_summary">Oprește opțiunile dezvoltatorului dar menține setările ADB de care are nevoie Shizuku. Shizuku va continua să funcționeze, iar aceste setări vor fi restaurate după fiecare repornire.</string>
+    <string name="settings_adb_without_developer_options_after_start_summary">Ascunde din nou opțiunile pentru dezvoltatori după ce Shizuku pornește.</string>
     <string name="start_failed_developer_options_off">Opțiunile pentru dezvoltatori sunt dezactivate deoarece ADB fără opțiuni pentru dezvoltatori este activat</string>
     <string name="action_turn_on_developer_options">Activează opțiunile pentru dezvoltatori</string>
     <string name="toast_developer_options_required">Dezactivează ADB fără opțiuni pentru dezvoltatori</string>
@@ -778,6 +796,8 @@
     <string name="settings_adb_without_developer_options_failed">Shizuku nu a putut modifica setările. Acordă mai întâi WRITE_SECURE_SETTINGS pe pagina de permisiuni.</string>
     <string name="settings_wait_for_wifi">Așteaptă Wi-Fi</string>
     <string name="settings_wait_for_wifi_summary">Shizuku repornește automat în așteptarea unei conexiuni Wi-Fi nelimitate.</string>
+    <string name="settings_forced_off_override">Pornirea fără Wi-Fi dezactivează de obicei această funcție. Poți modifica această setare, dar este posibil ca acea opțiune de pornire să nu mai funcționeze.</string>
+    <string name="settings_forced_on_override">Funcția „Pornire fără Wi-Fi” necesită această setare. O poți dezactiva, dar în acest caz funcția respectivă nu va mai funcționa.</string>
     <string name="settings_force_wireless_debugging">Pornește fără Wi-Fi (experimental)</string>
     <string name="settings_force_wireless_debugging_summary">Încearcă să pornească Shizuku fără depanare Wi-Fi sau USB. Aceasta dezactivează și așteptarea Wi-Fi și depanarea automată wireless.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the
@@ -809,6 +829,8 @@
     <string name="settings_tcp_port">Port TCP</string>
     <string name="settings_auto_disable_usb_debugging">Dezactivează depanarea USB</string>
     <string name="settings_auto_disable_usb_debugging_summary">Dezactivează depanarea USB la oprirea Shizuku</string>
+    <string name="settings_after_start">După ce pornește Shizuku</string>
+    <string name="settings_auto_disable_usb_after_start_summary">Dezactivează depanarea USB după ce se pornește Shizuku. Această setare nu se aplică cât timp opțiunea „Pornire fără Wi-Fi” este activată.</string>
     <string name="settings_language">Limba</string>
     <string name="settings_language_system">Implicit sistem</string>
     <string name="settings_black_night_theme">Negru Amoled</string>
@@ -1276,6 +1298,7 @@
     <string name="firewall_mobile_only_on">Doar date mobile</string>
     <string name="firewall_mobile_only_off">Toate rețelele</string>
     <string name="firewall_mobile_only_failed">Nu s-a putut modifica regula pentru datele mobile</string>
+    <string name="firewall_default_title">Implicit</string>
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->
     <string name="lab_state_on">Activat</string>
