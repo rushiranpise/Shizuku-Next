@@ -4,6 +4,10 @@
 // The search is deliberately plain: significant words from the text are matched against the
 // sources, and a file that shares more of them ranks higher. It is a hint for the model, not a
 // diagnosis, and the fix scripts only write to files this module returned.
+//
+// Code files come before resource files, and locale variants (res/values-*) are skipped: a report
+// almost never means one of those, and they used to fill the whole context of a feature request
+// while the code that would have to change never reached the model.
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -42,6 +46,14 @@ function normalizePath(value) {
   return String(value || '').replace(/\\/g, '/').replace(/^\.\//, '').trim();
 }
 
+function isResource(rel) {
+  return rel.includes('/res/');
+}
+
+function isTranslationDir(name) {
+  return name.startsWith('values-');
+}
+
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -68,7 +80,7 @@ function walk(root, relative, files) {
     if (entry.name.startsWith('.')) continue;
     const rel = `${relative}/${entry.name}`;
     if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name)) walk(root, rel, files);
+      if (!SKIP_DIRS.has(entry.name) && !isTranslationDir(entry.name)) walk(root, rel, files);
       continue;
     }
     if (entry.isFile() && EXTENSIONS.has(path.extname(entry.name))) files.push(rel);
@@ -114,8 +126,15 @@ function collectCodeContext({
     if (score > 0) scored.push({ path: rel, content, score });
   }
 
-  // Ties go by path so the same issue produces the same context every run.
-  scored.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path));
+  // A file that was pointed at explicitly stays first, then code before resources, then the
+  // score. Ties go by path so the same issue produces the same context every run.
+  scored.sort(
+    (a, b) =>
+      Number(extra.has(b.path)) - Number(extra.has(a.path)) ||
+      Number(isResource(a.path)) - Number(isResource(b.path)) ||
+      b.score - a.score ||
+      a.path.localeCompare(b.path)
+  );
 
   const selected = scored.slice(0, maxFiles);
   const context = [];

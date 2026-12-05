@@ -9,14 +9,15 @@ name: Issue triage
 # replies. Issues with logs, screenshots or other attachments are never closed.
 #
 # Every issue that stays open also gets one short comment, at most one per issue, saying what it
-# was classified as and what the sources that a keyword search matched show: whether a bug looks
-# code side, setup or usage side, or unclear, and where a feature request would land. That is a
-# hint, not a diagnosis, and it is the same code search the fix workflow uses.
+# was classified as and what the sources that matched it show: whether a bug looks code side,
+# setup or usage side, or unclear, and where a feature request would land. That is a hint, not a
+# diagnosis, and it is the same code search the fix workflow uses.
 #
-# A valid bug whose sources match, or a feature, then starts the issue fix, which opens a pull
-# request ready for review when its change builds. CodeRabbit skips draft pull requests by
-# default, and its findings on that pull request are addressed by the pull request fix. Starting
-# a workflow needs actions: write.
+# A bug whose sources match, or a feature that the triage marks as a small edit to existing files,
+# then starts the issue fix, which opens a pull request ready for review when its change builds.
+# A feature that needs new files or new UI does not start it: the fix can only replace snippets in
+# files that were read. CodeRabbit skips draft pull requests by default, and its findings on that
+# pull request are addressed by the pull request fix. Starting a workflow needs actions: write.
 #
 # Setup: create a key at https://100milionseek.top/signup and add it as the secret HMS_API_KEY.
 # Optionally add an OpenRouter key as OPENROUTER_API_KEY. Without either key the run only warns
