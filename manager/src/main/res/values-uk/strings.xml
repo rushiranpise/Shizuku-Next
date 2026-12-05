@@ -239,6 +239,15 @@
     <string name="hiding_signal_private_dns">Приватний DNS</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">VPN-клієнт для приховування</string>
+    <string name="tab_sound_lock">Звук блокування</string>
+    <string name="ringer_lock_summary">Зберігає режим дзвінка на значенні, яке він мав до блокування пристрою.</string>
+    <string name="ringer_lock_switch">Блокування дзвінка під час блокування</string>
+    <string name="ringer_lock_on_summary">Зміну, внесену на екрані блокування, буде відновлено.</string>
+    <string name="ringer_lock_off_summary">Режим дзвінка можна змінити на екрані блокування.</string>
+    <string name="ringer_lock_requirements">Використовує оболонку Shizuku, тому Shizuku має бути запущено. Зміна скасовується одразу після її внесення, а не блокується. Потрібен Android 15 або новіша версія.</string>
+    <string name="ringer_lock_notification_channel">Звук блокування</string>
+    <string name="ringer_lock_notification_title">Режим звуку заблоковано</string>
+    <string name="ringer_lock_notification_text">Залишається увімкненим %1$s поки пристрій заблоковано.</string>
     <string name="ringer_lock_mode_vibrate">Вібрація</string>
     <string name="tab_force_dark">Примусовий темний режим</string>
     <string name="force_dark_gate">Примусовий темний режим</string>
@@ -1088,6 +1097,7 @@
          screen. The per-app list is unaffected either way, which is what the off state says. -->
     <string name="firewall_tile_label">Брандмауер</string>
     <string name="firewall_mobile_only_off">Усі мережі</string>
+    <string name="firewall_default_title">Типово</string>
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->
     <string name="lab_state_on">Увімк</string>

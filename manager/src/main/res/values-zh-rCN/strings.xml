@@ -1244,6 +1244,7 @@
     <string name="firewall_mobile_only_on">仅使用移动数据</string>
     <string name="firewall_mobile_only_off">全部网络</string>
     <string name="firewall_mobile_only_failed">无法更改移动数据规则</string>
+    <string name="firewall_default_title">默认</string>
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->
     <string name="lab_state_on">开</string>

@@ -1288,6 +1288,7 @@
     <string name="firewall_mobile_only_on">Pouze mobilní data</string>
     <string name="firewall_mobile_only_off">Všechny sítě</string>
     <string name="firewall_mobile_only_failed">Nelze změnit pravidlo pro mobilní data</string>
+    <string name="firewall_default_title">Výchozí</string>
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->
     <string name="lab_state_on">Zapnuto</string>

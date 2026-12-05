@@ -854,6 +854,7 @@
          screen. The per-app list is unaffected either way, which is what the off state says. -->
     <string name="firewall_tile_label">Tường lửa</string>
     <string name="firewall_mobile_only_off">Tất cả các mạng</string>
+    <string name="firewall_default_title">Mặc định</string>
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->
     <!-- The switches in the shade and on the home screen that are not about one app. -->
