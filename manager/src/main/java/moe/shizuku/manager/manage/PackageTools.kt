@@ -610,7 +610,13 @@ object PackageTools {
      * denied by both. If the new rule cannot be set, the old one is put back so the switch does
      * not leave an app unblocked. An app that is not currently blocked only changes its preference.
      */
-    fun setFirewallMobileOnly(context: Context, key: String, mobileOnly: Boolean): Boolean {
+    fun setFirewallMobileOnly(context: Context, key: String, mobileOnly: Boolean): Boolean =
+        synchronized(firewallBlockedLock) {
+            SmartForegroundFirewall.restoreBlock(context, key) &&
+                changeFirewallMobileOnly(context, key, mobileOnly)
+        }
+
+    private fun changeFirewallMobileOnly(context: Context, key: String, mobileOnly: Boolean): Boolean {
         if (!supportsMobileOnly()) return false
 
         val known = readFirewallMobileOnly(context)
@@ -695,7 +701,7 @@ object PackageTools {
         val deletedUsers: Set<Int>
     )
 
-    private val firewallBlockedLock = Any()
+    internal val firewallBlockedLock = Any()
 
     private fun lookupUid(
         context: Context,
@@ -744,7 +750,7 @@ object PackageTools {
         !blocked && confirmedAbsent
 
     /** The chain this app belongs to: the metered one when it is marked mobile-only. */
-    private fun firewallChain(context: Context, key: String): Int =
+    internal fun firewallChain(context: Context, key: String): Int =
         if (supportsMobileOnly() && key in readFirewallMobileOnly(context)) {
             FirewallApi.CHAIN_METERED
         } else {
@@ -760,7 +766,13 @@ object PackageTools {
      * business. Android's own description of the chain calls it one for debugging, which is
      * why the row says what it is rather than pretending it is a documented feature.
      */
-    fun setNetworkBlocked(context: Context, key: String, blocked: Boolean): Boolean {
+    fun setNetworkBlocked(context: Context, key: String, blocked: Boolean): Boolean =
+        synchronized(firewallBlockedLock) {
+            SmartForegroundFirewall.restoreBlock(context, key) &&
+                changeNetworkBlocked(context, key, blocked)
+        }
+
+    private fun changeNetworkBlocked(context: Context, key: String, blocked: Boolean): Boolean {
         if (!FirewallChain.supportsFirewall()) return false
 
         if (FirewallChain.isOn() != true) {

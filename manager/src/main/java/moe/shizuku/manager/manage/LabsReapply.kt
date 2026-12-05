@@ -41,7 +41,10 @@ object LabsReapply {
         if (PackageTools.readFirewallBlocked(context).isEmpty()) return
 
         scope.launch {
-            val restored = runCatching { PackageTools.reapplyNetworkBlocked(context) }
+            val restored = runCatching {
+                SmartForegroundFirewall.restoreBlock(context)
+                PackageTools.reapplyNetworkBlocked(context)
+            }
                 .onFailure { Diag.warn(AppConstants.TAG, "Could not put the firewall list back", it) }
                 .getOrDefault(0)
             Diag.info(AppConstants.TAG, "Firewall: $restored of the blocked apps had to be put back")

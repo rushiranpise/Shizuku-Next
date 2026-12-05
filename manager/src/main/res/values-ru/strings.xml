@@ -1360,4 +1360,18 @@
     <string name="install_spoof_source">Подменять источник установки</string>
     <string name="install_spoof_source_desc">Пакет, который Android считает установившим это приложение.</string>
     <string name="install_source_shell">Терминал</string>
+    <string name="firewall_smart_title">Smart Foreground</string>
+    <string name="firewall_smart_summary">Временно разрешает сеть выбранному приложению в фокусе, пока экран разблокирован. При сбое доступ может сохраниться до восстановления связи с Shizuku.</string>
+    <string name="firewall_smart_running">Правила брандмауэра обновляются, пока работает Shizuku</string>
+    <string name="firewall_smart_unavailable">Ожидание доступа к брандмауэру или определения активного приложения</string>
+    <string name="firewall_smart_restoring">Ожидание восстановления сетевых блокировок</string>
+    <string name="firewall_smart_stop">Отключить динамические правила</string>
+    <string name="firewall_smart_change_failed">Не удалось изменить режим брандмауэра</string>
+    <string name="firewall_mode_title">Режим брандмауэра</string>
+    <string name="firewall_mode_summary">Выберите, как блокировать выбранные приложения.</string>
+    <string name="firewall_default_title">По умолчанию</string>
+    <string name="firewall_hybrid_title">Гибридный</string>
+    <string name="firewall_hybrid_summary">Задайте правило для каждого выбранного приложения. При сбое временный доступ может сохраниться до восстановления связи с Shizuku.</string>
+    <string name="firewall_app_always_block">Всегда блокировать</string>
+    <string name="firewall_app_foreground_only">Только в фокусе</string>
 </resources>

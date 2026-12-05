@@ -57,6 +57,12 @@ Get the latest build from [Releases](https://github.com/rushiranpise/Shizuku-Nex
 
 The firewall uses Android's OEM deny chain 3. It can exist from Android 11, but some Android 11 and 12 ROMs do not expose it. The Firewall row appears only after the device answers that the chain is available. Open **Labs > Firewall**, turn the switch at the top on, then switch on the apps whose network access should be blocked. Work profile and cloned apps appear as their own rows, keyed by user. On Android 13 and newer, the cellular icon beside a blocked app blocks it only on mobile data instead of on every network.
 
+**Smart Foreground** is optional on Android 14 and newer and requires a ROM with readable firewall rules. It temporarily lifts the selected app's block while Android reports it in focus and the screen is unlocked. Other selected apps, packages sharing a UID, and copies outside the manager's Android profile group keep their blocks. The service checks about once a second and uses the existing firewall without occupying the VPN slot. Its notification lets you end the session and restore the block.
+
+**Hybrid** lets each selected app use its own rule. **Always block** keeps the saved block. **Foreground only** lifts it for the focused app while the screen is unlocked. Rules are saved separately for each Android profile. Returning to **Default** restores the selected apps' static blocks.
+
+If Android stops the monitor or Shizuku becomes unavailable, temporary exceptions can remain until the manager can reach Shizuku and restore them. Dynamic modes do not start Shizuku or enable ADB. Avoid running two rule managers against the same chain and UID, because Android stores one rule for that pair and cannot distinguish their policies.
+
 ### Modules and compatibility
 - Experimental ADB module support, including module actions, services, and WebUI. [Writing a module](docs/adb-modules.md) covers the format: `module.prop`, the environment a script runs in, the WebUI bridge, trust, and how a module gets found.
 - Stealth mode and in-app updates.

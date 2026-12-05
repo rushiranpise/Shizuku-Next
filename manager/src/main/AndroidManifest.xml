@@ -364,6 +364,16 @@
                 android:value="Watches which app is in the foreground so that the settings a listed app objects to are hidden while it is open, and restored when it leaves. The user turns this on by adding an app to a hiding list, and the ongoing notification it posts is where the settings can be restored." />
         </service>
 
+        <service
+            android:name=".service.SmartForegroundFirewallService"
+            android:directBootAware="false"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Updates the built-in firewall while the user-enabled Smart Foreground mode is running." />
+        </service>
+
         <!-- Holds the ringer mode while the keyguard is up. It has to outlive the screen going
              off, which is exactly when it is needed, so it is a foreground service; the ongoing
              notification is also how the user can see that it is running. -->
