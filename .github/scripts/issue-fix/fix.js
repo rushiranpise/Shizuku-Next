@@ -1,8 +1,8 @@
 // Issue fix, started by the triage for an issue that stays open, or by a maintainer. The model
-// proposes edits in the files that a keyword search matched, the build is the gate, and a pull
-// request is opened ready for review. Nothing is merged automatically, and nothing is pushed when
-// the build fails. CodeRabbit skips drafts by default, so the pull request is not one; its
-// findings on it are addressed by the pull request fix.
+// can search and read the checked-out sources and proposes edits in the files it read, the build
+// is the gate, and a pull request is opened ready for review. Nothing is merged automatically,
+// and nothing is pushed when the build fails. CodeRabbit skips drafts by default, so the pull
+// request is not one; its findings on it are addressed by the pull request fix.
 //
 // The issue text is written by anyone, so it is only ever data in the prompt: the reply is
 // checked, the paths are limited to the files that were read, and every edit must replace a
@@ -10,7 +10,8 @@
 const { buildProviders, askProviders } = require('../issue-triage/providers');
 const { applyChanges, collectCodeContext } = require('../issue-triage/code-context');
 const { buildManager, buildTail } = require('../issue-triage/build');
-const { buildPatchMessages, parsePatch } = require('../issue-triage/patch');
+const { MAX_TOOL_CALLS, buildPatchMessages, parsePatch } = require('../issue-triage/patch');
+const { createRepo } = require('../issue-triage/repo');
 
 const MARKER = '<!-- issue-fix -->';
 const MAX_TOKENS = 8000;
@@ -96,36 +97,79 @@ async function run({ github, context, core, exec, fetchImpl, retryDelayMs, root 
     maxTotalChars: 64000,
   });
 
+  // The model can search and read the whole source tree. The ranked files stay in the first
+  // message as a starting point, so a model that does not use the tools is no worse off.
+  let repoReader = null;
+  try {
+    repoReader = createRepo({ root: workspace });
+  } catch (error) {
+    core.warning(`Could not index the sources: ${error.message}`);
+  }
+
   const comment = (body) =>
     github.rest.issues.createComment({ owner, repo, issue_number: issueNumber, body });
 
-  if (code.files.length === 0) {
-    core.info('No source file matched the report');
+  if (code.files.length === 0 && !repoReader) {
+    core.info('No source file matched the report and the sources could not be read');
     return;
   }
 
-  const { value: patch } = await askProviders({
-    providers,
-    messages: buildPatchMessages({
-      subject: { kind: 'issue', title: issue.title, body: issue.body || '' },
-      files: code.files,
-    }),
-    core,
-    fetchImpl,
-    retryDelayMs,
-    maxTokens: MAX_TOKENS,
-    timeoutMs: REQUEST_TIMEOUT_MS,
-    parse: parsePatch,
+  const subject = { kind: 'issue', title: issue.title, body: issue.body || '' };
+  const messages = buildPatchMessages({
+    subject,
+    files: code.files,
+    repoGuide: repoReader ? repoReader.guide() : '',
+    tools: Boolean(repoReader),
   });
+
+  let patch;
+  let toolPatch = false;
+  try {
+    ({ value: patch } = await askProviders({
+      providers,
+      messages,
+      core,
+      fetchImpl,
+      retryDelayMs,
+      maxTokens: MAX_TOKENS,
+      timeoutMs: REQUEST_TIMEOUT_MS,
+      tool: repoReader ? repoReader.run : undefined,
+      maxToolCalls: MAX_TOOL_CALLS,
+      parse: parsePatch,
+    }));
+    toolPatch = Boolean(repoReader);
+  } catch (error) {
+    // A model that cannot follow the tool protocol still gets the old single-shot prompt.
+    core.warning(`The repository tools did not produce a patch: ${error.message}`);
+    ({ value: patch } = await askProviders({
+      providers,
+      messages: buildPatchMessages({ subject, files: code.files }),
+      core,
+      fetchImpl,
+      retryDelayMs,
+      maxTokens: MAX_TOKENS,
+      timeoutMs: REQUEST_TIMEOUT_MS,
+      parse: parsePatch,
+    }));
+  }
 
   if (patch.changes.length === 0) {
     core.info('The model proposed no changes');
     return;
   }
 
+  // A file the model read through the tool may be changed too; a fallback patch did not see those
+  // reads, so it may only change the ranked files.
+  const allowedPaths = [
+    ...new Set([
+      ...code.paths,
+      ...(toolPatch && repoReader ? repoReader.readPaths() : []),
+    ]),
+  ];
+
   let changed;
   try {
-    changed = applyChanges({ root: workspace, changes: patch.changes, allowedPaths: code.paths });
+    changed = applyChanges({ root: workspace, changes: patch.changes, allowedPaths });
   } catch (error) {
     await comment(applyFailureComment({ reason: error.message }));
     core.setFailed(`The proposed change was not applied: ${error.message}`);
