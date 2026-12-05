@@ -12,6 +12,7 @@ import android.net.NetworkCapabilities
 import android.app.usage.UsageStatsManager
 import android.content.ContentResolver
 import android.os.Process
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import androidx.annotation.StringRes
@@ -153,8 +154,28 @@ object Hiding {
     private const val PREF_HIDDEN_SINCE = "hiding_since"
     private const val PREF_RESTART_ON_OPEN = "hiding_restart_on_open"
 
+    /**
+     * Per-app recovery grace, in minutes, stored as a set of `package\u001fminutes` entries.
+     *
+     * One value per package and not per signal: the grace is about the app, not about which
+     * setting it objects to, and an app on three lists is one app the user went back and forth
+     * from. A set of delimited strings rather than a key each, so the whole thing is one read and
+     * clears to nothing when no app has a grace set.
+     */
+    private const val PREF_GRACE_MINUTES = "hiding_grace_minutes"
+    private const val GRACE_SEP = "\u001f"
+
+    /** The most grace a single app may be given, so a stuck hold still has a ceiling. */
+    const val GRACE_MINUTES_MAX = 30
+
     const val ACTION_RESTORE_HIDING = "moe.shizuku.manager.action.RESTORE_HIDING"
     const val ACTION_RESUME_HIDING = "moe.shizuku.manager.action.RESUME_HIDING"
+
+    /** End the recovery grace now and let the server come back - the notification's "Start now". */
+    const val ACTION_GRACE_START_NOW = "moe.shizuku.manager.action.GRACE_START_NOW"
+
+    /** Add a minute to the running grace - the notification's "+1 min". */
+    const val ACTION_GRACE_EXTEND = "moe.shizuku.manager.action.GRACE_EXTEND"
 
     private fun originalsPref(signal: Signal) = "$PREF_PREFIX_ORIGINALS${signal.name}"
 
@@ -365,6 +386,121 @@ object Hiding {
 
     fun setRestartOnOpen(enabled: Boolean) {
         ShizukuSettings.getPreferences().edit().putBoolean(PREF_RESTART_ON_OPEN, enabled).apply()
+    }
+
+    // ---- recovery grace ----------------------------------------------------------
+
+    /**
+     * The whole per-app grace table, package to minutes.
+     *
+     * A grace of 0 is the same as not being in the table and is stored as absence, so the common
+     * case - no grace anywhere - is an empty set and the behaviour that was there before this
+     * feature: the settings go back the moment the app is no longer in front.
+     */
+    private fun graceTable(): Map<String, Int> =
+        ShizukuSettings.getPreferences().getStringSet(PREF_GRACE_MINUTES, emptySet())
+            .orEmpty()
+            .mapNotNull { entry ->
+                val at = entry.indexOf(GRACE_SEP)
+                if (at <= 0) return@mapNotNull null
+                val pkg = entry.substring(0, at)
+                val minutes = entry.substring(at + 1).toIntOrNull() ?: return@mapNotNull null
+                if (minutes <= 0) null else pkg to minutes.coerceAtMost(GRACE_MINUTES_MAX)
+            }
+            .toMap()
+
+    /** The grace this app is given, in minutes; 0 means the old behaviour of an immediate restore. */
+    fun graceMinutesFor(packageName: String): Int = graceTable()[packageName] ?: 0
+
+    fun setGraceMinutesFor(packageName: String, minutes: Int) {
+        val clamped = minutes.coerceIn(0, GRACE_MINUTES_MAX)
+        val entries = graceTable().toMutableMap()
+        if (clamped <= 0) entries.remove(packageName) else entries[packageName] = clamped
+        ShizukuSettings.getPreferences().edit()
+            .putStringSet(
+                PREF_GRACE_MINUTES,
+                entries.map { (pkg, m) -> "$pkg$GRACE_SEP$m" }.toSet()
+            )
+            .apply()
+    }
+
+    /** Every app on any hiding list, which is the set the grace screen offers a minute each. */
+    fun appsOnAnyList(): Set<String> =
+        Signal.entries.flatMapTo(mutableSetOf()) { appsFor(it) }
+
+    private fun graceMillisFor(packageName: String): Long = graceMinutesFor(packageName) * 60_000L
+
+    /**
+     * The app the grace is holding the settings off for while it is out of the foreground, and the
+     * [SystemClock.elapsedRealtime] the hold runs out at. Monotonic on purpose: a wall clock that
+     * jumps while an app is open would end a grace early or hold one forever.
+     */
+    @Volatile
+    private var graceApp: String? = null
+
+    @Volatile
+    private var graceUntil: Long = 0L
+
+    /** Whether a grace is holding the settings off for an app that is not in front right now. */
+    fun graceHolding(): Boolean = graceApp != null && graceRemainingMillis() > 0L
+
+    /** The app a grace is holding for, or null. */
+    fun graceAppName(): String? = graceApp.takeIf { graceHolding() }
+
+    /** How much of the grace is left, in milliseconds, or 0 when none is running. */
+    fun graceRemainingMillis(): Long {
+        val until = graceUntil
+        if (until == 0L) return 0L
+        return (until - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+    }
+
+    /** Adds [minutes] to a running grace, capped so the notification's "+1 min" cannot run away. */
+    fun extendGraceMillis(minutes: Int) {
+        if (graceApp == null) return
+        val ceiling = SystemClock.elapsedRealtime() + GRACE_MINUTES_MAX * 60_000L
+        graceUntil = (graceUntil + minutes * 60_000L).coerceAtMost(ceiling)
+    }
+
+    /**
+     * Ends any running grace at once, which the notification's "Start Shizuku now" asks for: the
+     * next pass then finds nothing held, puts the settings back, and the watch's own recovery asks
+     * for the server back.
+     */
+    fun endGraceNow() {
+        graceApp = null
+        graceUntil = 0L
+    }
+
+    /**
+     * The app to treat as in front, the grace folded in.
+     *
+     * While a listed app is genuinely in front its grace clock is wound to the full length from
+     * now, so the countdown only starts once it leaves. Once it is gone the same app is still
+     * returned until the clock runs out or the user is seen to have closed it - which is what holds
+     * the settings off across a floating window, a permission dialog, or a hop out to a UPI app and
+     * back. An app with no grace set clears the hold immediately, which is the behaviour from before
+     * this existed.
+     */
+    private fun activeWithGrace(inFront: String?): String? {
+        if (inFront != null) {
+            val millis = graceMillisFor(inFront)
+            if (millis > 0L) {
+                graceApp = inFront
+                graceUntil = SystemClock.elapsedRealtime() + millis
+            } else if (graceApp == inFront) {
+                endGraceNow()
+            }
+            return inFront
+        }
+
+        val held = graceApp ?: return null
+        // A close the user made ends the hold at once: that is the moment the app is really gone
+        // and the server can come straight back, which is the recovery the grace exists to reach.
+        if (closedByUserSince(held, hiddenSince()) || graceRemainingMillis() <= 0L) {
+            endGraceNow()
+            return null
+        }
+        return held
     }
 
     // ---- the rule ----------------------------------------------------------------
@@ -591,9 +727,12 @@ object Hiding {
         ) {
             closedApp = null
         }
-        val inFront = opening ?: foreground?.takeIf {
+        val genuinelyInFront = opening ?: foreground?.takeIf {
             !closedByUserSince(it, hiddenSince()) && mayActFor(it)
         }
+        // The app in front, or - once it leaves - the one a grace is still holding the settings
+        // off for, until the grace runs out or the user is seen to have closed it.
+        val inFront = activeWithGrace(genuinelyInFront)
 
         Signal.entries.forEach { signal ->
             // A mode somebody switched off is put back and left alone, list and all: turning it
@@ -652,6 +791,9 @@ object Hiding {
         lastHidingFor = hidingFor
 
         if (hidingFor == null) {
+            // Nothing is held, so a grace still counting down is holding nothing off and only
+            // keeping the server from coming back. End it here as well as on close and expiry.
+            endGraceNow()
             forgetHiddenSince()
             managerStops.clear()
         }

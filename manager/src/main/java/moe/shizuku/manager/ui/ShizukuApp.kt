@@ -120,6 +120,7 @@ import moe.shizuku.manager.ui.screen.AppsScreen
 import moe.shizuku.manager.ui.screen.ActivitiesScreen
 import moe.shizuku.manager.ui.screen.FilesScreen
 import moe.shizuku.manager.ui.screen.ForceDarkScreen
+import moe.shizuku.manager.ui.screen.GraceScreen
 import moe.shizuku.manager.ui.screen.HidingScreen
 import moe.shizuku.manager.ui.screen.HomeScreen
 import moe.shizuku.manager.ui.screen.AppToggleFeature
@@ -172,6 +173,9 @@ enum class Detail(
      * through the screen it opens.
      */
     HIDING,
+
+    /** The per-app recovery grace, opened from the hiding screen and returning to it. */
+    HIDING_GRACE,
     HIDE_DEVELOPER_OPTIONS(AppToggleFeature.HIDE_DEVELOPER_OPTIONS),
     HIDE_USB_DEBUGGING(AppToggleFeature.HIDE_USB_DEBUGGING),
     HIDE_WIRELESS_DEBUGGING(AppToggleFeature.HIDE_WIRELESS_DEBUGGING),
@@ -339,6 +343,10 @@ fun ShizukuApp(onRunSetup: () -> Unit) {
                     BackHandler {
                         if (imeVisible) {
                             keyboardController?.hide()
+                        } else if (current == Detail.HIDING_GRACE) {
+                            // The grace screen is a child of the hiding screen, so Back there
+                            // goes up to it and not all the way out to the home grid.
+                            detail = Detail.HIDING
                         } else {
                             detail = null
                         }
@@ -375,6 +383,12 @@ fun ShizukuApp(onRunSetup: () -> Unit) {
                                 bottomPadding = 0.dp,
                                 onBack = { detail = null },
                                 onOpenDetail = { detail = it }
+                            )
+
+                            // Opened from the hiding screen; Back returns there rather than home.
+                            Detail.HIDING_GRACE -> GraceScreen(
+                                bottomPadding = 0.dp,
+                                onBack = { detail = Detail.HIDING }
                             )
 
                             Detail.FIREWALL,

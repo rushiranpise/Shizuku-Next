@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -240,6 +241,26 @@ fun HidingScreen(
                                             refresh++
                                         }
                                     }
+                                )
+                            }
+                        )
+                    }
+                }
+
+                // The way into the per-app grace. A row rather than a switch: there is no one
+                // state to show here, only a list of apps each with its own number behind it.
+                item {
+                    SegmentedCard {
+                        ListItem(
+                            modifier = Modifier.clickable { onOpenDetail(Detail.HIDING_GRACE) },
+                            headlineContent = { Text(stringResource(R.string.hiding_grace)) },
+                            supportingContent = {
+                                Text(stringResource(R.string.hiding_grace_summary))
+                            },
+                            trailingContent = {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null
                                 )
                             }
                         )

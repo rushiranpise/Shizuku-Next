@@ -39,6 +39,20 @@ class HidingRestoreReceiver : BroadcastReceiver() {
                         Hiding.reconcile()
                     }
 
+                    // Cut the grace short: end it, then reconcile so this pass puts the settings
+                    // back. The watch's own recovery sees nothing held with the server down and
+                    // asks for it back, which is the whole point of ending early.
+                    Hiding.ACTION_GRACE_START_NOW -> {
+                        Hiding.endGraceNow()
+                        Hiding.reconcile()
+                    }
+
+                    // Another minute on the hold. No reconcile: the watch's next pass redraws the
+                    // countdown, and nothing about what is hidden has changed.
+                    Hiding.ACTION_GRACE_EXTEND -> {
+                        Hiding.extendGraceMillis(1)
+                    }
+
                     else -> return@thread
                 }
 

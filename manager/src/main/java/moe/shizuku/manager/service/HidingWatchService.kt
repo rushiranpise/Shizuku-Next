@@ -522,6 +522,33 @@ class HidingWatchService : Service() {
             return builder.build()
         }
 
+        // While a grace is holding the settings off for an app that has left the foreground, the
+        // notification is the one place the countdown is shown and the two ways to cut it short
+        // live - a bubble over the app would be what the banking apps this is for refuse. The
+        // live chronometer counts the hold down to zero.
+        val graceApp = Hiding.graceAppName()
+        if (graceApp != null) {
+            val remaining = Hiding.graceRemainingMillis()
+            builder
+                .setContentTitle(getString(R.string.hiding_grace_notification_title, appLabel(graceApp)))
+                .setContentText(getString(R.string.hiding_grace_notification_text))
+                .setWhen(System.currentTimeMillis() + remaining)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+                .addAction(
+                    0,
+                    getString(R.string.hiding_grace_start_now),
+                    broadcast(Hiding.ACTION_GRACE_START_NOW, 2)
+                )
+                .addAction(
+                    0,
+                    getString(R.string.hiding_grace_extend),
+                    broadcast(Hiding.ACTION_GRACE_EXTEND, 3)
+                )
+            return builder.build()
+        }
+
         builder
             .setContentTitle(getString(R.string.hiding_notification_title))
             .setContentText(getString(R.string.hiding_notification_text))
@@ -533,6 +560,12 @@ class HidingWatchService : Service() {
 
         return builder.build()
     }
+
+    /** An app's own name for the notification, falling back to the package when it cannot be read. */
+    private fun appLabel(packageName: String): String = runCatching {
+        val pm = packageManager
+        pm.getApplicationInfo(packageName, 0).loadLabel(pm).toString()
+    }.getOrDefault(packageName)
 
     private fun broadcast(action: String, requestCode: Int): PendingIntent =
         PendingIntent.getBroadcast(
