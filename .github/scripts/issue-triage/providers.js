@@ -146,6 +146,11 @@ async function requestChat({
  * endpoint can fail for a short time; an auth or quota failure moves on to the next provider.
  * parse turns the reply into a value and throws when it is not usable, which tries the next
  * model as well.
+ *
+ * With a tool handler, a reply may be a tool request instead of the final value. The tool result
+ * is appended to the conversation and the same model is asked again, up to maxToolCalls. A tool
+ * conversation is not replayed on a second attempt of the same model: it can be long, and the
+ * next model is a better use of the request.
  */
 async function askProviders({
   providers,
@@ -156,32 +161,65 @@ async function askProviders({
   maxTokens,
   timeoutMs,
   parse,
+  tool,
+  maxToolCalls = 0,
 }) {
   const failures = [];
 
   for (const provider of providers) {
-    const attempts = [provider.models[0], ...provider.models];
+    // One attempt per model when tools are used, the first model twice otherwise.
+    const attempts = tool ? provider.models : [provider.models[0], ...provider.models];
 
     for (let i = 0; i < attempts.length; i++) {
       const model = attempts[i];
-      if (i === 1 && retryDelayMs > 0) {
+      if (!tool && i === 1 && retryDelayMs > 0) {
         await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
       }
 
       try {
-        const content = await requestChat({
-          url: provider.url,
-          model,
-          messages,
-          apiKey: provider.key,
-          // The setting belongs to the model, so a replacement picked through the model
-          // variable does not get a parameter it may not know.
-          reasoningEffort: /deepseek/i.test(model) ? provider.reasoningEffort : undefined,
-          fetchImpl,
-          maxTokens,
-          timeoutMs,
-        });
-        return { value: parse(content), model: `${provider.name}/${model}` };
+        let conversation = messages;
+
+        for (let calls = 0; ; calls++) {
+          const content = await requestChat({
+            url: provider.url,
+            model,
+            messages: conversation,
+            apiKey: provider.key,
+            // The setting belongs to the model, so a replacement picked through the model
+            // variable does not get a parameter it may not know.
+            reasoningEffort: /deepseek/i.test(model) ? provider.reasoningEffort : undefined,
+            fetchImpl,
+            maxTokens,
+            timeoutMs,
+          });
+
+          if (tool) {
+            let request = null;
+            try {
+              request = extractJson(content);
+            } catch {
+              // Not JSON: parse below reports it and the next model is tried.
+            }
+
+            if (request && typeof request.tool === 'string' && !request.type) {
+              if (calls >= maxToolCalls) {
+                throw new Error(`The reply asked for more than ${maxToolCalls} tools`);
+              }
+              const result = await tool(request);
+              core.info(
+                `Tool ${request.tool}: ${JSON.stringify(result).slice(0, 300)}`
+              );
+              conversation = [
+                ...conversation,
+                { role: 'assistant', content },
+                { role: 'user', content: JSON.stringify({ tool_result: result }) },
+              ];
+              continue;
+            }
+          }
+
+          return { value: parse(content), model: `${provider.name}/${model}` };
+        }
       } catch (error) {
         core.warning(`${provider.name}/${model} failed: ${error.message}`);
         failures.push(`${provider.name}/${model}: ${error.message}`);

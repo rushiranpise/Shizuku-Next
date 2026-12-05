@@ -9,9 +9,10 @@ name: Issue triage
 # replies. Issues with logs, screenshots or other attachments are never closed.
 #
 # Every issue that stays open also gets one short comment, at most one per issue, saying what it
-# was classified as and what the sources that matched it show: whether a bug looks code side,
-# setup or usage side, or unclear, and where a feature request would land. That is a hint, not a
-# diagnosis, and it is the same code search the fix workflow uses.
+# was classified as and what the sources show: whether a bug looks code side, setup or usage side,
+# or unclear, and where a feature request would land. The model can search and read the checked-out
+# sources, so it is not limited to the few files a keyword search ranked highest. That is a hint,
+# not a diagnosis.
 #
 # A bug whose sources match, or a feature that the triage marks as a small edit to existing files,
 # then starts the issue fix, which opens a pull request ready for review when its change builds.
@@ -62,7 +63,7 @@ jobs:
       issues: write
 
     steps:
-      # The whole tree, because the verdict below comes from a keyword search over the sources.
+      # The whole tree, because the model searches and reads the sources for the verdict below.
       # Shallow, and without credentials: this job only reads.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
