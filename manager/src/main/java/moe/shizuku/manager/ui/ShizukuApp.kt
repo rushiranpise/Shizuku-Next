@@ -217,6 +217,20 @@ enum class Detail(
     /** The community's module index, shown here only when there was no browser to open it in. */
     MORE_APPS;
 
+    /**
+     * Where Back goes from this detail: another detail to return to, or null to leave the detail
+     * layer for the grid.
+     *
+     * The six hiding-signal lists are reached only through [HIDING] - the grid tile opens that,
+     * not them - so Back from one returns to that list rather than dropping to the grid. It did
+     * drop to the grid, because every detail's Back went straight to null: [detail] holds one
+     * value, not a stack, so opening a signal's list overwrote [HIDING] and Back cleared it. A
+     * hiding signal is exactly the set with a [AppToggleFeature.signal]; the other list details
+     * ([FIREWALL], [AUTOSTART]) and everything else are opened from the grid and still leave to it.
+     */
+    val backParent: Detail?
+        get() = if (feature?.signal != null) HIDING else null
+
     companion object {
         /** The detail that opens [feature]'s list. Every feature has exactly one. */
         fun of(feature: AppToggleFeature): Detail? = entries.firstOrNull { it.feature == feature }
@@ -340,7 +354,7 @@ fun ShizukuApp(onRunSetup: () -> Unit) {
                         if (imeVisible) {
                             keyboardController?.hide()
                         } else {
-                            detail = null
+                            detail = current.backParent
                         }
                     }
                     CenteredContent(
@@ -389,7 +403,10 @@ fun ShizukuApp(onRunSetup: () -> Unit) {
                                 // feature comes with the screen rather than beside it.
                                 feature = requireNotNull(current.feature),
                                 bottomPadding = 0.dp,
-                                onBack = { detail = null }
+                                // The six hiding lists go back to the Hiding list they were
+                                // opened from; Firewall and Autostart have no parent and leave
+                                // to the grid. See [Detail.backParent].
+                                onBack = { detail = current.backParent }
                             )
 
                             Detail.DEVICE_INFO -> DeviceInfoScreen(
