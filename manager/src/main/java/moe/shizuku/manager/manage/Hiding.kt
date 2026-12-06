@@ -450,6 +450,16 @@ object Hiding {
     fun appsOnAnyList(): Set<String> =
         Signal.entries.flatMapTo(mutableSetOf()) { appsFor(it) }
 
+    /**
+     * Every app on a list whose mode is actually switched on - the set the grace works over. An app
+     * that sits only on modes that are turned off is never hidden for, so it must not arm a grace,
+     * and, more to the point, must not count as "a listed app came to the front" and end the hold
+     * another app is relying on. The grace screen still offers every listed app a minute through
+     * [appsOnAnyList]; this narrower set is only for deciding what is genuinely in front.
+     */
+    private fun appsOnEnabledList(): Set<String> =
+        Signal.entries.filter { isSignalEnabled(it) }.flatMapTo(mutableSetOf()) { appsFor(it) }
+
     private fun graceMillisFor(packageName: String): Long = graceMinutesFor(packageName) * 60_000L
 
     /**
@@ -519,7 +529,7 @@ object Hiding {
         // to pay, the launcher - is not the app being left for good; it is the very thing the grace
         // is meant to sit through. Passing it straight through, as this did before, restored the
         // settings under the app the moment any of those appeared, which was the whole bug.
-        if (inFront != null && inFront in appsOnAnyList()) {
+        if (inFront != null && inFront in appsOnEnabledList()) {
             val millis = graceMillisFor(inFront)
             if (millis > 0L) {
                 graceApp = inFront
