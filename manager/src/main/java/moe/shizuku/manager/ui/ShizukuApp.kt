@@ -221,6 +221,26 @@ enum class Detail(
     /** The community's module index, shown here only when there was no browser to open it in. */
     MORE_APPS;
 
+    /**
+     * Where Back from this screen goes, when it is not all the way out to the grid.
+     *
+     * The six hiding-signal lists and the recovery-grace screen are opened from the Hiding screen,
+     * not the grid, so Back belongs there. The detail layer keeps a single value rather than a
+     * back stack, so without this both Back paths cleared to null and dropped to the grid, and a
+     * person working down the six categories had to reopen Hiding for each one.
+     */
+    val backParent: Detail?
+        get() = when (this) {
+            HIDING_GRACE,
+            HIDE_DEVELOPER_OPTIONS,
+            HIDE_USB_DEBUGGING,
+            HIDE_WIRELESS_DEBUGGING,
+            HIDE_ACCESSIBILITY,
+            HIDE_PRIVATE_DNS,
+            HIDE_VPN -> HIDING
+            else -> null
+        }
+
     companion object {
         /** The detail that opens [feature]'s list. Every feature has exactly one. */
         fun of(feature: AppToggleFeature): Detail? = entries.firstOrNull { it.feature == feature }
@@ -343,12 +363,11 @@ fun ShizukuApp(onRunSetup: () -> Unit) {
                     BackHandler {
                         if (imeVisible) {
                             keyboardController?.hide()
-                        } else if (current == Detail.HIDING_GRACE) {
-                            // The grace screen is a child of the hiding screen, so Back there
-                            // goes up to it and not all the way out to the home grid.
-                            detail = Detail.HIDING
                         } else {
-                            detail = null
+                            // A screen opened from another detail (a hiding-signal list, the grace
+                            // screen) goes back up to it; everything opened from the grid leaves to
+                            // the grid, which is backParent == null.
+                            detail = current.backParent
                         }
                     }
                     CenteredContent(
@@ -388,7 +407,7 @@ fun ShizukuApp(onRunSetup: () -> Unit) {
                             // Opened from the hiding screen; Back returns there rather than home.
                             Detail.HIDING_GRACE -> GraceScreen(
                                 bottomPadding = 0.dp,
-                                onBack = { detail = Detail.HIDING }
+                                onBack = { detail = current.backParent }
                             )
 
                             Detail.FIREWALL,
@@ -403,7 +422,10 @@ fun ShizukuApp(onRunSetup: () -> Unit) {
                                 // feature comes with the screen rather than beside it.
                                 feature = requireNotNull(current.feature),
                                 bottomPadding = 0.dp,
-                                onBack = { detail = null }
+                                // The six hiding-signal lists go back to the Hiding screen they
+                                // were opened from; Firewall and Autostart (also here) leave to the
+                                // grid, which is what their null backParent gives.
+                                onBack = { detail = current.backParent }
                             )
 
                             Detail.DEVICE_INFO -> DeviceInfoScreen(

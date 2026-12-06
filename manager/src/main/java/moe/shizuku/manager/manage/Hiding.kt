@@ -441,8 +441,17 @@ object Hiding {
     @Volatile
     private var graceUntil: Long = 0L
 
+    /**
+     * Whether the last pass saw the grace's app genuinely in front. A grace clock is kept wound
+     * while the app is open, so the deadline alone cannot tell "open" from "held"; this can, and it
+     * is what keeps the countdown notification from showing while the app is still on screen.
+     */
+    @Volatile
+    private var graceActiveInFront = false
+
     /** Whether a grace is holding the settings off for an app that is not in front right now. */
-    fun graceHolding(): Boolean = graceApp != null && graceRemainingMillis() > 0L
+    fun graceHolding(): Boolean =
+        graceApp != null && !graceActiveInFront && graceRemainingMillis() > 0L
 
     /** The app a grace is holding for, or null. */
     fun graceAppName(): String? = graceApp.takeIf { graceHolding() }
@@ -469,6 +478,7 @@ object Hiding {
     fun endGraceNow() {
         graceApp = null
         graceUntil = 0L
+        graceActiveInFront = false
     }
 
     /**
@@ -482,7 +492,12 @@ object Hiding {
      * this existed.
      */
     private fun activeWithGrace(inFront: String?): String? {
-        if (inFront != null) {
+        // Only an app we actually hide for arms or refreshes the grace. A different package coming
+        // to the front - the permission controller behind an in-app dialog, a UPI app RailOne opened
+        // to pay, the launcher - is not the app being left for good; it is the very thing the grace
+        // is meant to sit through. Passing it straight through, as this did before, restored the
+        // settings under the app the moment any of those appeared, which was the whole bug.
+        if (inFront != null && inFront in appsOnAnyList()) {
             val millis = graceMillisFor(inFront)
             if (millis > 0L) {
                 graceApp = inFront
@@ -490,17 +505,22 @@ object Hiding {
             } else if (graceApp == inFront) {
                 endGraceNow()
             }
+            graceActiveInFront = graceApp != null
             return inFront
         }
 
-        val held = graceApp ?: return null
-        // A close the user made ends the hold at once: that is the moment the app is really gone
-        // and the server can come straight back, which is the recovery the grace exists to reach.
-        if (closedByUserSince(held, hiddenSince()) || graceRemainingMillis() <= 0L) {
-            endGraceNow()
-            return null
+        // Nothing we hide for is in front. If a grace is holding a listed app, go on hiding for it
+        // until it runs out or the user is seen to have closed it - a close ends the hold at once,
+        // since that is the moment the app is really gone and the server can come straight back.
+        val held = graceApp
+        graceActiveInFront = false
+        if (held != null && !closedByUserSince(held, hiddenSince()) && graceRemainingMillis() > 0L) {
+            return held
         }
-        return held
+        if (held != null) endGraceNow()
+        // No grace holding: the genuine foreground, which the signal loop puts everything back for
+        // when it is not a listed app - exactly the behaviour from before the grace existed.
+        return inFront
     }
 
     // ---- the rule ----------------------------------------------------------------
