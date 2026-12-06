@@ -513,7 +513,7 @@
     <string name="catalog_search">搜索应用、主题、语言\u2026</string>
     <string name="catalog_filter_sort">排序</string>
     <string name="catalog_filter_category">分类</string>
-    <string name="catalog_filter_updated">更新时间</string>
+    <string name="catalog_filter_updated">发布日期</string>
     <string name="catalog_filter_all_categories">全部分类</string>
     <string name="catalog_updated_any">不限</string>
     <string name="catalog_updated_last_7">最近 7 天</string>

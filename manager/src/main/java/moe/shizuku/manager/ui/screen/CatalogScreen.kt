@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Star
@@ -43,11 +45,13 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,6 +67,10 @@ import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
 import moe.shizuku.manager.files.PrivilegedFiles
@@ -88,10 +96,9 @@ enum class CatalogKind {
 
 /** Their order options, in their order, each with the comparison it means. */
 private enum class CatalogSort(val label: Int, val order: Comparator<ModuleRepo>) {
-    UPDATED(R.string.catalog_sort_updated, latestFirst { it.updatedAt }),
+    RELEASED(R.string.catalog_sort_released, latestFirst { it.releasedAt }),
     STARS(R.string.catalog_sort_stars, compareByDescending { it.stars }),
     NAME(R.string.catalog_sort_name, compareBy { it.name.lowercase() }),
-    RELEASED(R.string.catalog_sort_released, latestFirst { it.releasedAt }),
     ADDED(R.string.catalog_sort_added, latestFirst { it.addedAt }),
 }
 
@@ -111,7 +118,7 @@ private fun latestFirst(date: (ModuleRepo) -> String): Comparator<ModuleRepo> =
     compareBy<ModuleRepo> { date(it).isEmpty() }.thenByDescending { date(it) }
 
 /**
- * Whether a stamp from the directory is within the last [days] days, where none means any time.
+ * Whether a release was published within the last [days] days, where none means any time.
  *
  * The stamp is parsed by hand: the app runs on Android 7, where java.time is not available without
  * desugaring, and SimpleDateFormat is what the rest of this app reads dates with anyway.
@@ -121,21 +128,20 @@ private fun withinDays(timestamp: String, days: Int, now: Long): Boolean {
 
     val at = isoMillis(timestamp) ?: return false
 
-    return now - at <= days * 24L * 60L * 60L * 1000L
+    return now - at in 0..TimeUnit.DAYS.toMillis(days.toLong())
 }
 
 /** An ISO 8601 UTC stamp in milliseconds, or null when it is empty or not one. */
 private fun isoMillis(timestamp: String): Long? {
     if (timestamp.isBlank()) return null
 
-    // GitHub's stamps carry whole seconds and the directory's added_at carries milliseconds, so
-    // the fraction is trimmed and the one pattern reads both.
-    val whole = timestamp.substringBefore('.').substringBefore('Z') + "Z"
-
     return runCatching {
         SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
-            .apply { timeZone = TimeZone.getTimeZone("UTC") }
-            .parse(whole)
+            .apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+                isLenient = false
+            }
+            .parse(timestamp)
             ?.time
     }.getOrNull()
 }
@@ -182,16 +188,7 @@ private fun <T> CatalogFilter(
     }
 }
 
-/**
- * Repositories as a list of cards, for modules and for apps alike.
- *
- * One screen for both because they are the same list of the same kind of thing - a repository with
- * an avatar, a paragraph and a release - and the only differences are where the list comes from and
- * what a card offers: a module's card installs, an app's card opens on GitHub. The search, the sort
- * and the language filter are the app's own, since a list of over a thousand repositories is not
- * something to read in order.
- */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
 fun CatalogScreen(
     kind: CatalogKind,
@@ -212,13 +209,15 @@ fun CatalogScreen(
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val checkedReleases by ModuleCatalog.appReleases.collectAsState()
 
     var repos by remember { mutableStateOf<List<ModuleRepo>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var refreshing by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    // The directory site's three controls, with its own defaults: most recently updated, every
-    // category, any age.
-    var sort by remember { mutableStateOf(CatalogSort.UPDATED) }
+    // The newest installable releases come first when the catalog opens.
+    var sort by remember { mutableStateOf(CatalogSort.RELEASED) }
     var category by remember { mutableStateOf<String?>(null) }
     var updatedWithin by remember { mutableStateOf(UpdatedWithin.ANY) }
 
@@ -227,13 +226,18 @@ fun CatalogScreen(
     var installing by remember { mutableStateOf<String?>(null) }
     var installOutcome by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(kind) {
-        runCatching {
-            ModuleCatalog.index()
+    suspend fun loadIndex() {
+        try {
+            repos = ModuleCatalog.index()
+            error = null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.message
         }
-            .onSuccess { repos = it }
-            .onFailure { error = it.message }
     }
+
+    LaunchedEffect(kind) { loadIndex() }
 
     val all = repos ?: emptyList()
 
@@ -246,9 +250,7 @@ fun CatalogScreen(
             .sorted()
     }
 
-    val shown = remember(all, query, sort, category, updatedWithin) {
-        val now = System.currentTimeMillis()
-
+    val matches = remember(all, query, category) {
         all.filter { repo ->
             // Their search box matches what theirs does: what the app is called, what it says
             // about itself, the topics on it, its language, and who wrote it.
@@ -259,11 +261,50 @@ fun CatalogScreen(
                 repo.owner?.login.orEmpty().contains(query, ignoreCase = true) ||
                 repo.topics.any { it.contains(query, ignoreCase = true) }
 
-            val matchesCategory = category == null || repo.category == category
-            val matchesAge = withinDays(repo.updatedAt, updatedWithin.days, now)
+            matchesQuery && (category == null || repo.category == category)
+        }
+    }
 
-            matchesQuery && matchesCategory && matchesAge
-        }.sortedWith(sort.order)
+    val candidates = remember(matches, checkedReleases, sort) {
+        matches.map { it.withAppRelease(checkedReleases) }.sortedWith(sort.order)
+    }
+    val shown = remember(candidates, updatedWithin) {
+        val now = System.currentTimeMillis()
+        candidates.filter { withinDays(it.releasedAt, updatedWithin.days, now) }
+    }
+
+    fun visibleRepos(): List<String> = listState.layoutInfo.visibleItemsInfo
+        .mapNotNull { it.key as? String }
+        .take(RELEASE_CHECK_BATCH_SIZE)
+
+    LaunchedEffect(listState) {
+        snapshotFlow { if (listState.isScrollInProgress) emptyList() else visibleRepos() }
+            .debounce(300)
+            .collect { visible -> ModuleCatalog.checkAppReleases(visible) }
+    }
+
+    LaunchedEffect(openRepo) {
+        openRepo?.let {
+            ModuleCatalog.checkAppReleases(listOf(it), ModuleCatalog.AppReleaseCheck.EXPANDED)
+        }
+    }
+
+    fun refreshReleases() {
+        if (refreshing || (repos == null && error == null)) return
+        val expanded = openRepo?.takeIf { name -> shown.any { it.fullName == name } }
+        val targets = expanded?.let { listOf(it) } ?: visibleRepos().ifEmpty {
+            // A stale snapshot may hide every search match under the publication-date filter.
+            candidates.take(RELEASE_CHECK_BATCH_SIZE).map { it.fullName }
+        }
+        refreshing = true
+        scope.launch {
+            try {
+                if (repos == null) loadIndex()
+                ModuleCatalog.checkAppReleases(targets.distinct(), ModuleCatalog.AppReleaseCheck.REFRESH)
+            } finally {
+                refreshing = false
+            }
+        }
     }
 
     /**
@@ -335,6 +376,12 @@ fun CatalogScreen(
                 }
             },
             actions = {
+                IconButton(onClick = { refreshReleases() }) {
+                    Icon(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = stringResource(R.string.device_refresh)
+                    )
+                }
                 if (searching) {
                     IconButton(onClick = { searching = false; query = "" }) {
                         Icon(Icons.Filled.Close, contentDescription = null)
@@ -350,7 +397,7 @@ fun CatalogScreen(
             }
         )
 
-        if (repos == null && error == null) {
+        if (refreshing || (repos == null && error == null)) {
             LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
 
@@ -359,7 +406,6 @@ fun CatalogScreen(
                 .fillMaxWidth()
                 .weight(1f)
         ) {
-            val listState = rememberLazyListState()
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(16.dp),
@@ -411,9 +457,7 @@ fun CatalogScreen(
                 }
             }
 
-            items(shown.size) { index ->
-                val repo = shown[index]
-
+            items(shown, key = { it.fullName }) { repo ->
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -482,16 +526,12 @@ fun CatalogScreen(
                             repo.language?.let { language ->
                                 Text(text = "  -  $language", style = MaterialTheme.typography.labelMedium)
                             }
-                            repo.updatedAt.take(10).takeIf { it.isNotEmpty() }?.let { updated ->
-                                Text(text = "  -  $updated", style = MaterialTheme.typography.labelMedium)
+                            repo.releasedAt.take(10).takeIf { it.isNotEmpty() }?.let { published ->
+                                Text(text = "  -  $published", style = MaterialTheme.typography.labelMedium)
                             }
                         }
 
                         if (openRepo == repo.fullName) {
-                            // The newest release comes from the index this list is, which is where
-                            // the site reads it too: no second request per card is needed to learn
-                            // what a repository's latest build is, and what it is installed from is
-                            // the apk of that release rather than a module's zip.
                             val release = repo.release
                             val apkUrl = release?.apkUrl?.takeIf { it.isNotBlank() }
 
@@ -507,7 +547,7 @@ fun CatalogScreen(
                             )
 
                             Text(
-                                text = apkUrl?.substringAfterLast('/')
+                                text = release?.fileName
                                     ?: stringResource(R.string.catalog_no_apk),
                                 style = MaterialTheme.typography.bodySmall
                             )
@@ -583,6 +623,8 @@ fun CatalogScreen(
         )
     }
 }
+
+private const val RELEASE_CHECK_BATCH_SIZE = 8
 
 /** A repository's avatar, fetched once and kept for as long as the row is. */
 @Composable

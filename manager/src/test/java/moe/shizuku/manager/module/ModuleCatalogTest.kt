@@ -1,6 +1,7 @@
 package moe.shizuku.manager.module
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -97,5 +98,66 @@ class ModuleCatalogTest {
         val url = "https://example.com/module.prop"
 
         assertEquals(listOf(url), ModuleCatalog.candidateUrls(url))
+    }
+
+    @Test
+    fun `reviewed dsh Go release replaces the directory date version and download together`() {
+        val repository = "ccch1mneyyy/dsh-Go"
+        val downloads = "https://github.com/$repository/releases/download"
+        val snapshot = ModuleRepo(
+            fullName = repository,
+            updatedAt = "2026-12-05T11:12:07Z",
+            release = ModuleRepo.RepoRelease(
+                tag = "v1.6.1",
+                publishedAt = "2026-12-01T02:23:37Z",
+                apkUrl = "$downloads/v1.6.1/dsh-go-1.6.1-arm64.apk",
+            )
+        )
+        val official = ModuleCatalog.decodeAppRelease(
+            """
+            [
+              {
+                "tag_name": "source-only",
+                "name": null,
+                "published_at": "2026-12-06T08:00:00Z",
+                "assets": [{
+                  "name": "source.zip",
+                  "browser_download_url": "$downloads/source-only/source.zip"
+                }]
+              },
+              {
+                "tag_name": "v1.7.0-run.1",
+                "prerelease": true,
+                "published_at": "2026-12-06T06:37:42Z",
+                "assets": [{
+                  "name": "dsh-run-1.7.0-run.1-arm64.apk",
+                  "browser_download_url": "$downloads/v1.7.0-run.1/dsh-run-1.7.0-run.1-arm64.apk"
+                }]
+              },
+              {
+                "tag_name": "v1.7.0",
+                "name": "DSH Go 1.7.0",
+                "created_at": "2026-12-05T16:57:04Z",
+                "published_at": "2026-12-05T17:22:01Z",
+                "assets": [{
+                  "name": "dsh-go-1.7.0-arm64.apk",
+                  "browser_download_url": "$downloads/v1.7.0/dsh-go-1.7.0-arm64.apk"
+                }]
+              }
+            ]
+            """.trimIndent()
+        )
+
+        val displayed = snapshot.withAppRelease(mapOf(repository.lowercase() to official))
+
+        assertEquals("2026-12-01T02:23:37Z", snapshot.withAppRelease(emptyMap()).releasedAt)
+        assertEquals("2026-12-05T17:22:01Z", displayed.releasedAt)
+        assertEquals("v1.7.0", displayed.release?.tag)
+        assertEquals("$downloads/v1.7.0/dsh-go-1.7.0-arm64.apk", displayed.release?.apkUrl)
+
+        val noGitHubRelease = mapOf(repository.lowercase() to ModuleCatalog.decodeAppRelease("[]"))
+        val storeOnly = snapshot.copy(release = ModuleRepo.RepoRelease(apkUrl = "https://store.example/app.apk"))
+        assertNull(snapshot.withAppRelease(noGitHubRelease).release)
+        assertEquals(storeOnly.release, storeOnly.withAppRelease(noGitHubRelease).release)
     }
 }

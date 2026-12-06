@@ -5,14 +5,21 @@ import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -47,18 +54,44 @@ data class ModuleRepo(
         val tag: String = "",
         val name: String = "",
         @SerialName("published_at") val publishedAt: String = "",
-        /** The apk of that release, when it has one: what an app is installed from. */
+        /** The APK or split package of this release. */
         @SerialName("apk_url") val apkUrl: String = "",
-    )
+    ) {
+        val fileName: String get() = apkUrl.substringBefore('?').substringBefore('#').substringAfterLast('/')
+        val packageExtension: String? get() = appPackageExtension(fileName)
+
+        internal val isInstallable: Boolean
+            get() = packageExtension != null && apkUrl.toHttpUrlOrNull()?.isHttps == true
+
+        internal val isGitHubReleaseAsset: Boolean
+            get() = apkUrl.toHttpUrlOrNull()?.let {
+                it.host == "github.com" && it.pathSegments.drop(2).take(2) == listOf("releases", "download")
+            } == true
+    }
 
     /** The half of a `owner/name` a list shows, the owner being the less interesting one. */
     val name: String get() = fullName.substringAfter('/')
 
     val avatarUrl: String? get() = owner?.avatarUrl?.takeIf { it.isNotEmpty() }
 
-    /** When the newest release was published, which is what the site sorts "Latest release" by. */
+    /** The publication date of the release offered by the app catalog. */
     val releasedAt: String get() = release?.publishedAt.orEmpty()
+
+    internal fun withAppRelease(checked: Map<String, RepoRelease?>): ModuleRepo {
+        val key = fullName.lowercase()
+        // A GitHub check cannot invalidate an installable URL the directory got from another store.
+        val effective = checked[key] ?: release?.takeIf {
+            it.isInstallable && (key !in checked || !it.isGitHubReleaseAsset)
+        }
+        return if (effective == release) this else copy(release = effective)
+    }
 }
+
+private fun appPackageExtension(name: String): String? =
+    when (val extension = name.substringAfterLast('.', "").lowercase()) {
+        "apk", "apks", "apkm", "xapk" -> extension
+        else -> null
+    }
 
 /** The shape GitHub's repository search answers in. */
 @Serializable
@@ -70,6 +103,7 @@ data class ReleaseAsset(
     val name: String,
     @SerialName("browser_download_url") val url: String,
     val size: Long = 0,
+    val state: String = "uploaded",
 )
 
 @Serializable
@@ -77,6 +111,9 @@ data class Release(
     @SerialName("tag_name") val tag: String = "",
     val name: String = "",
     val assets: List<ReleaseAsset> = emptyList(),
+    @SerialName("published_at") val publishedAt: String? = null,
+    val draft: Boolean = false,
+    val prerelease: Boolean = false,
 ) {
     /** The module zip this release offers, when it offers one. */
     val moduleZip: ReleaseAsset?
@@ -237,10 +274,144 @@ object ModuleCatalog {
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
+    private val appReleaseClient by lazy {
+        client.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
+    }
+
     private val json = Json { ignoreUnknownKeys = true }
+    private val appReleaseJson = Json(json) { coerceInputValues = true }
 
     suspend fun index(url: String = INDEX_URL): List<ModuleRepo> =
         withContext(Dispatchers.IO) { json.decodeFromString(get(url)) }
+
+    private val checkedAppReleases = MutableStateFlow<Map<String, ModuleRepo.RepoRelease?>>(emptyMap())
+    internal val appReleases = checkedAppReleases.asStateFlow()
+
+    private val appReleaseRequests = ArrayDeque<Long>()
+    private data class AppReleaseAttempt(val at: Long, val reason: AppReleaseCheck)
+
+    private val appReleaseAttempts = mutableMapOf<String, AppReleaseAttempt>()
+    private val appReleasesInFlight = mutableMapOf<String, CompletableDeferred<Unit>>()
+    private val appReleaseSlots = Semaphore(3)
+    private val visibleAppReleaseSlots = Semaphore(2)
+    private var appReleaseLimitedAt: Long? = null
+
+    internal enum class AppReleaseCheck {
+        VISIBLE, EXPANDED, REFRESH
+    }
+
+    internal suspend fun checkAppReleases(
+        repos: List<String>,
+        reason: AppReleaseCheck = AppReleaseCheck.VISIBLE,
+    ) {
+        coroutineScope {
+            repos.map { repo ->
+                async {
+                    // Leave a slot for an expanded card or a user-initiated refresh.
+                    if (reason == AppReleaseCheck.VISIBLE) {
+                        visibleAppReleaseSlots.withPermit { checkAppRelease(repo, reason) }
+                    } else {
+                        checkAppRelease(repo, reason)
+                    }
+                }
+            }.awaitAll()
+        }
+    }
+
+    private suspend fun checkAppRelease(repo: String, reason: AppReleaseCheck) {
+        if (!githubRepoName.matches(repo)) return
+        val key = repo.lowercase()
+
+        appReleaseSlots.withPermit {
+            val (completion, shouldFetch) = beginAppReleaseCheck(key, reason) ?: return@withPermit
+            if (!shouldFetch) {
+                if (reason == AppReleaseCheck.REFRESH) completion.await()
+                return@withPermit
+            }
+
+            try {
+                withContext(Dispatchers.IO) {
+                    val release = try {
+                        val body = get("https://api.github.com/repos/$repo/releases?per_page=20", appReleaseClient)
+                        decodeAppRelease(body)
+                    } catch (e: HttpStatusException) {
+                        if (e.code != 404 || !isGitHubApi(e.requestUrl)) throw e
+                        null
+                    }
+                    checkedAppReleases.update { it + (key to release) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpStatusException) {
+                if (e.code == 403 || e.code == 429) {
+                    synchronized(appReleaseRequests) { appReleaseLimitedAt = elapsedMillis() }
+                }
+            } catch (_: Exception) {
+                // Keep the last usable metadata during transient GitHub or mirror failures.
+            } finally {
+                synchronized(appReleaseRequests) {
+                    appReleasesInFlight.remove(key)
+                    completion.complete(Unit)
+                }
+            }
+        }
+    }
+
+    private fun beginAppReleaseCheck(
+        key: String,
+        reason: AppReleaseCheck,
+    ): Pair<CompletableDeferred<Unit>, Boolean>? =
+        synchronized(appReleaseRequests) {
+            appReleasesInFlight[key]?.let { return@synchronized it to false }
+            val now = elapsedMillis()
+            if (appReleaseLimitedAt?.let { now - it < RELEASE_BACKOFF_MS } == true) {
+                return@synchronized null
+            }
+
+            appReleaseAttempts.entries.removeAll { now - it.value.at >= RELEASE_CACHE_MS }
+            appReleaseAttempts[key]?.let { last ->
+                // A user's first refresh can recheck a snapshot immediately after automatic browsing.
+                if (reason != AppReleaseCheck.REFRESH ||
+                    (last.reason == AppReleaseCheck.REFRESH && now - last.at < RELEASE_REFRESH_MS)
+                ) return@synchronized null
+            }
+
+            while (appReleaseRequests.firstOrNull()?.let { now - it >= RELEASE_HOUR_MS } == true) {
+                appReleaseRequests.removeFirst()
+            }
+            // Leave room under GitHub's hour limit for deliberate checks and other app screens.
+            val limit = if (reason == AppReleaseCheck.VISIBLE) 20 else 45
+            if (appReleaseRequests.size >= limit) return@synchronized null
+
+            appReleaseRequests.addLast(now)
+            appReleaseAttempts[key] = AppReleaseAttempt(now, reason)
+            val completion = CompletableDeferred<Unit>()
+            appReleasesInFlight[key] = completion
+            completion to true
+        }
+
+    internal fun decodeAppRelease(body: String): ModuleRepo.RepoRelease? =
+        appReleaseJson.decodeFromString<List<Release>>(body).asSequence()
+            .filter { !it.draft && it.tag.isNotBlank() && !it.publishedAt.isNullOrBlank() }
+            // A repository that only publishes prereleases can still offer its app.
+            .sortedWith(compareBy<Release> { it.prerelease }.thenByDescending { it.publishedAt })
+            .mapNotNull { release ->
+                release.assets.asSequence()
+                    .filter { it.state == "uploaded" && appPackageExtension(it.name) != null }
+                    .map { asset ->
+                        ModuleRepo.RepoRelease(release.tag, release.name, release.publishedAt.orEmpty(), asset.url)
+                    }
+                    .firstOrNull { it.isInstallable }
+            }
+            .firstOrNull()
+
+    private fun elapsedMillis(): Long = TimeUnit.NANOSECONDS.toMillis(System.nanoTime())
+
+    private val githubRepoName = Regex("[A-Za-z0-9-]+/(?!\\.{1,2}$)[A-Za-z0-9_.-]+")
+    private const val RELEASE_HOUR_MS = 60 * 60 * 1000L
+    private const val RELEASE_CACHE_MS = 15 * 60 * 1000L
+    private const val RELEASE_BACKOFF_MS = 5 * 60 * 1000L
+    private const val RELEASE_REFRESH_MS = 60 * 1000L
 
     /** The releases of [repoFullName], newest first, as GitHub lists them. */
     suspend fun releases(repoFullName: String): List<Release> =
@@ -314,12 +485,12 @@ object ModuleCatalog {
             throw failure ?: ModuleCatalogException("The download could not be reached.")
         }
 
-    private fun get(url: String): String {
+    private fun get(url: String, requestClient: OkHttpClient = client): String {
         var failure: Exception? = null
 
         for (candidate in candidateUrls(url)) {
             try {
-                return getOnce(candidate)
+                return getOnce(candidate, requestClient)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -331,19 +502,19 @@ object ModuleCatalog {
         throw failure ?: ModuleCatalogException("The request could not be reached.")
     }
 
-    private fun getOnce(url: String): String =
-        open(url).use { response ->
+    private fun getOnce(url: String, requestClient: OkHttpClient): String =
+        open(url, requestClient).use { response ->
             response.body?.string() ?: throw ModuleCatalogException("The answer came back empty.")
         }
 
-    private fun open(url: String): Response {
+    private fun open(url: String, requestClient: OkHttpClient = client): Response {
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
-        val response = client.newCall(request).execute()
+        val response = requestClient.newCall(request).execute()
 
         if (!response.isSuccessful) {
             val code = response.code
             response.close()
-            throw HttpStatusException(code, httpMessage(code))
+            throw HttpStatusException(code, url, httpMessage(code))
         }
 
         return response
@@ -380,7 +551,7 @@ object ModuleCatalog {
     private fun canTryAnother(e: Exception): Boolean =
         e !is HttpStatusException || e.code !in setOf(400, 401, 404, 422)
 
-    private class HttpStatusException(val code: Int, message: String) :
+    private class HttpStatusException(val code: Int, val requestUrl: String, message: String) :
         ModuleCatalogException(message)
 
     /** How many repositories are checked at once: enough to be quick, few enough to be polite. */
