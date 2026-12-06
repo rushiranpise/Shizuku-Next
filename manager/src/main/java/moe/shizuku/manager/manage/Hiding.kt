@@ -165,8 +165,14 @@ object Hiding {
     private const val PREF_GRACE_MINUTES = "hiding_grace_minutes"
     private const val GRACE_SEP = "\u001f"
 
+    /** The last custom grace the user typed, offered again as "last used" on the picker. */
+    private const val PREF_GRACE_LAST_CUSTOM = "hiding_grace_last_custom"
+
     /** The most grace a single app may be given, so a stuck hold still has a ceiling. */
     const val GRACE_MINUTES_MAX = 30
+
+    /** The two fixed choices the grace picker offers before "last used" and "custom". */
+    val GRACE_PRESETS = listOf(5, 10)
 
     const val ACTION_RESTORE_HIDING = "moe.shizuku.manager.action.RESTORE_HIDING"
     const val ACTION_RESUME_HIDING = "moe.shizuku.manager.action.RESUME_HIDING"
@@ -424,6 +430,22 @@ object Hiding {
             .apply()
     }
 
+    /**
+     * The last custom grace the user typed on the picker, or 0 when they have not typed one. Offered
+     * again as "last used" so a one-off value need not be retyped for the next app. Never 5 or 10,
+     * which are already fixed choices, so the picker does not list the same number twice.
+     */
+    fun lastCustomGraceMinutes(): Int =
+        ShizukuSettings.getPreferences().getInt(PREF_GRACE_LAST_CUSTOM, 0)
+            .takeIf { it in 1..GRACE_MINUTES_MAX && it !in GRACE_PRESETS } ?: 0
+
+    fun setLastCustomGraceMinutes(minutes: Int) {
+        val clamped = minutes.coerceIn(0, GRACE_MINUTES_MAX)
+        ShizukuSettings.getPreferences().edit()
+            .putInt(PREF_GRACE_LAST_CUSTOM, clamped)
+            .apply()
+    }
+
     /** Every app on any hiding list, which is the set the grace screen offers a minute each. */
     fun appsOnAnyList(): Set<String> =
         Signal.entries.flatMapTo(mutableSetOf()) { appsFor(it) }
@@ -502,7 +524,10 @@ object Hiding {
             if (millis > 0L) {
                 graceApp = inFront
                 graceUntil = SystemClock.elapsedRealtime() + millis
-            } else if (graceApp == inFront) {
+            } else {
+                // Zero grace is the old immediate restore for this app. A switch to a different
+                // listed app that has no grace also ends any hold the app before it had, rather
+                // than leaving the earlier app's settings hidden until its own deadline ran out.
                 endGraceNow()
             }
             graceActiveInFront = graceApp != null
@@ -747,12 +772,20 @@ object Hiding {
         ) {
             closedApp = null
         }
-        val genuinelyInFront = opening ?: foreground?.takeIf {
+        // Recovery grace is armed only from an app the platform actually reports in front, never
+        // from an opening hold: a reopen that never landed would otherwise refresh the grace on
+        // every pass and, once the 15-second hold timed out, keep the settings hidden for the whole
+        // grace and block recovery. Before this it could be held for up to the full grace.
+        val observedInFront = foreground?.takeIf {
             !closedByUserSince(it, hiddenSince()) && mayActFor(it)
         }
-        // The app in front, or - once it leaves - the one a grace is still holding the settings
-        // off for, until the grace runs out or the user is seen to have closed it.
-        val inFront = activeWithGrace(genuinelyInFront)
+        // The observed app in front, or - once it leaves - the one a grace is still holding the
+        // settings off for, until the grace runs out or the user is seen to have closed it.
+        val held = activeWithGrace(observedInFront)
+        // An app this app just launched still counts as in front for the hiding itself until the
+        // platform names it, so the hide is in place before the app reads the settings - but the
+        // opening hold does not arm the grace above.
+        val inFront = opening ?: held
 
         Signal.entries.forEach { signal ->
             // A mode somebody switched off is put back and left alone, list and all: turning it
@@ -1195,16 +1228,19 @@ object Hiding {
     }
 
     fun hide(signal: Signal): Boolean {
-        if (signal == Signal.VPN) return takeVpnDown()
-        if (isHidden(signal)) return true
-
         // When the hiding started, which is what the exit records are compared against: an app
-        // closed before this was hidden is not news.
+        // closed before this was hidden is not news. Set before the VPN branch returns, so an app
+        // hidden only for VPN still gives the grace a session timestamp to measure a user-close
+        // against - without one the close is never seen and the VPN stays down until the deadline.
+        // This wall-clock stamp is separate from the grace's monotonic elapsedRealtime deadline.
         if (hiddenSince() == 0L) {
             ShizukuSettings.getPreferences().edit()
                 .putLong(PREF_HIDDEN_SINCE, System.currentTimeMillis())
                 .apply()
         }
+
+        if (signal == Signal.VPN) return takeVpnDown()
+        if (isHidden(signal)) return true
 
         val saved = originals(signal)
         signal.keys.forEach { key ->
