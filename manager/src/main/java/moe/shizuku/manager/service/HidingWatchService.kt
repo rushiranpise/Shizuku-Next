@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
+import android.widget.RemoteViews
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -529,13 +530,24 @@ class HidingWatchService : Service() {
         val graceApp = Hiding.graceAppName()
         if (graceApp != null) {
             val remaining = Hiding.graceRemainingMillis()
+            // A custom layout so the live countdown can be shown large - the part people glance
+            // for while an app holds the hide. DecoratedCustomViewStyle keeps the system header
+            // (app name, time) and still renders the two actions below our content.
+            val content = RemoteViews(packageName, R.layout.notification_grace).apply {
+                setTextViewText(
+                    R.id.grace_title,
+                    getString(R.string.hiding_grace_notification_title, appLabel(graceApp))
+                )
+                setTextViewText(R.id.grace_body, getString(R.string.hiding_grace_notification_text))
+                // Chronometer counts down to a future elapsed-realtime base, matching the
+                // monotonic deadline the grace itself is kept on.
+                setChronometerCountDown(R.id.grace_chrono, true)
+                setChronometer(R.id.grace_chrono, SystemClock.elapsedRealtime() + remaining, null, true)
+            }
             builder
-                .setContentTitle(getString(R.string.hiding_grace_notification_title, appLabel(graceApp)))
-                .setContentText(getString(R.string.hiding_grace_notification_text))
-                .setWhen(System.currentTimeMillis() + remaining)
-                .setShowWhen(true)
-                .setUsesChronometer(true)
-                .setChronometerCountDown(true)
+                .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                .setCustomContentView(content)
+                .setCustomBigContentView(content)
                 .addAction(
                     0,
                     getString(R.string.hiding_grace_start_now),

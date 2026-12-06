@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A faint neutral chip behind the big countdown. A low-alpha mid-gray reads as a soft
+     capsule on both the light and the dark notification shade without needing theme attrs,
+     which RemoteViews cannot resolve reliably. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="14dp" />
+    <solid android:color="#22808080" />
+</shape>

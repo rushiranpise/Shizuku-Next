@@ -248,8 +248,8 @@
     <string name="hiding_grace_custom_title">Custom grace</string>
     <string name="hiding_grace_custom_message">Minutes to keep the settings hidden after the app leaves, up to %1$d.</string>
     <string name="hiding_grace_custom_suffix">min</string>
-    <string name="hiding_grace_notification_title">%1$s left the foreground</string>
-    <string name="hiding_grace_notification_text">Holding the settings off so it does not break when you return. Shizuku comes back when it closes or the grace ends.</string>
+    <string name="hiding_grace_notification_title">Holding settings for %1$s</string>
+    <string name="hiding_grace_notification_text">Shizuku returns when it closes or the timer ends.</string>
     <string name="hiding_grace_start_now">Start Shizuku now</string>
     <string name="hiding_grace_extend">+1 min</string>
     <string name="hiding_gate_kept">%1$d kept</string>
