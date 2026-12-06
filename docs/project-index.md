@@ -1,0 +1,7 @@
+# Project status
+
+This worktree is based on Shizuku-Next `v14.0.43-next`. See [manager architecture](architecture.md) for the affected component boundaries.
+
+| Change | Reason and design |
+| --- | --- |
+| Start method picker on Home | The stopped status card expands the picker directly inside its own container. A single tap selects the method for the next manual start. An action on the selected option saves it as the default. Wireless debugging offers pairing, USB debugging comes before Root, and Root stays selectable when detection has no result. The ADB command button aligns with the method rows and opens the command directly. |

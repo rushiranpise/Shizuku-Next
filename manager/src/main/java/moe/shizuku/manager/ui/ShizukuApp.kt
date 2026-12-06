@@ -1,6 +1,7 @@
 package moe.shizuku.manager.ui
 
 import android.app.Activity
+import android.content.SharedPreferences
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -69,6 +70,8 @@ import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -289,6 +292,21 @@ fun ShizukuApp(onRunSetup: () -> Unit) {
         var alwaysShowNavigationBar by remember {
             mutableStateOf(ShizukuSettings.getAlwaysShowNavigationBar())
         }
+        val oneTimeStartMethod = rememberSaveable { mutableStateOf<Int?>(null) }
+        DisposableEffect(Unit) {
+            val preferences = ShizukuSettings.getPreferences()
+            var defaultMethod = ShizukuSettings.getStartMethod()
+            val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (key == null || key == ShizukuSettings.Keys.KEY_START_METHOD) {
+                    val newDefault = ShizukuSettings.getStartMethod()
+                    if (newDefault != defaultMethod) oneTimeStartMethod.value = null
+                    defaultMethod = newDefault
+                }
+            }
+            preferences.registerOnSharedPreferenceChangeListener(listener)
+            listener.onSharedPreferenceChanged(preferences, null)
+            onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        }
         // Detail screens are shown outside the Scaffold, so wrap everything in a
         // Surface otherwise LocalContentColor falls back to black and plain
         // Text becomes unreadable in dark themes.
@@ -478,6 +496,7 @@ fun ShizukuApp(onRunSetup: () -> Unit) {
                         selected = tvTab,
                         onSelect = { tvTab = it },
                         pages = pages,
+                        oneTimeStartMethod = oneTimeStartMethod,
                         focusPageFirst = tvDetailWasOpen,
                         returnFocus = tvReturn,
                         onOpenDetail = {
@@ -490,6 +509,7 @@ fun ShizukuApp(onRunSetup: () -> Unit) {
                     pages.SaveableStateProvider(TAB_PAGES) {
                         MainTabs(
                             pagerState = pagerState,
+                            oneTimeStartMethod = oneTimeStartMethod,
                             pill = pill,
                             alwaysShowNavigationBar = alwaysShowNavigationBar,
                             onAlwaysShowNavigationBarChange = {
@@ -553,6 +573,7 @@ internal fun backAction(
 @Composable
 private fun MainTabs(
     pagerState: PagerState,
+    oneTimeStartMethod: MutableState<Int?>,
     pill: TabPill,
     alwaysShowNavigationBar: Boolean,
     onAlwaysShowNavigationBarChange: (Boolean) -> Unit,
@@ -684,7 +705,11 @@ private fun MainTabs(
                 // and loads when it is landed on.
                 val active = page == pagerState.settledPage
                 when (page) {
-                    0 -> HomeScreen(bottomPadding = bottomPadding)
+                    0 -> HomeScreen(
+                        bottomPadding = bottomPadding,
+                        oneTimeMethod = oneTimeStartMethod.value,
+                        onOneTimeMethodChange = { oneTimeStartMethod.value = it }
+                    )
                     1 -> AppsScreen(
                         bottomPadding = bottomPadding,
                         active = active,
@@ -1016,6 +1041,7 @@ private fun TelevisionTabs(
     selected: Int,
     onSelect: (Int) -> Unit,
     pages: SaveableStateHolder,
+    oneTimeStartMethod: MutableState<Int?>,
     focusPageFirst: Boolean,
     returnFocus: TelevisionReturn,
     onOpenDetail: (Detail) -> Unit,
@@ -1194,7 +1220,11 @@ private fun TelevisionTabs(
             pages.SaveableStateProvider("$TAB_PAGES-$selected") {
                 CompositionLocalProvider(LocalTelevisionReturn provides returnFocus) {
                 when (selected) {
-                    0 -> HomeScreen(bottomPadding = 0.dp)
+                    0 -> HomeScreen(
+                        bottomPadding = 0.dp,
+                        oneTimeMethod = oneTimeStartMethod.value,
+                        onOneTimeMethodChange = { oneTimeStartMethod.value = it }
+                    )
                     1 -> AppsScreen(
                         bottomPadding = 0.dp,
                         active = appsActive,

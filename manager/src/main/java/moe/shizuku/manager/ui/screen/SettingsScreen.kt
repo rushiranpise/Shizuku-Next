@@ -1,5 +1,7 @@
 package moe.shizuku.manager.ui.screen
 
+import android.content.SharedPreferences
+
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -85,6 +87,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
 import androidx.lifecycle.Lifecycle
@@ -492,27 +495,34 @@ fun SettingsScreen(
         writeSecureSettings = context.canWriteSecureSettings()
     }
 
-    // Root can be gone since the method was chosen (an OTA, root switched off in the
-    // manager), and the resolver then uses Wireless debugging for this start while keeping
-    // Root as the choice: root coming back restores it. Root is left out of the list below
-    // only while it cannot run. Both probes spawn a shell, hence off the main thread.
-    var rootAvailable by remember { mutableStateOf(false) }
-    var rootMethodDropped by remember { mutableStateOf(false) }
-    // Keyed on the switch as well as the screen: flipping ADB fallback changes whether Root is
-    // available (adbd root counts only while the fallback is allowed) and whether resolve()
-    // falls back at all, so the row and the dialog have to be worked out again right there
-    // rather than when the screen is next opened.
-    LaunchedEffect(adbFallback) {
-        withContext(Dispatchers.IO) {
-            StartMethodGuard.isAvailable(ShizukuSettings.StartMethod.ROOT) to
-                StartMethodGuard.resolve()
-        }.let { (available, resolved) ->
-            rootAvailable = available
-            // Read after resolving: the drop may have happened on the home screen
-            // already, and it is still worth explaining here.
-            rootMethodDropped = StartMethodGuard.droppedRoot
-            startMethod = resolved
+    DisposableEffect(Unit) {
+        val preferences = ShizukuSettings.getPreferences()
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == ShizukuSettings.Keys.KEY_START_METHOD) {
+                startMethod = ShizukuSettings.getStartMethod()
+            }
         }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        startMethod = ShizukuSettings.getStartMethod()
+        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    // Home can select Root before it is available. Show the saved default and any fallback
+    // separately so the setting still describes what the user chose.
+    var rootAvailable by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(adbFallback, startMethodDialog) {
+        rootAvailable = withContext(Dispatchers.IO) {
+            StartMethodGuard.isAvailable(ShizukuSettings.StartMethod.ROOT)
+        }
+    }
+    val rootUnavailableNote = if (rootAvailable == false) {
+        when {
+            !adbFallback -> R.string.home_root_not_detected
+            wirelessSupported -> R.string.settings_start_method_root_unavailable
+            else -> R.string.settings_start_method_root_unavailable_usb
+        }
+    } else {
+        null
     }
 
     val currentSection = section
@@ -730,18 +740,12 @@ fun SettingsScreen(
                             leadingContent = { SettingsIcon(Icons.Outlined.RocketLaunch) },
                             headlineContent = { Text(stringResource(R.string.settings_start_method)) },
                             supportingContent = {
-                                // Say why the row no longer reads Root, rather than changing
-                                // the setting behind the user's back without a word.
                                 Text(
                                     stringResource(startMethodLabelRes(startMethod)) +
-                                        if (rootMethodDropped) {
-                                            "\n" + stringResource(
-                                                if (wirelessSupported) {
-                                                    R.string.settings_start_method_root_unavailable
-                                                } else {
-                                                    R.string.settings_start_method_root_unavailable_usb
-                                                }
-                                            )
+                                        if (startMethod == ShizukuSettings.StartMethod.ROOT &&
+                                            rootUnavailableNote != null
+                                        ) {
+                                            "\n" + stringResource(rootUnavailableNote)
                                         } else {
                                             ""
                                         }
@@ -1926,25 +1930,17 @@ fun SettingsScreen(
 
     if (startMethodDialog) {
         val rootValue = ShizukuSettings.StartMethod.ROOT.toString()
-        // The row shows the method resolve() picked, which is Root when fallback is off and
-        // there is no root. The list has to show the same choice, even though it cannot run,
-        // rather than opening with nothing selected.
-        val rootUnavailable = startMethod == ShizukuSettings.StartMethod.ROOT && !rootAvailable
         ChoiceDialog(
             title = stringResource(R.string.settings_start_method),
             options = buildList {
                 // Wireless debugging starts at Android 11, so the two wireless methods are
                 // offered only where the platform has something for them to connect to.
                 if (wirelessSupported) {
-                    add(ShizukuSettings.StartMethod.WIRELESS.toString() to stringResource(R.string.start_method_wireless))
+                    add(ShizukuSettings.StartMethod.WIRELESS.toString() to stringResource(R.string.lab_switch_wireless_debugging))
                 }
-                add(ShizukuSettings.StartMethod.USB.toString() to stringResource(R.string.start_method_usb))
+                add(ShizukuSettings.StartMethod.USB.toString() to stringResource(R.string.lab_switch_usb_debugging))
+                add(rootValue to stringResource(R.string.start_method_root))
                 add(ShizukuSettings.StartMethod.SYSTEM.toString() to stringResource(R.string.start_method_system))
-                // Offered only where it can work the same rule the home screen's root
-                // row follows.
-                if (rootAvailable || rootUnavailable) {
-                    add(rootValue to stringResource(R.string.start_method_root))
-                }
                 // Offered only while the experiment behind it is on, which is what it is: the
                 // wireless start with that fight switched on. Turning the experiment off takes
                 // the default back to wireless debugging, so this cannot be chosen and then
@@ -1957,9 +1953,8 @@ fun SettingsScreen(
                 }
             },
             selected = startMethod.toString(),
-            unavailable = if (rootUnavailable) setOf(rootValue) else emptySet(),
-            supporting = if (rootUnavailable) {
-                mapOf(rootValue to stringResource(R.string.start_method_root_unavailable_detail))
+            supporting = if (rootUnavailableNote != null) {
+                mapOf(rootValue to stringResource(rootUnavailableNote))
             } else {
                 emptyMap()
             },

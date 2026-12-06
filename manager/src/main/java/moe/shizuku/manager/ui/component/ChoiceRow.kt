@@ -1,13 +1,20 @@
 package moe.shizuku.manager.ui.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -16,8 +23,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+
+private val RowHorizontalPadding = 12.dp
+private val RowVerticalPadding = 10.dp
+private val LeadingSlotSize = 24.dp
+private val LabelSpacing = 12.dp
 
 /**
  * One row of a single-choice list: a radio, what the choice is, and - when it is the one in force -
@@ -73,14 +86,19 @@ fun ChoiceRow(
                 onClick = onClick
             )
             .background(container)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = RowHorizontalPadding, vertical = RowVerticalPadding),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RadioButton(selected = selected, onClick = null, enabled = enabled)
-        Spacer(modifier = Modifier.width(12.dp))
+        Box(
+            modifier = Modifier.size(LeadingSlotSize),
+            contentAlignment = Alignment.Center
+        ) {
+            RadioButton(selected = selected, onClick = null, enabled = enabled)
+        }
+        Spacer(modifier = Modifier.width(LabelSpacing))
         if (leading != null) {
             leading()
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(LabelSpacing))
         }
         Column {
             Text(
@@ -96,5 +114,50 @@ fun ChoiceRow(
                 )
             }
         }
+    }
+}
+
+/**
+ * A button-shaped row that shares the label and leading-slot geometry of [ChoiceRow].
+ *
+ * The icon and the radio occupy the same slot so the labels line up. Activating the row opens
+ * another surface, so it has button semantics.
+ */
+@Composable
+fun ChoiceActionRow(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = RowHorizontalPadding, vertical = RowVerticalPadding),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier.size(LeadingSlotSize),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(LeadingSlotSize)
+            )
+        }
+        Spacer(modifier = Modifier.width(LabelSpacing))
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null
+        )
     }
 }

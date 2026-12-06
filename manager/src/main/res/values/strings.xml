@@ -529,6 +529,12 @@
     <string name="home_status_transport_label">Transport</string>
     <string name="home_status_started_with">Current</string>
     <string name="home_status_started_default">Default</string>
+    <string name="home_choose_start_method">Choose startup method</string>
+    <string name="home_next_start_method">Next startup: %1$s</string>
+    <string name="home_root_not_detected">Root access has not been detected</string>
+    <string name="home_set_default_start_method">Set as default</string>
+    <string name="home_use_start_method_once">Use once</string>
+    <string name="home_start_via_adb_command">Start with ADB command</string>
     <string name="uid_label">UID</string>
     <string name="uid_name_format">(%1$s)</string>
     <string name="uid_name_root">root</string>

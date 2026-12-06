@@ -475,6 +475,12 @@
     <string name="home_status_transport_label">连接方式</string>
     <string name="home_status_started_with">当前</string>
     <string name="home_status_started_default">默认</string>
+    <string name="home_choose_start_method">选择启动方式</string>
+    <string name="home_next_start_method">下次启动：%1$s</string>
+    <string name="home_root_not_detected">尚未检测到 Root 权限</string>
+    <string name="home_set_default_start_method">设为默认</string>
+    <string name="home_use_start_method_once">仅本次</string>
+    <string name="home_start_via_adb_command">ADB 命令启动</string>
     <string name="uid_label">UID</string>
     <string name="uid_name_format">(%1$s)</string>
     <string name="uid_name_root">root</string>
