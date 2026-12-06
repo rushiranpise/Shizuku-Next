@@ -164,6 +164,7 @@ class AdbStartRun(
     }
 
     private suspend fun startServer(): Outcome {
+        val previousBinder = Shizuku.getBinder()
         // The search for a wireless port, once there is one; see where it is made. Held here so
         // that every way out of the attempt ends it.
         var hunt: WirelessPortHunt? = null
@@ -758,7 +759,9 @@ class AdbStartRun(
             if (ignored.none { it.isInstance(e) }) showErrorNotification(applicationContext, e)
 
             // The poll no longer ends a start, so a failure says so itself.
-            if (ShizukuStateMachine.markStartFailed() == ShizukuStateMachine.State.RUNNING) {
+            if (ShizukuStateMachine.markStartFailed() == ShizukuStateMachine.State.RUNNING &&
+                Shizuku.getBinder() != previousBinder
+            ) {
                 return Outcome.SUCCESS
             }
             // Root was refused or adbd never came back as root. Retrying the same build
