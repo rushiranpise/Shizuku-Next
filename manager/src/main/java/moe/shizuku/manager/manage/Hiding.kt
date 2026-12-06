@@ -24,6 +24,7 @@ import moe.shizuku.manager.utils.runShellCommand
 import rikka.shizuku.Shizuku
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.EnvironmentUtils
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -463,99 +464,103 @@ object Hiding {
     private fun graceMillisFor(packageName: String): Long = graceMinutesFor(packageName) * 60_000L
 
     /**
-     * The app the grace is holding the settings off for while it is out of the foreground, and the
-     * [SystemClock.elapsedRealtime] the hold runs out at. Monotonic on purpose: a wall clock that
-     * jumps while an app is open would end a grace early or hold one forever.
+     * Each listed app's own recovery grace: the package, and the [SystemClock.elapsedRealtime] its
+     * hold runs out at. A map, not one slot, so several listed apps open together each keep their
+     * own deadline and the longest-lived one governs - opening a short-grace app (a UPI hop to pay)
+     * never cuts a long-grace app (RailOne, held through an IRCTC booking) short, and when the short
+     * one closes the long one goes on holding until its own deadline. Monotonic on purpose: a wall
+     * clock that jumps while an app is open would end a grace early or hold one forever. Pruned on
+     * expiry and on user-close, so a stale entry never holds the settings off for an app that is
+     * gone. Concurrent because the watch thread writes it while the UI reads it for the notification.
      */
-    @Volatile
-    private var graceApp: String? = null
-
-    @Volatile
-    private var graceUntil: Long = 0L
+    private val graceDeadlines = ConcurrentHashMap<String, Long>()
 
     /**
-     * Whether the last pass saw the grace's app genuinely in front. A grace clock is kept wound
-     * while the app is open, so the deadline alone cannot tell "open" from "held"; this can, and it
-     * is what keeps the countdown notification from showing while the app is still on screen.
+     * Whether the last pass saw a grace's app genuinely in front. A grace clock is kept wound while
+     * its app is open, so the deadline alone cannot tell "open" from "held"; this can, and it is
+     * what keeps the countdown notification from showing while the app it speaks for is on screen.
      */
     @Volatile
     private var graceActiveInFront = false
 
+    /** The app whose grace runs out last - the one the notification speaks for - or null. */
+    private fun primaryGraceApp(): String? =
+        graceDeadlines.maxByOrNull { it.value }?.key
+
     /** Whether a grace is holding the settings off for an app that is not in front right now. */
     fun graceHolding(): Boolean =
-        graceApp != null && !graceActiveInFront && graceRemainingMillis() > 0L
+        primaryGraceApp() != null && !graceActiveInFront && graceRemainingMillis() > 0L
 
-    /** The app a grace is holding for, or null. */
-    fun graceAppName(): String? = graceApp.takeIf { graceHolding() }
+    /** The app a grace is holding for - the longest-lived one - or null. */
+    fun graceAppName(): String? = primaryGraceApp().takeIf { graceHolding() }
 
-    /** How much of the grace is left, in milliseconds, or 0 when none is running. */
+    /** How much of the longest grace is left, in milliseconds, or 0 when none is running. */
     fun graceRemainingMillis(): Long {
-        val until = graceUntil
-        if (until == 0L) return 0L
+        val until = graceDeadlines.values.maxOrNull() ?: return 0L
         return (until - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
     }
 
-    /** Adds [minutes] to a running grace, capped so the notification's "+1 min" cannot run away. */
+    /**
+     * Adds [minutes] to the running grace the notification speaks for (the longest-lived one),
+     * capped so the notification's "+1 min" cannot run away.
+     */
     fun extendGraceMillis(minutes: Int) {
-        if (graceApp == null) return
+        val primary = primaryGraceApp() ?: return
         val ceiling = SystemClock.elapsedRealtime() + GRACE_MINUTES_MAX * 60_000L
-        graceUntil = (graceUntil + minutes * 60_000L).coerceAtMost(ceiling)
+        val current = graceDeadlines[primary] ?: return
+        graceDeadlines[primary] = (current + minutes * 60_000L).coerceAtMost(ceiling)
     }
 
     /**
-     * Ends any running grace at once, which the notification's "Start Shizuku now" asks for: the
+     * Ends every running grace at once, which the notification's "Start Shizuku now" asks for: the
      * next pass then finds nothing held, puts the settings back, and the watch's own recovery asks
      * for the server back.
      */
     fun endGraceNow() {
-        graceApp = null
-        graceUntil = 0L
+        graceDeadlines.clear()
         graceActiveInFront = false
     }
 
     /**
-     * The app to treat as in front, the grace folded in.
+     * The apps to treat as active this pass, each app's own grace folded in - a set, not one app,
+     * so several listed apps open together each keep their own hold and the longest-lived one
+     * governs.
      *
-     * While a listed app is genuinely in front its grace clock is wound to the full length from
-     * now, so the countdown only starts once it leaves. Once it is gone the same app is still
-     * returned until the clock runs out or the user is seen to have closed it - which is what holds
-     * the settings off across a floating window, a permission dialog, or a hop out to a UPI app and
-     * back. An app with no grace set clears the hold immediately, which is the behaviour from before
-     * this existed.
+     * A listed app genuinely in front winds its own deadline to the full length from now, so its
+     * countdown only starts once it leaves. Every app whose deadline has not run out and that the
+     * user has not been seen to close stays in the set, which is what holds the settings off across
+     * a floating window, a permission dialog, or a hop out to a UPI app and back - and keeps a long
+     * grace (RailOne) alive even while a short-grace app (the UPI app) is opened and closed over it.
+     *
+     * Only an app we actually hide for arms or refreshes a grace. A different package in front - the
+     * permission controller behind an in-app dialog, a UPI app RailOne opened to pay, the launcher -
+     * is not the app being left for good; it is the very thing a grace is meant to sit through, so
+     * it is left out of the set while the held apps stay in it. An app with no grace is dropped from
+     * the set at once, the immediate-restore behaviour from before this existed, and without
+     * touching any other app's hold.
      */
-    private fun activeWithGrace(inFront: String?): String? {
-        // Only an app we actually hide for arms or refreshes the grace. A different package coming
-        // to the front - the permission controller behind an in-app dialog, a UPI app RailOne opened
-        // to pay, the launcher - is not the app being left for good; it is the very thing the grace
-        // is meant to sit through. Passing it straight through, as this did before, restored the
-        // settings under the app the moment any of those appeared, which was the whole bug.
-        if (inFront != null && inFront in appsOnEnabledList()) {
+    private fun activeWithGrace(inFront: String?): Set<String> {
+        val now = SystemClock.elapsedRealtime()
+        val listedInFront = inFront != null && inFront in appsOnEnabledList()
+        if (listedInFront && inFront != null) {
             val millis = graceMillisFor(inFront)
-            if (millis > 0L) {
-                graceApp = inFront
-                graceUntil = SystemClock.elapsedRealtime() + millis
-            } else {
-                // Zero grace is the old immediate restore for this app. A switch to a different
-                // listed app that has no grace also ends any hold the app before it had, rather
-                // than leaving the earlier app's settings hidden until its own deadline ran out.
-                endGraceNow()
-            }
-            graceActiveInFront = graceApp != null
-            return inFront
+            // Grace > 0 winds this app's own deadline; grace 0 restores just this app, leaving every
+            // other held app's deadline untouched (the old single-slot code cleared them all here).
+            if (millis > 0L) graceDeadlines[inFront] = now + millis
+            else graceDeadlines.remove(inFront)
         }
-
-        // Nothing we hide for is in front. If a grace is holding a listed app, go on hiding for it
-        // until it runs out or the user is seen to have closed it - a close ends the hold at once,
-        // since that is the moment the app is really gone and the server can come straight back.
-        val held = graceApp
-        graceActiveInFront = false
-        if (held != null && !closedByUserSince(held, hiddenSince()) && graceRemainingMillis() > 0L) {
-            return held
+        // Drop every grace that has run out or whose app the user has been seen to close: that is
+        // the moment the app is really gone and the server can come straight back for it.
+        graceDeadlines.entries.removeAll { (pkg, until) ->
+            until <= now || closedByUserSince(pkg, hiddenSince())
         }
-        if (held != null) endGraceNow()
-        // No grace holding: the genuine foreground, which the signal loop puts everything back for
-        // when it is not a listed app - exactly the behaviour from before the grace existed.
-        return inFront
+        // The held apps, plus the genuine foreground when it is one we hide for even at grace 0.
+        val active = HashSet(graceDeadlines.keys)
+        if (listedInFront) active.add(inFront!!)
+        // The countdown notification is suppressed only while the app it speaks for - the longest
+        // grace - is the one on screen; a different held app in front still shows its countdown.
+        graceActiveInFront = inFront != null && inFront == primaryGraceApp()
+        return active
     }
 
     // ---- the rule ----------------------------------------------------------------
@@ -793,13 +798,17 @@ object Hiding {
             // A genuine resume releases the hold above this line, so a real reopen still arms grace.
             it != opening && !closedByUserSince(it, hiddenSince()) && mayActFor(it)
         }
-        // The observed app in front, or - once it leaves - the one a grace is still holding the
-        // settings off for, until the grace runs out or the user is seen to have closed it.
+        // The observed app in front, plus - once an app leaves - every app a grace is still holding
+        // the settings off for, until each one's grace runs out or the user is seen to close it.
+        // A set, so several listed apps open together each keep their own hold at once.
         val held = activeWithGrace(observedInFront)
-        // An app this app just launched still counts as in front for the hiding itself until the
+        // An app this app just launched still counts as active for the hiding itself until the
         // platform names it, so the hide is in place before the app reads the settings - but the
-        // opening hold does not arm the grace above.
-        val inFront = opening ?: held
+        // opening hold does not arm a grace above.
+        val active = if (opening != null) held + opening else held
+        // The app the notification speaks for: the launching app first, then the longest-lived
+        // grace, then the plain foreground when it is one we hide for.
+        val displayApp = opening ?: primaryGraceApp() ?: observedInFront?.takeIf { it in active }
 
         Signal.entries.forEach { signal ->
             // A mode somebody switched off is put back and left alone, list and all: turning it
@@ -819,13 +828,15 @@ object Hiding {
                 return@forEach
             }
 
-            val wanted = inFront != null && inFront in apps
+            // Hidden if any active app lists this signal - the union, so one app's extra signal
+            // stays hidden even while a different held app is the one on screen.
+            val wanted = active.any { it in apps }
             when {
                 wanted -> {
                     if (!isHidden(signal)) hide(signal)
                     // Only a signal that is really hidden names the app, so the notification says
                     // what is true rather than what was asked for.
-                    if (isHidden(signal)) hidingFor = inFront
+                    if (isHidden(signal)) hidingFor = displayApp
                 }
 
                 // Only signals this app hid are put back; a setting that is already off with no
