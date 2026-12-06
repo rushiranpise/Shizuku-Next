@@ -64,14 +64,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.files.PrivilegedFiles
 import moe.shizuku.manager.install.AppInstall
@@ -84,6 +89,7 @@ import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.cardOutline
 import moe.shizuku.manager.utils.CustomTabsHelper
+import moe.shizuku.manager.utils.ExternalApkInstaller
 
 /** What a catalog lists. */
 enum class CatalogKind {
@@ -224,7 +230,7 @@ fun CatalogScreen(
     var searching by remember { mutableStateOf(false) }
     var openRepo by remember { mutableStateOf<String?>(null) }
     var installing by remember { mutableStateOf<String?>(null) }
-    var installOutcome by remember { mutableStateOf<String?>(null) }
+    var installError by remember { mutableStateOf<String?>(null) }
 
     suspend fun loadIndex() {
         try {
@@ -307,42 +313,56 @@ fun CatalogScreen(
         }
     }
 
-    /**
-     * Installs the newest apk of [repo], from the release the index carries.
-     *
-     * The download is streamed straight into the shell's own directory, the same staging the
-     * Installer screen uses for a file somebody picked. That is not a detail: `pm` is run by the
-     * shell, so a package sitting in this app's own storage is one the shell cannot open - and the
-     * installer checks a package by walking its archive before installing it, so the app's own
-     * cache comes back as "an archive that could not be read" rather than as an install. The copy
-     * is removed once the install is over, whoever it ends.
-     */
-    fun installApk(repo: ModuleRepo, url: String) {
+    fun installApp(repo: ModuleRepo, release: ModuleRepo.RepoRelease) {
+        if (installing != null) return
+        val extension = release.packageExtension ?: return
         installing = repo.fullName
 
         scope.launch {
-            val name = url.substringAfterLast('/').ifBlank { "${repo.name}.apk" }
+            var cached: File? = null
+            var handedOff = false
             var staged: String? = null
+            val genericError = context.getString(R.string.catalog_install_failed)
 
-            val outcome = runCatching {
-                val path = ModuleCatalog.stream(url) { body -> AppInstall.stage(body, name) }
-                    ?: throw ModuleCatalogException(context.getString(R.string.catalog_install_failed))
-
-                staged = path
-                AppInstall.install(path, AppInstall.Options())
-            }.getOrElse {
-                AppInstall.Outcome.Failed(it.message ?: context.getString(R.string.catalog_install_failed))
+            try {
+                if (extension == "apk") {
+                    val apk = ModuleCatalog.stream(release.apkUrl) { body ->
+                        val directory = File(context.cacheDir, "catalog-apks").apply { mkdirs() }
+                        // Android reads the granted URI after launch, so keep recent handoffs.
+                        val oldest = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
+                        directory.listFiles()?.forEach {
+                            if (it.isFile && it.lastModified() < oldest) it.delete()
+                        }
+                        File.createTempFile("catalog-", ".apk", directory).also { file ->
+                            cached = file
+                            file.outputStream().use { output ->
+                                if (body.copyTo(output) == 0L) throw ModuleCatalogException(genericError)
+                            }
+                        }
+                    }
+                    ExternalApkInstaller.open(context, apk)
+                    handedOff = true
+                } else {
+                    val path = ModuleCatalog.stream(release.apkUrl) { body ->
+                        AppInstall.stage(body, "catalog-${UUID.randomUUID()}.$extension")
+                            ?.also { staged = it }
+                    } ?: throw ModuleCatalogException(genericError)
+                    val outcome = AppInstall.install(path, AppInstall.Options())
+                    if (outcome is AppInstall.Outcome.Failed) {
+                        installError = outcome.message.ifBlank { genericError }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                installError = e.message?.takeIf { it.isNotBlank() } ?: genericError
+            } finally {
+                withContext(NonCancellable + Dispatchers.IO) {
+                    if (!handedOff) cached?.delete()
+                    staged?.let { runCatching { PrivilegedFiles.delete(it) } }
+                }
+                installing = null
             }
-
-            staged?.let { path -> runCatching { PrivilegedFiles.delete(path) } }
-
-            // What the install said, in its own words: a package the platform refused says why,
-            // and that is the whole of what the person needs to know.
-            installOutcome = when (outcome) {
-                is AppInstall.Outcome.Done -> context.getString(R.string.catalog_apk_installed, repo.name)
-                is AppInstall.Outcome.Failed -> outcome.message
-            }
-            installing = null
         }
     }
 
@@ -533,7 +553,6 @@ fun CatalogScreen(
 
                         if (openRepo == repo.fullName) {
                             val release = repo.release
-                            val apkUrl = release?.apkUrl?.takeIf { it.isNotBlank() }
 
                             Text(
                                 text = stringResource(
@@ -558,10 +577,10 @@ fun CatalogScreen(
                                     .padding(top = 12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                if (apkUrl != null) {
+                                if (release != null) {
                                     PillButton(
-                                        enabled = installing != repo.fullName,
-                                        onClick = { installApk(repo, apkUrl) }
+                                        enabled = installing == null,
+                                        onClick = { installApp(repo, release) }
                                     ) {
                                         Icon(
                                             imageVector = Icons.Filled.Download,
@@ -610,13 +629,13 @@ fun CatalogScreen(
         }
     }
 
-    installOutcome?.let { message ->
+    installError?.let { message ->
         AppAlertDialog(
-            onDismissRequest = { installOutcome = null },
+            onDismissRequest = { installError = null },
             title = { Text(stringResource(R.string.catalog_apps_title)) },
             text = { Text(message) },
             confirmButton = {
-                PillButton(onClick = { installOutcome = null }) {
+                PillButton(onClick = { installError = null }) {
                     Text(stringResource(android.R.string.ok))
                 }
             }

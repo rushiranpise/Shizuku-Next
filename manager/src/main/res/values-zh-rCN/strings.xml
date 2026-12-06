@@ -1395,6 +1395,8 @@
     <string name="install_choose">选择</string>
     <string name="install_choose_hint">APK、APKS 或 XAPK 文件</string>
     <string name="install_action">安装</string>
+    <string name="install_action_default">用默认安装器打开</string>
+    <string name="install_action_shizuku">通过 Shizuku 安装</string>
     <string name="install_running">正在安装\u2026</string>
     <string name="install_done">安装完成。</string>
     <string name="install_open">打开应用</string>

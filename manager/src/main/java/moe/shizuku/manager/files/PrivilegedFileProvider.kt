@@ -3,8 +3,10 @@ package moe.shizuku.manager.files
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
+import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
 import java.io.FileNotFoundException
 import java.io.IOException
 
@@ -35,7 +37,7 @@ class PrivilegedFileProvider : ContentProvider() {
         // this app offers needs it yet.
         if (mode != "r") throw FileNotFoundException("this provider only reads")
 
-        val path = uri.path?.removePrefix("/")?.takeIf { it.isNotEmpty() }
+        val path = uri.path?.takeIf { it.startsWith('/') && it.length > 1 }
             ?: throw FileNotFoundException("no path in $uri")
 
         return try {
@@ -65,7 +67,22 @@ class PrivilegedFileProvider : ContentProvider() {
         selection: String?,
         selectionArgs: Array<out String>?,
         sortOrder: String?
-    ): Cursor? = null
+    ): Cursor {
+        val supportedColumns = listOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+        val columns = projection?.filter { it in supportedColumns } ?: supportedColumns
+        val values = columns.map { column ->
+            when (column) {
+                OpenableColumns.DISPLAY_NAME -> uri.lastPathSegment
+                // Installers may ask for the byte count before attempting to open the APK.
+                else -> try {
+                    openFile(uri, "r").use { it.statSize.takeIf { size -> size >= 0 } }
+                } catch (_: FileNotFoundException) {
+                    null
+                }
+            }
+        }
+        return MatrixCursor(columns.toTypedArray(), 1).apply { addRow(values) }
+    }
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? =
         throw UnsupportedOperationException("read only")

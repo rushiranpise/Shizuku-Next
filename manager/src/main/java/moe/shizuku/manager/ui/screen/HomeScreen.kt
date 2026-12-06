@@ -168,6 +168,7 @@ fun HomeScreen(
     // still comes up.
     var permissionWarningDismissed by remember { mutableStateOf<PermissionOwnership?>(null) }
     var updateAvailable by remember { mutableStateOf(false) }
+    var updateInProgress by remember { mutableStateOf(false) }
     var rootAvailable by remember { mutableStateOf<Boolean?>(null) }
     var defaultMethod by remember { mutableStateOf(ShizukuSettings.getStartMethod()) }
     var startOnBoot by remember { mutableStateOf(ShizukuSettings.getStartOnBoot(context)) }
@@ -521,12 +522,19 @@ fun HomeScreen(
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyMedium
                             )
-                            PillButton(onClick = {
-                                scope.launch {
-                                    runCatching { UpdateHelper.update() }
-                                    updateAvailable = false
+                            PillButton(
+                                enabled = !updateInProgress,
+                                onClick = {
+                                    updateInProgress = true
+                                    scope.launch {
+                                        try {
+                                            UpdateHelper.update()
+                                        } finally {
+                                            updateInProgress = false
+                                        }
+                                    }
                                 }
-                            }) { Text(stringResource(R.string.snackbar_action_update)) }
+                            ) { Text(stringResource(R.string.snackbar_action_update)) }
                         }
                     }
                 }

@@ -1,8 +1,10 @@
 package moe.shizuku.manager.utils
 
-import android.content.Context
+import android.system.Os
 import android.widget.Toast
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -11,7 +13,8 @@ import kotlinx.serialization.decodeFromString
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
-import moe.shizuku.manager.utils.ApkUtils.*
+import moe.shizuku.manager.utils.ApkUtils.changePackageName
+import moe.shizuku.manager.utils.ApkUtils.getVersionName
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -25,6 +28,7 @@ object UpdateHelper {
 
     private val client = OkHttpClient()
     private val json = Json { ignoreUnknownKeys = true }
+    private val updateLock = Mutex()
 
     data class Version(
         val major: Int,
@@ -179,136 +183,51 @@ object UpdateHelper {
 
     fun updateLastPromptedVersion() = ShizukuSettings.setLastPromptedVersion(latestRelease.version.toString())
 
-    /**
-     * Forgets that this version has been offered, so the next check offers it again.
-     *
-     * The prompt is recorded the moment it is shown - that is what keeps it from nagging - and a
-     * failed attempt must not spend that record. Refusing the install (no permission to install
-     * unknown apps is the usual one) left the version marked as dealt with, and the update never
-     * came back: the card was gone for good and reinstalling the app was the only way to see it
-     * again. Any failure on the way to an install now hands the offer back.
-     */
-    fun clearPromptedVersion() {
-        // Said out loud because the symptom it answers is "the update disappeared" and nothing else
-        // on the phone would show why it is back.
-        Diag.info(
-            "UpdateHelper",
-            "the update offer was handed back after an attempt that did not install"
-        )
-        ShizukuSettings.setLastPromptedVersion("")
-    }
-
     suspend fun update() {
         if (!::latestRelease.isInitialized && !isUpdateAvailable()) return
-
-        Toast
-            .makeText(
-                appContext,
-                appContext.getString(R.string.update_downloading),
-                Toast.LENGTH_SHORT,
-            ).show()
-
-        val apk =
-            latestRelease.download()?.run {
-                val pm = appContext.packageManager
-                val apkPackageName = pm.getPackageArchiveInfo(
-                    this.path, 0
-                )?.packageName
-                if (app.packageName != apkPackageName) {
-                    try {
-                        android.util.Log.d("UpdateHelper", "Changing package name from $apkPackageName to ${app.packageName}")
-
-                        // The name this copy is listed under goes with it: rebuilding the copy
-                        // rebuilds the label too, and an update that quietly put this app's name
-                        // back would undo what the user chose when they hid.
-                        changePackageName(
-                            app.packageName,
-                            displayName = displayNameToKeep(
-                                currentLabel = app.applicationInfo.loadLabel(pm).toString(),
-                                appName = appContext.getString(R.string.app_name)
-                            )
-                        )
-                    } catch (e: Exception) {
-                        Toast
-                            .makeText(
-                                appContext,
-                                appContext.getString(R.string.update_failed),
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        clearPromptedVersion()
-                        return@update
-                    }
-                } else {
-                    this
-                }
-            }
-        if (apk == null) {
-            Toast
-                .makeText(
-                    appContext,
-                    appContext.getString(R.string.update_download_failed),
-                    Toast.LENGTH_SHORT,
-                ).show()
-            clearPromptedVersion()
-            return
-        }
-
-        // The server first: it installs the same file with no confirmation, because it runs as
-        // shell. The session installer below is what a phone without a running server gets, and
-        // for an app that cannot hold INSTALL_PACKAGES that one always stops at the system's
-        // dialog - there is no version of it that does not.
-        if (installWithShizuku(apk)) {
-            Diag.info("UpdateHelper", "the update was installed through the server, with no prompt")
-            UpdateNotifier.cancel(appContext)
-            Toast.makeText(appContext, appContext.getString(R.string.update_success), Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        appContext.installPackage(apk) { isSuccess, _ ->
-            val toastMsg =
-                if (isSuccess) appContext.getString(R.string.update_success)
-                else appContext.getString(R.string.update_failed)
-            Toast.makeText(appContext, toastMsg, Toast.LENGTH_SHORT).show()
-            if (isSuccess) UpdateNotifier.cancel(appContext)
-            // The card that offered this update is gone from the home screen either way, and on a
-            // refusal the offer has to come back: see [clearPromptedVersion].
-            if (!isSuccess) clearPromptedVersion()
-        }
-    }
-
-    /**
-     * Installs [apk] through the server, answering whether it did.
-     *
-     * The APK goes to `pm install` over stdin (`-S` takes the byte count), which is the one way to
-     * hand it a file that leaves nothing behind: a copy in shared storage would be a second 36 MB
-     * of the same APK sitting in the app's directory after every update. `-d` is there because a
-     * downgrade is a legitimate update on a phone that has moved back to a release.
-     *
-     * False on any failure - no server, no permission, a refused install - and the caller falls
-     * back to the session installer, which asks the user instead.
-     */
-    private suspend fun installWithShizuku(apk: File): Boolean = withContext(Dispatchers.IO) {
-        val process = newShellProcess("pm install -r -d -S ${apk.length()}")
-            ?: return@withContext false
+        if (!updateLock.tryLock()) return
 
         try {
-            process.outputStream.use { out -> apk.inputStream().use { it.copyTo(out) } }
-            val output = process.inputStream.bufferedReader().use { it.readText() }
-            process.waitFor()
-
-            val installed = output.contains("Success")
-            if (!installed) {
-                Diag.warn(
-                    "UpdateHelper",
-                    "the server did not install the update: ${output.trim().takeLast(300)}"
-                )
+            val release = latestRelease
+            showToast(appContext.getString(R.string.update_downloading))
+            val downloaded = try {
+                release.download()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Diag.warn("UpdateHelper", "could not download the update APK", e)
+                showToast(appContext.getString(R.string.update_download_failed))
+                return
             }
-            installed
-        } catch (e: Throwable) {
-            Diag.warn("UpdateHelper", "the server could not install the update", e)
-            false
+
+            val apk = withContext(Dispatchers.IO) {
+                val pm = appContext.packageManager
+                val apkPackageName = pm.getPackageArchiveInfo(downloaded.path, 0)?.packageName
+                if (app.packageName == apkPackageName) return@withContext downloaded
+
+                val signed = downloaded.changePackageName(
+                    app.packageName,
+                    displayName = displayNameToKeep(
+                        currentLabel = app.applicationInfo.loadLabel(pm).toString(),
+                        appName = appContext.getString(R.string.app_name)
+                    )
+                )
+                // The receiver may read later, after the shared patcher output has been reused.
+                val update = File(appContext.cacheDir, "signed-${release.filename}")
+                Os.rename(signed.path, update.path)
+                update
+            }
+
+            ExternalApkInstaller.open(appContext, apk)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Diag.warn("UpdateHelper", "could not hand off the update APK", e)
+            showToast(appContext.getString(R.string.update_failed))
         } finally {
-            runCatching { process.destroy() }
+            // ACTION_VIEW has no install result. A cancelled handoff must leave the offer usable.
+            updateLock.unlock()
+            ShizukuSettings.setLastPromptedVersion("")
         }
     }
 
@@ -420,18 +339,25 @@ object UpdateHelper {
     private suspend fun Release.download(): File =
         withContext(Dispatchers.IO) {
             val request = Request.Builder().url(url).build()
-            val response = client.newCall(request).execute()
-
             val apkFile = File(appContext.cacheDir, filename)
-            apkFile.outputStream().use { out ->
-                response.body?.byteStream()?.copyTo(out)
+            val temporary = File.createTempFile("update-", ".apk", appContext.cacheDir)
+            try {
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) throw IOException("Update download returned HTTP ${response.code}")
+                    val body = response.body ?: throw IOException("Update download returned no APK")
+                    temporary.outputStream().use { out -> body.byteStream().copyTo(out) }
+                }
+
+                val downloadedDigest = "sha256:" + temporary.sha256()
+                if (downloadedDigest != digest)
+                    throw SecurityException("Digest of downloaded file does not match the one reported by GitHub")
+
+                // A retry may overlap with the receiver reading the previously shared APK.
+                Os.rename(temporary.path, apkFile.path)
+                apkFile
+            } finally {
+                temporary.delete()
             }
-
-            val downloadedDigest = "sha256:" + apkFile.sha256()
-            if (downloadedDigest != digest)
-                throw SecurityException("Digest of downloaded file does not match the one reported by GitHub")
-
-            apkFile
         }
 
     fun File.sha256(): String {

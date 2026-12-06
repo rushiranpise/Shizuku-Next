@@ -97,6 +97,8 @@ import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.utils.Diag
+import moe.shizuku.manager.utils.ExternalApkInstaller
 
 /** How the rows of a folder are ordered. Folders are always first, whatever this says. */
 private enum class Sort {
@@ -169,9 +171,7 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var progress by remember { mutableStateOf<FileOperations.Progress?>(null) }
     val cancelling = remember { AtomicBoolean(false) }
 
-    // Installing is the one thing a package is for, so tapping one goes to the installer rather
-    // than through "open with" - which would offer a package installer the system has to ask
-    // about, where this runs the command itself.
+    // Package bundles still need the built-in installer to unpack and install their splits.
     var installing by remember { mutableStateOf<String?>(null) }
 
     val selecting = selected.isNotEmpty()
@@ -564,6 +564,14 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             when {
                                 selecting -> selected = toggle(selected, full)
                                 entry.directory -> path = full
+                                entry.name.endsWith(".apk", ignoreCase = true) -> {
+                                    try {
+                                        ExternalApkInstaller.open(context, fileUri(context, full))
+                                    } catch (e: Exception) {
+                                        Diag.warn("FilesScreen", "could not open the APK", e)
+                                        Toast.makeText(context, R.string.catalog_install_failed, Toast.LENGTH_SHORT).show()
+                                    }
+                                }
                                 kindOf(entry.name, false) == FileKind.PACKAGE -> installing = full
                                 !openWith(context, full, entry.name) ->
                                     preview = Preview.Loading(full)
@@ -818,17 +826,8 @@ private fun NameDialog(ask: Ask, onDismiss: () -> Unit, onConfirm: (String) -> U
     )
 }
 
-/**
- * Hands the file to another app.
- *
- * The uri points at this app's own provider, and the flag is what lets the receiving app read
- * through it - the grant is scoped to the uri and lasts as long as the intent, so nothing is
- * exposed to anybody the user did not just hand a file to.
- *
- * Returns whether anything took it, so the caller can fall back to showing the file.
- */
-private fun openWith(context: Context, path: String, name: String): Boolean {
-    val uri = Uri.Builder()
+private fun fileUri(context: Context, path: String): Uri =
+    Uri.Builder()
         .scheme("content")
         // The authority as it is now: the rename rewrites the manifest's authorities to the new
         // package, so a URI built from the build-time id addresses a provider that is not there.
@@ -836,8 +835,10 @@ private fun openWith(context: Context, path: String, name: String): Boolean {
         .path(path)
         .build()
 
+/** Returns whether an activity was launched, so the caller can fall back to the preview. */
+private fun openWith(context: Context, path: String, name: String): Boolean {
     val intent = Intent(Intent.ACTION_VIEW)
-        .setDataAndType(uri, mimeOf(name))
+        .setDataAndType(fileUri(context, path), mimeOf(name))
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 

@@ -1522,6 +1522,8 @@
 <string name="install_choose">Choose</string>
 <string name="install_choose_hint">APK, APKS, APKM, or XAPK file</string>
 <string name="install_action">Install</string>
+    <string name="install_action_default">Open with default installer</string>
+    <string name="install_action_shizuku">Install with Shizuku</string>
 <string name="install_running">Installing\u2026</string>
 <string name="install_done">Installed.</string>
 <string name="install_open">Open app</string>

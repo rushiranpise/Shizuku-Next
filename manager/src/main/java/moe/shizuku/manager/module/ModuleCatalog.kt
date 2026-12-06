@@ -433,10 +433,7 @@ object ModuleCatalog {
     /**
      * Hands the body of [url] to [consume] as it arrives, and answers what [consume] answered.
      *
-     * [download] returns a module whole, which is a few hundred kilobytes and fine; an app's release
-     * is tens of megabytes, and where it has to end up is not a file this app can open - a package
-     * being installed is read by the shell, so it belongs in the shell's own directory. Streaming it
-     * there through [consume] is what keeps a copy of it from existing at all.
+     * APKs and bundles can be large. Streaming lets callers write directly to their staging file.
      */
     suspend fun <T> stream(url: String, consume: suspend (InputStream) -> T): T =
         withContext(Dispatchers.IO) {

@@ -73,6 +73,8 @@ import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.utils.Diag
+import moe.shizuku.manager.utils.ExternalApkInstaller
 
 /** Where a package may be put, as `pm` numbers it. */
 private val Locations = listOf(
@@ -111,20 +113,7 @@ private val InstallSources: List<Pair<Int, String?>> = listOf(
     R.string.install_source_aosp_package_installer to "com.android.packageinstaller"
 )
 
-/**
- * Installing a package with the flags a terminal would need a cable for.
- *
- * Everything on this screen exists to become a word in one command line - see [AppInstall] for
- * what runs - so it is a form and a log, and deliberately not a package installer: the system is
- * never asked what to do, and this app never becomes the thing Android routes installs through.
- *
- * The output is shown rather than swallowed because `pm` says useful things: which split failed to
- * verify, that a newer build is already installed, that a signature does not match the one on the
- * device. A line reading "install failed" would throw all of that away.
- *
- * [path] comes from a file already on disk, which is how the file browser gets here; with none,
- * the screen asks for one and puts a copy where the shell can read it.
- */
+/** Opens a plain APK with the preferred installer and uses [AppInstall] for bundles and options. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
@@ -132,11 +121,11 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     var target by remember(path) { mutableStateOf(path) }
-    // A picked file has no path of its own, so a copy of it is made here and it is this screen's
-    // to remove. The copy outlives the install - installing it again with different flags is a
-    // thing somebody does - and goes when the screen does.
+    var picked by remember(path) { mutableStateOf<PickedPackage?>(null) }
+    // The shell copy belongs to this screen. The external installer instead gets the original URI.
     var staged by remember { mutableStateOf<String?>(null) }
-    var options by remember { mutableStateOf(AppInstall.Options()) }
+    val defaultOptions = remember { AppInstall.Options() }
+    var options by remember { mutableStateOf(defaultOptions) }
     var sourceMenu by remember { mutableStateOf(false) }
     // The options as they were when the install was started, not as they are now: a switch moved
     // while the result is on screen must not rewrite what that install was told to do.
@@ -161,10 +150,11 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(target) {
+    LaunchedEffect(target, picked?.uri) {
         val file = target
         details = null
         installed = null
+        reading = false
         unreadable = false
         if (file == null) return@LaunchedEffect
         reading = true
@@ -178,18 +168,46 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
         unreadable = read == null
     }
 
-    suspend fun perform(file: String) {
+    suspend fun perform() {
+        if (running) return
+        val selection = picked
+        val installOptions = options
         running = true
         output = ""
         result = null
-        lastOptions = options
-        val (outcome, text) = withContext(Dispatchers.IO) {
-            var collected = ""
-            AppInstall.install(file, options) { collected += it } to collected
+        lastOptions = null
+        try {
+            if (selection?.singleApk == true && installOptions == defaultOptions) {
+                try {
+                    ExternalApkInstaller.open(context, selection.uri)
+                } catch (e: Exception) {
+                    Diag.warn("InstallerScreen", "could not open the APK", e)
+                    result = AppInstall.Outcome.Failed(context.getString(R.string.catalog_install_failed))
+                }
+                return
+            }
+
+            val file = target ?: selection?.let {
+                withContext(Dispatchers.IO) { stage(context, it) }
+            }?.also {
+                staged = it
+                target = it
+            }
+            if (file == null) {
+                result = AppInstall.Outcome.Failed(context.getString(R.string.install_could_not_read))
+                return
+            }
+
+            lastOptions = installOptions
+            val (outcome, text) = withContext(Dispatchers.IO) {
+                var collected = ""
+                AppInstall.install(file, installOptions) { collected += it } to collected
+            }
+            output = text
+            result = outcome
+        } finally {
+            running = false
         }
-        output = text
-        result = outcome
-        running = false
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -198,29 +216,32 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
             running = true
             output = ""
             result = null
+            lastOptions = null
 
-            // A picked file has a uri and no path, and the shell needs a path. The copy is what
-            // turns one into the other, into the one directory both processes can reach.
-            val copied = withContext(Dispatchers.IO) { stage(context, chosen) }
-            running = false
-            if (copied == null) {
-                result = AppInstall.Outcome.Failed(
-                    context.getString(R.string.install_could_not_read)
-                )
-                return@launch
+            try {
+                val (selection, copied) = withContext(Dispatchers.IO) {
+                    val selection = pickedPackage(context, chosen)
+                    // Keep the existing package preview when the service is available.
+                    val copied = if (!selection.singleApk || PrivilegedFiles.isAvailable()) {
+                        stage(context, selection)
+                    } else {
+                        null
+                    }
+                    selection to copied
+                }
+                val previous = staged
+                if (previous != null && previous != copied) {
+                    withContext(Dispatchers.IO) { runCatching { PrivilegedFiles.delete(previous) } }
+                }
+                staged = copied
+                target = copied
+                picked = selection
+                if (copied == null && !selection.singleApk) {
+                    result = AppInstall.Outcome.Failed(context.getString(R.string.install_could_not_read))
+                }
+            } finally {
+                running = false
             }
-
-            // Choosing a second package replaces the first: the old copy is nobody's now.
-            val previous = staged
-            if (previous != null && previous != copied) {
-                withContext(Dispatchers.IO) { runCatching { PrivilegedFiles.delete(previous) } }
-            }
-
-            // Chosen, not installed. Picking a file and pressing Install are two decisions, and
-            // running the install from the picker's callback is what made a second press fail on
-            // a copy that had already been cleaned up.
-            staged = copied
-            target = copied
         }
     }
 
@@ -269,18 +290,18 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                     SegmentedListItem(
                         headlineContent = {
                             Text(
-                                target?.substringAfterLast('/')
+                                picked?.name ?: target?.substringAfterLast('/')
                                     ?: stringResource(R.string.install_no_file),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         },
                         supportingContent = {
-                            Text(
-                                target ?: stringResource(R.string.install_choose_hint),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            val subtitle = target
+                                ?: if (picked == null) stringResource(R.string.install_choose_hint) else null
+                            if (subtitle != null) {
+                                Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         },
                         trailingContent = {
                             PillButton(
@@ -443,9 +464,17 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
             item {
                 PillButton(
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = target != null && !running,
-                    onClick = { target?.let { file -> scope.launch { perform(file) } } }
-                ) { Text(stringResource(R.string.install_action)) }
+                    enabled = (target != null || picked != null) && !running,
+                    onClick = { scope.launch { perform() } }
+                ) {
+                    val action = when {
+                        picked?.singleApk == true && options == defaultOptions ->
+                            R.string.install_action_default
+                        target != null || picked != null -> R.string.install_action_shizuku
+                        else -> R.string.install_action
+                    }
+                    Text(stringResource(action))
+                }
             }
 
             if (running) {
@@ -957,20 +986,22 @@ private fun launcherIntent(context: Context, packageName: String): Intent? = run
         }
 }.getOrNull()
 
-/**
- * Puts a picked file where the shell can read it.
- *
- * The two processes can both see `/data/local/tmp` and disagree about almost everything else, and
- * the copy goes through the same descriptor route the rest of the file work uses, so a file from
- * any provider lands somewhere the install command can name.
- *
- * Returns the path, or null when the file could not be read at all.
- */
-private suspend fun stage(context: Context, uri: Uri): String? = runCatching {
-    val name = displayName(context, uri) ?: "package.apk"
+private data class PickedPackage(val uri: Uri, val name: String, val singleApk: Boolean)
 
-    val input = context.contentResolver.openInputStream(uri) ?: return null
-    input.use { source -> AppInstall.stage(source, name) }
+private fun pickedPackage(context: Context, uri: Uri): PickedPackage {
+    val name = displayName(context, uri) ?: uri.lastPathSegment?.substringAfterLast('/')
+    val singleApk = when (name?.substringAfterLast('.', "")?.lowercase()) {
+        "apk" -> true
+        "apks", "apkm", "xapk", "aab", "jar", "zip" -> false
+        else -> runCatching { context.contentResolver.getType(uri) }
+            .getOrNull() == ExternalApkInstaller.APK_MIME_TYPE
+    }
+    return PickedPackage(uri, name ?: "package.apk", singleApk)
+}
+
+private suspend fun stage(context: Context, selection: PickedPackage): String? = runCatching {
+    val input = context.contentResolver.openInputStream(selection.uri) ?: return null
+    input.use { source -> AppInstall.stage(source, selection.name) }
 }.getOrNull()
 
 private fun displayName(context: Context, uri: Uri): String? = runCatching {
