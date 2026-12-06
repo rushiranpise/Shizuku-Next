@@ -5,4 +5,4 @@ This worktree is based on Shizuku-Next `v14.0.43-next`. See [manager architectur
 | Change | Reason and design |
 | --- | --- |
 | Start method picker on Home | The stopped status card expands the picker directly inside its own container. A single tap selects the method for the next manual start. An action on the selected option saves it as the default. Wireless debugging offers pairing, USB debugging comes before Root, and Root stays selectable when detection has no result. The ADB command button aligns with the method rows and opens the command directly. |
-| Home service actions | Start and Stop share one stateful button. Start and Restart use the pending one-time method when present, then return to the saved method. |
+| Home service actions | Start and Stop share one stateful button. Start and Restart use the pending one-time method when present, then return to the saved method. The Home and Settings boot-start controls both observe the saved preference, so a change appears on both tabs while the pager keeps them composed. The preference still controls the boot receiver and keeps the battery prompt. |

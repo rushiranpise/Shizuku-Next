@@ -787,6 +787,8 @@
 
     <!-- Settings -->
     <string name="settings_start_on_boot">Start on boot</string>
+    <string name="home_boot_autostart_on">Boot start on</string>
+    <string name="home_boot_autostart_off">Boot start off</string>
     <string name="settings_use_system_color">Use System theme color</string>
     <string name="settings_use_system_color_summary">Follow the system palette</string>
     <string name="settings_always_show_navigation_bar">Always show navigation bar</string>

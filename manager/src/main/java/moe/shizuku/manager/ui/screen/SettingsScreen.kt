@@ -501,9 +501,13 @@ fun SettingsScreen(
             if (key == null || key == ShizukuSettings.Keys.KEY_START_METHOD) {
                 startMethod = ShizukuSettings.getStartMethod()
             }
+            if (key == null || key == ShizukuSettings.Keys.KEY_START_ON_BOOT) {
+                startOnBoot = ShizukuSettings.getStartOnBoot(context)
+            }
         }
         preferences.registerOnSharedPreferenceChangeListener(listener)
         startMethod = ShizukuSettings.getStartMethod()
+        startOnBoot = ShizukuSettings.getStartOnBoot(context)
         onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
@@ -597,12 +601,9 @@ fun SettingsScreen(
                                     if (checked && needsBatteryPrompt(context)) {
                                         batteryPrompt = {
                                             ShizukuSettings.setStartOnBoot(context, true)
-                                            startOnBoot = ShizukuSettings.getStartOnBoot(context)
                                         }
-                                        startOnBoot = false
                                     } else {
                                         ShizukuSettings.setStartOnBoot(context, checked)
-                                        startOnBoot = ShizukuSettings.getStartOnBoot(context)
                                     }
                                 }
                         )

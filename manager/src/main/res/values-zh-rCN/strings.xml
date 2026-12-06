@@ -728,6 +728,8 @@
     <string name="stealth_stub_note">取消隐藏时会在 Shizuku 原包名处创建一个小型占位应用，让查找它的应用仍能正常工作。占位应用会将请求转发给隐藏后的 Shizuku，它不是第二个副本。重新隐藏时会移除占位应用。</string>
     <!-- Settings -->
     <string name="settings_start_on_boot">开机自启</string>
+    <string name="home_boot_autostart_on">开机自启 开</string>
+    <string name="home_boot_autostart_off">开机自启 关</string>
     <string name="settings_use_system_color">使用系统主题颜色</string>
     <string name="settings_use_system_color_summary">跟随系统配色</string>
     <string name="settings_always_show_navigation_bar">总是显示导航栏</string>

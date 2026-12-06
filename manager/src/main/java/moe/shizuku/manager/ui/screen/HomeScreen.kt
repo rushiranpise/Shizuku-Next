@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -169,6 +170,8 @@ fun HomeScreen(
     var updateAvailable by remember { mutableStateOf(false) }
     var rootAvailable by remember { mutableStateOf<Boolean?>(null) }
     var defaultMethod by remember { mutableStateOf(ShizukuSettings.getStartMethod()) }
+    var startOnBoot by remember { mutableStateOf(ShizukuSettings.getStartOnBoot(context)) }
+    var showBootBatteryPrompt by remember { mutableStateOf(false) }
     var noWifiEnabled by remember { mutableStateOf(ShizukuSettings.getForceWirelessDebugging()) }
     var pickingMethod by rememberSaveable { mutableStateOf(false) }
     val nextMethod = oneTimeMethod ?: defaultMethod
@@ -208,7 +211,12 @@ fun HomeScreen(
         val preferences = ShizukuSettings.getPreferences()
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             when (key) {
-                null, ShizukuSettings.Keys.KEY_START_METHOD -> {
+                null -> {
+                    defaultMethod = ShizukuSettings.getStartMethod()
+                    startOnBoot = ShizukuSettings.getStartOnBoot(context)
+                    rootAvailable = null
+                }
+                ShizukuSettings.Keys.KEY_START_METHOD -> {
                     defaultMethod = ShizukuSettings.getStartMethod()
                 }
                 ShizukuSettings.Keys.KEY_FORCE_WIRELESS_DEBUGGING -> {
@@ -217,11 +225,15 @@ fun HomeScreen(
                         onOneTimeMethodChange(null)
                     }
                 }
+                ShizukuSettings.Keys.KEY_START_ON_BOOT -> {
+                    startOnBoot = ShizukuSettings.getStartOnBoot(context)
+                }
                 ShizukuSettings.Keys.KEY_ADB_FALLBACK -> rootAvailable = null
             }
         }
         preferences.registerOnSharedPreferenceChangeListener(listener)
         defaultMethod = ShizukuSettings.getStartMethod()
+        startOnBoot = ShizukuSettings.getStartOnBoot(context)
         noWifiEnabled = ShizukuSettings.getForceWirelessDebugging()
         onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }
@@ -311,6 +323,11 @@ fun HomeScreen(
         }
     }
 
+    fun setStartOnBoot(enabled: Boolean) {
+        ShizukuSettings.setStartOnBoot(context, enabled)
+        startOnBoot = ShizukuSettings.getStartOnBoot(context)
+    }
+
     /**
      * Reads everything the home screen shows, so no row keeps a value from an earlier
      * state. Called on resume, on every state change (a start or stop finishing) and
@@ -320,6 +337,7 @@ fun HomeScreen(
         ShizukuStateMachine.update()
         running = ShizukuStateMachine.isRunning()
         batteryIgnored = SettingsHelper.isIgnoringBatteryOptimizations(context)
+        startOnBoot = ShizukuSettings.getStartOnBoot(context)
         developerOptionsOn = context.isDeveloperOptionsEnabled()
         // Not the watch being up, which is a different question with two other answers: it is up
         // for force dark as well, and up for a list that a mode has been switched off around.
@@ -751,6 +769,7 @@ fun HomeScreen(
                 ServerActionButtons(
                     running = running,
                     starting = startStatus is StartStatus.Starting,
+                    startOnBoot = startOnBoot,
                     onStart = {
                         val method = nextMethod
                         startWithRequiredPermissions(method) {
@@ -767,6 +786,15 @@ fun HomeScreen(
                     // dialog only slowed it down. The shared stop also cancels a start that
                     // is still queued, which a bare Shizuku.exit() cannot reach.
                     onStop = { stopShizuku(context) },
+                    // The same battery prerequisite the Settings switch applies, because a boot
+                    // start that the system is free to kill is not the setting the user asked for.
+                    onToggleStartOnBoot = {
+                        if (!startOnBoot && !batteryIgnored && !EnvironmentUtils.isTelevision()) {
+                            showBootBatteryPrompt = true
+                        } else {
+                            setStartOnBoot(!startOnBoot)
+                        }
+                    },
                     onRestart = {
                         val method = nextMethod
                         startWithRequiredPermissions(method) {
@@ -927,6 +955,27 @@ fun HomeScreen(
         )
     }
 
+    if (showBootBatteryPrompt) {
+        AppAlertDialog(
+            onDismissRequest = { showBootBatteryPrompt = false },
+            title = { Text(stringResource(R.string.tools_battery)) },
+            text = { Text(stringResource(R.string.snackbar_battery_optimization_settings)) },
+            confirmButton = {
+                PillButton(onClick = {
+                    SettingsHelper.requestIgnoreBatteryOptimizationsPrivileged(context) {
+                        batteryIgnored = SettingsHelper.isIgnoringBatteryOptimizations(context)
+                    }
+                    setStartOnBoot(true)
+                    showBootBatteryPrompt = false
+                }) { Text(stringResource(R.string.snackbar_action_fix)) }
+            },
+            dismissButton = {
+                PillButtonQuiet(onClick = { showBootBatteryPrompt = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1498,6 +1547,8 @@ private fun ButtonIconLabel(
     }
 }
 
+private val BootBlue = Color(0xFF2563EB)
+
 /**
  * Start and Stop share a button. A separate Restart button stays in place as the service changes
  * state and becomes available when the service is running.
@@ -1506,8 +1557,10 @@ private fun ButtonIconLabel(
 private fun ServerActionButtons(
     running: Boolean,
     starting: Boolean,
+    startOnBoot: Boolean,
     onStart: () -> Unit,
     onStop: () -> Unit,
+    onToggleStartOnBoot: () -> Unit,
     onRestart: () -> Unit
 ) {
     val buttonPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
@@ -1537,6 +1590,29 @@ private fun ServerActionButtons(
                 icon = if (serviceActive) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
                 label = stringResource(
                     if (serviceActive) R.string.action_stop else R.string.action_start
+                )
+            )
+        }
+
+        Button(
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 56.dp),
+            onClick = onToggleStartOnBoot,
+            shape = CircleShape,
+            contentPadding = buttonPadding,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (startOnBoot) BootBlue
+                else MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = if (startOnBoot) Color.White
+                else MaterialTheme.colorScheme.onSurface
+            )
+        ) {
+            ButtonIconLabel(
+                icon = Icons.Rounded.RestartAlt,
+                label = stringResource(
+                    if (startOnBoot) R.string.home_boot_autostart_on
+                    else R.string.home_boot_autostart_off
                 )
             )
         }
