@@ -1288,7 +1288,20 @@
     <string name="firewall_mobile_only_on">Pouze mobilní data</string>
     <string name="firewall_mobile_only_off">Všechny sítě</string>
     <string name="firewall_mobile_only_failed">Nelze změnit pravidlo pro mobilní data</string>
+    <string name="firewall_smart_title">Inteligentní popředí</string>
+    <string name="firewall_smart_summary">Dočasně povolí, aby byla vybraná aplikace aktivní, dokud je obrazovka odemčená. Pokud dojde k přerušení monitorování, poslední výjimka může zůstat v platnosti, dokud se Shizuku znovu nepřipojí.</string>
+    <string name="firewall_smart_running">Použití dynamických pravidel firewallu při běhu Shizuku</string>
+    <string name="firewall_smart_unavailable">Čekání na přístup k firewallu nebo na detekci aplikací na popředí</string>
+    <string name="firewall_smart_restoring">Čekání na obnovení síťových bloků</string>
+    <string name="firewall_smart_stop">Zastavit dynamická pravidla firewallu</string>
+    <string name="firewall_smart_change_failed">Režim firewallu nelze změnit</string>
+    <string name="firewall_mode_title">Režim firewallu</string>
+    <string name="firewall_mode_summary">Vyberte, jak jsou vybrané aplikace blokovány.</string>
     <string name="firewall_default_title">Výchozí</string>
+    <string name="firewall_hybrid_title">Hybridní</string>
+    <string name="firewall_hybrid_summary">Pro každou vybranou aplikaci vyberte příslušné nastavení. Pokud dojde k přerušení monitorování, dočasný přístup může zůstat zachován, dokud se Shizuku znovu nepřipojí.</string>
+    <string name="firewall_app_always_block">Vždy blokovat</string>
+    <string name="firewall_app_foreground_only">Pouze na popředí</string>
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->
     <string name="lab_state_on">Zapnuto</string>

@@ -23,7 +23,7 @@
     <string name="diagnostics_copy">Copiar diagnóstico</string>
     <string name="diagnostics_copied">Diagnóstico copiado</string>
     <string name="diagnostics_service">Servicio</string>
-    <string name="diagnostics_server_uid">UID del servidor</string>
+    <string name="diagnostics_server_uid">UID (Identificador único) del servidor</string>
     <string name="diagnostics_server_api">API del servidor</string>
     <string name="diagnostics_server_context">Contexto del servidor</string>
     <string name="diagnostics_wireless_debugging">Depuración inalámbrica</string>
@@ -92,7 +92,7 @@
     <string name="development_settings">Automático</string>
     <string name="notification_settings">Configuración de notificaciones</string>
     <string name="adb_pairing_tutorial_content_notification">Una notificación de Shizuku le ayudará a completar el emparejamiento.</string>
-    <string name="adb_pairing_tutorial_content_steps">Vaya a “Opciones de desarrollador”, luego active “Depuración USB” y “Depuración inalámbrica”.</string>
+    <string name="adb_pairing_tutorial_content_steps">Vaya a “Opciones de desarrollador”, luego active “Depuración por USB” y “Depuración inalámbrica”.</string>
     <string name="adb_pairing_tutorial_content_enter_pairing_code">Toque el lado izquierdo de \"Depuración inalámbrica\" y luego \"Emparejar dispositivo con código emparejamiento\". Introduzca el código en la notificación para completar el emparejamiento.</string>
     <string name="adb_pairing_tutorial_content_notification_blocked">El proceso de emparejamiento requiere que interactúe con una notificación de Shizuku. Por favor, permita que Shizuku envíe notificaciones.</string>
     <string name="adb_pairing_tutorial_content_miui">Usuarios de MIUI podrían necesitar cambiar el estilo de notificaciones a \"Android\" en \"Notificaciones\" - \"Barra de notificaciones\" dentro de los ajustes del sistema.</string>
@@ -229,7 +229,7 @@
     <string name="hiding_filter_empty">No hay nada oculto.</string>
     <string name="hiding_restore">Restaurar</string>
     <string name="hiding_signal_developer_options">Opciones de desarrollador</string>
-    <string name="hiding_signal_usb_debugging">Depuración USB</string>
+    <string name="hiding_signal_usb_debugging">Depuración por USB</string>
     <string name="hiding_signal_wireless_debugging">Depuración inalambrica</string>
     <string name="hiding_signal_accessibility">Servicios de accesibilidad</string>
     <string name="hiding_signal_private_dns">DNS privado</string>
@@ -494,7 +494,7 @@
     <string name="home_status_transport_label">Transporte</string>
     <string name="home_status_started_with">Actual</string>
     <string name="home_status_started_default">Predeterminado</string>
-    <string name="uid_label">ID de usuario (UID)</string>
+    <string name="uid_label">UID (Identificador único)</string>
     <string name="uid_name_format">(%1$s)</string>
     <string name="uid_name_root">root</string>
     <string name="uid_name_system">sistema</string>
@@ -813,7 +813,7 @@
     <string name="settings_restart_dialog_message_wifi_required"><![CDATA[<br><br><b>Se requiere Wi-Fi. Shizuku seguirá funcionando y esperará a que se conecte Wi-Fi antes de reiniciar en segundo plano.</b>]]></string>
     <string name="settings_tcp_port">Puerto TCP</string>
     <string name="settings_auto_disable_usb_debugging">Desactivar depuración USB</string>
-    <string name="settings_auto_disable_usb_debugging_summary">Desactiva la depuración USB al detener Shizuku</string>
+    <string name="settings_auto_disable_usb_debugging_summary">Desactiva la depuración por USB al detener Shizuku</string>
     <string name="settings_after_start">Después de iniciar Shizuku</string>
     <string name="settings_auto_disable_usb_after_start_summary">Desactivar la depuración por USB después de iniciar Shizuku. No se aplica mientras Iniciar sin Wi-Fi esté activado.</string>
     <string name="settings_language">Idioma</string>
@@ -880,7 +880,7 @@
     <string name="setup_root_body">Un toque, sin cable y sin emparejamiento. Necesita un administrador root que le conceda acceso a Shizuku.</string>
     <string name="setup_wireless_title">Depuración inalámbrica</string>
     <string name="setup_wireless_body">Funciona sin root. Necesita Opciones de desarrollador y un emparejamiento único; después se inicia desde la aplicación.</string>
-    <string name="setup_usb_title">Depuración USB</string>
+    <string name="setup_usb_title">Depuración por USB</string>
     <string name="setup_usb_body">Funciona sin root. Necesita el puerto ADB clásico; si no está abierto, conéctese a una computadora una vez para iniciar Shizuku.</string>
     <string name="setup_permissions_title">Permisos opcionales</string>
     <string name="setup_permissions_body">Puede omitir cualquiera de estas opciones y modificarlas más tarde en Configuración.</string>
@@ -1316,7 +1316,7 @@
     <!-- The three debugging switches on the home screen, under the server's buttons. Short
          because three share one row; the tile picker spells them out in full. -->
     <string name="home_switch_dev_options">Opciones de desarrollador</string>
-    <string name="home_switch_usb">Depuración USB</string>
+    <string name="home_switch_usb">Depuración por USB</string>
     <string name="home_switch_wireless">Depuración inalámbrica</string>
     <string name="lab_widget_description">Activa o desactiva esta función.</string>
     <!-- Said after a switch outside the app is tapped, since a tile or a widget gives no other
