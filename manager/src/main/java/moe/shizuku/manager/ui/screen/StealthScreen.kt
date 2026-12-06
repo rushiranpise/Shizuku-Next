@@ -3,6 +3,7 @@
 package moe.shizuku.manager.ui.screen
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.widget.Toast
@@ -39,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +48,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
@@ -58,16 +62,20 @@ import moe.shizuku.manager.stealth.UiState
 import moe.shizuku.manager.stealth.MAX_DISPLAY_NAME_LENGTH
 import moe.shizuku.manager.stealth.validateDisplayName
 import moe.shizuku.manager.stealth.validatePackageName
+import moe.shizuku.manager.settings.SettingsBackup
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
 import moe.shizuku.manager.utils.ApkUtils.ORIGINAL_PACKAGE_NAME
 import moe.shizuku.manager.utils.Diag
+import moe.shizuku.manager.utils.ExternalApkInstaller
 import moe.shizuku.manager.utils.ApkUtils.buildApkFilename
 import moe.shizuku.manager.utils.ApkUtils.installPackage
 import moe.shizuku.manager.utils.ApkUtils.uninstallPackage
 import moe.shizuku.manager.utils.ApkUtils.wakeStub
 import rikka.core.util.ClipboardUtils
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private const val codeSnippet = """
 import android.content.Context
@@ -94,14 +102,19 @@ fun StealthScreen(onBack: () -> Unit) {
 
     var packageName by remember { mutableStateOf("") }
     var displayName by remember { mutableStateOf("") }
-    var outDir by remember { mutableStateOf<Uri?>(null) }
+    var outDir by rememberSaveable { mutableStateOf<Uri?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var pendingUninstall by remember { mutableStateOf(false) }
+    var expectedClonePackage by rememberSaveable { mutableStateOf<String?>(null) }
+    var cloneHandoffStarted by rememberSaveable { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         if (tree != null) {
             outDir = tree
             vm.createApk(ApkType.CLONE)
+        } else {
+            expectedClonePackage = null
+            cloneHandoffStarted = false
         }
     }
 
@@ -110,15 +123,30 @@ fun StealthScreen(onBack: () -> Unit) {
             is UiState.Pending -> when (s.apkType) {
                 ApkType.CLONE -> {
                     val dir = outDir
-                    if (dir != null) {
-                        runCatching { exportApk(context, dir, s.apk) }
+                    val target = expectedClonePackage
+                    if (dir != null && target != null) {
+                        runCatching {
+                            val uri = withContext(Dispatchers.IO) {
+                                check(!context.isPackageInstalled(target)) {
+                                    context.getString(R.string.catalog_apk_installed, target)
+                                }
+                                exportSettingsBackup(context, dir)
+                                exportApk(context, dir, s.apk)
+                            }
+                            ExternalApkInstaller.open(context, uri)
+                        }
+                            .onSuccess { cloneHandoffStarted = true }
                             .onFailure {
+                                expectedClonePackage = null
                                 // The stack is what says where an unexplained NPE came from; the
                                 // dialog only has room for the sentence.
-                                Diag.error("Stealth", "Could not save the repackaged APK", it)
+                                Diag.error(
+                                    "Stealth",
+                                    "Could not back up settings or prepare the repackaged APK",
+                                    it
+                                )
                                 error = it.message ?: it.javaClass.simpleName
                             }
-                            .onSuccess { pendingUninstall = true }
                     }
                     vm.refresh()
                 }
@@ -140,11 +168,22 @@ fun StealthScreen(onBack: () -> Unit) {
             }
 
             is UiState.Error -> {
+                expectedClonePackage = null
                 error = s.error.message ?: s.error.javaClass.simpleName
                 vm.refresh()
             }
 
             else -> Unit
+        }
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (!cloneHandoffStarted) return@LifecycleEventEffect
+        val target = expectedClonePackage ?: return@LifecycleEventEffect
+        if (context.isPackageInstalled(target)) {
+            expectedClonePackage = null
+            cloneHandoffStarted = false
+            pendingUninstall = true
         }
     }
 
@@ -322,6 +361,8 @@ fun StealthScreen(onBack: () -> Unit) {
                             Action.HIDE -> {
                                 vm.setPackageName(packageName.ifEmpty { null })
                                 vm.setDisplayName(displayName.ifEmpty { null })
+                                expectedClonePackage = vm.targetPackageName
+                                cloneHandoffStarted = false
                                 picker.launch(null)
                             }
 
@@ -346,6 +387,23 @@ fun StealthScreen(onBack: () -> Unit) {
                             }
                         )
                     )
+                }
+            }
+
+            if (cloneHandoffStarted) {
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        shape = MaterialTheme.shapes.large
+                    ) {
+                        Text(
+                            text = stringResource(R.string.stealth_clone_handoff),
+                            modifier = Modifier.padding(16.dp),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 }
             }
             }
@@ -389,9 +447,55 @@ fun StealthScreen(onBack: () -> Unit) {
     }
 }
 
-private fun exportApk(context: Context, outDir: Uri, apk: File) {
-    val cr = context.contentResolver
+private fun Context.isPackageInstalled(packageName: String): Boolean = try {
+    packageManager.getPackageInfo(packageName, 0)
+    true
+} catch (_: PackageManager.NameNotFoundException) {
+    false
+}
 
+private fun exportSettingsBackup(context: Context, outDir: Uri): Uri {
+    val uri = createDocument(
+        context,
+        outDir,
+        "application/json",
+        SettingsBackup.fileName()
+    )
+    val count = SettingsBackup.export(context, uri)
+        ?: throw IllegalStateException("The settings backup could not be written")
+
+    // A backup that cannot be read back is not a backup, and the old install is about to disappear.
+    if (SettingsBackup.read(context, uri) == null) {
+        throw IllegalStateException("The settings backup could not be read back")
+    }
+    Diag.info("Stealth", "Saved $count settings before hiding")
+    return uri
+}
+
+private fun exportApk(context: Context, outDir: Uri, apk: File): Uri {
+    val cr = context.contentResolver
+    val doc = createDocument(
+        context,
+        outDir,
+        "application/vnd.android.package-archive",
+        buildApkFilename()
+    )
+
+    val output = cr.openOutputStream(doc)
+        ?: throw IllegalStateException("The new file could not be opened for writing")
+    output.use { out ->
+        apk.inputStream().use { input -> input.copyTo(out) }
+    }
+    return doc
+}
+
+private fun createDocument(
+    context: Context,
+    outDir: Uri,
+    mimeType: String,
+    fileName: String
+): Uri {
+    val cr = context.contentResolver
     // The picker offers folders from any provider, and only a tree the platform can name by id
     // can be written to this way. Asking here turns an opaque failure from inside the framework
     // into a sentence about the folder.
@@ -404,15 +508,10 @@ private fun exportApk(context: Context, outDir: Uri, apk: File) {
     val docUri = DocumentsContract.buildDocumentUriUsingTree(outDir, treeDocumentId)
     val doc = try {
         DocumentsContract.createDocument(
-            cr, docUri, "application/vnd.android.package-archive", buildApkFilename()
+            cr, docUri, mimeType, fileName
         )
     } catch (e: Exception) {
         throw IllegalStateException("The folder refused a new file: ${e.message}", e)
     } ?: throw IllegalStateException("Could not create a file in the selected folder")
-
-    val output = cr.openOutputStream(doc)
-        ?: throw IllegalStateException("The new file could not be opened for writing")
-    output.use { out ->
-        apk.inputStream().use { input -> input.copyTo(out) }
-    }
+    return doc
 }

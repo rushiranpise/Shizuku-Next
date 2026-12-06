@@ -702,7 +702,7 @@
     <string name="terminal_tutorial_2_description">提示：如果你的终端应用的主目录（~）位于私有文件目录中，将文件放在那里就可以直接运行 %1$s 而无需输入路径。\n\n否则，你可以在终端应用的 %3$s 配置文件中为 %2$s 创建一个别名。</string>
     <string name="terminal_tutorial_3">使用以下命令打开 shell：</string>
     <!-- Stealth -->
-    <string name="stealth_description">对检测到 Shizuku 安装便拒绝运行的应用隐藏 Shizuku。会导出一个使用不同包名的分身供你安装。</string>
+    <string name="stealth_description">对检测到 Shizuku 安装便拒绝运行的应用隐藏 Shizuku。会先备份设置，再把使用不同包名的分身交给你的默认安装器。</string>
     <string name="stealth_warning_compatibility">一些使用 Shizuku 的应用可能在隐藏时无法工作，因为它们试图检测 Shizuku 是否已安装。</string>
     <string name="stealth_warning_compatibility_2">你可以暂时取消隐藏 Shizuku 作为替代方案，这会以原包名安装一个占位应用。用完之后可以重新隐藏 Shizuku。</string>
     <string name="stealth_warning_compatibility_3">点按此卡片可复制一段代码，发给应用开发者，他们的“已安装 Shizuku”检测在 Shizuku 隐藏后就能正常工作。</string>
@@ -721,9 +721,10 @@
     <string name="stealth_display_name_helper_text">在启动器和应用列表中显示为分身的名称。留空则分身保持本应用的名称。</string>
     <string name="stealth_error_display_name_too_long">不能超过 %1$d 个字符。</string>
     <string name="stealth_uninstall_required">需要卸载</string>
-    <string name="stealth_uninstall_message">系统现在会提示你卸载 Shizuku。之后再安装分身。</string>
+    <string name="stealth_uninstall_message">分身已安装，系统现在会提示你卸载旧版 Shizuku。设置备份仍保留在你选择的文件夹中。</string>
     <string name="stealth_uninstall">卸载</string>
     <string name="stealth_hide">隐藏</string>
+    <string name="stealth_clone_handoff">请用默认安装器完成分身安装，然后返回这里。确认分身已安装后，Shizuku 才会提示卸载旧版。</string>
     <string name="stealth_unhide">取消隐藏（含占位）</string>
     <string name="stealth_stub_note">取消隐藏时会在 Shizuku 原包名处创建一个小型占位应用，让查找它的应用仍能正常工作。占位应用会将请求转发给隐藏后的 Shizuku，它不是第二个副本。重新隐藏时会移除占位应用。</string>
     <!-- Settings -->

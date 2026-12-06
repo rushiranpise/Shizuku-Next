@@ -53,6 +53,10 @@ class StealthTutorialViewModel(
     private var _packageName: String? = null
     private var _displayName: String? = null
 
+    /** The package the clone being prepared will use. */
+    val targetPackageName: String
+        get() = _packageName ?: app.packageName
+
     private fun isShizukuHidden() =
         runCatching {
             appContext.packageManager.getPackageInfo(ORIGINAL_PACKAGE_NAME, 0)

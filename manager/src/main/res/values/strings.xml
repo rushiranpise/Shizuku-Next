@@ -760,7 +760,7 @@
     <string name="terminal_tutorial_3">Open a shell with the following command:</string>
 
     <!-- Stealth -->
-    <string name="stealth_description">Hide Shizuku from apps that refuse to run when it is installed. A clone with a different package name is exported for you to install.</string>
+    <string name="stealth_description">Hide Shizuku from apps that refuse to run when it is installed. Settings are backed up and a clone with a different package name is opened in your default installer.</string>
     <string name="stealth_warning_compatibility">Some apps that use Shizuku may not work when Shizuku is hidden because they try to detect if Shizuku is installed.</string>
     <string name="stealth_warning_compatibility_2">As a workaround, you can temporarily unhide Shizuku, which installs a stub with the original package name. When you are finished, you can re-hide Shizuku.</string>
     <string name="stealth_warning_compatibility_3">Tap this card to copy a code snippet you can send to the developer so their \"Shizuku installed\" check will work when Shizuku is hidden.</string>
@@ -779,9 +779,10 @@
     <string name="stealth_display_name_helper_text">Shown as the name of the copy in the launcher and the app list. Left empty, the copy keeps the name of this app.</string>
     <string name="stealth_error_display_name_too_long">Keep it to %1$d characters or fewer.</string>
     <string name="stealth_uninstall_required">Uninstall required</string>
-    <string name="stealth_uninstall_message">The system will now prompt you to uninstall Shizuku. Then, install the clone.</string>
+    <string name="stealth_uninstall_message">The clone is installed. The system will now prompt you to uninstall Shizuku. The settings backup remains in the folder you selected.</string>
     <string name="stealth_uninstall">Uninstall</string>
     <string name="stealth_hide">Hide</string>
+    <string name="stealth_clone_handoff">Finish installing the clone with your default installer, then return here. Shizuku will check that the clone is installed before offering to uninstall this version.</string>
     <string name="stealth_unhide">Unhide with stub</string>
     <string name="stealth_stub_note">Unhide creates a small stub at Shizuku\'s original package name so apps looking for it can still work. The stub forwards requests to the hidden Shizuku app. It is not a second copy. Hide removes the stub.</string>
 
