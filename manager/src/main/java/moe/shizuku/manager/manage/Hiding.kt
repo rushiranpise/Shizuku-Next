@@ -777,7 +777,11 @@ object Hiding {
         // every pass and, once the 15-second hold timed out, keep the settings hidden for the whole
         // grace and block recovery. Before this it could be held for up to the full grace.
         val observedInFront = foreground?.takeIf {
-            !closedByUserSince(it, hiddenSince()) && mayActFor(it)
+            // Not the app whose opening hold is still pending: right after a restart's force-stop the
+            // platform can still name the stopped app in front, and arming the grace from that stale
+            // report would, if the reopen then failed, hold the settings off past the 15-second hold.
+            // A genuine resume releases the hold above this line, so a real reopen still arms grace.
+            it != opening && !closedByUserSince(it, hiddenSince()) && mayActFor(it)
         }
         // The observed app in front, or - once it leaves - the one a grace is still holding the
         // settings off for, until the grace runs out or the user is seen to have closed it.
