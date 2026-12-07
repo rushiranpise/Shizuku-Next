@@ -146,6 +146,8 @@ import moe.shizuku.manager.utils.UpdateHelper
 import rikka.core.util.ClipboardUtils
 import rikka.shizuku.Shizuku
 
+private enum class HomeStartAction { START, RESTART, OPEN_ADB_PORT }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -277,24 +279,34 @@ fun HomeScreen(
         }
     }
 
-    // Two runtime permissions stand between a start and its first network operation: Android 16+
-    // gates local-network discovery, and Android 13+ gates the local-only hotspot a no-network
-    // (or forced-wireless) start may need. Asking here, on the path that needs them, keeps a
-    // fresh install from failing with only a denial in the log.
-    var pendingStartAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var pendingStartAction by rememberSaveable { mutableStateOf<HomeStartAction?>(null) }
+    var pendingStartMethod by rememberSaveable { mutableStateOf(defaultMethod) }
+
+    fun performStart(action: HomeStartAction, method: Int) {
+        if (action == HomeStartAction.OPEN_ADB_PORT) {
+            scope.launch { openAdbPortAndStart(context) }
+            return
+        }
+        val restart = action == HomeStartAction.RESTART
+        onOneTimeMethodChange(null)
+        ShizukuReceiverStarter.start(
+            context,
+            forceStart = restart,
+            userInitiated = true,
+            startMethod = method,
+            reason = if (restart) "home-restart" else "home-start"
+        )
+    }
+
     val startPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
-        val action = pendingStartAction
+        val action = pendingStartAction ?: return@rememberLauncherForActivityResult
         pendingStartAction = null
-        val permanentlyDenied = results
-            .filterValues { !it }
-            .keys
-            .firstOrNull { context.isPermissionPermanentlyDenied(it) }
+        val permanentlyDenied = results.filterValues { !it }.keys.firstOrNull {
+            context.isPermissionPermanentlyDenied(it)
+        }
         if (permanentlyDenied != null) {
-            // The dialog will never come back, so the start would fail at discovery or at the
-            // hotspot with nothing to explain it: say where the switch is and open it, rather
-            // than burning the start on a permission the user cannot grant from here.
             Toast.makeText(
                 context,
                 context.getString(R.string.permissions_open_settings_hint),
@@ -303,24 +315,36 @@ fun HomeScreen(
             context.openAppSettings()
             return@rememberLauncherForActivityResult
         }
-        // Otherwise carry on either way: a denial means discovery or the hotspot fails, which
-        // the failure card then explains, rather than the tap appearing to do nothing.
-        action?.invoke()
+        performStart(action, pendingStartMethod)
     }
 
     fun startWithRequiredPermissions(
         @ShizukuSettings.StartMethod method: Int,
-        action: () -> Unit
+        action: HomeStartAction
     ) {
         val missing = listOfNotNull(
             localNetworkPermission()?.takeIf { context.needsLocalNetworkPermissionFor(method) },
             localHotspotPermission()?.takeIf { context.needsLocalHotspotPermissionFor(method) }
         ).distinct()
         if (missing.isEmpty()) {
-            action()
+            performStart(action, method)
         } else {
             pendingStartAction = action
+            pendingStartMethod = method
             startPermissionLauncher.launch(missing.toTypedArray())
+        }
+    }
+
+    fun startFromHome(restart: Boolean) {
+        val method = nextMethod
+        val action = if (restart) HomeStartAction.RESTART else HomeStartAction.START
+        if (method == ShizukuSettings.StartMethod.ROOT && StartMethodGuard.allowsAdbFallback()) {
+            scope.launch {
+                val resolved = withContext(Dispatchers.IO) { StartMethodGuard.resolve(method) }
+                startWithRequiredPermissions(resolved, action)
+            }
+        } else {
+            startWithRequiredPermissions(method, action)
         }
     }
 
@@ -618,9 +642,10 @@ fun HomeScreen(
                                             // Connect instead.
                                             // Opening the port borrows the wireless
                                             // connection, so it discovers the port too.
-                                            startWithRequiredPermissions(ShizukuSettings.StartMethod.USB) {
-                                                scope.launch { openAdbPortAndStart(context) }
-                                            }
+                                            startWithRequiredPermissions(
+                                                ShizukuSettings.StartMethod.USB,
+                                                HomeStartAction.OPEN_ADB_PORT
+                                            )
                                         },
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = MaterialTheme.colorScheme.error,
@@ -778,18 +803,7 @@ fun HomeScreen(
                     running = running,
                     starting = startStatus is StartStatus.Starting,
                     startOnBoot = startOnBoot,
-                    onStart = {
-                        val method = nextMethod
-                        startWithRequiredPermissions(method) {
-                            onOneTimeMethodChange(null)
-                            ShizukuReceiverStarter.start(
-                                context,
-                                userInitiated = true,
-                                startMethod = method,
-                                reason = "home-start"
-                            )
-                        }
-                    },
+                    onStart = { startFromHome(restart = false) },
                     // One tap, no confirmation: stopping is a normal action and the
                     // dialog only slowed it down. The shared stop also cancels a start that
                     // is still queued, which a bare Shizuku.exit() cannot reach.
@@ -803,19 +817,7 @@ fun HomeScreen(
                             setStartOnBoot(!startOnBoot)
                         }
                     },
-                    onRestart = {
-                        val method = nextMethod
-                        startWithRequiredPermissions(method) {
-                            onOneTimeMethodChange(null)
-                            ShizukuReceiverStarter.start(
-                                context,
-                                forceStart = true,
-                                userInitiated = true,
-                                startMethod = method,
-                                reason = "home-restart"
-                            )
-                        }
-                    }
+                    onRestart = { startFromHome(restart = true) }
                 )
             }
             item {

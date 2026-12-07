@@ -51,7 +51,8 @@ fun Context.needsLocalNetworkPermissionFor(@ShizukuSettings.StartMethod method: 
     val permission = localNetworkPermission() ?: return false
     if (hasPermission(permission)) return false
     return method == ShizukuSettings.StartMethod.WIRELESS ||
-        EnvironmentUtils.getAdbTcpPort() <= 0
+        method == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK ||
+        (method == ShizukuSettings.StartMethod.USB && EnvironmentUtils.getAdbTcpPort() <= 0)
 }
 
 /**
