@@ -651,6 +651,7 @@ object AdbStarter {
                     // retry only produces a dead-socket error that hides the real reason.
                     e is AdbPairingRequiredException
                 ) throw e
+                client.close()
                 delayTime += 1000
             }
         }
