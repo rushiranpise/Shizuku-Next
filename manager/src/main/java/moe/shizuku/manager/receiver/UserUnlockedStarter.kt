@@ -84,23 +84,23 @@ object UserUnlockedStarter {
         context.ensureWorkManager()
 
         val startOnBoot = ShizukuSettings.getStartOnBoot(context)
-        val preferredBootStartHandled = LockedBootStartService.handlePreferredBootStart(context)
-        when (decideStartNow(true, startOnBoot, ShizukuSettings.getManuallyStopped())) {
-            StartNowDecision.START -> if (!preferredBootStartHandled) {
-                ShizukuReceiverStarter.start(context, reason = "user-unlocked")
-            }
+        val lockedBootStartHandled = when (decideStartNow(true, startOnBoot, ShizukuSettings.getManuallyStopped())) {
+            StartNowDecision.START ->
+                LockedBootStartService.requestBootStart(context, reason = "user-unlocked")
 
-            StartNowDecision.SKIP_STOPPED ->
+            StartNowDecision.SKIP_STOPPED -> {
                 Diag.debug(TAG, "Start at unlock skipped: the service was stopped deliberately")
+                true
+            }
 
             StartNowDecision.SKIP_NOT_WANTED,
             StartNowDecision.DEFER_UNTIL_UNLOCK,
-            StartNowDecision.START_LOCKED -> Unit
+            StartNowDecision.START_LOCKED -> true
         }
 
         // A start the foreground service began before the unlock is the better start while it is
         // making progress, and the request above has joined it. When it is not, it is replaced.
-        if (!preferredBootStartHandled) watchLockedRun(context, SystemClock.elapsedRealtime())
+        if (!lockedBootStartHandled) watchLockedRun(context, SystemClock.elapsedRealtime())
 
         // The watchdog put a restart off until now ("Restart deferred until the user is unlocked").
         // Starting it again re-runs its probe, which joins the start above if there is one.
@@ -149,7 +149,7 @@ object UserUnlockedStarter {
                                 BootTimeline.suffix()
                         )
                         LockedBootStartService.cancelRun("it did not reach STARTING in time") {
-                            ShizukuReceiverStarter.start(context, reason = "locked-start-stalled")
+                            LockedBootStartService.requestBootStart(context, reason = "locked-start-stalled")
                         }
                         return@launch
                     }

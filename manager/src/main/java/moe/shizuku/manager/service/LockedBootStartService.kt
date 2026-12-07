@@ -1,13 +1,17 @@
 package moe.shizuku.manager.service
 
+import android.app.Notification
+import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -19,13 +23,17 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.AppConstants
+import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter.WorkerState
+import moe.shizuku.manager.service.LockedBootStartHandoff.Outcome
 import moe.shizuku.manager.start.AdbStartRun
+import moe.shizuku.manager.start.cancelQueuedAdbStart
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.EnvironmentUtils
+import moe.shizuku.manager.utils.createChannelCompat
 import moe.shizuku.manager.worker.AdbStartWorker
 
 /**
@@ -57,25 +65,21 @@ class LockedBootStartService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val method = intent?.getIntExtra(EXTRA_START_METHOD, ShizukuSettings.getStartMethod())
-            ?: ShizukuSettings.getStartMethod()
-        val preferred = intent?.getBooleanExtra(EXTRA_PREFERRED, false) == true
-
-        // First, whatever follows: the platform gives a service started with startForegroundService
-        // a few seconds to call this, and one that does not is a crash.
-        if (!enterForeground(method)) {
-            if (preferred) preferredBootStart.set(PreferredBootStart.NONE)
-            AdbStartRun.releaseReservation()
-            stopSelf()
-            return START_NOT_STICKY
-        }
+        val requestId = intent?.getLongExtra(EXTRA_REQUEST_ID, 0L) ?: 0L
 
         synchronized(lock) {
-            if (job?.isActive == true) {
-                // A second request while one is running. It was counted when it was asked for, and
-                // the run that is already going is the one that stands.
+            val request = handoff.running(requestId)
+            if (request == null) {
+                if (job == null) acknowledgeCancelledForegroundStart()
+                if (requestId != 0L) AdbStartRun.releaseReservation()
+                stopSelf(startId)
+                return START_NOT_STICKY
+            }
+            val notification = ShizukuReceiverStarter.buildNotification(this, null, request.method)
+            if (!enterForeground(notification, ShizukuReceiverStarter.NOTIFICATION_ID)) {
+                handoff.finish(requestId, Outcome.COMPLETE)
                 AdbStartRun.releaseReservation()
-                Diag.info(AppConstants.TAG, "Start before the unlock: one is already running")
+                stopSelf(startId)
                 return START_NOT_STICKY
             }
             // ATOMIC, because the cancel that matters can arrive before this coroutine is
@@ -86,16 +90,27 @@ class LockedBootStartService : Service() {
             // service, its notification and the in-flight count would stay up for good.
             // With ATOMIC the body always starts; the first suspension point throws the
             // cancellation and the existing finally blocks clean up.
-            job = scope.launch(start = CoroutineStart.ATOMIC) { runStart(method, preferred) }
+            val running = scope.launch(start = CoroutineStart.ATOMIC) { runStart(request, startId) }
+            job = running
+            running.invokeOnCompletion {
+                synchronized(lock) {
+                    if (job === running) job = null
+                }
+            }
         }
         return START_NOT_STICKY
     }
 
-    private suspend fun runStart(method: Int, preferred: Boolean) {
-        var activeMethod = method
+    private suspend fun runStart(request: LockedBootStartHandoff.Request, startId: Int) {
+        var activeMethod = request.method
         val host = object : AdbStartRun.Host {
-            override fun notify(state: WorkerState) =
-                ShizukuReceiverStarter.updateNotification(applicationContext, state, activeMethod)
+            override fun notify(state: WorkerState) {
+                synchronized(lock) {
+                    if (handoff.running(request.id) != null) {
+                        ShizukuReceiverStarter.updateNotification(applicationContext, state, activeMethod)
+                    }
+                }
+            }
 
             // Already there: this is a foreground service.
             override suspend fun promoteToForeground() = Unit
@@ -105,28 +120,35 @@ class LockedBootStartService : Service() {
             override fun stoppedState(): WorkerState = WorkerState.STOPPED
         }
 
-        var retryAfterUnlock = false
+        var result = Outcome.COMPLETE
         try {
+            currentCoroutineContext().ensureActive()
             val outcome = AdbStartRun(applicationContext, host, lockedStart = true)
-                .execute(method, allowWirelessFallback = preferred)
+                .execute(request.method, allowWirelessFallback = request.preferred)
             if (outcome == AdbStartRun.Outcome.FALL_BACK_TO_WIRELESS) {
                 currentCoroutineContext().ensureActive()
-                if (ShizukuSettings.getManuallyStopped()) return
                 activeMethod = ShizukuSettings.StartMethod.WIRELESS
-                if (!ShizukuReceiverStarter.checkAdbStartPermissions(applicationContext, activeMethod)) {
-                    return
-                }
                 val waitsForWifi = AdbStartWorker.waitsForWifiAfterFallback() &&
                     !EnvironmentUtils.isWifiConnected() && !EnvironmentUtils.isTelevision()
-                if (applicationContext.isUserUnlockedCompat() || waitsForWifi) {
-                    retryAfterUnlock = true
+                result = if (applicationContext.isUserUnlockedCompat() || waitsForWifi) {
+                    Outcome.WIRELESS_FALLBACK
                 } else {
-                    val fallback = AdbStartRun(applicationContext, host, lockedStart = true)
-                        .execute(activeMethod)
-                    retryAfterUnlock = fallback == AdbStartRun.Outcome.RETRY
+                    val canContinue = synchronized(lock) {
+                        if (handoff.running(request.id) == null || ShizukuSettings.getManuallyStopped()) {
+                            return
+                        }
+                        ShizukuReceiverStarter.checkAdbStartPermissions(applicationContext, activeMethod)
+                    }
+                    if (canContinue) {
+                        val fallback = AdbStartRun(applicationContext, host, lockedStart = true)
+                            .execute(activeMethod)
+                        followUp(fallback, preferred = true, wirelessFallback = true)
+                    } else {
+                        Outcome.TERMINAL
+                    }
                 }
             } else {
-                retryAfterUnlock = !preferred && outcome == AdbStartRun.Outcome.RETRY
+                result = followUp(outcome, request.preferred)
             }
         } catch (e: CancellationException) {
             Diag.info(AppConstants.TAG, "Start before the unlock was cancelled")
@@ -134,47 +156,64 @@ class LockedBootStartService : Service() {
         } catch (e: Throwable) {
             Diag.error(AppConstants.TAG, "Start before the unlock failed unexpectedly", e)
         } finally {
-            AdbStartRun.releaseReservation()
-            try {
-                if (retryAfterUnlock && preferred && !ShizukuSettings.getManuallyStopped()) {
-                    preferredBootStart.set(PreferredBootStart.WIRELESS_PENDING)
-                    handlePreferredBootStart(applicationContext)
-                } else if (retryAfterUnlock) {
-                    afterFailure()
+            synchronized(lock) {
+                try {
+                    AdbStartRun.releaseReservation()
+                    if (handoff.finish(request.id, result) &&
+                        (result == Outcome.RETRY || result == Outcome.WIRELESS_FALLBACK) &&
+                        applicationContext.isUserUnlockedCompat()
+                    ) {
+                        val app = applicationContext
+                        mainHandler.post {
+                            synchronized(lock) {
+                                if (handoff.isCurrent(request.id)) handleLockedBootStart(app)
+                            }
+                        }
+                    }
+                } finally {
+                    stopSelf(startId)
                 }
-            } finally {
-                stopSelf()
             }
         }
     }
 
-    /**
-     * The start did not happen. Before the unlock the unlock will ask again, and nothing is in
-     * flight by then; after it, nobody is going to, so ask now.
-     */
-    private fun afterFailure() {
-        if (applicationContext.isUserUnlockedCompat()) {
-            Diag.info(
-                AppConstants.TAG,
-                "Start before the unlock failed and the user has unlocked since; starting normally"
-            )
-            ShizukuReceiverStarter.start(applicationContext, reason = "locked-start-failed")
-        } else {
-            Diag.info(AppConstants.TAG, "Start before the unlock failed; the unlock will start it")
+    private fun followUp(
+        outcome: AdbStartRun.Outcome,
+        preferred: Boolean,
+        wirelessFallback: Boolean = false
+    ): Outcome = when (outcome) {
+        AdbStartRun.Outcome.SUCCESS -> Outcome.COMPLETE
+        AdbStartRun.Outcome.FAILURE -> if (preferred) Outcome.TERMINAL else Outcome.COMPLETE
+        AdbStartRun.Outcome.RETRY -> if (wirelessFallback) Outcome.WIRELESS_FALLBACK else Outcome.RETRY
+        AdbStartRun.Outcome.FALL_BACK_TO_WIRELESS -> Outcome.WIRELESS_FALLBACK
+    }
+
+    private fun acknowledgeCancelledForegroundStart() {
+        getSystemService(NotificationManager::class.java).createChannelCompat(
+            AdbStartRun.CHANNEL_ID,
+            getString(R.string.wadb_notification_title),
+            NotificationManager.IMPORTANCE_LOW
+        )
+        val notification = NotificationCompat.Builder(this, AdbStartRun.CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_system_icon)
+            .setContentTitle(getString(R.string.app_data_cancelled))
+            .setSilent(true)
+            .build()
+        if (enterForeground(notification, CANCELLED_NOTIFICATION_ID)) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
         }
     }
 
-    /** Puts the service in the foreground with the start's notification; false if it may not. */
-    private fun enterForeground(method: Int): Boolean = try {
-        val notification = ShizukuReceiverStarter.buildNotification(this, null, method)
+    /** Puts the service in the foreground with the request's notification. */
+    private fun enterForeground(notification: Notification, notificationId: Int): Boolean = try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
-                ShizukuReceiverStarter.NOTIFICATION_ID,
+                notificationId,
                 notification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             )
         } else {
-            startForeground(ShizukuReceiverStarter.NOTIFICATION_ID, notification)
+            startForeground(notificationId, notification)
         }
         true
     } catch (e: Exception) {
@@ -186,36 +225,53 @@ class LockedBootStartService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
-        synchronized(lock) { job = null }
         super.onDestroy()
     }
 
     companion object {
-        const val EXTRA_START_METHOD = "start_method"
-        private const val EXTRA_PREFERRED = "preferred_no_wifi"
-
-        private enum class PreferredBootStart { NONE, HANDLED, WIRELESS_PENDING }
-        private val preferredBootStart = AtomicReference(PreferredBootStart.NONE)
+        private const val EXTRA_REQUEST_ID = "locked_boot_request_id"
+        private const val CANCELLED_NOTIFICATION_ID = 1456
+        private val handoff = LockedBootStartHandoff()
+        private val lock = handoff
+        private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
         /** The boot and unlock callbacks share the attempt begun by this service. */
-        internal fun handlePreferredBootStart(context: Context): Boolean {
-            if (context.isUserUnlockedCompat() && preferredBootStart.compareAndSet(
-                    PreferredBootStart.WIRELESS_PENDING, PreferredBootStart.HANDLED
+        private fun handleLockedBootStart(context: Context): Boolean =
+            handoff.handleUnlock(context.isUserUnlockedCompat()) { request, outcome ->
+                val wirelessFallback = outcome == Outcome.WIRELESS_FALLBACK
+                ShizukuReceiverStarter.continueLockedBootStart(
+                    context,
+                    if (wirelessFallback) ShizukuSettings.StartMethod.WIRELESS else request.method,
+                    preferNoWifi = request.preferred && !wirelessFallback,
+                    wirelessFallback = wirelessFallback
                 )
-            ) {
-                ShizukuReceiverStarter.continueWirelessFallback(context)
             }
-            return preferredBootStart.get() != PreferredBootStart.NONE
+
+        internal fun requestBootStart(context: Context, reason: String): Boolean = synchronized(lock) {
+            if (!ShizukuSettings.getStartOnBoot(context) || ShizukuSettings.getManuallyStopped()) {
+                return true
+            }
+            if (handleLockedBootStart(context)) return true
+            ShizukuReceiverStarter.start(context, reason = reason)
+            false
         }
 
-        private val lock = Any()
-
-        @Volatile
         private var job: Job? = null
 
         /** Whether a start is running in this service at the moment. */
         @JvmStatic
-        fun isRunning(): Boolean = job?.isActive == true
+        fun isRunning(): Boolean = synchronized(lock) {
+            job?.isCompleted == false || handoff.running() != null
+        }
+
+        internal fun discardPendingHandoff(context: Context) {
+            synchronized(lock) {
+                if (handoff.running() == null) {
+                    if (handoff.wasDispatched()) cancelQueuedAdbStart(context)
+                    handoff.cancel()
+                }
+            }
+        }
 
         /**
          * Asks for the service, and says whether it was asked for.
@@ -225,22 +281,22 @@ class LockedBootStartService : Service() {
          * going to run.
          */
         @JvmStatic
-        fun start(context: Context, method: Int, preferred: Boolean = false): Boolean {
+        fun start(context: Context, method: Int, preferred: Boolean = false): Boolean = synchronized(lock) {
+            if (isRunning()) return true
+            val request = handoff.begin(method, preferred)
             AdbStartRun.reserveAttempt()
-            if (preferred) preferredBootStart.set(PreferredBootStart.HANDLED)
             val started = try {
                 ContextCompat.startForegroundService(
                     context,
                     Intent(context, LockedBootStartService::class.java)
-                        .putExtra(EXTRA_START_METHOD, method)
-                        .putExtra(EXTRA_PREFERRED, preferred)
+                        .putExtra(EXTRA_REQUEST_ID, request.id)
                 )
             } catch (e: Exception) {
                 Diag.warn(AppConstants.TAG, "Start before the unlock could not start its service", e)
                 null
             }
             if (started == null) {
-                if (preferred) preferredBootStart.set(PreferredBootStart.NONE)
+                handoff.finish(request.id, Outcome.COMPLETE)
                 AdbStartRun.releaseReservation()
                 return false
             }
@@ -253,21 +309,31 @@ class LockedBootStartService : Service() {
          *
          * Ended, not merely asked to: the blocking calls in the attempt do not stop for a
          * cancellation, and what makes it safe to begin another start is that this one has reached
-         * the check in front of the starter and found itself cancelled, or finished. [then] runs on
-         * a background thread. With nothing running it is called at once.
+         * the check in front of the starter and found itself cancelled, or finished. [then] is
+         * posted to the main thread so WorkManager can initialize there after the first unlock.
          */
         @JvmStatic
-        fun cancelRun(reason: String, then: () -> Unit) {
-            val running = synchronized(lock) { job?.takeIf { it.isActive } }
-            if (running == null) {
-                then()
-                return
+        fun cancelRun(reason: String, onCancel: (Boolean) -> Unit = {}, then: (() -> Unit)? = null) {
+            synchronized(lock) {
+                val dispatched = handoff.wasDispatched()
+                val generation = handoff.cancel()
+                onCancel(dispatched)
+                val running = job?.takeUnless { it.isCompleted }
+                if (then != null) {
+                    val resume = {
+                        mainHandler.post {
+                            synchronized(lock) {
+                                if (handoff.isCurrent(generation)) then()
+                            }
+                        }
+                    }
+                    if (running == null) resume() else running.invokeOnCompletion { resume() }
+                }
+                if (running != null) {
+                    Diag.info(AppConstants.TAG, "Cancelling the start before the unlock: $reason")
+                    running.cancel()
+                }
             }
-            Diag.info(AppConstants.TAG, "Cancelling the start before the unlock: $reason")
-            running.invokeOnCompletion {
-                CoroutineScope(Dispatchers.Default).launch { then() }
-            }
-            running.cancel()
         }
     }
 }

@@ -4,6 +4,8 @@
 
 `HomeScreen` expands the picker inside the stopped status card and consumes a pending one-time selection when it submits a manual start to `ShizukuReceiverStarter`. The explicit default action saves the choice in `ShizukuSettings`. The Wireless debugging preference controls whether a wireless start tries the no-Wi-Fi path first. A recoverable failure before dispatch can fall back to ordinary wireless debugging, and the running method records the attempt that launched the server. Root detection is informational in the picker, and the starter handles capability checks and configured fallbacks. One Start/Stop button reflects the service state. The neighboring boot-start button uses `ShizukuSettings.getStartOnBoot` and `setStartOnBoot`, including the battery prompt that the Settings switch applies.
 
+`LockedBootStartService` tracks requests from foreground service creation to the first unlock. Successful completion releases startup to the ordinary Binder check. Retry and wireless fallback transfer once to WorkManager when credential storage is available. Request invalidation and the publication and scheduling of the handoff share one lock, so a cancelled or replaced request cannot submit a late continuation.
+
 ## Stealth migration
 
 `StealthScreen` exports a clone APK and a verified `SettingsBackup` document into one user-selected tree. It opens the APK through Android's implicit APK handler, preserving the user's default installer such as InstallerX Revived. Because that handoff has no reliable installation result, the screen checks the expected clone package on resume and offers to uninstall the current app only after the package exists. A failed or cancelled install leaves the current app and backup in place.

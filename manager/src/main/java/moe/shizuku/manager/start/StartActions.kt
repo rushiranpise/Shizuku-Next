@@ -36,17 +36,25 @@ import rikka.shizuku.Shizuku
  * @return whether the server is gone, or never was there.
  */
 fun stopShizuku(context: Context): Boolean {
-    ShizukuSettings.setManuallyStopped(true)
-    WorkManager.getInstance(context).cancelUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
-    // And the start the foreground service began before the unlock, if it is still going.
-    LockedBootStartService.cancelRun("stopped by the user") {}
-
-    clearStartingStatus()
+    cancelStart(context, "stopped by the user")
 
     if (!ShizukuStateMachine.isRunning()) return true
 
     ShizukuStateMachine.set(ShizukuStateMachine.State.STOPPING)
     return runCatching { Shizuku.exit() }.isSuccess
+}
+
+internal fun cancelStart(context: Context, reason: String, dismiss: () -> Unit = {}) {
+    LockedBootStartService.cancelRun(reason, onCancel = {
+        ShizukuSettings.setManuallyStopped(true)
+        cancelQueuedAdbStart(context)
+        clearStartingStatus()
+        dismiss()
+    })
+}
+
+internal fun cancelQueuedAdbStart(context: Context) {
+    runCatching { WorkManager.getInstance(context).cancelUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME) }
 }
 
 /**
@@ -56,6 +64,7 @@ fun stopShizuku(context: Context): Boolean {
  * while the screen still shows a start in flight, Start stays unusable.
  */
 fun clearStartingStatus() {
+    ShizukuReceiverStarter.cancelPendingRootResolution()
     if (StartStatusReporter.status.value is StartStatus.Starting) {
         StartStatusReporter.clear()
     }
@@ -64,7 +73,6 @@ fun clearStartingStatus() {
 suspend fun openAdbPortAndStart(context: Context) {
     StartStatusReporter.starting()
 
-    ShizukuReceiverStarter.cancelPendingRootResolution()
     val result = runCatching {
         AdbStarter.openTcpPort(context, ShizukuSettings.getTcpPort())
     }

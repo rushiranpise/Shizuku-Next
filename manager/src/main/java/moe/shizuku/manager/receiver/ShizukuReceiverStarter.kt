@@ -27,6 +27,7 @@ import moe.shizuku.manager.service.WatchdogGuard
 import moe.shizuku.manager.start.StartStatusReporter
 import moe.shizuku.manager.start.StartMethodGuard
 import moe.shizuku.manager.start.canWriteSecureSettings
+import moe.shizuku.manager.start.cancelQueuedAdbStart
 import moe.shizuku.manager.start.needsWriteSecureSettingsFor
 import moe.shizuku.manager.start.startMethodLabelRes
 import moe.shizuku.manager.starter.Starter
@@ -178,7 +179,10 @@ object ShizukuReceiverStarter {
         // not send its starter", and the second starter is the one that kills the first one's
         // server.
         if (decision == StartDecision.START && LockedBootStartService.isRunning()) {
-            LockedBootStartService.cancelRun("replaced by a restart requested by $reason") {
+            LockedBootStartService.cancelRun(
+                "replaced by a restart requested by $reason",
+                onCancel = { dispatched -> if (dispatched) cancelQueuedAdbStart(context) }
+            ) {
                 start(
                     context,
                     forceStart,
@@ -191,6 +195,7 @@ object ShizukuReceiverStarter {
             }
             return
         }
+        if (userInitiated || replaceInFlight) LockedBootStartService.discardPendingHandoff(context)
         // Root can be gone since the method was chosen (an OTA, root switched off), and a
         // root start with nothing to escalate with does nothing at all so a start that
         // asks for root on a device without it falls back to wireless debugging instead of
@@ -336,13 +341,20 @@ object ShizukuReceiverStarter {
         )
     }
 
-    internal fun continueWirelessFallback(context: Context) {
-        if (ShizukuSettings.getManuallyStopped() || Shizuku.pingBinder()) return
+    internal fun continueLockedBootStart(
+        context: Context,
+        method: Int,
+        preferNoWifi: Boolean,
+        wirelessFallback: Boolean
+    ): Boolean {
+        if (ShizukuSettings.getManuallyStopped()) return true
+        if (Shizuku.pingBinder()) return false
         StartStatusReporter.starting()
         adbStart(
-            context, userInitiated = false, startMethod = ShizukuSettings.StartMethod.WIRELESS,
-            continuingWirelessFallback = true
+            context, userInitiated = false, startMethod = method,
+            preferNoWifi = preferNoWifi, continuingWirelessFallback = wirelessFallback
         )
+        return true
     }
 
     internal fun checkAdbStartPermissions(context: Context, startMethod: Int): Boolean {
