@@ -22,12 +22,17 @@ class LockedBootStartHandoffTest {
         val attempt = handoff.begin(method = 1, preferred = true)
         assertTrue(handoff.finish(attempt.id, Outcome.RETRY))
         assertTrue(handoff.handleUnlock(false) { _, _ -> error("Credential storage is locked") })
-        assertTrue(handoff.handleUnlock(true) { request, outcome ->
+        var dispatches = 0
+        val dispatch: (LockedBootStartHandoff.Request, Outcome) -> Boolean = { request, outcome ->
+            dispatches++
             assertEquals(attempt, request)
             assertEquals(Outcome.RETRY, outcome)
             true
-        })
-        assertTrue(handoff.handleUnlock(true) { _, _ -> error("Retry already dispatched") })
+        }
+        assertTrue(handoff.handleUnlock(true, dispatch))
+        assertEquals(1, dispatches)
+        assertTrue(handoff.handleUnlock(true, dispatch))
+        assertEquals(1, dispatches)
     }
 
     @Test
