@@ -878,7 +878,7 @@
     <string name="setup_action_done">Готово</string>
     <string name="setup_welcome_title">Добро пожаловать в Shizuku-Next</string>
     <string name="setup_welcome_body">Shizuku-Next запускает и управляет сервисом Shizuku, позволяющим программам использовать разрешения, для которых обычно требуются adb или root. Все здесь можно изменить позже в настройках.</string>
-    <string name="setup_start_title">С чего должен начать Shizuku?</string>
+    <string name="setup_start_title">Как должен запускаться Shizuku?</string>
     <string name="setup_start_body">Это определяет, откуда сервис получает свои разрешения. Вы можете изменить это позже в настройках в разделе \"Способ запуска\".</string>
     <string name="setup_root_title">Root</string>
     <string name="setup_root_body">Одно касание, без кабеля и без сопряжения. Требуется менеджер прав root, предоставляющий Shizuku доступ.</string>

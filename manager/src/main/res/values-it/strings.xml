@@ -1285,7 +1285,20 @@
     <string name="firewall_mobile_only_on">Solo dati mobili</string>
     <string name="firewall_mobile_only_off">Tutte le reti</string>
     <string name="firewall_mobile_only_failed">Impossibile modificare la regola per i dati mobili</string>
+    <string name="firewall_smart_title">Primo piano intelligente</string>
+    <string name="firewall_smart_summary">Consente temporaneamente l\'app selezionata in primo piano mentre lo schermo è sbloccato. Se il monitoraggio viene interrotto, l\'ultima eccezione può rimanere attiva finché Shizuku non si riconnette.</string>
+    <string name="firewall_smart_running">Applicazione delle regole dinamiche del firewall mentre Shizuku è in esecuzione</string>
+    <string name="firewall_smart_unavailable">In attesa di accesso al firewall o di rilevamento app in primo piano</string>
+    <string name="firewall_smart_restoring">In attesa del ripristino dei blocchi di rete</string>
+    <string name="firewall_smart_stop">Interrompi regole firewall dinamiche</string>
+    <string name="firewall_smart_change_failed">Impossibile modificare la modalità firewall</string>
+    <string name="firewall_mode_title">Modalità firewall</string>
+    <string name="firewall_mode_summary">Scegli come vengono bloccate le app selezionate.</string>
     <string name="firewall_default_title">Predefinito</string>
+    <string name="firewall_hybrid_title">Ibrido</string>
+    <string name="firewall_hybrid_summary">Scegli un criterio per ogni app selezionata. Se il monitoraggio viene interrotto, l\'accesso temporaneo può restare attivo finché Shizuku non si riconnette.</string>
+    <string name="firewall_app_always_block">Blocca sempre</string>
+    <string name="firewall_app_foreground_only">Solo in primo piano</string>
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->
     <string name="lab_state_on">Attivo</string>

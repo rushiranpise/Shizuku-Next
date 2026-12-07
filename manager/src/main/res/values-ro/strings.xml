@@ -1298,7 +1298,20 @@
     <string name="firewall_mobile_only_on">Doar date mobile</string>
     <string name="firewall_mobile_only_off">Toate rețelele</string>
     <string name="firewall_mobile_only_failed">Nu s-a putut modifica regula pentru datele mobile</string>
+    <string name="firewall_smart_title">Prim-plan inteligent</string>
+    <string name="firewall_smart_summary">Permite temporar ca aplicația selectată să rămână activă cât timp ecranul este deblocat. Dacă monitorizarea este întreruptă, ultima excepție poate rămâne activă până când Shizuku se reconectează.</string>
+    <string name="firewall_smart_running">Aplicarea regulilor dinamice de firewall în timp ce Shizuku rulează</string>
+    <string name="firewall_smart_unavailable">Se așteaptă accesul la firewall sau detectarea aplicației din prim-plan</string>
+    <string name="firewall_smart_restoring">În așteptare pentru restabilirea blocărilor de rețea</string>
+    <string name="firewall_smart_stop">Oprește regulile de firewall dinamic</string>
+    <string name="firewall_smart_change_failed">Nu s-a putut modifica modul firewall-ului</string>
+    <string name="firewall_mode_title">Mod Firewall</string>
+    <string name="firewall_mode_summary">Alegeți modul în care vor fi blocate aplicațiile selectate.</string>
     <string name="firewall_default_title">Implicit</string>
+    <string name="firewall_hybrid_title">Hibrid</string>
+    <string name="firewall_hybrid_summary">Alege o politică pentru fiecare aplicație selectată. Dacă monitorizarea este întreruptă, accesul temporar poate rămâne activ până când Shizuku se reconectează.</string>
+    <string name="firewall_app_always_block">Blochează întotdeauna</string>
+    <string name="firewall_app_foreground_only">Doar prim-plan</string>
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->
     <string name="lab_state_on">Activat</string>
