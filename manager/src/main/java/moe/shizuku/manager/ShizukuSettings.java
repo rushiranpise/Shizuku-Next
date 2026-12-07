@@ -27,6 +27,8 @@ import static java.lang.annotation.RetentionPolicy.SOURCE;
 public class ShizukuSettings {
 
     public static final String NAME = "settings";
+    private static final String LEGACY_FORCE_WIRELESS_DEBUGGING = "force_wireless_debugging";
+
     public static class Keys {
         public static final String KEY_START_ON_BOOT = "start_on_boot";
         public static final String KEY_ADB_WITHOUT_DEVELOPER_OPTIONS = "adb_without_developer_options";
@@ -219,29 +221,48 @@ public class ShizukuSettings {
         int SYSTEM = 2;
         int ROOT = 3;
 
-        /** An executed wireless attempt without Wi-Fi, or a legacy saved default. */
+        /**
+         * Identifies a wireless attempt that used the experimental no-Wi-Fi path.
+         * Older versions offered this as a standalone default only while the experiment was
+         * enabled. The default and the experiment switch were saved separately and could
+         * disagree. A saved value of 4 migrates to WIRELESS where supported and opts in to the
+         * no-Wi-Fi preference when the new preference has no saved value.
+         */
         int WIRELESS_NO_NETWORK = 4;
+    }
+
+    private static void migrateWirelessStartPreferences(SharedPreferences prefs) {
+        boolean wirelessSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
+        int savedMethod = prefs.getInt(Keys.KEY_START_METHOD, START_METHOD_UNRECORDED);
+        boolean legacyNoWifiDefault = savedMethod == StartMethod.WIRELESS_NO_NETWORK;
+        // Wireless debugging requires Android 11. Restoring settings from a newer device or
+        // reading a choice saved before the version check can leave an older device with a
+        // wireless default it cannot use. Persist USB so later starts also use a supported method.
+        boolean replaceDefault = legacyNoWifiDefault ||
+                (!wirelessSupported && savedMethod == StartMethod.WIRELESS);
+        boolean migratePreference = wirelessSupported && !prefs.contains(Keys.KEY_PREFER_NO_WIFI_START)
+                && (legacyNoWifiDefault || prefs.contains(LEGACY_FORCE_WIRELESS_DEBUGGING));
+        if (!replaceDefault && !migratePreference) return;
+
+        SharedPreferences.Editor editor = prefs.edit();
+        if (replaceDefault) {
+            editor.putInt(Keys.KEY_START_METHOD, wirelessSupported ? StartMethod.WIRELESS : StartMethod.USB);
+        }
+        if (migratePreference) {
+            // The old default was an explicit choice. Otherwise carry over the old toggle
+            // independently of the saved default (which could be Root, USB, or System).
+            editor.putBoolean(Keys.KEY_PREFER_NO_WIFI_START, legacyNoWifiDefault
+                    || prefs.getBoolean(LEGACY_FORCE_WIRELESS_DEBUGGING, false));
+        }
+        editor.apply();
     }
 
     @StartMethod
     public static synchronized int getStartMethod() {
         SharedPreferences prefs = getPreferences();
+        migrateWirelessStartPreferences(prefs);
         if (prefs.contains(Keys.KEY_START_METHOD)) {
-            int method = prefs.getInt(Keys.KEY_START_METHOD, StartMethod.WIRELESS);
-            boolean wirelessSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
-            if (method == StartMethod.WIRELESS_NO_NETWORK) {
-                method = wirelessSupported ? StartMethod.WIRELESS : StartMethod.USB;
-                SharedPreferences.Editor editor = prefs.edit().putInt(Keys.KEY_START_METHOD, method);
-                // Only an old no-Wi-Fi default expresses a preference to try it first.
-                if (wirelessSupported && !prefs.contains(Keys.KEY_PREFER_NO_WIFI_START)) {
-                    editor.putBoolean(Keys.KEY_PREFER_NO_WIFI_START, true);
-                }
-                editor.apply();
-            } else if (!wirelessSupported && method == StartMethod.WIRELESS) {
-                method = StartMethod.USB;
-                prefs.edit().putInt(Keys.KEY_START_METHOD, method).apply();
-            }
-            return method;
+            return prefs.getInt(Keys.KEY_START_METHOD, StartMethod.WIRELESS);
         }
 
         // Nothing chosen yet, on a phone that has just been set up: follow how the server was
@@ -582,12 +603,17 @@ public class ShizukuSettings {
         getPreferences().edit().putBoolean(Keys.KEY_ADB_FALLBACK, enable).apply();
     }
 
-    /** Whether a wireless start should try the no-Wi-Fi path first. */
+    /**
+     * Whether a wireless start should try the no-Wi-Fi path first.
+     *
+     * Off by default because the experiment relies on framework behaviour that can change
+     * after a system update. Device policy can still refuse the attempt. If discovery or the
+     * connection fails before sending the starter, ordinary wireless debugging can take over
+     * when the failure permits it.
+     */
     public static synchronized boolean getPreferNoWifiStart() {
         SharedPreferences prefs = getPreferences();
-        if (prefs.getInt(Keys.KEY_START_METHOD, StartMethod.WIRELESS) == StartMethod.WIRELESS_NO_NETWORK) {
-            getStartMethod();
-        }
+        migrateWirelessStartPreferences(prefs);
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
                 && prefs.getBoolean(Keys.KEY_PREFER_NO_WIFI_START, false);
     }
