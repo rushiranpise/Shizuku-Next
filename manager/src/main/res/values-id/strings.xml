@@ -113,12 +113,9 @@
     <string name="adb_pairing_tutorial_content_finish">Kembali ke Shizuku dan mulai Shizuku.</string>
     <string name="adb_pairing_tutorial_content_network">Shizuku perlu mengakses jaringan lokal.
         Jaringan ini dikontrol oleh izin jaringan.</string>
-    <string name="adb_pairing_tutorial_content_network_limation_not_foreground">Beberapa sistem
-        (seperti MIUI) melarang aplikasi mengakses jaringan saat tidak terlihat, meskipun aplikasi
-        tersebut menggunakan layanan latar depan. Harap nonaktifkan fitur pengoptimalan baterai
-        untuk Shizuku pada sistem tersebut.</string>
+    <string name="adb_pairing_tutorial_content_network_limation_not_foreground">Beberapa sistem (seperti MIUI) melarang aplikasi mengakses jaringan saat tidak terlihat, meskipun aplikasi tersebut menggunakan layanan latar depan. Harap nonaktifkan fitur pengoptimalan baterai untuk Shizuku pada sistem tersebut.</string>
     <!-- Home - Root -->
-    <string name="home_root_title"><![CDATA[Mulai (untuk perangkat dengan root)]]></string>
+    <string name="home_root_title"><![CDATA[Mulai dengan root]]></string>
     <string name="home_root_description"><![CDATA[Jika Anda menggunakan Magisk, Anda bisa mencoba %1$s. Bagi pengguna root, Magisk nantinya akan menggantikan Shizuku. Perlu diketahui, aplikasi yang sudah ada perlu sedikit diubah agar dapat menggunakan %2$s.]]></string>
     <string name="home_root_button_start">Mulai</string>
     <!-- Home - Application management -->
@@ -130,10 +127,10 @@
     <!-- Home - Learn more -->
     <!-- Home - Adb permissions limited -->
     <!-- Home - Dialogs -->
-    <string name="home_dialog_reboot_required_title">Reboot required</string>
-    <string name="home_dialog_reboot_required_message">A device reboot is required for Shizuku to work properly. To continue, please reboot your device.</string>
-    <string name="home_dialog_duplicate_app_detected_title">Duplicate app detected</string>
-    <string name="home_dialog_duplicate_app_detected_message">Another version of this app is installed on your device. To continue, please uninstall all duplicate versions and reboot your device.</string>
+    <string name="home_dialog_reboot_required_title">Reboot diperlukan</string>
+    <string name="home_dialog_reboot_required_message">Mulai ulang perangkat diperlukan agar Shizuku bekerja dengan baik. Untuk melanjutkan, silakan mulai ulang perangkat Anda.</string>
+    <string name="home_dialog_duplicate_app_detected_title">Aplikasi duplikat terdeteksi</string>
+    <string name="home_dialog_duplicate_app_detected_message">Versi lain aplikasi ini terinstal di perangkat Anda. Untuk melanjutkan, silakan uninstal semua versi duplikat dan mulai ulang perangkat.</string>
     <!-- The same two states, said on the Home screen instead of in a dialog that only exits. Shizuku works either way; what is affected is what other apps find when they look Shizuku up. -->
     <string name="home_permission_owned_by">Apps look Shizuku up by its permission, and Android says %1$s declares it - a copy of Shizuku, or what is left of one. Those apps will ask that one until it is uninstalled and the device is rebooted.</string>
     <string name="home_permission_not_registered">Apps look Shizuku up by its permission, and Android has not registered it yet, which a reinstall can leave behind until the device is rebooted. Shizuku itself is unaffected; other apps may not find it.</string>
@@ -182,9 +179,9 @@
     <string name="tab_firewall">Firewall</string>
     <string name="tab_autostart">Mulai otomatis</string>
     <string name="labs_filter_allowed">Diizinkan</string>
-    <string name="labs_filter_blocked">Di blokir</string>
-    <string name="labs_blocked_count">%1$d di blokir</string>
-    <string name="labs_blocked_empty">Tidak ada yang di blokir.</string>
+    <string name="labs_filter_blocked">Diblokir</string>
+    <string name="labs_blocked_count">%1$d diblokir</string>
+    <string name="labs_blocked_empty">Tidak ada yang diblokir.</string>
     <string name="labs_bulk_actions">Aksi sekaligus</string>
     <string name="labs_bulk_allow_all">Izinkan semua terlihat</string>
     <string name="labs_bulk_block_all">Blokir semua terlihat</string>
@@ -204,7 +201,7 @@
     <string name="labs_bulk_done">Selesai</string>
     <string name="labs_pinned_note">Aplikasi yang disematkan akan tetap berada di bagian atas dan dilewati oleh perubahan massal.</string>
     <string name="labs_pin_app">Sematan aplikasi</string>
-    <string name="labs_unpin_app">Lepaskan pin aplikasi</string>
+    <string name="labs_unpin_app">Lepas sematan aplikasi</string>
     <string name="labs_clear_pins">Hapus aplikasi yang disematkan</string>
     <!-- Per-app rotation override for apps that force landscape -->
     <string name="tab_rotation">Rotasi</string>
@@ -233,12 +230,12 @@
     <string name="tab_hide_private_dns">Sembunyikan DNS pribadi</string>
     <string name="tab_hide_vpn">Sembunyikan VPN</string>
     <string name="hiding_hidden_count">%1$d tersembunyi</string>
-    <string name="hiding_gate">Diaktifkan</string>
-    <string name="hiding_gate_disabled">Di nonaktifkan</string>
+    <string name="hiding_gate">Aktif</string>
+    <string name="hiding_gate_disabled">Nonaktif</string>
     <string name="hiding_restart_on_open">Tutup dan buka kembali saat diluncurkan</string>
     <string name="hiding_restart_on_open_summary">Aplikasi yang ada dalam daftar akan ditutup lalu dibuka kembali saat Anda menjalankannya, sehingga aplikasi tersebut dapat membaca pengaturan yang tersembunyi. Jika aplikasi sedang dalam proses penyuntingan, data yang belum disimpan akan hilang.</string>
     <string name="hiding_gate_kept">%1$d disimpan</string>
-    <string name="hiding_filter_hidden">Hidden</string>
+    <string name="hiding_filter_hidden">Tersembunyi</string>
     <string name="hiding_open_with_hiding">Buka dengan pengaturan yang disembunyikan</string>
     <string name="hiding_filter_shown">Terlihat</string>
     <string name="hiding_filter_empty">Tidak ada yang disembunyikan.</string>
@@ -250,13 +247,13 @@
     <string name="hiding_signal_private_dns">DNS Pribadi</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">Klien VPN disembunyikan</string>
-    <string name="tab_sound_lock">Suara kunci</string>
+    <string name="tab_sound_lock">Kunci suara</string>
     <string name="ringer_lock_summary">Mempertahankan mode dering pada nilai yang dimilikinya sebelum perangkat terkunci.</string>
     <string name="ringer_lock_switch">Kunci dering saat terkunci</string>
     <string name="ringer_lock_on_summary">Perubahan yang dilakukan di layar kunci akan dikembalikan semula.</string>
     <string name="ringer_lock_off_summary">Mode dering dapat diubah di layar kunci.</string>
     <string name="ringer_lock_requirements">Menggunakan shell Shizuku, jadi Shizuku harus berjalan. Perubahan akan dikembalikan sesaat setelah dilakukan, bukan diblokir. Membutuhkan Android 15 atau yang lebih baru.</string>
-    <string name="ringer_lock_notification_channel">Suara kunci</string>
+    <string name="ringer_lock_notification_channel">Kunci suara</string>
     <string name="ringer_lock_notification_title">Mode suara terkunci</string>
     <string name="ringer_lock_notification_text">Tetap dalam %1$s saat perangkat terkunci.</string>
     <string name="ringer_lock_notification_watching">Menunggu perangkat terkunci.</string>
@@ -299,7 +296,7 @@
     <string name="power_soft_reboot">Reboot lunak</string>
     <string name="power_soft_reboot_summary">Mulai ulang Android tanpa memulai ulang kernel. Memerlukan akses root.</string>
     <string name="power_soft_reboot_confirm">Android akan memulai ulang. Semua aplikasi dan antarmuka sistem akan ditutup lalu dibuka kembali, namun ponsel itu sendiri tidak akan memulai ulang. Anda mungkin perlu menjalankan Shizuku kembali setelahnya.</string>
-    <string name="power_restart_system_ui">Mulai ulang sistem UI</string>
+    <string name="power_restart_system_ui">Mulai ulang UI sistem</string>
     <string name="power_restart_system_ui_summary">Mulai ulang bilah status, bilah navigasi, dan panel notifikasi. Memerlukan akses root.</string>
     <string name="power_needs_root">Akses root diperlukan, tetapi perangkat ini belum di-root.</string>
     <string name="power_needs_shizuku_rooted">Shizuku tidak berjalan. Hanya tersedia opsi mulai ulang lunak.</string>
@@ -324,7 +321,7 @@
     <string name="display_hz">%1$d Hz</string>
     <string name="display_modes_missing">Tidak dapat mendeteksi laju penyegaran yang didukung. Masukkan nilai secara manual.</string>
     <string name="activities_apps_count">%1$d aplikasi</string>
-    <string name="activities_count">Aktivitas %1$d</string>
+    <string name="activities_count">%1$d aktivitas</string>
     <string name="activities_launcher">Peluncur</string>
     <string name="activities_exported">Diekspor</string>
     <string name="activities_not_exported">Tidak diekspor</string>
@@ -340,7 +337,7 @@
     <string name="activities_edit_as_intent">Sunting sesuai maksud</string>
     <string name="activities_copied">Disalin</string>
     <string name="activities_saved">Aktivitas tersimpan</string>
-    <string name="activities_apps_section">Apps</string>
+    <string name="activities_apps_section">Aplikasi</string>
     <string name="activities_save">Simpan</string>
     <string name="activities_unsave">Hapus dari yang tersimpan</string>
     <string name="activities_gone">Aktivitas ini tidak lagi terpasang.</string>
@@ -348,11 +345,11 @@
     <string name="intent_builder_note">Buat dan kirim intent. Anda dapat mengatur action, data, type, component, categories, extras, dan flags-nya. Anda juga dapat memuat intent dari URI, seperti intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end. Ini adalah format yang digunakan oleh Activity Launcher dan sebagian besar alat otomatisasi. Memuat intent dengan cara ini akan mengisi kolom-kolom yang ada, sehingga Anda dapat memeriksa dan menyuntingnya sebelum mengirim.</string>
     <string name="intent_uri">URI Intent</string>
     <string name="intent_uri_load">Muat ke dalam kolom-kolom</string>
-    <string name="intent_uri_invalid">Itu bukan URI intent yang valid</string>
+    <string name="intent_uri_invalid">Itu bukan URI intent yang valid.</string>
     <string name="intent_action">Aksi</string>
     <string name="intent_data">Data</string>
     <string name="intent_type">Tipe</string>
-    <string name="intent_component">Bagian</string>
+    <string name="intent_component">Komponen</string>
     <string name="intent_package">Paket</string>
     <string name="intent_categories">Kategori</string>
     <string name="intent_operation_activity">Mulai sebuah aktivitas</string>
@@ -360,15 +357,15 @@
     <string name="intent_choose_activity">Pilih aktivitas</string>
     <string name="intent_picking">Ketuk aktivitas untuk mengisi bagian tersebut.</string>
     <string name="intent_targets">Dijawab oleh %1$d %2$s</string>
-    <string name="intent_targets_none">Tak ada di perangkat ini yang dapat menangani intent ini</string>
+    <string name="intent_targets_none">Tak ada di perangkat ini yang dapat menangani intent ini.</string>
     <string name="intent_send_broadcast">Kirim broadcast</string>
-    <string name="intent_broadcast_refused">Broadcast tidak dapat di kirim</string>
+    <string name="intent_broadcast_refused">Broadcast tidak dapat di kirim.</string>
     <string name="intent_extras">Extra</string>
     <string name="intent_extra_add">Tambah Extra</string>
     <string name="intent_extra_remove">Hapus Extra ini</string>
     <string name="intent_key">Kunci</string>
     <string name="intent_value">Nilai</string>
-    <string name="intent_flags">Flag</string>
+    <string name="intent_flags">Tanda</string>
     <string name="intent_start">Mulai</string>
     <string name="intent_nothing">Berikan aksi, data, paket, atau komponen pada intent.</string>
     <string name="intent_refused">Intent tidak dapat dijalankan.</string>
@@ -377,7 +374,7 @@
     <string name="intent_flag_clear_task">Clear task</string>
     <string name="intent_flag_new_document">Dokumen Baru</string>
     <string name="intent_flag_no_animation">Tanpa Animasi</string>
-    <string name="intent_flag_exclude_recents">Kecualikan dari recents</string>
+    <string name="intent_flag_exclude_recents">Kecualikan dari terbaru</string>
     <string name="intent_flag_grant_read">Beri Izin Baca</string>
     <string name="intent_flag_grant_write">Beri Izin Tulis</string>
     <string name="tab_device_info">Info perangkat</string>
@@ -385,7 +382,7 @@
     <string name="scroll_to_top">Gulir ke atas</string>
     <string name="device_battery">Baterai</string>
     <string name="device_status">Status</string>
-    <string name="device_temperature">Temperatur</string>
+    <string name="device_temperature">Suhu</string>
     <string name="device_voltage">Tegangan</string>
     <string name="device_current">Arus</string>
     <string name="device_current_average">Arus, rata-rata</string>
@@ -401,8 +398,7 @@
     <string name="device_first_use">Pertama kali digunakan</string>
     <string name="device_max_temp">Suhu maksimal tercatat</string>
     <string name="device_max_current">Arus tinggi</string>
-    <string name="device_health_source">Samsung menyimpan ini di data servis baterai, dan dicetak dalam dump baterai.
-Tetapi ini bukan bagian API Android, jadi membikin yang lain tidak mempunyainya.</string>
+    <string name="device_health_source">Samsung menyimpan ini di data servis baterai, dan dicetak dalam dump baterai. Tetapi ini bukan bagian API Android, jadi membuat yang lain tidak akan mempunyainya.</string>
     <string name="device_usage">Waktu</string>
     <string name="device_screen_on">Layar menyala</string>
     <string name="device_time_on_battery">Menggunakan baterai</string>
@@ -434,12 +430,12 @@ Tetapi ini bukan bagian API Android, jadi membikin yang lain tidak mempunyainya.
     <string name="device_storage">Penyimpanan</string>
     <string name="device_shizuku">Shizuku</string>
     <string name="device_server">Server</string>
-    <string name="device_start_method">Dimulai dari</string>
+    <string name="device_start_method">Dimulai dengan</string>
     <string name="device_transport">Transport</string>
     <string name="device_watchdog">Penjaga</string>
     <string name="device_app_in_front">Aplikasi di depan</string>
     <string name="device_hiding_held">Teknik menyembunyikan</string>
-    <string name="device_thermal">Thermal</string>
+    <string name="device_thermal">Termal</string>
     <string name="device_thermal_note">Setiap sensor termal yang diekspos oleh kernel, diurutkan dari yang paling panas. Sensor yang tidak terhubung ke apa pun akan melaporkan nilai penanda -273 dan tidak disertakan; begitu pula dengan ambang batas pada catu daya, karena nilai tersebut bukanlah suhu. Sebanyak %d zona telah dicantumkan.</string>
     <string name="device_cpu">CPU</string>
     <string name="device_load_average">Rata-rata beban</string>
@@ -465,7 +461,7 @@ Tetapi ini bukan bagian API Android, jadi membikin yang lain tidak mempunyainya.
     <string name="log_capture_stop">Berhenti</string>
     <string name="log_capture_device">Keseluruhan perangkat</string>
     <string name="log_capture_choose">Aplikasi untuk direkam</string>
-    <string name="log_capture_choose_hint">Search apps</string>
+    <string name="log_capture_choose_hint">Cari aplikasi</string>
     <string name="log_capture_running">Merekam %1$s · baris %2$d · %3$s</string>
     <string name="log_capture_idle">Tidak ada yang direkam.</string>
     <string name="log_capture_waiting">Merekam. Tidak ada catatan sama sekali.</string>
@@ -479,70 +475,70 @@ Tetapi ini bukan bagian API Android, jadi membikin yang lain tidak mempunyainya.
     <string name="log_saved_empty">Belum ada yang direkam.</string>
     <string name="log_session_share">Bagikan</string>
     <string name="log_session_delete">Hapus</string>
-    <string name="log_session_deleted">%1$s di hapus</string>
-    <string name="log_session_busy">%1$s masih direkam</string>
-    <string name="log_session_running"></string>
-    <string name="permissions_usage_access">Usage access</string>
-    <string name="permissions_usage_access_summary">Lets hiding lists see which app is open. Granted by Shizuku or in Android\'s Usage access settings.</string>
-    <string name="permissions_dump">Read app exit reasons</string>
-    <string name="permissions_dump_summary">Lets hiding lists tell when an app is closed instead of just running in the background. Granted by Shizuku.</string>
-    <string name="home_other_methods">Other start methods</string>
-    <string name="home_hiding_active_note">Shizuku may stop while a hidden app is opened because hiding might turn off the debugging connection. Shizuku starts again when the app is closed.</string>
-    <string name="hiding_vpn_client_none">Not chosen: select the VPN app</string>
-    <string name="hiding_notification_channel">Hiding</string>
-    <string name="hiding_notification_title">Settings are hidden</string>
-    <string name="hiding_notification_text">Tap to restore them.</string>
-    <string name="hiding_notification_idle_title">Hiding is on</string>
-    <string name="hiding_notification_watching">Watching your listed apps.</string>
+    <string name="log_session_deleted">%1$s dihapus</string>
+    <string name="log_session_busy">%1$s masih direkam.</string>
+    <string name="log_session_running">merekam</string>
+    <string name="permissions_usage_access">Akses penggunaan</string>
+    <string name="permissions_usage_access_summary">Membiarkan daftar tersembunyi melihat aplikasi yang terbuka. Diperoleh dari Shizuku atau di pengaturan Akses penggunaan Android.</string>
+    <string name="permissions_dump">Baca alasan keluar aplikasi</string>
+    <string name="permissions_dump_summary">Membiarkan daftar tersembunyi memberitahu aplikasi yang tertutup dan bukan hanya yang berjalan di latar belakang. Diperoleh dari Shizuku.</string>
+    <string name="home_other_methods">Metode memulai lainnya</string>
+    <string name="home_hiding_active_note">Shizuku mungkin berhenti selama aplikasi tersembunyi terbuka karena menyembunyikan aplikasi memungkinkan memutus koneksi debug. Shizuku akan dimulai lagi saat aplikasi tersebut ditutup.</string>
+    <string name="hiding_vpn_client_none">Tidak terpilih: pilih aplikasi VPN</string>
+    <string name="hiding_notification_channel">Menyembunyikan</string>
+    <string name="hiding_notification_title">Pengaturan disembunyikan</string>
+    <string name="hiding_notification_text">Ketuk untuk memulihkan.</string>
+    <string name="hiding_notification_idle_title">Menyembunyikan aktif</string>
+    <string name="hiding_notification_watching">Mengawasi aplikasi di daftar.</string>
     <string name="rotation_notification_title">Rotasi terkunci</string>
     <string name="rotation_notification_text">Terkunci selama %1$s.</string>
     <string name="rotation_notification_watching_title">Kontrol rotasi aktif</string>
     <string name="rotation_notification_watching">Menunggu aplikasi dalam daftar rotasi.</string>
-    <string name="hiding_notification_paused_title">Hiding is paused</string>
-    <string name="hiding_notification_paused_text">Your settings are restored. Resume hiding them for your listed apps.</string>
-    <string name="hiding_resume">Resume</string>
+    <string name="hiding_notification_paused_title">Menyembunyikan dijeda</string>
+    <string name="hiding_notification_paused_text">Pengaturan Anda telah dipulihkan. Lanjutkan menyembunyikannya untuk aplikasi Anda di daftar.</string>
+    <string name="hiding_resume">Lanjutkan</string>
     <string name="hiding_start_again">Mulai lagi</string>
-    <string name="hiding_notification_stopped_title">Hiding stopped</string>
-    <string name="hiding_notification_stopped_text">Shizuku is not running, so hiding cannot detect which app is open. All hidden settings have been restored.</string>
-    <string name="hiding_carries_session_wireless">Not applied: Shizuku uses wireless debugging, so hiding it would stop Shizuku.</string>
-    <string name="hiding_carries_session_usb">Not applied: Shizuku uses USB debugging, so hiding it would stop Shizuku.</string>
-    <string name="tab_settings">Settings</string>
+    <string name="hiding_notification_stopped_title">Menyembunyikan berhenti</string>
+    <string name="hiding_notification_stopped_text">Shizuku tidak berjalan, jadi menyembunyikan tidak bisa mendeteksi aplikasi yang terbuka. Semua pengaturan tersembunyi telah dipulihkan.</string>
+    <string name="hiding_carries_session_wireless">Tidak berlaku: Shizuku menggunakan debugging nirkabel, sehingga menyembunyikannya mungkin menghentikan Shizuku.</string>
+    <string name="hiding_carries_session_usb">Tidak berlaku: Shizuku menggunakan debugging USB, sehingga menyembunyikannya mungkin menghentikan Shizuku.</string>
+    <string name="tab_settings">Pengaturan</string>
     <string name="home_status_transport_label">Transport</string>
-    <string name="home_status_started_with">Current</string>
-    <string name="home_status_started_default">Default</string>
+    <string name="home_status_started_with">Saat ini</string>
+    <string name="home_status_started_default">Bawaan</string>
     <string name="uid_label">UID</string>
     <string name="uid_name_format">(%1$s)</string>
     <string name="uid_name_root">root</string>
     <string name="uid_name_system">sistem</string>
     <string name="uid_name_shell">shell</string>
-    <string name="home_device_manager_version">Manager version</string>
-    <string name="home_device_android_version">Android version</string>
-    <string name="home_device_kernel_version">Kernel version</string>
-    <string name="home_device_model">Device model</string>
-    <string name="home_device_fingerprint">Fingerprint</string>
-    <string name="home_device_selinux">SELinux status</string>
-    <string name="home_device_seccomp">Seccomp status</string>
+    <string name="home_device_manager_version">Versi menejer</string>
+    <string name="home_device_android_version">Versi Android</string>
+    <string name="home_device_kernel_version">Versi kernel</string>
+    <string name="home_device_model">Model perangkat</string>
+    <string name="home_device_fingerprint">Sidik jari</string>
+    <string name="home_device_selinux">Status SELinux</string>
+    <string name="home_device_seccomp">Status Seccomp</string>
     <string name="selinux_enforcing">Enforcing</string>
     <string name="selinux_permissive">Permissive</string>
-    <string name="selinux_disabled">Disabled</string>
-    <string name="seccomp_disabled">Disabled</string>
-    <string name="seccomp_strict">Strict</string>
-    <string name="seccomp_filter">Filter</string>
+    <string name="selinux_disabled">Nonaktif</string>
+    <string name="seccomp_disabled">Nonaktif</string>
+    <string name="seccomp_strict">Ketat</string>
+    <string name="seccomp_filter">Menyaring</string>
     <string name="status_value_none">-</string>
-    <string name="status_running_short">Running</string>
-    <string name="status_stopped_short">Stopped</string>
-    <string name="home_status_service_active">Layanan shizuku aktif</string>
+    <string name="status_running_short">Berjalan</string>
+    <string name="status_stopped_short">Berhenti</string>
+    <string name="home_status_service_active">Layanan Shizuku aktif</string>
     <string name="home_status_service_stopped">Layanan shizuku tidak berjalan</string>
     <string name="action_start">Mulai</string>
-    <string name="tools_stealth">Stealth mode</string>
-    <string name="tools_modules">Modules</string>
-    <string name="tab_modules">Modules</string>
-    <string name="modules_catalog">Find modules</string>
-    <string name="catalog_apps_title">More apps</string>
-    <string name="catalog_search">Search apps, topics, languages\u2026</string>
-    <string name="catalog_filter_sort">Sort</string>
-    <string name="catalog_filter_category">Category</string>
-    <string name="catalog_filter_updated">Updated</string>
+    <string name="tools_stealth">Mode samaran</string>
+    <string name="tools_modules">Modul</string>
+    <string name="tab_modules">Modul</string>
+    <string name="modules_catalog">Temukan modul</string>
+    <string name="catalog_apps_title">Lebih banyak</string>
+    <string name="catalog_search">Cari aplikasi, topik, bahasa\u2026</string>
+    <string name="catalog_filter_sort">Urutan</string>
+    <string name="catalog_filter_category">Kategori</string>
+    <string name="catalog_filter_updated">Diperbarui</string>
     <string name="catalog_filter_all_categories">Semua kategori</string>
     <string name="catalog_updated_any">Kapan pun</string>
     <string name="catalog_updated_last_7">7 hari terakhir</string>
@@ -555,9 +551,9 @@ Tetapi ini bukan bagian API Android, jadi membikin yang lain tidak mempunyainya.
     <string name="catalog_sort_added">Paling baru ditambahkan</string>
     <string name="catalog_latest_release">Rilisan terbaru: %1$s</string>
     <string name="catalog_no_release">Tanpa rilisan</string>
-    <string name="catalog_no_apk">Tidak ada APK dalam rilis ini</string>
-    <string name="catalog_apk_installed">Terinstal %1$s</string>
-    <string name="catalog_install_failed">Menunggu aplikasi dalam daftar rotasi.</string>
+    <string name="catalog_no_apk">Tidak ada APK dalam rilisan ini</string>
+    <string name="catalog_apk_installed">%1$s terinstal</string>
+    <string name="catalog_install_failed">Instalasi tidak dapat dimulai.</string>
     <string name="catalog_view_github">Lihat di GitHub</string>
     <string name="modules_repo_retry">Ulangi</string>
     <string name="modules_repo_error">Tidak bisa memuat repositori.</string>
@@ -566,21 +562,21 @@ Tetapi ini bukan bagian API Android, jadi membikin yang lain tidak mempunyainya.
     <string name="modules_repo_loading">Memuat...</string>
     <string name="modules_repo_sort_stars_low_to_high">Bintang (dari paling sedikit)</string>
     <string name="modules_repo_sort_stars_high_to_low">Bintang (dari paling banyak)</string>
-    <string name="modules_find_modules">Find modules</string>
+    <string name="modules_find_modules">Temukan modul</string>
     <string name="modules_install_from_file">Instal dari file</string>
     <string name="modules_install_title">Instal dari modul</string>
-    <string name="modules_settings">Modules</string>
+    <string name="modules_settings">Modul</string>
     <string name="modules_settings_item">Pengaturan modul</string>
     <string name="modules_settings_summary">Apa yang dapat dilakukan oleh sebuah modul, dan seberapa yakin Anda ingin memastikannya</string>
-    <string name="modules_access_full_summary_short">Services and the WebUI shell bridge</string>
-    <string name="modules_allow_background_summary_short">A service script running unwatched</string>
-    <string name="modules_catalog_install">Pasang</string>
-    <string name="modules_catalog_installing">Memasang</string>
-    <string name="modules_catalog_no_releases">This repository has no releases.</string>
-    <string name="modules_catalog_installed">Terpasang</string>
-    <string name="modules_card_line">Versi:%1$s-%2$s</string>
-    <string name="modules_card_version">Versi:%1$s</string>
-    <string name="modules_card_author">Pembuat:%1$s</string>
+    <string name="modules_access_full_summary_short">Layanan dan jembatan shell WebUI</string>
+    <string name="modules_allow_background_summary_short">Skrip layanan berjalan tanpa pengawasan</string>
+    <string name="modules_catalog_install">Instal</string>
+    <string name="modules_catalog_installing">Menginstal</string>
+    <string name="modules_catalog_no_releases">Repositori ini tidak punya rilisan.</string>
+    <string name="modules_catalog_installed">Terinstal</string>
+    <string name="modules_card_line">Versi: %1$s - %2$s</string>
+    <string name="modules_card_version">Versi: %1$s</string>
+    <string name="modules_card_author">Pembuat: %1$s</string>
     <string name="modules_card_id">ID: %1$s</string>
     <string name="modules_disabled">Nonaktif</string>
     <string name="modules_error_set_enabled">Modul ini tidak dapat dinyalakan dan dimatikan: direktorinya tidak memungkinkan untuk diedit isinya.</string>
@@ -603,35 +599,35 @@ Tetapi ini bukan bagian API Android, jadi membikin yang lain tidak mempunyainya.
     <string name="modules_web_ui_short">WebUI</string>
     <string name="modules_action_short">Tindakan</string>
     <string name="modules_service_short">Layanan</string>
-    <string name="modules_service_running_short">Running</string>
-    <string name="modules_summary">Add features to Shizuku with modules from the community</string>
-    <string name="modules_warning">A module is somebody else\'s shell script, and it runs through Shizuku with the same access Shizuku has. Install only what you trust, and read the commands it asks to run.</string>
-    <string name="modules_none">No modules installed yet.</string>
+    <string name="modules_service_running_short">Menjalankan</string>
+    <string name="modules_summary">Tambahkan fitur ke Shizuku dengan modul dari komunitas</string>
+    <string name="modules_warning">Modul adalah skrip shell milik orang lain, dan berjalan melalui Shizuku dengan akses yang sama dengan Shizuku itu sendiri. Hanya instal modul yang Anda percaya, dan baca perintah yang akan dijalankan.</string>
+    <string name="modules_none">Tidak ada modul yang terinstal.</string>
     <string name="modules_search">Cari modul</string>
     <string name="modules_no_match">Tidak ada modul yang cocok.</string>
-    <string name="modules_install">Instal dari modul</string>
-    <string name="modules_installed">Terinstal %1$s</string>
-    <string name="modules_access_full">Full access</string>
-    <string name="modules_access_full_summary">Lets modules run service scripts and use the WebUI shell bridge. Without it, only actions run.</string>
-    <string name="modules_allow_background">Izinkan Aktivitas Latar Belakang</string>
-    <string name="modules_allow_background_summary">Lets a module\'s service script run with nobody watching it.</string>
+    <string name="modules_install">Instal modul</string>
+    <string name="modules_installed">%1$s terinstal</string>
+    <string name="modules_access_full">Akses penuh</string>
+    <string name="modules_access_full_summary">Membiarkan modul menjalankan skrip layanan dan menggunakan jembatan shell WebUI. Tanpa ini, hanya tindakan yang dijalankan.</string>
+    <string name="modules_allow_background">Izinkan aktivitas latar belakang</string>
+    <string name="modules_allow_background_summary">Membiarkan skrip layanan modul berjalan tanpa ada yang melihat.</string>
     <string name="modules_row_summary">%1$s - %2$s</string>
     <string name="modules_action_run">Jalankan Tindakan</string>
     <string name="modules_service_start">Mulai Layanan</string>
     <string name="modules_service_stop">Layanan Berhenti</string>
     <string name="modules_web_ui">Buka Antarmuka Pengguna Weeb</string>
     <string name="modules_delete">Hapus</string>
-    <string name="modules_delete_confirm">Delete %1$s?</string>
-    <string name="modules_delete_confirm_message">The module and everything in its directory are removed, logs included.</string>
-    <string name="modules_review_title">Run this command?</string>
-    <string name="modules_review_message">%1$s asked Shizuku to run:</string>
-    <string name="modules_review_approve">Run it</string>
-    <string name="modules_review_trust">Trust %1$s, and stop asking</string>
+    <string name="modules_delete_confirm">Hapus %1$s?</string>
+    <string name="modules_delete_confirm_message">Modul dan apapun di direktorinya dihapus, termasuk log catatannya.</string>
+    <string name="modules_review_title">Jalankan perintah ini?</string>
+    <string name="modules_review_message">%1$s meminta Shizuku untuk berjalan:</string>
+    <string name="modules_review_approve">Jalankan</string>
+    <string name="modules_review_trust">Percayakan %1$s, dan berhenti bertanya</string>
     <string name="modules_result_title">%1$s</string>
-    <string name="modules_result_exit">Exit code %1$d</string>
-    <string name="modules_error_not_a_module">That file is not a module: its module.prop is missing or unusable.</string>
-    <string name="modules_error_unsafe_path">That module tried to write outside its own directory, so it was refused.</string>
-    <string name="modules_error_too_many_entries">That module has more files than a module may have, so it was refused.</string>
+    <string name="modules_result_exit">Kode keluar %1$d</string>
+    <string name="modules_error_not_a_module">File tersebut bukan modul: module.prop-nya tidak ada atau tidak dapat digunakan.</string>
+    <string name="modules_error_unsafe_path">Modul tersebut berusaha menulis di luar direktorinya, sehingga ditolak.</string>
+    <string name="modules_error_too_many_entries">Modul tersebut punya file lebih banyak dari yang seharusnya, sehingga ditolak.</string>
     <string name="modules_error_too_large">Modul tersebut membuka lebih dari yang seharusnya, sehingga ditolak.</string>
     <string name="modules_error_script_too_large">Skrip pada modul tersebut lebih besar dari yang seharusnya, sehingga ditolak.</string>
     <string name="modules_error_install_failed">Modul ini tidak dapat diinstal.</string>
@@ -716,6 +712,10 @@ Tetapi ini bukan bagian API Android, jadi membikin yang lain tidak mempunyainya.
     <string name="app_management_action_grant">Izinkan</string>
     <string name="app_management_action_revoke">Cabut</string>
     <string name="app_management_batch_grant_title">Izinkan perizinan</string>
+    <string name="app_management_batch_revoke_title">Cabut izin</string>
+    <string name="app_management_batch_granted">Akses diberikan ke aplikasi %1$d</string>
+    <string name="app_management_batch_revoked">Akses dicabut dari aplikasi %1$d</string>
+    <string name="action_undo">Urungkan</string>
     <!-- Terminal -->
     <string name="terminal_tutorial_miui">Pengguna telah melaporkan bahwa MIUI merusak Storage Access Framework yang digunakan oleh fungsi ekspor.</string>
     <string name="terminal_tutorial_miui_2">Jika Anda menggunakan MIUI, Anda mungkin harus mengekstrak file dari folder aset di APK Shizuku.</string>
@@ -725,11 +725,15 @@ Tetapi ini bukan bagian API Android, jadi membikin yang lain tidak mempunyainya.
     <string name="terminal_tutorial_2_description">Kiat: Jika direktori beranda (~) aplikasi terminal Anda berada di direktori file pribadi, meletakkan file di sana akan memungkinkan Anda menjalankan %1$s tanpa menuliskan jalurnya.\n\nJika tidak, Anda dapat membuat alias untuk %2$s dalam file konfigurasi %3$s aplikasi terminal Anda.</string>
     <string name="terminal_tutorial_3">Buka shell dengan perintah berikut:</string>
     <!-- Stealth -->
+    <string name="stealth_description">Sembunyikan dari aplikasi yang menolak berjalan saat dipasang. Sebuah aplikasi ganda dengan nama paket berbeda diekspor agar Anda dapat memasangnya.</string>
+    <string name="stealth_warning_compatibility">Beberapa aplikasi yang menggunakan aplikasi ini mungkin tidak berfungsi saat aplikasi ini disembunyikan karena aplikasi tersebut mencoba menemukan apakah aplikasi ini terpasang.</string>
     <string name="stealth_error_invalid_characters">Hanya huruf, angka, dan titik yang diperbolehkan.</string>
     <!-- Settings -->
     <string name="settings_start_on_boot">Mulai saat boot</string>
     <string name="settings_watchdog">Penjaga</string>
     <string name="settings_watchdog_summary">Mulai ulang Shizuku secara otomatis jika macet</string>
+    <string name="settings_adb_fallback">Izinkan perubahan ADB</string>
+    <string name="settings_adb_fallback_summary">Jika akses akar tidak tersedia, mulai melalui koneksi tanpa kabel atau debug USB. Opsi mati akan menyebabkan proses dimulai gagal dan pengaturan ADB akan dibiarkan apa adanya.</string>
     <string name="settings_start_method_root_unavailable_usb">Perangkat ini tidak memiliki akses root, sehingga pengaktifan dialihkan ke USB.</string>
     <string name="start_method_wireless_no_network">Tanpa Wi-Fi</string>
     <string name="start_method_wireless">Nirkabel</string>
@@ -827,14 +831,14 @@ Tetapi ini bukan bagian API Android, jadi membikin yang lain tidak mempunyainya.
     <string name="action_stop">Berhenti</string>
     <!-- Notification -->
     <string name="notification_channel_adb_pairing">Pemasangan debug nirkabel</string>
-    <string name="notification_adb_pairing_input_paring_code">Masukkan kode penyambungan</string>
-    <string name="notification_adb_pairing_searching_for_service_title">Mencari layanan penyambung</string>
-    <string name="notification_adb_pairing_service_found_title">Layanan penyambungan ditemukan</string>
+    <string name="notification_adb_pairing_input_paring_code">Masukkan kode pemasangan</string>
+    <string name="notification_adb_pairing_searching_for_service_title">Mencari layanan pemasangan</string>
+    <string name="notification_adb_pairing_service_found_title">Layanan pemasangan ditemukan</string>
     <string name="notification_adb_pairing_stop_searching">Berhenti mencari</string>
-    <string name="notification_adb_pairing_working_title">Penyambungan dalam proses</string>
-    <string name="notification_adb_pairing_succeed_title">Penyambungan berhasil</string>
+    <string name="notification_adb_pairing_working_title">Pemasangan dalam proses</string>
+    <string name="notification_adb_pairing_succeed_title">Pemasangan berhasil</string>
     <string name="notification_adb_pairing_succeed_text">Anda dapat memulai layanan Shizuku sekarang.</string>
-    <string name="notification_adb_pairing_failed_title">Penyambungan gagal</string>
+    <string name="notification_adb_pairing_failed_title">Pemasangan gagal</string>
     <string name="notification_adb_pairing_retry">Ulangi</string>
     <!-- Permission related, appears in system permission UI -->
     <string name="permission_label">mengakses Shizuku</string>
@@ -856,6 +860,7 @@ Tetapi ini bukan bagian API Android, jadi membikin yang lain tidak mempunyainya.
     <!-- Shell -->
     <string name="shell_title">Shell</string>
     <string name="shell_quick_grant">Izinkan perizinan</string>
+    <string name="shell_quick_revoke">Cabut izin</string>
     <string name="shell_stop">Berhenti</string>
     <string name="shell_copy">Salin</string>
     <!-- Watchdog -->
@@ -889,7 +894,7 @@ Tetapi ini bukan bagian API Android, jadi membikin yang lain tidak mempunyainya.
     <string name="manage_status_hidden">Tersembunyi</string>
     <string name="manage_selected_count">%1$d dipilih</string>
     <string name="manage_pin_app">Sematan aplikasi</string>
-    <string name="manage_unpin_app">Lepaskan pin aplikasi</string>
+    <string name="manage_unpin_app">Lepas sematan aplikasi</string>
     <string name="manage_bulk_apply">Terapkan</string>
     <string name="manage_bulk_progress">Mengubah %1$d dari %2$d...</string>
     <string name="manage_bulk_result_summary">Diubah: %1$d, gagal: %2$d.</string>
@@ -909,7 +914,7 @@ Tetapi ini bukan bagian API Android, jadi membikin yang lain tidak mempunyainya.
     <string name="lab_state_on">Nyala</string>
     <string name="lab_state_off">Mati</string>
     <!-- The switches in the shade and on the home screen that are not about one app. -->
-    <string name="lab_switch_hiding">Hiding</string>
+    <string name="lab_switch_hiding">Menyembunyikan</string>
     <string name="lab_switch_watchdog">Penjaga</string>
     <!-- The three platform settings themselves, and the hiding switches that are about the same
          three settings. Named apart so a shade with both in it does not ask which is which. -->
@@ -937,7 +942,7 @@ Tetapi ini bukan bagian API Android, jadi membikin yang lain tidak mempunyainya.
     <string name="wifi_passwords_connect">Hubungkan</string>
     <string name="files_root_app_data">Data</string>
     <string name="files_root_system">Sistem</string>
-    <string name="files_sort">Urutkan</string>
+    <string name="files_sort">Urutan</string>
     <string name="files_selected_count">%1$d dipilih</string>
     <string name="files_action_select_all">Pilih semua</string>
     <string name="files_action_copy">Salin</string>

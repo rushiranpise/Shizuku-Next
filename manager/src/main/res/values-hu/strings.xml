@@ -240,7 +240,19 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="hiding_signal_private_dns">Privát DNS</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">VPN kliens az elrejtéshez</string>
+    <string name="tab_sound_lock">Hangzárolás</string>
+    <string name="ringer_lock_summary">​Megőrzi a készülék lezárása előtti csengési módot.</string>
+    <string name="ringer_lock_switch">​Csengés zárolása lezáráskor</string>
+    <string name="ringer_lock_on_summary">​A lezárási képernyőn végzett módosítás visszaállítva.</string>
+    <string name="ringer_lock_off_summary">​A csengési mód a lezárási képernyőn is módosítható.</string>
+    <string name="ringer_lock_requirements">Shizuku shellt használ, ezért a Shizukunak futnia kell. A módosítást nem blokkolja, hanem egy pillanattal később visszaállítja. Legalább Android 15 szükséges hozzá.</string>
+    <string name="ringer_lock_notification_channel">Hangzárolás</string>
+    <string name="ringer_lock_notification_title">Hangmód zárolva</string>
+    <string name="ringer_lock_notification_text">​A készülék lezárása alatt a %1$s módban marad.</string>
+    <string name="ringer_lock_notification_watching">Várakozás a készülék lezárására.</string>
+    <string name="ringer_lock_mode_normal">Csengés</string>
     <string name="ringer_lock_mode_vibrate">Rezgés</string>
+    <string name="ringer_lock_mode_silent">Néma</string>
     <string name="tab_force_dark">Kényszerített sötét mód</string>
     <string name="force_dark_gate">Kényszerített sötét mód</string>
     <string name="force_dark_gate_disabled">Kényszerített sötét mód kikapcsolva</string>
@@ -635,6 +647,7 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="start_failed_usb_no_port">Nincs nyitva helyi ADB-port: az Android minden újraindításkor bezárja a portot, és az újbóli megnyitáshoz kapcsolatra van szükség. Csatlakozzon egy Wi-Fi-hez, és a Shizuku vezeték nélküli hibakeresésen keresztül újra megnyitja a portot; futtassa a számítógépről az <b>adb tcpip 5555</b> parancsot, vagy válassza az <b>Indítás Wi-Fi nélkül</b> indítási módot, hogy a vezeték nélküli hibakeresésen keresztül induljon el a rendszer.</string>
     <string name="start_failed_usb_no_port_no_option">Nincs nyitott helyi ADB-port. Az Android minden újraindításkor törli, az újranyitásához pedig hálózati kapcsolatra van szükség. Csatlakozz egyszer Wi-Fi-re, vagy futtasd számítógépről a <b>adb tcpip 5555</b> parancsot.</string>
     <string name="start_failed_root_unavailable">A root hozzáférés ezen az eszközön már nem elérhető, ezért Shizuku nem tud root jogokkal újraindulni. Válasszon egy másik indítási módot.</string>
+    <string name="start_failed_root_no_fallback">A root nem érhető el, és az ADB-tartalék ki van kapcsolva. Kapcsold be a Beállítások &gt; Indítás menüpontban, vagy válassz másik indítási módot.</string>
     <string name="start_failed_adb_root">Az ADB root nem érhető el. Engedélyezd az USB-hibakeresést hibakereshető builden, vagy válassz másik indítási módot.</string>
     <string name="start_failed_system_needs_app">A rendszerindítási módszert az alkalmazásból kell elindítani.</string>
     <string name="start_failed_system_no_exploit">Ez az eszköz nem tartalmaz Samsung FOTA komponenst (com.sdet.fotaagent), amely az egyetlen olyan elem, amit a rendszerindítási módszer (system start method) használhatna, így itt nincs lehetőség a jogosultságok kiterjesztésére. Váltsa át a rendszerindítási módszert az \"Egyedi parancs\" lehetőségre: az alkalmazás meg fogja mutatni, mit kell futtatnia egy olyan jogosultság-kiterjesztéssel, amellyel az Ön eszköze valójában rendelkezik.</string>
@@ -753,7 +766,10 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="settings_watchdog_summary">A Shizuku automatikus újraindítása összeomlás esetén</string>
     <string name="settings_auto_disable_wireless_debugging">A vezeték nélküli hibakeresés letiltása</string>
     <string name="settings_auto_disable_wireless_debugging_summary">Tiltsa le a vezeték nélküli hibakeresést, amikor a Shizuku leáll.</string>
+    <string name="settings_auto_disable_wireless_after_start_summary">Minden indítás után kapcsold ki a vezeték nélküli hibakeresést, ne csak a TCP-s indítás után. Nem érvényes, ha az Indítás Wi-Fi nélkül be van kapcsolva.</string>
     <string name="settings_start_method">Alapértelmezett indítási mód</string>
+    <string name="settings_adb_fallback">ADB-tartalék engedélyezése</string>
+    <string name="settings_adb_fallback_summary">​Ha a root nem érhető el, helyette vezeték nélküli vagy USB-hibakeresésen keresztül indít. Kikapcsolva az indítás sikertelen lesz, és az ADB-beállítások érintetlenül maradnak.</string>
     <string name="settings_start_method_root_unavailable">Ez az eszköz nem rendelkezik root hozzáféréssel, ezért a rendszer a vezeték nélküli hibakeresésre vált vissza.</string>
     <string name="settings_start_method_root_unavailable_usb">Ez az eszköz nem rootolt, ezért az indítások USB-re váltanak vissza.</string>
     <string name="start_method_wireless_no_network">Wi-Fi nélkül</string>
@@ -761,9 +777,11 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="start_method_usb">USB</string>
     <string name="start_method_system">Rendszer</string>
     <string name="start_method_root">Root</string>
+    <string name="start_method_root_unavailable_detail">Nincs root: ezen a készüléken nincs root hozzáférés. Válassz másik módszert, vagy engedélyezd az ADB-tartalékot.</string>
     <string name="transport_adb">adb</string>
     <string name="settings_adb_without_developer_options">Fejlesztői beállítások letiltása</string>
     <string name="settings_adb_without_developer_options_summary">Letiltja a fejlesztői beállításokat, de megtartja a Shizuku számára szükséges ADB-beállításokat. A Shizuku továbbra is működni fog, és ezek a beállítások minden újraindítás után visszaállnak.</string>
+    <string name="settings_adb_without_developer_options_after_start_summary">​Fejlesztői beállítások elrejtése a Shizuku indítása után.</string>
     <string name="start_failed_developer_options_off">A fejlesztői beállítások ki vannak kapcsolva, mert az ADB a fejlesztői beállítások nélkül is engedélyezve van</string>
     <string name="action_turn_on_developer_options">Fejlesztői beállítások engedélyezése</string>
     <string name="toast_developer_options_required">Az ADB kikapcsolása a fejlesztői beállítások nélkül</string>
@@ -773,6 +791,8 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="settings_adb_without_developer_options_failed">Shizuku nem tudta módosítani a beállításokat. Először engedélyezze a WRITE_SECURE_SETTINGS jogosultságot a jogosultsági oldalon.</string>
     <string name="settings_wait_for_wifi">Várakozás a Wi-Fi-re</string>
     <string name="settings_wait_for_wifi_summary">A Shizuku mindaddig vár az automatikus újraindulással, míg rendelkezésre nem áll korlátozás nélküli Wi-Fi-kapcsolat.</string>
+    <string name="settings_forced_off_override">Az Indítás Wi-Fi nélkül általában kikapcsolja ezt. Módosíthatod, de az adott indítási mód leállhat.</string>
+    <string name="settings_forced_on_override">Az Indítás Wi-Fi nélkül itt bekapcsolva igényli ezt. Kikapcsolhatod, de az adott indítási mód le fog állni.</string>
     <string name="settings_force_wireless_debugging">Indítás Wi-Fi nélkül (kísérleti)</string>
     <string name="settings_force_wireless_debugging_summary">Megpróbálja elindítani a Shizukut Wi-Fi vagy USB hibakeresés nélkül. Ezzel letiltja a Wi-Fi várakozást és az automatikus vezeték nélküli hibakeresést is.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the
@@ -804,6 +824,8 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="settings_tcp_port">TCP-port</string>
     <string name="settings_auto_disable_usb_debugging">Az USB-hibakeresés letiltása</string>
     <string name="settings_auto_disable_usb_debugging_summary">A Shizuku leállításakor tiltsa le az USB-hibakeresést</string>
+    <string name="settings_after_start">​A Shizuku indítása után</string>
+    <string name="settings_auto_disable_usb_after_start_summary">​USB-hibakeresés kikapcsolása a Shizuku indítása után. Nem érvényes, ha az Indítás Wi-Fi nélkül be van kapcsolva.</string>
     <string name="settings_language">Nyelv</string>
     <string name="settings_language_system">Rendszer alapértelmezett</string>
     <string name="settings_black_night_theme">Amoled fekete</string>
@@ -1277,7 +1299,20 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="firewall_mobile_only_on">Csak mobiladat</string>
     <string name="firewall_mobile_only_off">Összes hálózat</string>
     <string name="firewall_mobile_only_failed">Nem sikerült módosítani a mobiladatra vonatkozó szabályt</string>
+    <string name="firewall_smart_title">Intelligens előtér</string>
+    <string name="firewall_smart_summary">Feloldott képernyő mellett ideiglenesen engedélyezi a fókuszban lévő kiválasztott appot. Ha a figyelés megszakad, az utolsó kivétel megmaradhat, amíg a Shizuku újra nem kapcsolódik.</string>
+    <string name="firewall_smart_running">Dinamikus tűzfalszabályok alkalmazása a Shizuku futása közben</string>
+    <string name="firewall_smart_unavailable">​Várakozás a tűzfelhozzáférésre vagy az előtérben lévő app érzékelésére</string>
+    <string name="firewall_smart_restoring">Várakozás a hálózati tiltások visszaállítására</string>
+    <string name="firewall_smart_stop">Dinamikus tűzfalszabályok leállítása</string>
+    <string name="firewall_smart_change_failed">Nem sikerült módosítani a tűzfal módját</string>
+    <string name="firewall_mode_title">Tűzfal mód</string>
+    <string name="firewall_mode_summary">Állítsd be, hogyan blokkolja a kijelölt appokat.</string>
     <string name="firewall_default_title">Alapértelmezett</string>
+    <string name="firewall_hybrid_title">Hibrid</string>
+    <string name="firewall_hybrid_summary">Állítsd be külön-külön a kiválasztott appok szabályát. Ha a figyelés megszakad, az ideiglenes elérés megmaradhat a Shizuku újracsatlakozásáig.</string>
+    <string name="firewall_app_always_block">Mindig tiltsa</string>
+    <string name="firewall_app_foreground_only">Csak előtérben</string>
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->
     <string name="lab_state_on">Be</string>
