@@ -199,10 +199,13 @@ object AdbPortPersistence {
     }
 
     private suspend fun reconcileLocked(context: Context, method: Int) {
+        // The default may have changed while this call waited for the lock.
+        if (method != ShizukuSettings.getStartMethod()) return
         val withoutNetwork = method == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK
         val tcpMode = ShizukuSettings.getTcpMode()
+        val autoApplied = ShizukuSettings.getPersistAdbPortAuto()
 
-        if (shouldClearAutoPort(ShizukuSettings.getPersistAdbPortAuto(), withoutNetwork, tcpMode)) {
+        if (shouldClearAutoPort(autoApplied, withoutNetwork, tcpMode)) {
             when (applyLocked(false)) {
                 Outcome.APPLIED -> {
                     ShizukuSettings.setPersistAdbPort(false)
@@ -222,8 +225,7 @@ object AdbPortPersistence {
         val fallbackDevice = needsClassicPortFallback(context)
         // A port the user switched on is theirs even when this write brings it to a new port:
         // only the fallback's own port may be taken back when the start no longer needs it.
-        val userOwned =
-            ShizukuSettings.getPersistAdbPort() && !ShizukuSettings.getPersistAdbPortAuto()
+        val userOwned = ShizukuSettings.getPersistAdbPort() && !autoApplied
         val declined = ShizukuSettings.getPersistAdbPortDeclined()
         val refusedHere = ShizukuSettings.getPersistAdbPortRefusedBuild() == Build.FINGERPRINT
         // Everything that needs no shell first: on a device the fallback is not for, this is
@@ -233,14 +235,9 @@ object AdbPortPersistence {
         }
 
         val current = read()
-        if (current == wanted) {
-            // Already there - written by an earlier start, or by the user. Make the switch say so.
-            if (!ShizukuSettings.getPersistAdbPort()) {
-                ShizukuSettings.setPersistAdbPort(true)
-                ShizukuSettings.setPersistAdbPortAuto(true)
-            }
-            return
-        }
+        // An existing value never gives the fallback ownership of the property.
+        if (current == wanted) return
+        if (current != null && current > 0 && !autoApplied && !userOwned) return
         if (!shouldAutoPersistPort(withoutNetwork, tcpMode, fallbackDevice, declined, refusedHere, current, wanted)) {
             return
         }
