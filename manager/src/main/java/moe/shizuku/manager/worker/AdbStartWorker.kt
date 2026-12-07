@@ -166,7 +166,7 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
             // that has one would sit on this constraint forever on a device with no Wi-Fi.
             // `immediate` (a start the user asked for) skips the wait either way: they get
             // an answer now instead of a job that sits there.
-            val needsNetwork = StartTransport.wifiRequired(
+            val needsNetwork = startMethod != ShizukuSettings.StartMethod.USB && StartTransport.wifiRequired(
                 EnvironmentUtils.getAdbTcpPort(),
                 ShizukuSettings.getTcpMode(),
                 ShizukuSettings.getForceWirelessDebugging()
