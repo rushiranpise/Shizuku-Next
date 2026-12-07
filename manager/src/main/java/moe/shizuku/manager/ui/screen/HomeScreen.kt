@@ -1295,12 +1295,7 @@ private fun StatusFact(fact: StatusFactEntry, modifier: Modifier = Modifier) {
 }
 
 /** Restart's blue see the note where it is used. */
-/**
- * The three debugging switches, as three buttons under the server's own.
- *
- * Two lines each, with the break after the first word. The label shrinks to keep those
- * lines whole instead of adding a third line made of a stray "s" or the end of a word.
- */
+/** The platform debugging switches share one row below the service actions. */
 @Composable
 private fun DebuggingActionButtons(
     devOptions: Boolean,
@@ -1326,6 +1321,7 @@ private fun DebuggingActionButtons(
             icon = Icons.Rounded.Usb,
             label = stringResource(R.string.home_switch_usb),
             on = usbDebugging,
+            labelMaxLines = 1,
             onClick = onUsbDebugging
         )
         if (wirelessSupported) {
@@ -1344,11 +1340,10 @@ private fun RowScope.DebuggingButton(
     icon: ImageVector,
     label: String,
     on: Boolean,
+    labelMaxLines: Int = 2,
     onClick: () -> Unit
 ) {
     Button(
-        // The height a two-line label needs; a longer translation grows the button instead
-        // of being cut off.
         modifier = Modifier
             .weight(1f)
             .heightIn(min = 64.dp),
@@ -1388,14 +1383,10 @@ private fun RowScope.DebuggingButton(
             )
             Spacer(Modifier.width(6.dp))
             AutoSizeText(
-                // The break goes after the first word rather than into the string: a
-                // translation keeps its own words, and the font shrinks only if one of
-                // those words still does not fit on its line.
-                text = label.replaceFirst(' ', '\n'),
-                // Both lines sit centred under each other, and the group is centred in the
-                // button by the row above.
+                text = if (labelMaxLines == 1) label.replace('\n', ' ').trim()
+                else label.replaceFirst(' ', '\n'),
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = labelMaxLines,
                 fillWidth = false
             )
         }
