@@ -168,7 +168,7 @@ class AdbStartRun(
 
     private suspend fun startServer(allowWirelessFallback: Boolean): Outcome {
         val previousBinder = Shizuku.getBinder()
-        var enabledUsbForAttempt = false
+        var usbOwner: Long? = null
         // The search for a wireless port, once there is one; see where it is made. Held here so
         // that every way out of the attempt ends it.
         var hunt: WirelessPortHunt? = null
@@ -202,32 +202,50 @@ class AdbStartRun(
             // WRITE_SECURE_SETTINGS yet, and a settings write *throws* without it which
             // used to abort the start and get reported as a pairing problem. A start that
             // can't nudge adbd should still try to connect.
+            if (keepClassicPort) {
+                val attemptContext = currentCoroutineContext()
+                synchronized(usbDebuggingLock) {
+                    attemptContext.ensureActive()
+                    // WorkManager can start a replacement before the old worker finishes.
+                    // Reserve USB debugging before probing or opening the classic port.
+                    // TCP mode can open the port later even if there is no listener yet.
+                    val owner = ++usbDebuggingGeneration
+                    usbOwner = owner
+                    // A replacement without Wi-Fi inherits the temporary enable. An explicit USB
+                    // start or a wireless start that may use the classic port takes it as-is.
+                    usbRollbackOwner = if (withoutNetwork && usbRollbackOwner != null) owner else null
+                    if (usbMethod) {
+                        // Written whether or not it reads as on. On Android 17 (SDK 37) that read is
+                        // redacted to 0 for third-party apps, so [EnvironmentUtils.isAdbEnabled] answers
+                        // "on" for a phone that has it off - and skipping the write on that answer left a
+                        // USB start on the one platform where the "Disable USB debugging" option had just
+                        // turned the toggle off: nothing to connect to, and the toggle never coming back.
+                        // Setting it to 1 when it already is 1 changes nothing, so there is no reason to
+                        // ask a question whose answer may be invented.
+                        applicationContext.writeGlobalSetting(Settings.Global.ADB_ENABLED, 1)
+                    } else if (withoutNetwork) {
+                        // "Without Wi-Fi" has no wireless network to raise adbd with, and the classic port it
+                        // runs over exists only while adbd does, so the USB toggle is what starts it - but
+                        // only when it is off. Android 17 redacts that read and answers "on" for a phone
+                        // that has it off, so there the write is what "off" has to mean.
+                        // Only a confirmed off-to-on change can be rolled back.
+                        val usbWasOff = Build.VERSION.SDK_INT < 37 && !EnvironmentUtils.isAdbEnabled()
+                        if ((usbWasOff || Build.VERSION.SDK_INT >= 37) &&
+                            applicationContext.writeGlobalSetting(Settings.Global.ADB_ENABLED, 1)
+                        ) {
+                            if (usbWasOff) usbRollbackOwner = owner
+                            Diag.info(
+                                AppConstants.TAG,
+                                "Start without Wi-Fi: switched USB debugging on for adbd"
+                            )
+                        }
+                    }
+                }
+            }
             if (usbMethod) {
-                // Written whether or not it reads as on. On Android 17 (SDK 37) that read is
-                // redacted to 0 for third-party apps, so [EnvironmentUtils.isAdbEnabled] answers
-                // "on" for a phone that has it off - and skipping the write on that answer left a
-                // USB start on the one platform where the "Disable USB debugging" option had just
-                // turned the toggle off: nothing to connect to, and the toggle never coming back.
-                // Setting it to 1 when it already is 1 changes nothing, so there is no reason to
-                // ask a question whose answer may be invented.
-                applicationContext.writeGlobalSetting(Settings.Global.ADB_ENABLED, 1)
                 // Don't let the authorized connection expire while we connect.
                 applicationContext.writeGlobalLongSetting("adb_allowed_connection_time", 0L)
             } else if (withoutNetwork) {
-                // "Without Wi-Fi" has no wireless network to raise adbd with, and the classic port it
-                // runs over exists only while adbd does, so the USB toggle is what starts it - but
-                // only when it is off. Android 17 redacts that read and answers "on" for a phone
-                // that has it off, so there the write is what "off" has to mean.
-                val usbWasOff = Build.VERSION.SDK_INT < 37 && !EnvironmentUtils.isAdbEnabled()
-                if (usbWasOff || Build.VERSION.SDK_INT >= 37) {
-                    if (applicationContext.writeGlobalSetting(Settings.Global.ADB_ENABLED, 1)) {
-                        enabledUsbForAttempt = usbWasOff
-                        Diag.info(
-                            AppConstants.TAG,
-                            "Start without Wi-Fi: switched USB debugging on for adbd"
-                        )
-                    }
-                }
                 // Some devices rely on the classic port for subsequent offline starts.
                 // Keeping that port for this method does not require changing TCP mode.
                 val displaces = ClientWifi.hotspotDisplacesClient(applicationContext)
@@ -683,8 +701,11 @@ class AdbStartRun(
                 ) {
                     return Outcome.SUCCESS
                 }
-                if (enabledUsbForAttempt) {
-                    applicationContext.writeGlobalSetting(Settings.Global.ADB_ENABLED, 0)
+                synchronized(usbDebuggingLock) {
+                    if (usbOwner != null && usbOwner == usbRollbackOwner) {
+                        applicationContext.writeGlobalSetting(Settings.Global.ADB_ENABLED, 0)
+                        usbRollbackOwner = null
+                    }
                 }
                 Diag.info(AppConstants.TAG, "Start without Wi-Fi failed before dispatch; using Wireless debugging (${e.message})")
                 return Outcome.FALL_BACK_TO_WIRELESS
@@ -761,6 +782,11 @@ class AdbStartRun(
             notify(WorkerState.AWAITING_RETRY)
             return Outcome.RETRY
         } finally {
+            if (usbOwner != null) {
+                synchronized(usbDebuggingLock) {
+                    if (usbOwner == usbRollbackOwner) usbRollbackOwner = null
+                }
+            }
             rootedPort?.let { port ->
                 // Unroot even when the attempt was cancelled or the start failed: the server
                 // being gone does not make an adbd left as root acceptable.
@@ -971,6 +997,9 @@ class AdbStartRun(
          */
         private val inFlightCount = AtomicInteger(0)
         private val noWifiAttemptCount = AtomicInteger(0)
+        private val usbDebuggingLock = Any()
+        private var usbDebuggingGeneration = 0L
+        private var usbRollbackOwner: Long? = null
 
         /**
          * A count rather than a flag: a replaced worker is cancelled while its successor is
