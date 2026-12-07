@@ -8,7 +8,14 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileNotFoundException
 
-/** Submits a single APK to Android's activity resolver and propagates launch errors. */
+/**
+ * Submits a single APK to Android's activity resolver and propagates launch errors. A successful
+ * call means the intent was dispatched. The handler can read the document later, and this
+ * `ACTION_VIEW` call supplies no installation result.
+ *
+ * Leave the intent implicit so Android can keep the user's installer choice, including
+ * InstallerX Revived when InxLocker sets it as the default handler.
+ */
 object ExternalApkInstaller {
     internal const val APK_MIME_TYPE = "application/vnd.android.package-archive"
 
@@ -17,6 +24,10 @@ object ExternalApkInstaller {
         open(context, FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk))
     }
 
+    /**
+     * Grants the chosen handler temporary read access to this content URI. For a document picked
+     * from a provider, the caller must already hold access and pass the document URI itself.
+     */
     fun open(context: Context, uri: Uri) {
         require(uri.scheme == ContentResolver.SCHEME_CONTENT) { "An APK requires a content URI" }
 

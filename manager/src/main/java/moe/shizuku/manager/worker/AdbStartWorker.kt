@@ -42,6 +42,8 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
         if (fallback && !inputData.getBoolean(KEY_RUN_FALLBACK, false)) return Result.success()
         if (ShizukuSettings.getManuallyStopped()) return Result.failure()
         val userInitiated = inputData.getBoolean(KEY_USER_INITIATED, false)
+        // Recheck connectivity for the queued fallback. Wi-Fi or a usable classic port can
+        // change after enqueue. An unattended wireless start can wait and still run later.
         if (fallback && !userInitiated && ShizukuSettings.getWaitForWifi() &&
             !EnvironmentUtils.isWifiConnected() && !EnvironmentUtils.isTelevision()
         ) {
@@ -54,10 +56,15 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
 
         val preferred = requestedMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK
         // A stopped or interrupted preferred worker has an unknown dispatch outcome. WorkManager
-        // may run it again, but only a confirmed pre-dispatch failure unlocks its successor.
+        // may run it again, but only a confirmed failure before dispatch lets its successor run.
+        // See issue #302 in AdbStartRun for the cost of repeating the offline attempt.
+        // runAttemptCount belongs to this WorkRequest. Each new manual, boot or watchdog request
+        // starts with its own count.
         if (preferred && runAttemptCount > 0) {
             ShizukuStateMachine.markStartFailed()
             StartStatusReporter.failed(applicationContext.getString(R.string.start_failed))
+            // There is no next attempt, so remove any ongoing notification that still says
+            // it is waiting for a retry. The status card reports the failure.
             applicationContext.getSystemService(NotificationManager::class.java)
                 .cancel(NOTIFICATION_ID)
             return Result.failure()
@@ -80,6 +87,7 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
                 Result.success()
             }
             AdbStartRun.Outcome.FAILURE -> Result.failure()
+            // Ordinary wireless work retains its backoff and can still start when Wi-Fi returns.
             AdbStartRun.Outcome.RETRY -> if (preferred) Result.failure() else Result.retry()
             AdbStartRun.Outcome.FALL_BACK_TO_WIRELESS -> {
                 if (ShizukuSettings.getManuallyStopped()) return Result.failure()
@@ -173,11 +181,12 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
         const val UNIQUE_WORK_NAME = "adb_start_worker"
 
         /**
-         * Queues one start, and says whether it was queued.
+         * Submits one start to WorkManager. A true result means the submission call returned.
+         * WorkManager reports the asynchronous result through its Operation.
          *
-         * False when this process has no WorkManager to queue it in, which is the case for a
-         * process that started before the first unlock and never had one set up. The caller has
-         * to say the start failed rather than let it look as if it is under way.
+         * A process started before the first unlock may have no WorkManager, and asking for it
+         * can throw. [ensureWorkManager] checks availability before submission. Report failure
+         * to the user if WorkManager is unavailable or the submission call throws.
          */
         fun enqueue(
             context: Context,
@@ -250,8 +259,9 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
             // reach the port: a wireless start needs one to find the TLS port over mDNS,
             // while a classic port that TCP mode keeps open needs nothing, and a start
             // that has one would sit on this constraint forever on a device with no Wi-Fi.
-            // `immediate` (a start the user asked for) skips the wait either way: they get
-            // an answer now instead of a job that sits there.
+            // Only ordinary wireless can require Wi-Fi here. USB and the preferred no-Wi-Fi
+            // attempt have no Wi-Fi constraint. `immediate` also skips the wait so a start
+            // the user asked for can report back right away.
             val needsNetwork = EnvironmentUtils.isWifiRequired(startMethod)
             if (needsNetwork && !immediate)
                 cb.setRequiredNetworkType(NetworkType.UNMETERED)
@@ -265,10 +275,10 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
                 // one attempt is what left Shizuku down until the next manual start.
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
 
-            // An immediate start is one somebody asked for, including the authenticated START
-            // broadcast. Ordinary work queued from the background can sit until the app is next
-            // opened, which is the difference between an intent that starts Shizuku and the same
-            // start from the screen. Expedite it; if the quota is gone, it still runs as normal.
+            // Ordinary work queued from the background can sit until the app is next opened.
+            // Expedite immediate requests so a START broadcast can run promptly when it does
+            // not need to wait for Wi-Fi. If the quota is gone, the request runs as normal.
+            // A wireless fallback uses ordinary work even when it skips the Wi-Fi wait.
             if (immediate && !wirelessFallback) {
                 requestBuilder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             }

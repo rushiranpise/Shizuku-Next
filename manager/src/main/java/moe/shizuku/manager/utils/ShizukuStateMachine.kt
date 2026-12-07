@@ -241,7 +241,10 @@ object ShizukuStateMachine {
             if (ShizukuSettings.getAutoDisableUsbDebugging()) {
                 Settings.Global.putInt(appContext.contentResolver, Settings.Global.ADB_ENABLED, 0)
             }
-            // A no-Wi-Fi session may need the debugging state it prepared on the next restart.
+            // Wireless debugging stays on by default so the next start can reuse it. Even when
+            // the user opts to turn it off on Stop, a session started without Wi-Fi keeps it while
+            // that preference is enabled. Otherwise the next offline start would have to recover
+            // the debugging state that this attempt already prepared.
             if (ShizukuSettings.getAutoDisableWirelessDebugging() &&
                 !(ShizukuSettings.getPreferNoWifiStart() &&
                     ShizukuSettings.getRunningStartMethod() == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK)

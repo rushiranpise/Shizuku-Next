@@ -31,6 +31,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 
+/**
+ * Backdrop blur needs Android 12 and a hardware-accelerated view. The bar keeps its tint on
+ * older Android versions and on software rendering. Android 13 adds RuntimeShader for edge
+ * refraction. If the shader cannot be created or applied, the sample still uses plain blur.
+ */
 @Composable
 internal fun rememberNavigationBarBackdrop(): NavigationBarBackdrop? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !LocalView.current.isHardwareAccelerated) {
@@ -58,7 +63,9 @@ internal class NavigationBarBackdrop(
         .onGloballyPositioned { pagerOrigin = it.positionInRoot() }
         .drawWithContent {
             if (drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
-                // Reuse the pager's display list. Only the cropped sample needs an offscreen buffer.
+                // The old bar used a gradient because blurring the scrolling page would redraw
+                // it in an offscreen buffer and blur it every frame. Reuse the pager's display
+                // list here so only the cropped sample needs an offscreen buffer and blur.
                 pager.record { this@drawWithContent.drawContent() }
                 drawLayer(pager)
             } else {

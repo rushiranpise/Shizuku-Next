@@ -239,7 +239,11 @@ object ShizukuReceiverStarter {
         lockedStart: Boolean,
         tryPreferredNoWifi: Boolean
     ) {
-        // Arm the watchdog guard at dispatch so it covers the replacement even after a Root prompt.
+        // Arm the watchdog at dispatch so a Root prompt cannot consume the 30-second window.
+        // Mark every forced start, even if the old binder is already gone when the request is
+        // handled. Its death may still be pending and could trigger a crash notice and a competing
+        // restart. If there was no server to replace, the mark can suppress at most one real death
+        // in that window.
         if (forceStart) {
             Diag.info(AppConstants.TAG, "Forced start: the server's death is expected")
             WatchdogGuard.expectDeath()
@@ -248,7 +252,8 @@ object ShizukuReceiverStarter {
         StartStatusReporter.starting()
 
         // A queued ADB request can be replaced or never reach the server. AdbStarter
-        // records the method at dispatch so it describes the launch that actually ran.
+        // records the method at dispatch so the status card and notification describe the launch
+        // that actually ran, even when it differs from the method configured for the next start.
         if (method == ShizukuSettings.StartMethod.ROOT ||
             method == ShizukuSettings.StartMethod.SYSTEM
         ) {
@@ -308,8 +313,12 @@ object ShizukuReceiverStarter {
         if (rejectManualWirelessWithoutWifi(context, firstMethod, userInitiated)) return
 
         val needsNetwork = EnvironmentUtils.isWifiRequired(firstMethod)
+        // Try the preferred no-Wi-Fi path immediately. An unattended wireless fallback can
+        // honour the wait-for-Wi-Fi setting once it actually needs the network.
         val immediate = userInitiated || preferNoWifi || !ShizukuSettings.getWaitForWifi()
         if (lockedStart) {
+            // The service makes a single attempt before unlock. If Wi-Fi is still connecting
+            // after boot, defer to WorkManager's network constraint once storage is unlocked.
             if (needsNetwork && !immediate &&
                 !EnvironmentUtils.isWifiConnected() && !EnvironmentUtils.isTelevision()
             ) {
@@ -334,6 +343,8 @@ object ShizukuReceiverStarter {
             StartStatusReporter.failed(context.getString(R.string.start_failed))
             return
         }
+        // Match the first queued attempt. The fallback has its own network constraint and
+        // updates the notification when it takes over.
         updateNotification(
             context,
             if (needsNetwork && !immediate) WorkerState.AWAITING_WIFI else WorkerState.RUNNING,
@@ -391,6 +402,11 @@ object ShizukuReceiverStarter {
     }
 
     internal fun rejectManualWirelessWithoutWifi(context: Context, startMethod: Int, userInitiated: Boolean): Boolean {
+        // Without Wi-Fi the system can turn wireless debugging back off before discovery finds
+        // a port. Report that immediately for a manual start. Use the same transport check as
+        // the worker so a preferred no-Wi-Fi attempt or a usable classic port can still proceed.
+        // Issue #79 exposed the mismatch when the Wireless debugging card required Wi-Fi for
+        // an attempt configured to work offline, but an unattended intent could run it.
         if (userInitiated && EnvironmentUtils.isWifiRequired(startMethod) &&
             !EnvironmentUtils.isWifiConnected() && !EnvironmentUtils.isTelevision()
         ) {

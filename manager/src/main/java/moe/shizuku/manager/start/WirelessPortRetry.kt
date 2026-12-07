@@ -25,8 +25,9 @@ enum class ConnectFailureKind {
  * Whether a TLS failure's text is the device refusing our key, as opposed to the handshake failing
  * for some other reason.
  *
- * A stale port can fail the TLS handshake too. Only certificate-specific errors establish that
- * the key or certificate was rejected.
+ * Some adbd paths expose the rejection only as text on the handshake error. A stale port can
+ * fail that handshake too, so a generic TLS alert could send a paired user to the pairing flow
+ * instead of trying a fresh port. Look for a certificate-specific reason.
  */
 internal fun isPairingRejection(message: String?): Boolean {
     val text = message?.replace(' ', '_') ?: return false
@@ -42,6 +43,8 @@ internal fun classifyConnectFailure(e: Throwable): ConnectFailureKind = when {
     e is SSLException && (isPairingRejection(e.message) || isPairingRejection(e.cause?.message)) ->
         ConnectFailureKind.PAIRING
     e is SSLException -> ConnectFailureKind.TLS
+    // EOFException, ConnectException and a timed-out socket are all IOExceptions. They can
+    // signal that no handshake completed on the port we tried.
     e is IOException -> ConnectFailureKind.REFUSED_OR_CLOSED
     else -> ConnectFailureKind.OTHER
 }

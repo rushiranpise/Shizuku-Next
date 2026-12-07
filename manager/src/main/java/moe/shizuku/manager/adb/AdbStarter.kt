@@ -380,8 +380,10 @@ object AdbStarter {
      * is, or the connection to it fails the way a stale port's does, a fresh port is asked for
      * ([freshWirelessPort]) - at most [MAX_FRESH_PORT_SEARCHES] times, never the same one twice.
      *
-     * [hunt] is the caller's search. A no-Wi-Fi request may reuse its own discovery;
-     * a standalone port-open request needs a Wi-Fi connection to borrow.
+     * [hunt] is the caller's search, kept running for as long as the caller needs a port. For a
+     * no-Wi-Fi request it also keeps wireless debugging active while the connection is prepared.
+     * Without a caller's search, a standalone port-open request makes its own search and needs a
+     * Wi-Fi connection to borrow.
      */
     suspend fun openTcpPort(
         context: Context,
@@ -523,8 +525,9 @@ object AdbStarter {
      * so a port that adbd has since replaced is not handed out. With [hunt] the caller's own search
      * answers; without one, a search is made for this call and ended with it.
      *
-     * A search that failed for good (the network was refused) is a null here, not an exception: the
-     * callers all have a way to carry on without a fresh port, and say so.
+     * A standalone search logs a refusal and returns null so the caller can continue without a
+     * fresh port. With a caller-owned search, permission and network authorisation failures
+     * propagate so the caller can distinguish them from a missing port and avoid a false fallback.
      */
     suspend fun freshWirelessPort(
         context: Context,

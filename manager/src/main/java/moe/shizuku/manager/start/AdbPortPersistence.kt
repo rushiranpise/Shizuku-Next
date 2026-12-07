@@ -236,7 +236,8 @@ object AdbPortPersistence {
         }
 
         val current = read()
-        // An existing value never gives the fallback ownership of the property.
+        // The matching port may have been written by an earlier start or configured by the user.
+        // A matching read alone therefore cannot establish ownership or authorise cleanup later.
         if (current == wanted) return
         if (current != null && current > 0 && !autoApplied && !userOwned) return
         if (!shouldAutoPersistPort(withoutNetwork, tcpMode, fallbackDevice, declined, refusedHere, current, wanted)) {
@@ -303,11 +304,13 @@ internal fun classicPortFallback(hotspotDisplacesClient: Boolean?, selinuxNotEnf
     hotspotDisplacesClient == true || selinuxNotEnforced
 
 /**
- * Whether the no-network fallback should write the persistent ADB port: the start is the one
- * without a network, TCP mode keeps the classic port (without it every start closes the port
- * again), the device needs the classic port ([classicPortFallback]), the user has not switched the port off,
+ * Whether the no-network fallback should write the persistent ADB port: the default prefers
+ * no Wi-Fi, TCP mode keeps the classic port across starts that would otherwise close it,
+ * the device needs the classic port ([classicPortFallback]), the user has not switched the port off,
  * this build has not refused it, and the property does not already say [wanted]. [current] is
  * null when it is not known yet, which is the cheap first pass before anything asks the shell.
+ * A no-Wi-Fi attempt can open a classic port for the current boot with TCP mode off. That
+ * alone does not persist the port for the next cold boot.
  * On a phone whose radio holds a hotspot next to Wi-Fi and whose SELinux is enforced this is always false.
  */
 internal fun shouldAutoPersistPort(

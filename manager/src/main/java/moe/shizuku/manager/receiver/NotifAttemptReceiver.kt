@@ -14,6 +14,9 @@ class NotifAttemptReceiver : BroadcastReceiver() {
             ShizukuSettings.getStartMethod()
         )
 
+        // "Retry now" skips the background Wi-Fi wait. If this method still needs Wi-Fi, the
+        // shared starter can report that immediately. Before queueing a replacement it cancels
+        // any foreground attempt begun before the first unlock and waits for it to finish.
         ShizukuReceiverStarter.start(
             context,
             userInitiated = true,

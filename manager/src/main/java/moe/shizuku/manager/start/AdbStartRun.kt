@@ -127,7 +127,13 @@ class AdbStartRun(
 
     private fun notify(state: WorkerState) = host.notify(state)
 
-    /** Makes the attempt for [method] and says how it ended. */
+    /**
+     * Makes the attempt for [method] and says how it ended.
+     *
+     * The locked-boot service reserves the request before launch. Once execution begins,
+     * the attempt count keeps a concurrent start from treating this attempt as absent.
+     * Completion and cancellation both release the count here.
+     */
     suspend fun execute(method: Int, allowWirelessFallback: Boolean = false): Outcome {
         requestedMethod = method
 
@@ -155,7 +161,10 @@ class AdbStartRun(
         } finally {
             try {
                 // Ordinary starts can replace a Worker while its cleanup is still running.
-                // Only the method that uses a hotspot should touch that hotspot and client Wi-Fi.
+                // A local-only hotspot is only brought up to give discovery an interface.
+                // Leaving it up afterwards would be tethering nobody asked for. The last no-Wi-Fi
+                // attempt also restores the client Wi-Fi that the hotspot may have displaced on
+                // a device whose radio cannot do both.
                 if (withoutNetwork && noWifiAttemptCount.decrementAndGet() == 0) {
                     ForcedWirelessDebugging.releaseHotspot()
                     ForcedWirelessDebugging.restoreClientWifi(applicationContext)
@@ -186,13 +195,11 @@ class AdbStartRun(
             val tcpMode = ShizukuSettings.getTcpMode()
             val keepClassicPort = usbMethod || withoutNetwork || tcpMode
 
-            // Which debugging toggle we use is the entire difference between the two
-            // ADB start methods, so each one only ever touches its own:
-            //   USB      -> USB debugging, never wireless debugging
-            //   WIRELESS -> wireless debugging, never USB debugging. Forcing USB
-            //               debugging on is what the old USB "fallback" did, and it
-            //               is what killed Shizuku on some Chinese devices when the
-            //               USB mode was File Transfer and the screen went off.
+            // A USB start enables USB debugging and sends the starter over the classic port.
+            // If that port is missing, it may borrow a wireless connection to open it.
+            // An ordinary wireless start leaves the USB toggle alone. The old USB fallback
+            // forced it on and killed Shizuku on some Chinese devices when USB was in
+            // File Transfer mode and the screen turned off.
             // Read through the one helper rather than the setting's name again here: the port's own
             // close asks the same question, and two spellings of it would eventually disagree.
             val wirelessAlreadyEnabled = EnvironmentUtils.isWirelessDebuggingEnabled()
@@ -246,8 +253,12 @@ class AdbStartRun(
                 // Don't let the authorized connection expire while we connect.
                 applicationContext.writeGlobalLongSetting("adb_allowed_connection_time", 0L)
             } else if (withoutNetwork) {
-                // Some devices rely on the classic port for subsequent offline starts.
-                // Keeping that port for this method does not require changing TCP mode.
+                // Android 17 requires a wireless network for the wireless ADB server, so the
+                // classic port is the offline transport there. It also helps on head units whose
+                // single radio drops client Wi-Fi for a hotspot, or when SELinux is not enforced.
+                // Older versions enabled TCP mode when this option was selected. This attempt
+                // can prepare or keep its classic port without changing the user's TCP setting.
+                // Keeping it across a reboot is a separate decision in AdbPortPersistence.
                 val displaces = ClientWifi.hotspotDisplacesClient(applicationContext)
                 val selinuxNotEnforced = AdbPortPersistence.selinuxNotEnforced()
                 val classicFallback = classicPortFallback(displaces, selinuxNotEnforced)
@@ -274,6 +285,8 @@ class AdbStartRun(
                 // 0 first so the re-enable below is a real 0->1 change, forcing adbd to
                 // restart wireless and emit a fresh mDNS announcement. Skipped entirely
                 // when we may not write: bouncing the toggle is not worth failing for.
+                // The no-Wi-Fi path above also skips this bounce. The framework can already
+                // revert its setting repeatedly offline, so writing 0 would hasten that shutdown.
                 if (applicationContext.writeGlobalSetting("adb_wifi_enabled", 0)) {
                     try {
                         delay(200)
@@ -693,6 +706,8 @@ class AdbStartRun(
             throw e
         } catch (e: Exception) {
             host.checkCancelled()
+            // A refusal to root adbd or its failure to return as root is terminal. Repeating
+            // the same start on the same build would only leave the worker waiting on backoff.
             val terminal = progress.starterSent || classifyConnectFailure(e) == ConnectFailureKind.PAIRING ||
                 e is SecurityException || e is AdbRootUnavailableException
             if (canFallBackToWireless(allowWirelessFallback, progress.starterSent, connecting, e)) {
@@ -732,13 +747,19 @@ class AdbStartRun(
                     applicationContext.getString(R.string.start_failed_adb_root) to
                         StartFailureKind.GENERIC
 
+                // Discovery stops here before any TLS handshake could tell us whether a new
+                // install needs pairing. If the app could not enable debugging, show the grant.
                 is WirelessPortUnavailableException ->
                     applicationContext.getString(
                         if (applicationContext.hasWriteSecureSettings()) R.string.start_failed_no_port
                         else R.string.start_failed_no_port_no_permission,
+                        // A hidden copy needs the permission on the package installed under its
+                        // current name. The build-time package name may be absent.
                         applicationContext.packageName
                     ) to StartFailureKind.GENERIC
 
+                // Discovery timing out without a port has its own case above. After the
+                // starter was sent, a timeout means the binder never arrived.
                 is TimeoutException ->
                     applicationContext.getString(R.string.start_failed_no_binder) to StartFailureKind.GENERIC
 
@@ -772,6 +793,12 @@ class AdbStartRun(
             ) {
                 return Outcome.SUCCESS
             }
+            // Issue #302 showed the framework reverting the wireless toggle within about
+            // a tenth of a second when offline. The worker spent minutes asking for a port,
+            // backed off, then repeated the same work for hours. The old rule allowed three
+            // offline attempts to cover transient failures, such as Wi-Fi still associating.
+            // A preferred attempt now hands a qualifying failure to ordinary wireless debugging,
+            // whose worker can wait for the network when configured.
             if (terminal || allowWirelessFallback ||
                 requestedMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK
             ) {
@@ -1019,7 +1046,9 @@ class AdbStartRun(
             if (inFlight) SystemClock.elapsedRealtime() - inFlightSince else null
 
         /**
-         * Whether a start is under way, including Root resolution and the STARTING grace period.
+         * Whether a start is under way. The explicit attempts include the Worker and locked-boot
+         * service. Pending Root resolution counts before dispatch. The state's STARTING grace
+         * also covers the watchdog's direct start and the Root launch.
          */
         fun startInProgress(): Boolean =
             inFlight || ShizukuReceiverStarter.isResolvingRoot() || (ShizukuStateMachine.startingAgeMs()

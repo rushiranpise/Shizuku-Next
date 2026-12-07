@@ -13,20 +13,17 @@ import moe.shizuku.manager.utils.Diag
 /**
  * Installing an app, as a command line.
  *
- * The whole feature is this: `pm` is already a program that installs packages, the shell is
- * already allowed to run it, and this app already has a shell. So nothing here is a package
- * installer - there is no session to babysit, no intent the system asks the user about, and no
- * claim to be the thing Android routes installs through. A screen collects the flags and a button
- * runs the command.
+ * The screen collects the flags and `pm` runs with the shell's permissions. On this path the app
+ * has no installer session to manage and sends no confirmation intent. The separate APK handoff
+ * lets Android resolve the user's preferred handler.
  *
  * What that buys is the part `pm` is ordinarily used for and a person on a phone cannot reach: the
  * flags. Replacing an older build, allowing a downgrade, granting every permission on the way in,
  * naming a different installer so an app believes it came from somewhere it did not, installing
  * for every user at once. Without the shell those are a cable and a terminal.
  *
- * Split packages are where the one command becomes several, and they are still shell commands:
- * `pm install-create`, one `install-write` per split, `install-commit`. The four are run as one
- * script so the session id never has to travel through this process.
+ * Split packages use `pm install-create`, one `install-write` per split and `install-commit`.
+ * The commands run as one script so the session ID stays in the shell.
  */
 object AppInstall {
 
@@ -315,11 +312,12 @@ object AppInstall {
     /**
      * Puts [source] where the shell can read it, and answers that path.
      *
-     * A package this app holds - a download, or a file somebody picked - is in a directory the
-     * shell cannot open, and `pm` is run by the shell: the package has to reach the one place both
-     * of them can, which is the shell's own directory under [ShellWorkspace]. The write goes
-     * through [PrivilegedFiles], so the file arrives with the shell's own permissions rather than
-     * this app's, and it is the caller's to remove afterwards.
+     * A download can be in app-private storage, and a picked document may only have a URI.
+     * The write goes through [PrivilegedFiles] into [ShellWorkspace], so the file arrives with
+     * the shell's own permissions and `pm` can open it by path. The caller removes it afterwards.
+     *
+     * The archive check also runs through the shell. Pointing it at app-private cache previously
+     * made valid APKs look like archives that could not be read.
      */
     suspend fun stage(source: InputStream, name: String): String? = withContext(Dispatchers.IO) {
         runCatching {

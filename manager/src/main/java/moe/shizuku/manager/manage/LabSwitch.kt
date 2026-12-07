@@ -143,6 +143,8 @@ enum class LabSwitch(
 
         FIREWALL -> FirewallChain.isOn()
 
+        // The switch indicates that autostart is allowed. The stored gate applies a deny list.
+        // Without the service the switch has no readable permission state.
         AUTOSTART -> if (Shizuku.pingBinder()) !AutoStartGate.isOn() else null
 
         // Any of the six being on counts, because the switch is about the feature doing
@@ -191,6 +193,7 @@ enum class LabSwitch(
         AUTOSTART -> when {
             !Shizuku.pingBinder() -> null
             AutoStartGate.setOn(context, !on) -> on
+            // A partially restored deny list keeps the gate armed. Report its actual state.
             else -> isOn()
         }
 
@@ -382,7 +385,7 @@ enum class LabSwitch(
          */
         internal fun tapTurnsOn(current: Boolean?): Boolean = current != true
 
-        /** Tells the widget for [switch] that the tile changed it. */
+        /** Tells the widget for [switch] to refresh after a change from the tile or screen. */
         fun notifyChanged(context: Context, switch: LabSwitch) {
             context.sendBroadcast(
                 android.content.Intent(ACTION_CHANGED)

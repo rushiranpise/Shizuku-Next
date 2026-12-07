@@ -279,8 +279,9 @@ fun localHotspotPermission(): String? =
  * Whether a start over [method] is going to ask for the local-only hotspot, and so needs the
  * permission above.
  *
- * Only an explicit start without Wi-Fi may ask for a hotspot. Other methods use an
- * existing interface or the classic ADB port.
+ * A no-Wi-Fi attempt may ask for a local-only hotspot. Ordinary wireless debugging, including
+ * the fallback after a no-Wi-Fi failure, uses an existing interface or the classic ADB port.
+ * Checking the actual attempt avoids a hotspot permission prompt for a route that cannot use it.
  */
 fun Context.needsLocalHotspotPermissionFor(@ShizukuSettings.StartMethod method: Int): Boolean {
     if (method != ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK) return false

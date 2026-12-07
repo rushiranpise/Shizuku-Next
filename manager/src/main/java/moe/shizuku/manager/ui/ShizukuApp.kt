@@ -314,8 +314,12 @@ fun ShizukuApp(onRunSetup: () -> Unit) {
                 // neither was saveable, so a rotation dropped both and did the same thing.
                 var detail by rememberSaveable { mutableStateOf<Detail?>(null) }
                 val pagerState = rememberPagerState(pageCount = { tabs.size })
-                // Store the pill in tab units so it follows the bar as it resizes and does
-                // not replay its selection animation when returning from a detail screen.
+                // The bar leaves the composition while a detail is open. When it owned the
+                // pill state, returning from Intents made the pill slide from the bar's zero
+                // at Home to Settings even though the selected tab had never changed.
+                // Keep the Animatable above that switch and seed it from the current page
+                // without animating the initial position. Later selection changes can animate
+                // from there. Tab units let the pill follow the bar as it resizes.
                 val pillPosition = remember { Animatable(pagerState.currentPage.toFloat()) }
                 // The pages leave the composition while a detail is open, and where a list is
                 // scrolled to is saveable state - which is discarded when the composable holding
@@ -632,6 +636,9 @@ private fun MainTabs(
 
     // Keep search results above the IME without putting the phone bar in the keyboard's space.
     val showPhoneBar = !watch && !modulesFullscreen && !imeVisible
+    // The old bar slid out of the way of long lists by its own height and left a strip showing
+    // above the gesture inset unless its container clipped it. The bar now compacts in place.
+    // Keep the full bar during touch exploration so its targets stay put under the finger.
     val compactScroll = if (showPhoneBar && !alwaysShowNavigationBar && !touchExplorationEnabled()) {
         val threshold = with(LocalDensity.current) { 12.dp.toPx() }
         remember(pagerState.settledPage, threshold) { CompactTabBarScroll(threshold) }
@@ -645,6 +652,7 @@ private fun MainTabs(
     // and feeding that measurement into every page as bottom padding made the pages re-lay out
     // whenever the bar re-measured mid-animation — a scroll, a tab change — which is what read
     // as the content bouncing and left a gap the size of the bar's largest frame.
+    // The watch reserves its own 48dp bar plus the 24dp lift above the round display's bottom edge.
     val navigationBottom = navigationInsets.asPaddingValues().calculateBottomPadding()
     val bottomPadding = when {
         watch -> 72.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -746,7 +754,10 @@ private fun MainTabs(
                     .align(Alignment.BottomCenter)
                     .zIndex(1f)
                     .fillMaxWidth()
-                    // Fade into the system navigation area without obscuring the glass.
+                    // Draw the fade with the bar from the first frame so a long list has no
+                    // hard edge beneath the bar before anyone scrolls. The fade leaves with it.
+                    // Apply it before the insets so it reaches the bottom of the gesture area.
+                    // The theme's page background lets it blend there, including in AMOLED.
                     .background(
                         Brush.verticalGradient(
                             0f to Color.Transparent,
@@ -767,7 +778,9 @@ private fun MainTabs(
                     grantedCount = grantedCount,
                     backdrop = backdrop,
                     onSelect = { index ->
-                        // Jump directly so a tab between the two does not load on the way.
+                        // The pager composes what it scrolls past. Animating a jump from
+                        // Settings to Home used to start loading the Manage tab's six hundred
+                        // apps on the way. A direct jump avoids that while swiping still animates.
                         if (index != pagerState.currentPage) {
                             scope.launch { pagerState.scrollToPage(index) }
                         }
@@ -878,6 +891,8 @@ private fun PhoneTabBar(
             .background(tint)
             .border(1.dp, rim, CircleShape)
             .padding(horizontal = horizontalPadding)
+            // Draw inside the horizontal padding so the pill shares the tabs' content bounds
+            // as their spacing changes or their order is mirrored.
             .drawWithContent {
                 val gap = tabSpacing.roundToPx().toFloat()
                 val pillWidth = (size.width - gap * tabs.lastIndex) / tabs.size
@@ -901,6 +916,8 @@ private fun PhoneTabBar(
         tabs.forEachIndexed { index, tab ->
             val selected = selectedTab == index
             val label = stringResource(tab.label)
+            // The pill is still travelling when the checked state flips. Changing the icon
+            // colour at once left a dark icon on a pill that had yet to arrive.
             val iconColor by animateColorAsState(
                 targetValue = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
                 animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>(),
@@ -912,6 +929,8 @@ private fun PhoneTabBar(
                 modifier = Modifier
                     .weight(1f)
                     .height(tabSize)
+                    // Keep the spoken name. A visible label on the selected tab would resize
+                    // the bar and move the page beneath it.
                     .semantics { contentDescription = label },
                 contentPadding = PaddingValues(0.dp),
                 shapes = ToggleButtonShapes(
@@ -919,6 +938,8 @@ private fun PhoneTabBar(
                     pressedShape = CircleShape,
                     checkedShape = CircleShape
                 ),
+                // The bar draws one pill for the whole move. A checked fill here would draw
+                // a second highlight before that pill arrives.
                 colors = ToggleButtonDefaults.toggleButtonColors(
                     containerColor = Color.Transparent,
                     contentColor = iconColor,
@@ -926,6 +947,8 @@ private fun PhoneTabBar(
                     checkedContentColor = iconColor
                 )
             ) {
+                // Overlay the count so its number of digits cannot change the bar's width.
+                // The accent container keeps this informational count out of the error palette.
                 BadgedBox(
                     badge = {
                         if (index == 1 && grantedCount > 0) {

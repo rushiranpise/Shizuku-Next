@@ -127,12 +127,15 @@ fun StealthScreen(onBack: () -> Unit) {
                     if (dir != null && target != null) {
                         runCatching {
                             val uri = withContext(Dispatchers.IO) {
+                                // A package already present could be mistaken for a completed
+                                // install when the screen resumes.
                                 check(!context.isPackageInstalled(target)) {
                                     context.getString(R.string.catalog_apk_installed, target)
                                 }
                                 exportSettingsBackup(context, dir)
                                 exportApk(context, dir, s.apk)
                             }
+                            // The installer gets read access to the APK document alone.
                             ExternalApkInstaller.open(context, uri)
                         }
                             .onSuccess { cloneHandoffStarted = true }
@@ -177,6 +180,8 @@ fun StealthScreen(onBack: () -> Unit) {
         }
     }
 
+    // Export used to trigger the uninstall prompt. The handler can be dismissed or reject the APK
+    // after launch, so offer removal only once the expected package is present.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         if (!cloneHandoffStarted) return@LifecycleEventEffect
         val target = expectedClonePackage ?: return@LifecycleEventEffect
@@ -464,7 +469,8 @@ private fun exportSettingsBackup(context: Context, outDir: Uri): Uri {
     val count = SettingsBackup.export(context, uri)
         ?: throw IllegalStateException("The settings backup could not be written")
 
-    // A backup that cannot be read back is not a backup, and the old install is about to disappear.
+    // Read back the provider's backup before handing off the APK. The user may later remove the
+    // original app and need the backup to restore its settings.
     if (SettingsBackup.read(context, uri) == null) {
         throw IllegalStateException("The settings backup could not be read back")
     }
@@ -481,6 +487,7 @@ private fun exportApk(context: Context, outDir: Uri, apk: File): Uri {
         buildApkFilename()
     )
 
+    // Pass the provider's document URI only after its output stream has been closed.
     val output = cr.openOutputStream(doc)
         ?: throw IllegalStateException("The new file could not be opened for writing")
     output.use { out ->

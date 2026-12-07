@@ -108,10 +108,7 @@ private enum class CatalogSort(val label: Int, val order: Comparator<ModuleRepo>
     ADDED(R.string.catalog_sort_added, latestFirst { it.addedAt }),
 }
 
-/**
- * How recently an app must have changed, which is their own "Updated" menu: three windows and any
- * time at all, the last spelled as a day count of none.
- */
+/** The publication window for the release that supplies the app's installable package. */
 private enum class UpdatedWithin(val label: Int, val days: Int) {
     ANY(R.string.catalog_updated_any, 0),
     LAST_7(R.string.catalog_updated_last_7, 7),
@@ -271,6 +268,8 @@ fun CatalogScreen(
         }
     }
 
+    // More Apps used the repository's last update for recency. Apply the effective release first
+    // so the card, date filter, sort order and install action refer to the same package.
     val candidates = remember(matches, checkedReleases, sort) {
         matches.map { it.withAppRelease(checkedReleases) }.sortedWith(sort.order)
     }
@@ -283,6 +282,8 @@ fun CatalogScreen(
         .mapNotNull { it.key as? String }
         .take(RELEASE_CHECK_BATCH_SIZE)
 
+    // The index can populate the list immediately. Verify visible releases once scrolling settles
+    // so passing through a long list does not spend the GitHub request budget.
     LaunchedEffect(listState) {
         snapshotFlow { if (listState.isScrollInProgress) emptyList() else visibleRepos() }
             .debounce(300)
@@ -343,12 +344,15 @@ fun CatalogScreen(
                     ExternalApkInstaller.open(context, apk)
                     handedOff = true
                 } else {
+                    // Stream bundles straight into the shell's own directory, the same staging
+                    // the Installer screen uses for a file somebody picked.
                     val path = ModuleCatalog.stream(release.apkUrl) { body ->
                         AppInstall.stage(body, "catalog-${UUID.randomUUID()}.$extension")
                             ?.also { staged = it }
                     } ?: throw ModuleCatalogException(genericError)
                     val outcome = AppInstall.install(path, AppInstall.Options())
                     if (outcome is AppInstall.Outcome.Failed) {
+                        // A package the platform refused can say why in its own words.
                         installError = outcome.message.ifBlank { genericError }
                     }
                 }
@@ -358,6 +362,8 @@ fun CatalogScreen(
                 installError = e.message?.takeIf { it.isNotBlank() } ?: genericError
             } finally {
                 withContext(NonCancellable + Dispatchers.IO) {
+                    // The completed shell install no longer needs its copy. A dispatched APK
+                    // stays in cache for the handler to read under the read grant.
                     if (!handedOff) cached?.delete()
                     staged?.let { runCatching { PrivilegedFiles.delete(it) } }
                 }

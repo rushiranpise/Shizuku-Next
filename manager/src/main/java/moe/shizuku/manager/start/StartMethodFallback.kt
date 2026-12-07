@@ -60,6 +60,7 @@ object StartMethodGuard {
      * [configured] is kept as it is.
      *
      * Resolve Root off the main thread or pass the result of a background probe.
+     * Checking for root access can spawn a shell.
      */
     @ShizukuSettings.StartMethod
     fun resolve(

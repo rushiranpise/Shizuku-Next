@@ -826,6 +826,10 @@ private fun NameDialog(ask: Ask, onDismiss: () -> Unit, onConfirm: (String) -> U
     )
 }
 
+/**
+ * The privileged provider opens the selected file through the shell. A regular FileProvider
+ * would open it in this app's process, which may lack access to the underlying path.
+ */
 private fun fileUri(context: Context, path: String): Uri =
     Uri.Builder()
         .scheme("content")
@@ -835,7 +839,10 @@ private fun fileUri(context: Context, path: String): Uri =
         .path(path)
         .build()
 
-/** Returns whether an activity was launched, so the caller can fall back to the preview. */
+/**
+ * Gives the receiving activity temporary read access to this URI. The caller falls back to
+ * the preview if Android cannot launch a handler.
+ */
 private fun openWith(context: Context, path: String, name: String): Boolean {
     val intent = Intent(Intent.ACTION_VIEW)
         .setDataAndType(fileUri(context, path), mimeOf(name))

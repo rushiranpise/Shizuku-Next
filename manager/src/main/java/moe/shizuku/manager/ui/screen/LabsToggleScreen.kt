@@ -301,6 +301,8 @@ fun LabsToggleScreen(
     var bulkToggle by remember { mutableStateOf<BulkToggleState?>(null) }
     val scope = rememberCoroutineScope()
 
+    // A tile or widget can change the gate while this list is open. The screen's own write
+    // refreshes the rows once its shell work has finished.
     if (isAutostart) {
         DisposableEffect(Unit) {
             val preferences = ShizukuSettings.getPreferences()
@@ -536,6 +538,8 @@ fun LabsToggleScreen(
                 if (signal != null) {
                     Hiding.setSignalEnabled(signal, checked)
                 } else if (isAutostart) {
+                    // The tile, widget and screen share the gate so a refusal reads the same
+                    // wherever it was asked for.
                     refused = LabSwitch.AUTOSTART.apply(context, checked) != checked
                     LabSwitch.notifyChanged(context, LabSwitch.AUTOSTART)
                 } else {
@@ -1361,7 +1365,8 @@ private suspend fun readBlocked(
     // but not about which apps asked for it to be hidden.
     feature.signal != null -> Hiding.appsFor(feature.signal)
 
-    // Autostart rows show the current permission. The header counts saved rules separately.
+    // Autostart rows show the current permission. One app-op query supplies all denied packages,
+    // then the installed package list filters that result. The header counts saved rules separately.
     feature == AppToggleFeature.AUTOSTART -> PackageTools.readOpDeniedInstalled(feature.op)
 
     // A gate that is off is keeping a list rather than applying it, so what the rows show is what

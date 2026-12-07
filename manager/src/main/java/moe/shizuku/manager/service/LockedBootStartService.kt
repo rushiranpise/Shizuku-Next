@@ -37,7 +37,7 @@ import moe.shizuku.manager.utils.createChannelCompat
 import moe.shizuku.manager.worker.AdbStartWorker
 
 /**
- * Starts the server over wireless debugging before the first unlock.
+ * Starts the server before the first unlock over wireless debugging or an open USB ADB port.
  *
  * The ordinary start is WorkManager work, and WorkManager's database lives in credential-encrypted
  * storage that cannot be read until the user has unlocked for the first time - which, after a
@@ -46,10 +46,11 @@ import moe.shizuku.manager.worker.AdbStartWorker
  * ([AdbStartRun]) without WorkManager, from LOCKED_BOOT_COMPLETED, so the server can be up by the
  * time the PIN is in.
  *
- * One attempt, no backoff: a failure ends it with the reason in the log, and the start made at the
- * unlock (or here, if the unlock has already come) is the retry. It counts in the same
- * [AdbStartRun.inFlight] as the worker, so every other request - the unlock, BOOT_COMPLETED, a
- * client asking for the binder, the watchdog - joins it instead of beginning another.
+ * The service runs without WorkManager backoff. A preferred no-Wi-Fi attempt can fall back to
+ * ordinary wireless debugging in the service if it can run while the device is still locked.
+ * Retryable results and fallbacks that need to wait are handed to the normal startup path after
+ * the first unlock. The request counts in the same [AdbStartRun.inFlight] as the worker, so the
+ * unlock, BOOT_COMPLETED, a client asking for the binder and the watchdog can see it in flight.
  *
  * What the platform allows is the part that cannot be checked here: a foreground service may be
  * started from LOCKED_BOOT_COMPLETED (the exemption from the background-start restrictions
@@ -67,6 +68,9 @@ class LockedBootStartService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val requestId = intent?.getLongExtra(EXTRA_REQUEST_ID, 0L) ?: 0L
 
+        // The platform gives a service started with startForegroundService a few seconds to call
+        // startForeground. Missing that deadline crashes the process, even if the request was
+        // cancelled before delivery to the service.
         synchronized(lock) {
             val request = handoff.running(requestId)
             if (request == null) {
@@ -159,6 +163,11 @@ class LockedBootStartService : Service() {
             synchronized(lock) {
                 try {
                     AdbStartRun.releaseReservation()
+                    // The service used to keep the process in the foreground until it handed the
+                    // retry to WorkManager. Record the result before stopping so the unlock
+                    // receiver can pick it up. If storage is already available, that receiver may
+                    // have run. Post the handoff on the main thread where WorkManager can
+                    // initialize. A newer request or cancellation invalidates the post.
                     if (handoff.finish(request.id, result) &&
                         (result == Outcome.RETRY || result == Outcome.WIRELESS_FALLBACK) &&
                         applicationContext.isUserUnlockedCompat()
@@ -188,6 +197,12 @@ class LockedBootStartService : Service() {
         AdbStartRun.Outcome.FALL_BACK_TO_WIRELESS -> Outcome.WIRELESS_FALLBACK
     }
 
+    /**
+     * Meets the foreground deadline when cancellation arrives before [onStartCommand].
+     *
+     * The temporary notification has its own ID so it can be removed without dismissing the
+     * shared start notification.
+     */
     private fun acknowledgeCancelledForegroundStart() {
         getSystemService(NotificationManager::class.java).createChannelCompat(
             AdbStartRun.CHANNEL_ID,
@@ -204,7 +219,7 @@ class LockedBootStartService : Service() {
         }
     }
 
-    /** Puts the service in the foreground with the request's notification. */
+    /** Puts the service in the foreground with the request's notification, if the platform allows it. */
     private fun enterForeground(notification: Notification, notificationId: Int): Boolean = try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
@@ -235,7 +250,10 @@ class LockedBootStartService : Service() {
         private val lock = handoff
         private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
-        /** The boot and unlock callbacks share the attempt begun by this service. */
+        /**
+         * The boot and unlock callbacks share the attempt begun by this service. A pending retry
+         * or wireless fallback is offered to the normal starter once credential storage is available.
+         */
         private fun handleLockedBootStart(context: Context): Boolean =
             handoff.handleUnlock(context.isUserUnlockedCompat()) { request, outcome ->
                 val wirelessFallback = outcome == Outcome.WIRELESS_FALLBACK
@@ -311,6 +329,8 @@ class LockedBootStartService : Service() {
          * cancellation, and what makes it safe to begin another start is that this one has reached
          * the check in front of the starter and found itself cancelled, or finished. [then] is
          * posted to the main thread so WorkManager can initialize there after the first unlock.
+         * With no job to wait for, it is posted immediately. A newer request or cancellation
+         * supersedes the callback.
          */
         @JvmStatic
         fun cancelRun(reason: String, onCancel: (Boolean) -> Unit = {}, then: (() -> Unit)? = null) {

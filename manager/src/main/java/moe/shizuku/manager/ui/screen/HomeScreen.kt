@@ -177,6 +177,7 @@ fun HomeScreen(
     var defaultMethod by remember { mutableStateOf(ShizukuSettings.getStartMethod()) }
     var startOnBoot by remember { mutableStateOf(ShizukuSettings.getStartOnBoot(context)) }
     var showBootBatteryPrompt by remember { mutableStateOf(false) }
+    // Keep the expanded picker open across rotation.
     var pickingMethod by rememberSaveable { mutableStateOf(false) }
     // An activity restored from an older version can still hold the retired one-time choice.
     val nextMethod = oneTimeMethod.takeUnless {
@@ -276,6 +277,9 @@ fun HomeScreen(
         }
     }
 
+    // Android can deliver the permission result to a recreated activity. A remembered callback
+    // used to disappear on rotation, so even granting permission could leave the start undone.
+    // Save the requested action and its method together until the result arrives.
     var pendingStartAction by rememberSaveable { mutableStateOf<HomeStartAction?>(null) }
     var pendingStartMethod by rememberSaveable { mutableStateOf(defaultMethod) }
 
@@ -284,6 +288,7 @@ fun HomeScreen(
             scope.launch { openAdbPortAndStart(context) }
             return
         }
+        // A normal start is ignored while the server runs. Restart asks to replace it.
         val restart = action == HomeStartAction.RESTART
         onOneTimeMethodChange(null)
         ShizukuReceiverStarter.start(
@@ -302,11 +307,17 @@ fun HomeScreen(
         val action = pendingStartAction ?: return@rememberLauncherForActivityResult
         pendingStartAction = null
         val denied = results.filterValues { !it }.keys
+        // Android 16 uses NEARBY_WIFI_DEVICES for both discovery and the hotspot. Android 17
+        // uses ACCESS_LOCAL_NETWORK for discovery, so denying the separate hotspot grant can
+        // still leave ordinary wireless available. See localNetworkPermission and
+        // localHotspotPermission for the platform gates.
         val optionalHotspot = localHotspotPermission()?.takeUnless { it == localNetworkPermission() }
         val permanentlyDenied = denied.firstOrNull {
             it != optionalHotspot && context.isPermissionPermanentlyDenied(it)
         }
         if (permanentlyDenied != null) {
+            // Android stops showing the dialog after a permanent denial. Open app settings
+            // so the user can grant the permission before the start reaches discovery.
             Toast.makeText(
                 context,
                 context.getString(R.string.permissions_open_settings_hint),
@@ -315,7 +326,8 @@ fun HomeScreen(
             context.openAppSettings()
             return@rememberLauncherForActivityResult
         }
-        // Ordinary wireless can proceed when the user declines the optional hotspot.
+        // Skip the preferred attempt when its optional hotspot grant is denied. Let the
+        // resulting attempt report other failures on the card.
         performStart(action, pendingStartMethod, optionalHotspot == null || optionalHotspot !in denied)
     }
 
@@ -323,6 +335,9 @@ fun HomeScreen(
         @ShizukuSettings.StartMethod method: Int,
         action: HomeStartAction
     ) {
+        // Ask before the selected route reaches discovery (Android 16 and later) or requests
+        // a local-only hotspot (Android 13 and later). On a fresh install, a denial at that
+        // point used to appear only in the log.
         val missing = context.missingStartRuntimePermissions(method)
         if (missing.isEmpty()) {
             performStart(action, method, tryPreferredNoWifi = true)
@@ -337,6 +352,8 @@ fun HomeScreen(
         val method = nextMethod
         val action = if (restart) HomeStartAction.RESTART else HomeStartAction.START
         if (method == ShizukuSettings.StartMethod.ROOT && StartMethodGuard.allowsAdbFallback()) {
+            // Root probing can spawn a shell. Resolve it off the main thread before asking for
+            // permissions so a Root request that becomes an ADB start gets the right prompt.
             scope.launch {
                 val resolved = withContext(Dispatchers.IO) { StartMethodGuard.resolve(method) }
                 startWithRequiredPermissions(resolved, action)
@@ -369,6 +386,7 @@ fun HomeScreen(
         // Restart can still be pending or have failed while the previous server is running.
         if (running) {
             if (startStatus is StartStatus.Starting && !AdbStartRun.startInProgress()) {
+                // An attempt completed by another path can otherwise leave progress stuck.
                 StartStatusReporter.clear()
             }
         } else {
@@ -406,6 +424,8 @@ fun HomeScreen(
             // Reset rather than keep: the card must not show the uid of a server that is
             // gone.
             uid = if (running) runCatching { Shizuku.getUid() }.getOrDefault(-1) else -1
+            // Root can disappear after an OTA or a root manager change. On debuggable builds,
+            // adbd can still satisfy the probe when the user allows ADB fallback.
             val rooted = runCatching { EnvironmentUtils.isRooted() }.getOrDefault(false)
             rootAvailable = rooted || (StartMethodGuard.allowsAdbFallback() && AdbRoot.isSupported())
             val (selinux, seccomp) = readDeviceStatus()
@@ -635,11 +655,11 @@ fun HomeScreen(
                                     Button(
                                         modifier = Modifier.fillMaxWidth(),
                                         onClick = {
-                                            // Opens the port and starts over it; if that
-                                            // needs Wi-Fi, the card comes back offering
-                                            // Connect instead.
-                                            // Opening the port borrows the wireless
-                                            // connection, so it discovers the port too.
+                                            // Opening the classic port borrows a wireless
+                                            // connection on Android 11 and later, so it can
+                                            // need discovery permission. Without Wi-Fi the card
+                                            // can offer Connect. Older releases lack wireless
+                                            // debugging and can use the computer's ADB command.
                                             startWithRequiredPermissions(
                                                 ShizukuSettings.StartMethod.USB,
                                                 HomeStartAction.OPEN_ADB_PORT
@@ -1528,6 +1548,8 @@ private fun RowScope.DebuggingButton(
         onClick = onClick,
         shape = RoundedCornerShape(24.dp),
         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+        // The active debugging state follows the wallpaper accent with dynamic colour
+        // enabled and the app's seed colour otherwise.
         colors = ButtonDefaults.buttonColors(
             containerColor = if (on) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -1557,6 +1579,10 @@ private fun RowScope.DebuggingButton(
             )
             Spacer(Modifier.width(6.dp))
             AutoSizeText(
+                // Some USB translations already contain a newline, so flatten it for the
+                // single-line label. For two-line labels, break after the first word so
+                // translators can keep their wording and a long word can shrink to avoid a
+                // stray fragment on a third line.
                 text = if (labelMaxLines == 1) label.replace('\n', ' ').trim()
                 else label.replaceFirst(' ', '\n'),
                 textAlign = TextAlign.Center,
@@ -1607,7 +1633,11 @@ private fun ServerActionButtons(
     onToggleStartOnBoot: () -> Unit,
     onRestart: () -> Unit
 ) {
+    // The smaller horizontal padding gives long words room before they wrap. The minimum
+    // height leaves room to grow, and the explicit pill shape keeps the wrapped button round.
     val buttonPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+    // The earlier wireless card could spend about two minutes looking for a port, during which
+    // a spinner alone looked stuck. Keep Stop available so a long startup can be cancelled.
     val serviceActive = running || starting
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1621,6 +1651,7 @@ private fun ServerActionButtons(
             onClick = if (serviceActive) onStop else onStart,
             shape = CircleShape,
             contentPadding = buttonPadding,
+            // The error role marks Stop as destructive even when the theme seed changes.
             colors = if (serviceActive) {
                 ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error,

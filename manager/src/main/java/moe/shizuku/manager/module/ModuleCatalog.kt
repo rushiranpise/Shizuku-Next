@@ -74,7 +74,7 @@ data class ModuleRepo(
 
     val avatarUrl: String? get() = owner?.avatarUrl?.takeIf { it.isNotEmpty() }
 
-    /** The publication date of the release offered by the app catalog. */
+    /** The publication date of the release supplying the package offered by the app catalog. */
     val releasedAt: String get() = release?.publishedAt.orEmpty()
 
     internal fun withAppRelease(checked: Map<String, RepoRelease?>): ModuleRepo {
@@ -284,6 +284,8 @@ object ModuleCatalog {
     suspend fun index(url: String = INDEX_URL): List<ModuleRepo> =
         withContext(Dispatchers.IO) { json.decodeFromString(get(url)) }
 
+    // The directory supplies an initial release for browsing. Successful GitHub checks replace
+    // that snapshot with the release offering an installable asset, or record that there is none.
     private val checkedAppReleases = MutableStateFlow<Map<String, ModuleRepo.RepoRelease?>>(emptyMap())
     internal val appReleases = checkedAppReleases.asStateFlow()
 
@@ -433,7 +435,9 @@ object ModuleCatalog {
     /**
      * Hands the body of [url] to [consume] as it arrives, and answers what [consume] answered.
      *
-     * APKs and bundles can be large. Streaming lets callers write directly to their staging file.
+     * [download] returns a module whole, which is usually a few hundred kilobytes. An app package
+     * can be tens of megabytes. Stream it to the file its installer will read and consume the
+     * stream inside [consume], while the response is open.
      */
     suspend fun <T> stream(url: String, consume: suspend (InputStream) -> T): T =
         withContext(Dispatchers.IO) {

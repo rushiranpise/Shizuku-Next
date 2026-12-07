@@ -262,8 +262,10 @@ fun SettingsScreen(
         }
     }
     var tcpMode by remember { mutableStateOf(ShizukuSettings.getTcpMode()) }
-    // Reconcile the port when the saved launch settings change and the service can apply them.
-    // Without a running service, the next successful ADB start does the same.
+    // Apply saved launch changes through the running service so a device that needs its classic
+    // port after a reboot does not have to wait for another start on Wi-Fi to prepare it.
+    // Reconcile only takes back an automatically owned port. Without a running service,
+    // the next successful ADB start does the same.
     LaunchedEffect(startMethod, tcpMode, preferNoWifiStart) {
         if (!ShizukuStateMachine.isRunning()) return@LaunchedEffect
         withContext(Dispatchers.IO) {
@@ -503,9 +505,13 @@ fun SettingsScreen(
         onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    // Home can select Root before it is available. Show the saved default and any fallback
-    // separately so the setting still describes what the user chose.
+    // An OTA or a change in the root manager can take Root away, and Home can save Root before
+    // detecting it. Keep the user's choice visible with any fallback beside it, so Root can
+    // be used again when it returns.
     var rootAvailable by remember { mutableStateOf<Boolean?>(null) }
+    // The probe can spawn a shell. Run it off the main thread and repeat it when the chooser
+    // opens or ADB fallback changes. On debuggable builds, adbd can count as Root only while
+    // that fallback is allowed.
     LaunchedEffect(adbFallback, startMethodDialog) {
         rootAvailable = withContext(Dispatchers.IO) {
             StartMethodGuard.isAvailable(ShizukuSettings.StartMethod.ROOT)
@@ -861,6 +867,13 @@ fun SettingsScreen(
                 SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
                     if (wirelessSupported) {
                         item {
+                            // The old experiment needed WRITE_SECURE_SETTINGS to write the
+                            // platform toggle and disabled its row on fresh installs without
+                            // that grant, except when the user needed to turn it back off.
+                            // This checkbox records a preference. The starter checks whether
+                            // it can make the actual write, directly or through a running server.
+                            // The old switch also changed the saved method, Wait for Wi-Fi and
+                            // automatic wireless shutdown. Those settings now keep their own values.
                             SegmentedListItem(
                                 modifier = Modifier
                                     .televisionFocusShape(null)
@@ -885,6 +898,10 @@ fun SettingsScreen(
                         }
                     }
                     item {
+                        // The old experiment enabled TCP mode on devices that relied on the
+                        // classic port. The starter now prepares that port per attempt and leaves
+                        // the saved setting to the user. See AdbPortPersistence for version,
+                        // device and permission constraints on keeping the port across reboots.
                         SegmentedListItem(
                             centerSlots = true,
                             leadingContent = { SettingsIcon(Icons.Outlined.Link) },

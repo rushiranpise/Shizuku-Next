@@ -445,8 +445,11 @@ object ForcedWirelessDebugging {
                             Handler(Looper.getMainLooper())
                         )
                     } catch (e: Throwable) {
-                        // A permission denial must end discovery, even if ordinary wireless
-                        // could run with a different permission.
+                        // A missing Wi-Fi permission will not change by asking again. End
+                        // discovery even if ordinary wireless could run with a different
+                        // permission. Other exceptions go through the hotspot retry or give-up
+                        // path. A caller that allows retries can continue discovery without the
+                        // hotspot if those requests fail.
                         if (e is SecurityException) {
                             if (cont.isActive) cont.resumeWith(Result.failure(e))
                             return@suspendCancellableCoroutine

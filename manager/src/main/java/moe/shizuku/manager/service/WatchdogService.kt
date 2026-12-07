@@ -353,6 +353,9 @@ class WatchdogService : Service() {
             RestartClaim.Outcome.TAKEN -> Unit
         }
         serviceScope.launch {
+            // WorkManager access once threw in a process started before the first unlock,
+            // after the restart claim was taken and before the coroutine could release it.
+            // Keep the lookup and cancellation inside this try so finally releases the claim.
             try {
                 if (applicationContext.ensureWorkManager()) {
                     val workManager = WorkManager.getInstance(applicationContext)
@@ -364,6 +367,7 @@ class WatchdogService : Service() {
                     if (waitingForFallback || AdbStartRun.startInProgress() ||
                         ShizukuSettings.getManuallyStopped()
                     ) return@launch
+                    // Cancel the prior WorkManager attempt so we don't inherit exponential backoff.
                     workManager.cancelUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
                 } else {
                     Diag.warn(TAG, "No WorkManager to cancel a queued start with; restarting anyway")

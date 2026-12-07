@@ -113,7 +113,12 @@ private val InstallSources: List<Pair<Int, String?>> = listOf(
     R.string.install_source_aosp_package_installer to "com.android.packageinstaller"
 )
 
-/** Opens a plain APK with the preferred installer and uses [AppInstall] for bundles and options. */
+/**
+ * Opens a picked APK with the preferred installer when using the default options. Bundles,
+ * non-default options and an existing [path] use the shell-backed [AppInstall] flow.
+ *
+ * [path] comes from a file already on disk, which is how the file browser opens a bundle here.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
@@ -122,7 +127,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
 
     var target by remember(path) { mutableStateOf(path) }
     var picked by remember(path) { mutableStateOf<PickedPackage?>(null) }
-    // The shell copy belongs to this screen. The external installer instead gets the original URI.
+    // Keep the original document URI for the external installer and track the shell copy separately.
     var staged by remember { mutableStateOf<String?>(null) }
     val defaultOptions = remember { AppInstall.Options() }
     var options by remember { mutableStateOf(defaultOptions) }
@@ -199,6 +204,8 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
             }
 
             lastOptions = installOptions
+            // The output is shown because `pm` can name the failed split, a newer installed build,
+            // or a signature mismatch. A generic failure would lose the reason.
             val (outcome, text) = withContext(Dispatchers.IO) {
                 var collected = ""
                 AppInstall.install(file, installOptions) { collected += it } to collected
@@ -229,10 +236,13 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                     }
                     selection to copied
                 }
+                // Choosing a second package replaces the first. Keep the path if staging reused it.
                 val previous = staged
                 if (previous != null && previous != copied) {
                     withContext(Dispatchers.IO) { runCatching { PrivilegedFiles.delete(previous) } }
                 }
+                // Picking a file and pressing Install are two decisions. Installing from the
+                // picker's callback used to leave a second press pointing at a cleaned-up copy.
                 staged = copied
                 target = copied
                 picked = selection
@@ -245,7 +255,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
         }
     }
 
-    // The staged copy is left until the screen is, which is what keeps a second press working.
+    // Keep the staged copy until the screen closes so a second press can reuse it with other flags.
     DisposableEffect(Unit) {
         onDispose {
             val leftover = staged
@@ -999,6 +1009,10 @@ private fun pickedPackage(context: Context, uri: Uri): PickedPackage {
     return PickedPackage(uri, name ?: "package.apk", singleApk)
 }
 
+/**
+ * A picked document can come from any DocumentsProvider. Read it through the granted URI
+ * and let [AppInstall.stage] put the bytes where the shell can open them.
+ */
 private suspend fun stage(context: Context, selection: PickedPackage): String? = runCatching {
     val input = context.contentResolver.openInputStream(selection.uri) ?: return null
     input.use { source -> AppInstall.stage(source, selection.name) }

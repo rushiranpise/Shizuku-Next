@@ -299,6 +299,7 @@ internal fun DiagnosticsCard(text: String, onCopy: () -> Unit) {
                     )
                 }
 
+                // Keep copying the full report available while the display is collapsed.
                 IconButton(onClick = onCopy) {
                     Icon(
                         imageVector = Icons.Outlined.ContentCopy,
@@ -308,6 +309,8 @@ internal fun DiagnosticsCard(text: String, onCopy: () -> Unit) {
             }
 
             if (expanded) {
+                // Monospace distinguishes the diagnostic `label: value` lines from the UI
+                // text. Keep the report readable in the same form that users paste elsewhere.
                 Text(
                     text = text,
                     modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp),

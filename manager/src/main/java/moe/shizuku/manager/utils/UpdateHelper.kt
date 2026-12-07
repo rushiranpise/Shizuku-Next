@@ -151,6 +151,7 @@ object UpdateHelper {
 
         val result = check()
         if (result !is CheckResult.Available) {
+            // A fresh check can confirm the running version after an external installer handoff.
             if (result is CheckResult.UpToDate) UpdateNotifier.cancel(appContext)
             return false
         }
@@ -181,6 +182,7 @@ object UpdateHelper {
             CheckResult.Failed(appContext.getString(R.string.update_check_failed))
         }
 
+    // The prompt is recorded when it is shown to keep it from reappearing on every check.
     fun updateLastPromptedVersion() = ShizukuSettings.setLastPromptedVersion(latestRelease.version.toString())
 
     suspend fun update() {
@@ -205,6 +207,7 @@ object UpdateHelper {
                 val apkPackageName = pm.getPackageArchiveInfo(downloaded.path, 0)?.packageName
                 if (app.packageName == apkPackageName) return@withContext downloaded
 
+                // Rebuilding the copy also rebuilds its label. Carry forward the name the user chose.
                 val signed = downloaded.changePackageName(
                     app.packageName,
                     displayName = displayNameToKeep(
@@ -218,6 +221,12 @@ object UpdateHelper {
                 update
             }
 
+            // The old update used the running server for a silent shell install. Streaming the
+            // APK to `pm install` over stdin avoided an extra copy in shared storage, and `-d`
+            // allowed a return to a release build. Without a shell install, the old session flow
+            // needed confirmation on devices where the app lacked INSTALL_PACKAGES. The handoff
+            // now leaves confirmation, downgrade eligibility and install-source permissions to
+            // Android and the selected handler.
             ExternalApkInstaller.open(appContext, apk)
         } catch (e: CancellationException) {
             throw e
@@ -225,7 +234,9 @@ object UpdateHelper {
             Diag.warn("UpdateHelper", "could not hand off the update APK", e)
             showToast(appContext.getString(R.string.update_failed))
         } finally {
-            // ACTION_VIEW has no install result. A cancelled handoff must leave the offer usable.
+            // A refusal to install from an unknown source used to spend the Home prompt and leave
+            // the update unavailable there. ACTION_VIEW supplies no result, so every attempt
+            // clears the prompt record even when the handler opened successfully.
             updateLock.unlock()
             ShizukuSettings.setLastPromptedVersion("")
         }
