@@ -6,6 +6,7 @@ import android.content.Intent
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.service.HidingWatchService
+import moe.shizuku.manager.service.LockedBootStartService
 import moe.shizuku.manager.service.RingerLockService
 import moe.shizuku.manager.service.WatchdogService
 import moe.shizuku.manager.start.reapplyAdbWithoutDeveloperOptionsIfEnabled
@@ -79,7 +80,11 @@ class BootCompleteReceiver : BroadcastReceiver() {
 
         // The receiver is enabled by either start on boot or ADB without Developer options,
         // so its presence says nothing about this setting; ask the setting itself.
-        if (ShizukuSettings.getStartOnBoot(context)) ShizukuReceiverStarter.start(context, reason = "boot")
+        if (ShizukuSettings.getStartOnBoot(context) &&
+            !LockedBootStartService.handlePreferredBootStart(context)
+        ) {
+            ShizukuReceiverStarter.start(context, reason = "boot")
+        }
         if (ShizukuSettings.getWatchdog()) WatchdogService.start(context)
         // A backstop for the unlock hook: a process woken before the unlock may have missed it.
         // Starting a watch that is already running only delivers it another start command.

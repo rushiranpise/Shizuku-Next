@@ -201,7 +201,8 @@ object AdbPortPersistence {
     private suspend fun reconcileLocked(context: Context, method: Int) {
         // The default may have changed while this call waited for the lock.
         if (method != ShizukuSettings.getStartMethod()) return
-        val withoutNetwork = method == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK
+        val withoutNetwork = method == ShizukuSettings.StartMethod.WIRELESS &&
+            ShizukuSettings.getPreferNoWifiStart()
         val tcpMode = ShizukuSettings.getTcpMode()
         val autoApplied = ShizukuSettings.getPersistAdbPortAuto()
 

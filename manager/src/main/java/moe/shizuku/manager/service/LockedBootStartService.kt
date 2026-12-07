@@ -7,6 +7,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.content.ContextCompat
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -14,6 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.ShizukuSettings
@@ -22,6 +25,8 @@ import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter.WorkerState
 import moe.shizuku.manager.start.AdbStartRun
 import moe.shizuku.manager.utils.Diag
+import moe.shizuku.manager.utils.EnvironmentUtils
+import moe.shizuku.manager.worker.AdbStartWorker
 
 /**
  * Starts the server over wireless debugging before the first unlock.
@@ -54,10 +59,12 @@ class LockedBootStartService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val method = intent?.getIntExtra(EXTRA_START_METHOD, ShizukuSettings.getStartMethod())
             ?: ShizukuSettings.getStartMethod()
+        val preferred = intent?.getBooleanExtra(EXTRA_PREFERRED, false) == true
 
         // First, whatever follows: the platform gives a service started with startForegroundService
         // a few seconds to call this, and one that does not is a crash.
         if (!enterForeground(method)) {
+            if (preferred) preferredBootStart.set(PreferredBootStart.NONE)
             AdbStartRun.releaseReservation()
             stopSelf()
             return START_NOT_STICKY
@@ -74,20 +81,21 @@ class LockedBootStartService : Service() {
             // ATOMIC, because the cancel that matters can arrive before this coroutine is
             // dispatched: `cancelRun` cancels a job it can see as active, and a DEFAULT job
             // cancelled in that window never runs its body at all. The reservation that
-            // `AdbStartRun.reserveAttempt` took is given back in `execute`'s finally, and
+            // `AdbStartRun.reserveAttempt` took is given back in `runStart`'s finally, and
             // `runStart`'s finally is what calls stopSelf, so both would be skipped and the
             // service, its notification and the in-flight count would stay up for good.
             // With ATOMIC the body always starts; the first suspension point throws the
             // cancellation and the existing finally blocks clean up.
-            job = scope.launch(start = CoroutineStart.ATOMIC) { runStart(method) }
+            job = scope.launch(start = CoroutineStart.ATOMIC) { runStart(method, preferred) }
         }
         return START_NOT_STICKY
     }
 
-    private suspend fun runStart(method: Int) {
+    private suspend fun runStart(method: Int, preferred: Boolean) {
+        var activeMethod = method
         val host = object : AdbStartRun.Host {
             override fun notify(state: WorkerState) =
-                ShizukuReceiverStarter.updateNotification(applicationContext, state, method)
+                ShizukuReceiverStarter.updateNotification(applicationContext, state, activeMethod)
 
             // Already there: this is a foreground service.
             override suspend fun promoteToForeground() = Unit
@@ -97,19 +105,46 @@ class LockedBootStartService : Service() {
             override fun stoppedState(): WorkerState = WorkerState.STOPPED
         }
 
+        var retryAfterUnlock = false
         try {
             val outcome = AdbStartRun(applicationContext, host, lockedStart = true)
-                .execute(method, reserved = true)
-            if (outcome != AdbStartRun.Outcome.SUCCESS) afterFailure()
+                .execute(method, allowWirelessFallback = preferred)
+            if (outcome == AdbStartRun.Outcome.FALL_BACK_TO_WIRELESS) {
+                currentCoroutineContext().ensureActive()
+                if (ShizukuSettings.getManuallyStopped()) return
+                activeMethod = ShizukuSettings.StartMethod.WIRELESS
+                if (!ShizukuReceiverStarter.checkAdbStartPermissions(applicationContext, activeMethod)) {
+                    return
+                }
+                val waitsForWifi = AdbStartWorker.waitsForWifiAfterFallback() &&
+                    !EnvironmentUtils.isWifiConnected() && !EnvironmentUtils.isTelevision()
+                if (applicationContext.isUserUnlockedCompat() || waitsForWifi) {
+                    retryAfterUnlock = true
+                } else {
+                    val fallback = AdbStartRun(applicationContext, host, lockedStart = true)
+                        .execute(activeMethod)
+                    retryAfterUnlock = fallback == AdbStartRun.Outcome.RETRY
+                }
+            } else {
+                retryAfterUnlock = !preferred && outcome == AdbStartRun.Outcome.RETRY
+            }
         } catch (e: CancellationException) {
             Diag.info(AppConstants.TAG, "Start before the unlock was cancelled")
             throw e
         } catch (e: Throwable) {
             Diag.error(AppConstants.TAG, "Start before the unlock failed unexpectedly", e)
         } finally {
-            // After the follow-up, not before: the service is what keeps the process in the
-            // foreground until the start that takes over has been handed to WorkManager.
-            stopSelf()
+            AdbStartRun.releaseReservation()
+            try {
+                if (retryAfterUnlock && preferred && !ShizukuSettings.getManuallyStopped()) {
+                    preferredBootStart.set(PreferredBootStart.WIRELESS_PENDING)
+                    handlePreferredBootStart(applicationContext)
+                } else if (retryAfterUnlock) {
+                    afterFailure()
+                }
+            } finally {
+                stopSelf()
+            }
         }
     }
 
@@ -157,6 +192,21 @@ class LockedBootStartService : Service() {
 
     companion object {
         const val EXTRA_START_METHOD = "start_method"
+        private const val EXTRA_PREFERRED = "preferred_no_wifi"
+
+        private enum class PreferredBootStart { NONE, HANDLED, WIRELESS_PENDING }
+        private val preferredBootStart = AtomicReference(PreferredBootStart.NONE)
+
+        /** The boot and unlock callbacks share the attempt begun by this service. */
+        internal fun handlePreferredBootStart(context: Context): Boolean {
+            if (context.isUserUnlockedCompat() && preferredBootStart.compareAndSet(
+                    PreferredBootStart.WIRELESS_PENDING, PreferredBootStart.HANDLED
+                )
+            ) {
+                ShizukuReceiverStarter.continueWirelessFallback(context)
+            }
+            return preferredBootStart.get() != PreferredBootStart.NONE
+        }
 
         private val lock = Any()
 
@@ -175,19 +225,22 @@ class LockedBootStartService : Service() {
          * going to run.
          */
         @JvmStatic
-        fun start(context: Context, method: Int): Boolean {
+        fun start(context: Context, method: Int, preferred: Boolean = false): Boolean {
             AdbStartRun.reserveAttempt()
+            if (preferred) preferredBootStart.set(PreferredBootStart.HANDLED)
             val started = try {
                 ContextCompat.startForegroundService(
                     context,
                     Intent(context, LockedBootStartService::class.java)
                         .putExtra(EXTRA_START_METHOD, method)
+                        .putExtra(EXTRA_PREFERRED, preferred)
                 )
             } catch (e: Exception) {
                 Diag.warn(AppConstants.TAG, "Start before the unlock could not start its service", e)
                 null
             }
             if (started == null) {
+                if (preferred) preferredBootStart.set(PreferredBootStart.NONE)
                 AdbStartRun.releaseReservation()
                 return false
             }

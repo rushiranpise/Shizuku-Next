@@ -47,7 +47,7 @@ sealed interface StartStatus {
  * screen shows the reason (and a fix action where one exists).
  */
 /** The message shown when a USB start finds no classic ADB port. */
-fun Context.usbStartNoPortMessage(): String = getString(R.string.start_failed_usb_no_port)
+fun Context.usbStartNoPortMessage(): String = getString(R.string.start_failed_usb_no_port_no_option)
 
 /** Display name of a start method, shared by the home and settings screens. */
 @StringRes
@@ -68,6 +68,7 @@ fun startMethodLabelRes(@ShizukuSettings.StartMethod method: Int): Int = when (m
 @StringRes
 fun runningStartMethodLabelRes(): Int? = when (val method = ShizukuSettings.getRunningStartMethod()) {
     ShizukuSettings.StartMethod.WIRELESS,
+    ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK,
     ShizukuSettings.StartMethod.USB,
     ShizukuSettings.StartMethod.SYSTEM,
     ShizukuSettings.StartMethod.ROOT -> startMethodLabelRes(method)

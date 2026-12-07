@@ -17,6 +17,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.work.WorkManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -351,26 +352,24 @@ class WatchdogService : Service() {
 
             RestartClaim.Outcome.TAKEN -> Unit
         }
-        lastRestartAt = now
-        recordAttempt(now)
-
-        // Cancel any prior WorkManager attempt so we don't inherit exponential backoff.
-        //
-        // Nothing from here to the launch may throw: the claim above is released by the launch's
-        // own finally, so anything that failed in between left it held forever. Asking for
-        // WorkManager in a process that started before the first unlock is exactly such a
-        // failure, and it was the one that did it.
-        if (applicationContext.ensureWorkManager()) {
-            runCatching {
-                WorkManager.getInstance(applicationContext)
-                    .cancelUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
-            }.onFailure { Diag.warn(TAG, "Could not cancel the queued start", it) }
-        } else {
-            Diag.warn(TAG, "No WorkManager to cancel a queued start with; restarting anyway")
-        }
-
         serviceScope.launch {
             try {
+                if (applicationContext.ensureWorkManager()) {
+                    val workManager = WorkManager.getInstance(applicationContext)
+                    // The queued successor may be waiting for Wi-Fi. Replacing it would turn
+                    // the single preferred attempt into repeated hotspot attempts.
+                    val waitingForFallback = workManager
+                        .getWorkInfosByTagFlow(AdbStartWorker.WIRELESS_FALLBACK_TAG).first()
+                        .any { !it.state.isFinished }
+                    if (waitingForFallback || AdbStartRun.startInProgress() ||
+                        ShizukuSettings.getManuallyStopped()
+                    ) return@launch
+                    workManager.cancelUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
+                } else {
+                    Diag.warn(TAG, "No WorkManager to cancel a queued start with; restarting anyway")
+                }
+                lastRestartAt = now
+                recordAttempt(now)
                 val tcpPort = EnvironmentUtils.getAdbTcpPort()
                 val usbMethod =
                     ShizukuSettings.getStartMethod() == ShizukuSettings.StartMethod.USB
@@ -380,7 +379,11 @@ class WatchdogService : Service() {
                     // classic port here is what made a wireless setup come back
                     // reporting itself as USB debugging after a crash.
                     pendingRestart = false
-                    AdbStarter.startAdb(applicationContext, tcpPort)
+                    AdbStarter.startAdb(
+                        applicationContext,
+                        tcpPort,
+                        ShizukuSettings.StartMethod.USB
+                    )
                     Starter.waitForBinder()
                     AdbStarter.logStartedPids(tcpPort)
                 } else {
@@ -393,6 +396,8 @@ class WatchdogService : Service() {
                         reason = "watchdog-restart"
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Diag.warn(TAG, "Direct restart failed, falling back", e)
                 pendingRestart = true
@@ -442,11 +447,11 @@ class WatchdogService : Service() {
      * the worker's forced-discovery timeout to find a port, so it gets more than the rest.
      */
     private suspend fun awaitStartEnd() {
-        val limit =
-            if (ShizukuSettings.getForceWirelessDebugging()) FORCED_IN_FLIGHT_GRACE_MS
-            else IN_FLIGHT_GRACE_MS
         var waited = 0L
-        while (waited < limit && AdbStartRun.startInProgress()) {
+        while (AdbStartRun.startInProgress()) {
+            val limit = if (AdbStartRun.noWifiAttemptInFlight) FORCED_IN_FLIGHT_GRACE_MS
+                else IN_FLIGHT_GRACE_MS
+            if (waited >= limit) break
             delay(START_END_POLL_MS)
             waited += START_END_POLL_MS
         }

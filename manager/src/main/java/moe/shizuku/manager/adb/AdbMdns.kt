@@ -30,6 +30,7 @@ class AdbMdns(
     @Volatile
     private var listener = DiscoveryListener(this)
     private val nsdManager: NsdManager = context.getSystemService(NsdManager::class.java)
+    internal var onPermissionDenied: ((SecurityException) -> Unit)? = null
 
     /**
      * The service being resolved, and the ones found while it was.
@@ -57,6 +58,7 @@ class AdbMdns(
             // under way, and the start that needed it waited out its whole timeout.
             Log.w(TAG, "onStartDiscoveryFailed: $serviceType", e)
             running = false
+            if (e is SecurityException) onPermissionDenied?.invoke(e)
         }
     }
 
@@ -100,6 +102,7 @@ class AdbMdns(
             nsdManager.resolveService(info, ResolveListener(this))
         } catch (e: Exception) {
             Log.w(TAG, "onResolveFailed: ${info.serviceName}", e)
+            if (e is SecurityException) onPermissionDenied?.invoke(e)
             drainResolveQueue()
         }
     }

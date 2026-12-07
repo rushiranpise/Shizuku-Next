@@ -24,7 +24,6 @@ import moe.shizuku.manager.start.StartFailureKind
 import moe.shizuku.manager.service.WatchdogGuard
 import moe.shizuku.manager.start.StartStatusReporter
 import moe.shizuku.manager.start.StartMethodGuard
-import moe.shizuku.manager.start.StartTransport
 import moe.shizuku.manager.start.canWriteSecureSettings
 import moe.shizuku.manager.start.needsWriteSecureSettingsFor
 import moe.shizuku.manager.start.startMethodLabelRes
@@ -42,6 +41,7 @@ import moe.shizuku.manager.start.AdbStartRun
 import moe.shizuku.manager.worker.AdbStartWorker
 import moe.shizuku.manager.utils.BootTimeline
 import moe.shizuku.manager.utils.Diag
+import rikka.shizuku.Shizuku
 
 object ShizukuReceiverStarter {
 
@@ -89,7 +89,8 @@ object ShizukuReceiverStarter {
         userInitiated: Boolean = false,
         @ShizukuSettings.StartMethod startMethod: Int = ShizukuSettings.getStartMethod(),
         reason: String = "unspecified",
-        replaceInFlight: Boolean = false
+        replaceInFlight: Boolean = false,
+        tryPreferredNoWifi: Boolean = true
     ) {
         // Who asked, written down for every request: a server replaced out of the blue has no
         // other trace of what replaced it.
@@ -175,7 +176,8 @@ object ShizukuReceiverStarter {
                     userInitiated,
                     startMethod,
                     "$reason (after cancelling the start begun before the unlock)",
-                    replaceInFlight = replaceInFlight
+                    replaceInFlight,
+                    tryPreferredNoWifi
                 )
             }
             return
@@ -204,19 +206,29 @@ object ShizukuReceiverStarter {
         // Not asked before the unlock: the guard exists to fall back when root has gone, and it
         // answers by spawning a shell. A locked start is made with the method as it is asked for,
         // and [rootStart] says so itself when root is not there, which is the same answer.
-        val method = if (lockedStart) startMethod else StartMethodGuard.resolve(startMethod)
+        val requestedMethod = if (startMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK) {
+            ShizukuSettings.StartMethod.WIRELESS
+        } else startMethod
+        val method = if (lockedStart) requestedMethod else StartMethodGuard.resolve(requestedMethod)
 
         StartStatusReporter.starting()
 
-        // Remember how this launch was started: the status card and the notification
-        // report the method the server is actually running under, which isn't always
-        // the one configured for the next start.
-        ShizukuSettings.setRunningStartMethod(method)
+        // A queued ADB request can be replaced or never reach the server. AdbStarter
+        // records the method at dispatch so it describes the launch that actually ran.
+        if (method == ShizukuSettings.StartMethod.ROOT ||
+            method == ShizukuSettings.StartMethod.SYSTEM
+        ) {
+            ShizukuSettings.setRunningStartMethod(method)
+        }
 
         when (method) {
             ShizukuSettings.StartMethod.ROOT -> rootStart(context, userInitiated, lockedStart)
             ShizukuSettings.StartMethod.SYSTEM -> systemStart(context)
-            else -> adbStart(context, userInitiated, method, lockedStart)
+            else -> adbStart(
+                context, userInitiated, method, lockedStart,
+                preferNoWifi = method == ShizukuSettings.StartMethod.WIRELESS &&
+                    tryPreferredNoWifi && ShizukuSettings.getPreferNoWifiStart()
+            )
         }
     }
 
@@ -252,15 +264,66 @@ object ShizukuReceiverStarter {
         userInitiated: Boolean,
         startMethod: Int,
         lockedStart: Boolean = false,
-        adbRoot: Boolean = false
+        adbRoot: Boolean = false,
+        preferNoWifi: Boolean = false,
+        continuingWirelessFallback: Boolean = false
     ) {
+        val firstMethod = if (preferNoWifi) ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK
+            else startMethod
+        if (!checkAdbStartPermissions(context, firstMethod)) return
+        if (rejectManualWirelessWithoutWifi(context, firstMethod, userInitiated)) return
+
+        val needsNetwork = EnvironmentUtils.isWifiRequired(firstMethod)
+        val immediate = userInitiated || preferNoWifi || !ShizukuSettings.getWaitForWifi()
+        if (lockedStart) {
+            if (needsNetwork && !immediate &&
+                !EnvironmentUtils.isWifiConnected() && !EnvironmentUtils.isTelevision()
+            ) {
+                StartStatusReporter.clear()
+                Diag.info(
+                    AppConstants.TAG,
+                    "Start before the unlock left for the unlock: it needs Wi-Fi and there is none yet"
+                )
+                return
+            }
+            if (!LockedBootStartService.start(context, firstMethod, preferNoWifi)) {
+                StartStatusReporter.clear()
+            }
+            return
+        }
+
+        if (!AdbStartWorker.enqueue(
+                context, startMethod, immediate, adbRoot, preferNoWifi, userInitiated,
+                continuingWirelessFallback
+            )
+        ) {
+            StartStatusReporter.failed(context.getString(R.string.start_failed))
+            return
+        }
+        updateNotification(
+            context,
+            if (needsNetwork && !immediate) WorkerState.AWAITING_WIFI else WorkerState.RUNNING,
+            firstMethod
+        )
+    }
+
+    internal fun continueWirelessFallback(context: Context) {
+        if (ShizukuSettings.getManuallyStopped() || Shizuku.pingBinder()) return
+        StartStatusReporter.starting()
+        adbStart(
+            context, userInitiated = false, startMethod = ShizukuSettings.StartMethod.WIRELESS,
+            continuingWirelessFallback = true
+        )
+    }
+
+    internal fun checkAdbStartPermissions(context: Context, startMethod: Int): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R
             && !EnvironmentUtils.isTelevision()
             && EnvironmentUtils.getAdbTcpPort() <= 0
         ) {
             StartStatusReporter.failed(context.getString(R.string.start_failed_unsupported))
             Diag.warn(AppConstants.TAG, "Background start not supported")
-            return
+            return false
         }
 
         // This used to refuse every ADB start without WRITE_SECURE_SETTINGS, including the
@@ -281,81 +344,24 @@ object ShizukuReceiverStarter {
                 StartFailureKind.SETTINGS
             )
             showPermissionErrorNotification(context, startMethod)
-            return
+            return false
         }
+        return true
+    }
 
-        val hasWifi = EnvironmentUtils.isWifiConnected()
-        val television = EnvironmentUtils.isTelevision()
-
-        // A wireless start needs a network the system turns wireless debugging back off
-        // without one, so discovery can never find a port. Only fail the start the user
-        // asked for, though: an unattended one (boot, watchdog) must keep trying instead,
-        // because Wi-Fi routinely arrives a few seconds after boot and failing it there
-        // just leaves Shizuku down. The worker carries a Wi-Fi constraint and retries, so
-        // it starts by itself once the network is up.
-        //
-        // Which starts need it is asked of the same place the worker asks it, rather than being
-        // read off the method: a start that chose no network (Without Wi-Fi, or the experiment
-        // that makes the same start) needs none, and neither does one that TCP mode has left a
-        // classic port to use. Comparing the method alone refused exactly those - a phone with
-        // Wi-Fi off and the no-network mode on was sent to connect to a Wi-Fi network by the
-        // wireless card, which passes the plain wireless method, while the same start arriving
-        // as an intent went ahead, since an unattended start is never refused (issue #79).
-        val withoutNetwork = startMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK
-        val wirelessStart = startMethod == ShizukuSettings.StartMethod.WIRELESS || withoutNetwork
-        val needsNetwork = wirelessStart && StartTransport.wifiRequired(
-            EnvironmentUtils.getAdbTcpPort(),
-            ShizukuSettings.getTcpMode(),
-            ShizukuSettings.getForceWirelessDebugging() || withoutNetwork
-        )
-        if (userInitiated && needsNetwork && !hasWifi && !television) {
+    internal fun rejectManualWirelessWithoutWifi(context: Context, startMethod: Int, userInitiated: Boolean): Boolean {
+        if (userInitiated && EnvironmentUtils.isWifiRequired(startMethod) &&
+            !EnvironmentUtils.isWifiConnected() && !EnvironmentUtils.isTelevision()
+        ) {
             StartStatusReporter.failed(
                 context.getString(R.string.start_failed_wifi_required),
                 StartFailureKind.WIFI
             )
-            return
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel(NOTIFICATION_ID)
+            return true
         }
-
-        // User-initiated starts never wait for Wi-Fi; unattended background restarts
-        // honour the "wait for Wi-Fi" setting.
-        val immediate = userInitiated || !ShizukuSettings.getWaitForWifi()
-
-        if (lockedStart) {
-            // The service does not wait for a network the way the queued work does: it makes one
-            // attempt. So a start that needs Wi-Fi, has none yet and is meant to wait for it is
-            // left for the unlock, where the queued work's own constraint takes over. Wi-Fi
-            // routinely associates a few seconds after the boot that started this.
-            if (needsNetwork && !immediate && !hasWifi && !television) {
-                StartStatusReporter.clear()
-                Diag.info(
-                    AppConstants.TAG,
-                    "Start before the unlock left for the unlock: it needs Wi-Fi and there is none yet"
-                )
-                return
-            }
-            if (!LockedBootStartService.start(context, startMethod)) {
-                StartStatusReporter.clear()
-            }
-            return
-        }
-
-        if (!AdbStartWorker.enqueue(
-                context,
-                startMethod = startMethod,
-                immediate = immediate,
-                adbRoot = adbRoot
-            )
-        ) {
-            StartStatusReporter.failed(context.getString(R.string.start_failed))
-            return
-        }
-        // "Waiting for Wi-Fi" only when there is a wait: a start that goes ahead without one
-        // would say it was waiting for a network it does not use, which is the line the user
-        // reads after a tap that already worked.
-        updateNotification(
-            context,
-            if (needsNetwork && !immediate) WorkerState.AWAITING_WIFI else WorkerState.RUNNING
-        )
+        return false
     }
 
     /**

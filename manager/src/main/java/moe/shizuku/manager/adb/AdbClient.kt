@@ -19,6 +19,7 @@ import rikka.core.util.BuildUtils
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.IOException
 import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -83,7 +84,16 @@ class AdbClient(private val host: String, private val port: Int, private val key
             message = read()
             if (message.command != A_CNXN) {
                 write(A_AUTH, ADB_AUTH_RSAPUBLICKEY, 0, key.adbPublicKey)
-                message = read()
+                // Losing the connection while the user may be answering the RSA prompt leaves
+                // authorization unresolved. Switching transports here could bypass that decision.
+                message = try {
+                    read()
+                } catch (e: IOException) {
+                    throw SecurityException("ADB authorization did not complete", e)
+                }
+                if (message.command == A_AUTH) {
+                    throw SecurityException("ADB authorization was refused")
+                }
             }
         }
 

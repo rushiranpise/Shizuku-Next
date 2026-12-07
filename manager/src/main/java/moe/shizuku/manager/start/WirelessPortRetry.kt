@@ -1,7 +1,8 @@
 package moe.shizuku.manager.start
 
 import java.io.IOException
-import java.net.SocketException
+import java.util.concurrent.TimeoutException
+import kotlinx.coroutines.CancellationException
 import javax.net.ssl.SSLException
 import moe.shizuku.manager.adb.AdbPairingRequiredException
 
@@ -24,29 +25,41 @@ enum class ConnectFailureKind {
  * Whether a TLS failure's text is the device refusing our key, as opposed to the handshake failing
  * for some other reason.
  *
- * Both reach the start as [AdbPairingRequiredException] (see AdbStarter's connect), because any
- * [SSLException] is reported as pairing. That is right for the person and wrong for a port: a
- * stale wireless port that something else now holds fails the handshake as well, and it is not a
- * device waiting to be paired.
+ * A stale port can fail the TLS handshake too. Only certificate-specific errors establish that
+ * the key or certificate was rejected.
  */
-internal fun isPairingRejection(message: String?): Boolean =
-    message != null &&
-        (message.contains("CERTIFICATE_UNKNOWN", ignoreCase = true) ||
-            message.contains("SSLV3_ALERT", ignoreCase = true))
+internal fun isPairingRejection(message: String?): Boolean {
+    val text = message?.replace(' ', '_') ?: return false
+    return text.contains("CERTIFICATE_UNKNOWN", ignoreCase = true) ||
+        text.contains("BAD_CERTIFICATE", ignoreCase = true) ||
+        text.contains("CERTIFICATE_REQUIRED", ignoreCase = true) ||
+        text.contains("CERTIFICATE_VERIFY_FAILED", ignoreCase = true) ||
+        text.contains("UNKNOWN_CA", ignoreCase = true)
+}
 
 internal fun classifyConnectFailure(e: Throwable): ConnectFailureKind = when {
-    e is AdbPairingRequiredException ->
-        if (isPairingRejection(e.message) || isPairingRejection(e.cause?.message)) {
-            ConnectFailureKind.PAIRING
-        } else {
-            ConnectFailureKind.TLS
-        }
+    e is AdbPairingRequiredException -> ConnectFailureKind.PAIRING
+    e is SSLException && (isPairingRejection(e.message) || isPairingRejection(e.cause?.message)) ->
+        ConnectFailureKind.PAIRING
     e is SSLException -> ConnectFailureKind.TLS
-    // EOFException, ConnectException and a timed out connect are all IOExceptions or
-    // SocketExceptions; what they share is that no handshake completed.
-    e is SocketException || e is IOException -> ConnectFailureKind.REFUSED_OR_CLOSED
+    e is IOException -> ConnectFailureKind.REFUSED_OR_CLOSED
     else -> ConnectFailureKind.OTHER
 }
+
+internal class WirelessPortUnavailableException(message: String) : TimeoutException(message)
+
+internal fun canFallBackToWireless(
+    preferredAttempt: Boolean,
+    starterSent: Boolean,
+    connecting: Boolean,
+    failure: Throwable
+): Boolean = preferredAttempt && !starterSent &&
+    failure !is CancellationException && failure !is SecurityException &&
+    (failure is WirelessPortUnavailableException ||
+        connecting && when (classifyConnectFailure(failure)) {
+            ConnectFailureKind.REFUSED_OR_CLOSED, ConnectFailureKind.TLS -> true
+            else -> false
+        })
 
 /** What to do about a wireless port before connecting to it, or after failing to. */
 enum class PortRetryDecision {

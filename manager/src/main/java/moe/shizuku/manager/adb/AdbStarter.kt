@@ -29,6 +29,7 @@ import moe.shizuku.manager.start.StartTransport
 import moe.shizuku.manager.start.WirelessPortLog
 import moe.shizuku.manager.start.classifyConnectFailure
 import moe.shizuku.manager.start.decideAfterConnectFailure
+import moe.shizuku.manager.start.isPairingRejection
 import moe.shizuku.manager.start.writeGlobalSetting
 import moe.shizuku.manager.starter.Starter
 import moe.shizuku.manager.utils.EnvironmentUtils
@@ -42,12 +43,6 @@ private const val TAG = "AdbStarter"
 /** The ADB TLS handshake was rejected: the device is not paired with us. */
 class AdbPairingRequiredException(message: String?, cause: Throwable?) :
     Exception(message, cause)
-
-private fun Throwable.isCertificateUnknown(): Boolean {
-    val text = message ?: return false
-    return text.contains("CERTIFICATE_UNKNOWN", ignoreCase = true) ||
-        text.contains("SSLV3_ALERT", ignoreCase = true)
-}
 
 /**
  * How far a start got, for the caller that has to decide what a failure means.
@@ -75,6 +70,7 @@ object AdbStarter {
     suspend fun startAdb(
         context: Context,
         port: Int,
+        @ShizukuSettings.StartMethod startMethod: Int,
         log: ((String) -> Unit)? = null,
         openTcpPort: Boolean = false,
         progress: StartProgress? = null,
@@ -170,6 +166,7 @@ object AdbStarter {
                 // A start replaced while it connected must not go on to run its starter: the
                 // replacement runs one of its own, and the second one kills the first's server.
                 currentCoroutineContext().ensureActive()
+                ShizukuStateMachine.onAdbStarterSent(startMethod)
                 progress?.starterSent = true
                 client.runCommand("shell:${Starter.internalCommand}")
             }
@@ -182,10 +179,10 @@ object AdbStarter {
             // The auto-disable setting was only honored on a deliberate stop. A start after a
             // reboot never stops anything, so it never ran there. Once the server has been sent
             // over the classic port, wireless debugging is no longer carrying the start; honor
-            // the setting here too. The no-network experiment is excluded for the same reason
+            // the setting here too. A no-Wi-Fi launch is excluded for the same reason
             // the stop path excludes it: it needs the toggle to survive.
             if (viaTcp && ShizukuSettings.getAutoDisableWirelessDebugging() &&
-                !ShizukuSettings.getForceWirelessDebugging()
+                startMethod != ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK
             ) {
                 val disabled = context.writeGlobalSetting("adb_wifi_enabled", 0)
                 Diag.info(
@@ -383,15 +380,15 @@ object AdbStarter {
      * is, or the connection to it fails the way a stale port's does, a fresh port is asked for
      * ([freshWirelessPort]) - at most [MAX_FRESH_PORT_SEARCHES] times, never the same one twice.
      *
-     * [hunt] is the caller's search, kept running for as long as the caller needs a port: with the
-     * experiment on, the asking for wireless debugging that keeps the port alive is part of it.
-     * Without one, a search of its own is made for this call.
+     * [hunt] is the caller's search. A no-Wi-Fi request may reuse its own discovery;
+     * a standalone port-open request needs a Wi-Fi connection to borrow.
      */
     suspend fun openTcpPort(
         context: Context,
         port: Int,
         knownWirelessPort: Int? = null,
-        hunt: WirelessPortHunt? = null
+        hunt: WirelessPortHunt? = null,
+        @ShizukuSettings.StartMethod startMethod: Int = ShizukuSettings.StartMethod.WIRELESS
     ): Boolean = withContext(Dispatchers.IO) {
         // Wi-Fi is what keeps wireless debugging and with it the wireless port alive, and
         // without it there is usually nothing to borrow. The no-network start is the
@@ -399,9 +396,9 @@ object AdbStarter {
         // interface, so the discovery below is given its chance and says so if it finds
         // nothing, rather than this refusing on the grounds that there is no Wi-Fi when the
         // port was just reached over something else.
-        if (!EnvironmentUtils.isWifiConnected() &&
-            !ShizukuSettings.getForceWirelessDebugging()
-        ) {
+        val hasOfflineDiscovery = startMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK &&
+            hunt != null
+        if (!EnvironmentUtils.isWifiConnected() && !hasOfflineDiscovery) {
             Diag.info(TAG, "Not opening the ADB port: no Wi-Fi connection to borrow")
             return@withContext false
         }
@@ -477,6 +474,8 @@ object AdbStarter {
                 throw e
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: SecurityException) {
+                throw e
             } catch (e: Exception) {
                 if (retryableOpen(e, searches, tcpipSent)) {
                     failed += wirelessPort
@@ -544,6 +543,10 @@ object AdbStarter {
             search.fresh(exclude, timeoutMs)
         } catch (e: CancellationException) {
             throw e
+        } catch (e: SecurityException) {
+            if (hunt != null) throw e
+            Diag.warn(TAG, "The search for a wireless port was denied", e)
+            null
         } catch (e: Exception) {
             Diag.warn(TAG, "The search for a wireless port ended: ${e.message}")
             null
@@ -617,8 +620,10 @@ object AdbStarter {
         try {
             connect()
         } catch (e: Exception) {
-            if (e is AdbPairingRequiredException) throw e
-            if (e is SSLException || e.isCertificateUnknown()) {
+            if (e is AdbPairingRequiredException || e is SecurityException ||
+                e is CancellationException
+            ) throw e
+            if (isPairingRejection(e.message) || isPairingRejection(e.cause?.message)) {
                 // Expected whenever the device doesn't trust our key, and the UI turns it
                 // into the pairing flow so log one line, not a stack trace, which reads
                 // like a crash of its own.
@@ -647,9 +652,11 @@ object AdbStarter {
                     attempt == maxAttempts ||
                     e is CancellationException ||
                     e is SocketTimeoutException ||
+                    e is SSLException ||
                     // Not transient: retrying can't make the device trust our key, and the
                     // retry only produces a dead-socket error that hides the real reason.
-                    e is AdbPairingRequiredException
+                    e is AdbPairingRequiredException ||
+                    e is SecurityException
                 ) throw e
                 client.close()
                 delayTime += 1000

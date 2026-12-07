@@ -810,6 +810,8 @@
     <string name="settings_adb_fallback_summary">When Root is unavailable, start over wireless or USB debugging instead. Off fails the start and leaves the ADB settings alone.</string>
     <string name="settings_start_method_root_unavailable">This device has no root, so starts fall back to wireless debugging.</string>
     <string name="settings_start_method_root_unavailable_usb">This device has no root, so starts fall back to USB.</string>
+    <string name="settings_prefer_no_wifi_start">Try starting without Wi-Fi first (experimental)</string>
+    <string name="settings_prefer_no_wifi_start_summary">Try without Wi-Fi when starting with wireless debugging. If that fails, fall back to regular wireless debugging.</string>
     <string name="start_method_wireless_no_network">Without Wi-Fi</string>
     <string name="start_method_wireless">Wireless</string>
     <string name="start_method_usb">USB</string>

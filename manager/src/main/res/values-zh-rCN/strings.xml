@@ -746,6 +746,8 @@
     <string name="settings_start_method">默认启动方式</string>
     <string name="settings_start_method_root_unavailable">此设备无法使用 root，将改用无线调试启动。</string>
     <string name="settings_start_method_root_unavailable_usb">本设备未 Root，已回退至 USB 启动方式。</string>
+    <string name="settings_prefer_no_wifi_start">优先尝试无 Wi-Fi 启动（实验性）</string>
+    <string name="settings_prefer_no_wifi_start_summary">使用无线调试启动时，先尝试无 Wi-Fi 启动。失败后回退到普通无线调试。</string>
     <string name="start_method_wireless_no_network">无 Wi-Fi</string>
     <string name="start_method_wireless">无线</string>
     <string name="start_method_usb">USB</string>

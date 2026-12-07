@@ -30,6 +30,9 @@ import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.start.ForcedWirelessDebugging
 import moe.shizuku.manager.start.StartTransport
 import moe.shizuku.manager.start.WirelessPortLog
+import moe.shizuku.manager.start.WirelessPortUnavailableException
+import moe.shizuku.manager.start.hasPermission
+import moe.shizuku.manager.start.localNetworkPermission
 import moe.shizuku.manager.start.writeGlobalSetting
 import moe.shizuku.manager.utils.DebugSwitchState
 import moe.shizuku.manager.utils.Diag
@@ -152,6 +155,10 @@ class WirelessPortHunt(
 
     @RequiresApi(Build.VERSION_CODES.R)
     private suspend fun startLocked() {
+        val permission = localNetworkPermission()
+        if (permission != null && !appContext.hasPermission(permission)) {
+            throw SecurityException(permission)
+        }
         // Before anything asks for the hotspot. A local-only hotspot is a request the platform may
         // refuse outright to an app that is only a background worker, and on the phone that
         // reported this the refusal came back as ERROR_INCOMPATIBLE_MODE on a start that had no
@@ -164,7 +171,7 @@ class WirelessPortHunt(
                 WirelessPortLog.resolved(p.second, StartTransport.PortSource.MDNS)
                 state.update { it.copy(port = p.second) }
             }
-        }
+        }.apply { onPermissionDenied = { fail(it) } }
         val watcher = object : ContentObserver(null) {
             override fun onChange(selfChange: Boolean) {
                 when (EnvironmentUtils.wirelessDebuggingState()) {
@@ -221,7 +228,7 @@ class WirelessPortHunt(
                     failFast = failFastOnHotspot,
                     onFailFast = { reason ->
                         Diag.warn(AppConstants.TAG, "Forced wireless debugging gave up: $reason")
-                        fail(IllegalStateException("the local-only hotspot was refused: $reason"))
+                        fail(WirelessPortUnavailableException("the local-only hotspot was unavailable: $reason"))
                     },
                     onNetworkChanged = { restartDiscovery() }
                 ) {
@@ -284,7 +291,9 @@ class WirelessPortHunt(
         }
     }
 
-    private fun fail(e: Throwable) = state.update { it.copy(failure = e) }
+    private fun fail(e: Throwable) = state.update {
+        if (it.failure == null) it.copy(failure = e) else it
+    }
 
     @RequiresApi(Build.VERSION_CODES.R)
     private fun handleAuth() {

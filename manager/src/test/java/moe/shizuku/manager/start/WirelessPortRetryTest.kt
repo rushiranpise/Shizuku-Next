@@ -3,6 +3,8 @@ package moe.shizuku.manager.start
 import java.io.EOFException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
+import java.util.concurrent.TimeoutException
+import kotlinx.coroutines.CancellationException
 import javax.net.ssl.SSLException
 import moe.shizuku.manager.adb.AdbPairingRequiredException
 import org.junit.Assert.assertEquals
@@ -110,10 +112,9 @@ class WirelessPortRetryTest {
 
     @Test
     fun `a handshake that failed for another reason is not pairing`() {
-        val wrongProtocol = SSLException("WRONG_VERSION_NUMBER")
         assertEquals(
             ConnectFailureKind.TLS,
-            classifyConnectFailure(AdbPairingRequiredException(wrongProtocol.message, wrongProtocol))
+            classifyConnectFailure(SSLException("SSLV3_ALERT_HANDSHAKE_FAILURE"))
         )
     }
 
@@ -125,7 +126,29 @@ class WirelessPortRetryTest {
             classifyConnectFailure(AdbPairingRequiredException(refused.message, refused))
         )
         assertTrue(isPairingRejection("tlsv1 alert: CERTIFICATE_UNKNOWN"))
+        assertTrue(isPairingRejection("tlsv1 alert: bad certificate"))
+        assertFalse(isPairingRejection("SSLV3_ALERT_HANDSHAKE_FAILURE"))
         assertFalse(isPairingRejection("Connection closed by peer"))
         assertFalse(isPairingRejection(null))
+    }
+
+    @Test
+    fun `only the preferred attempt can switch on port discovery or a connection failure`() {
+        val noPort = WirelessPortUnavailableException("no port")
+        assertTrue(canFallBackToWireless(true, false, false, noPort))
+        assertFalse(canFallBackToWireless(false, false, false, noPort))
+        assertTrue(canFallBackToWireless(true, false, true, ConnectException()))
+        assertTrue(canFallBackToWireless(true, false, true, SSLException("handshake failure")))
+        assertFalse(canFallBackToWireless(true, false, false, EOFException()))
+    }
+
+    @Test
+    fun `authorization cancellation and post dispatch failure cannot switch the method`() {
+        assertFalse(canFallBackToWireless(true, false, true, SecurityException("denied")))
+        assertFalse(canFallBackToWireless(true, false, true, CancellationException()))
+        assertFalse(canFallBackToWireless(true, false, true, SSLException("CERTIFICATE_UNKNOWN")))
+        assertFalse(canFallBackToWireless(true, false, true, AdbPairingRequiredException(null, null)))
+        assertFalse(canFallBackToWireless(true, true, true, EOFException()))
+        assertFalse(canFallBackToWireless(true, true, true, TimeoutException("no binder")))
     }
 }

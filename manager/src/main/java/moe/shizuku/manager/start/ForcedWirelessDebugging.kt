@@ -392,15 +392,11 @@ object ForcedWirelessDebugging {
 
         lastRefusal = null
         repeat(attempts) { attempt ->
-            val result = attemptHotspot(wifi, attempt, attempts)
-            if (result.reservation != null) {
-                reservation = result.reservation
+            val started = attemptHotspot(wifi, attempt, attempts)
+            if (started != null) {
+                reservation = started
                 log("local-only hotspot is up")
                 return true
-            }
-            if (!result.retryable) {
-                log("the local-only hotspot was refused; not asking again")
-                return false
             }
             if (attempt < attempts - 1) delay(HOTSPOT_RETRY_DELAY_MS)
         }
@@ -415,11 +411,10 @@ object ForcedWirelessDebugging {
         wifi: WifiManager,
         attempt: Int,
         attempts: Int
-    ): HotspotAttempt {
+    ): WifiManager.LocalOnlyHotspotReservation? {
         var reason: Int? = null
         var answered = false
         var threw = false
-        var retryable = true
         val started = withTimeoutOrNull(HOTSPOT_TIMEOUT_MS) {
             withContext(Dispatchers.Main) {
                 suspendCancellableCoroutine { cont ->
@@ -428,7 +423,7 @@ object ForcedWirelessDebugging {
                             object : WifiManager.LocalOnlyHotspotCallback() {
                                 override fun onStarted(res: WifiManager.LocalOnlyHotspotReservation) {
                                     answered = true
-                                    if (cont.isActive) cont.resume(res)
+                                    cont.resume(res) { _, reservation, _ -> reservation.close() }
                                 }
 
                                 override fun onStopped() {
@@ -439,18 +434,24 @@ object ForcedWirelessDebugging {
                                 override fun onFailed(failure: Int) {
                                     reason = failure
                                     answered = true
-                                    if (cont.isActive) cont.resume(null)
+                                    if (!cont.isActive) return
+                                    if (failure == WifiManager.LocalOnlyHotspotCallback.ERROR_TETHERING_DISALLOWED) {
+                                        cont.resumeWith(Result.failure(SecurityException(reasonName(failure))))
+                                    } else {
+                                        cont.resume(null)
+                                    }
                                 }
                             },
                             Handler(Looper.getMainLooper())
                         )
                     } catch (e: Throwable) {
-                        // SecurityException when the Wi-Fi permission is not granted, and
-                        // anything else the platform throws at this: the start carries on
-                        // without the interface. A permission refusal will not change by
-                        // asking again, so it is the one that ends the attempts.
+                        // A permission denial must end discovery, even if ordinary wireless
+                        // could run with a different permission.
+                        if (e is SecurityException) {
+                            if (cont.isActive) cont.resumeWith(Result.failure(e))
+                            return@suspendCancellableCoroutine
+                        }
                         threw = true
-                        retryable = e !is SecurityException
                         Diag.warn(AppConstants.TAG, "Could not start a local-only hotspot", e)
                         lastRefusal = "${e.javaClass.simpleName}: ${e.message}"
                         if (cont.isActive) cont.resume(null)
@@ -474,13 +475,8 @@ object ForcedWirelessDebugging {
                     "(attempt ${attempt + 1} of $attempts)"
             ).also { lastRefusal = "no answer within ${HOTSPOT_TIMEOUT_MS / 1000}s" }
         }
-        return HotspotAttempt(started, retryable)
+        return started
     }
-
-    private class HotspotAttempt(
-        val reservation: WifiManager.LocalOnlyHotspotReservation?,
-        val retryable: Boolean
-    )
 
     private fun reasonName(reason: Int): String = when (reason) {
         WifiManager.LocalOnlyHotspotCallback.ERROR_NO_CHANNEL -> "no channel available"

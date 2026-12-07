@@ -20,6 +20,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -58,6 +59,7 @@ import androidx.compose.material.icons.rounded.Wifi
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -116,8 +118,7 @@ import moe.shizuku.manager.start.isPermissionPermanentlyDenied
 import moe.shizuku.manager.start.restoreDeveloperOptions
 import moe.shizuku.manager.start.localHotspotPermission
 import moe.shizuku.manager.start.localNetworkPermission
-import moe.shizuku.manager.start.needsLocalHotspotPermissionFor
-import moe.shizuku.manager.start.needsLocalNetworkPermissionFor
+import moe.shizuku.manager.start.missingStartRuntimePermissions
 import moe.shizuku.manager.start.openAppSettings
 import moe.shizuku.manager.start.openAdbPortAndStart
 import moe.shizuku.manager.start.stopShizuku
@@ -133,6 +134,7 @@ import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 import moe.shizuku.manager.ui.component.SegmentedListItem
 import moe.shizuku.manager.ui.component.stripHtmlTags
+import moe.shizuku.manager.ui.component.televisionFocusShape
 import moe.shizuku.manager.utils.CustomTabsHelper
 import moe.shizuku.manager.utils.EnvironmentUtils
 import moe.shizuku.manager.utils.PermissionOwnership
@@ -175,9 +177,11 @@ fun HomeScreen(
     var defaultMethod by remember { mutableStateOf(ShizukuSettings.getStartMethod()) }
     var startOnBoot by remember { mutableStateOf(ShizukuSettings.getStartOnBoot(context)) }
     var showBootBatteryPrompt by remember { mutableStateOf(false) }
-    var noWifiEnabled by remember { mutableStateOf(ShizukuSettings.getForceWirelessDebugging()) }
     var pickingMethod by rememberSaveable { mutableStateOf(false) }
-    val nextMethod = oneTimeMethod ?: defaultMethod
+    // An activity restored from an older version can still hold the retired one-time choice.
+    val nextMethod = oneTimeMethod.takeUnless {
+        it == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK
+    } ?: defaultMethod
     // Wireless debugging is Android 11 and newer. Below that, the card would offer a start that
     // has no wireless debugging toggle or TLS port to reach.
     val wirelessSupported = remember { StartMethodGuard.supportsWirelessDebugging() }
@@ -222,12 +226,6 @@ fun HomeScreen(
                 ShizukuSettings.Keys.KEY_START_METHOD -> {
                     defaultMethod = ShizukuSettings.getStartMethod()
                 }
-                ShizukuSettings.Keys.KEY_FORCE_WIRELESS_DEBUGGING -> {
-                    noWifiEnabled = ShizukuSettings.getForceWirelessDebugging()
-                    if (!noWifiEnabled && oneTimeMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK) {
-                        onOneTimeMethodChange(null)
-                    }
-                }
                 ShizukuSettings.Keys.KEY_START_ON_BOOT -> {
                     startOnBoot = ShizukuSettings.getStartOnBoot(context)
                 }
@@ -237,7 +235,6 @@ fun HomeScreen(
         preferences.registerOnSharedPreferenceChangeListener(listener)
         defaultMethod = ShizukuSettings.getStartMethod()
         startOnBoot = ShizukuSettings.getStartOnBoot(context)
-        noWifiEnabled = ShizukuSettings.getForceWirelessDebugging()
         onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
@@ -282,7 +279,7 @@ fun HomeScreen(
     var pendingStartAction by rememberSaveable { mutableStateOf<HomeStartAction?>(null) }
     var pendingStartMethod by rememberSaveable { mutableStateOf(defaultMethod) }
 
-    fun performStart(action: HomeStartAction, method: Int) {
+    fun performStart(action: HomeStartAction, method: Int, tryPreferredNoWifi: Boolean) {
         if (action == HomeStartAction.OPEN_ADB_PORT) {
             scope.launch { openAdbPortAndStart(context) }
             return
@@ -294,7 +291,8 @@ fun HomeScreen(
             forceStart = restart,
             userInitiated = true,
             startMethod = method,
-            reason = if (restart) "home-restart" else "home-start"
+            reason = if (restart) "home-restart" else "home-start",
+            tryPreferredNoWifi = tryPreferredNoWifi
         )
     }
 
@@ -303,8 +301,10 @@ fun HomeScreen(
     ) { results ->
         val action = pendingStartAction ?: return@rememberLauncherForActivityResult
         pendingStartAction = null
-        val permanentlyDenied = results.filterValues { !it }.keys.firstOrNull {
-            context.isPermissionPermanentlyDenied(it)
+        val denied = results.filterValues { !it }.keys
+        val optionalHotspot = localHotspotPermission()?.takeUnless { it == localNetworkPermission() }
+        val permanentlyDenied = denied.firstOrNull {
+            it != optionalHotspot && context.isPermissionPermanentlyDenied(it)
         }
         if (permanentlyDenied != null) {
             Toast.makeText(
@@ -315,19 +315,17 @@ fun HomeScreen(
             context.openAppSettings()
             return@rememberLauncherForActivityResult
         }
-        performStart(action, pendingStartMethod)
+        // Ordinary wireless can proceed when the user declines the optional hotspot.
+        performStart(action, pendingStartMethod, optionalHotspot == null || optionalHotspot !in denied)
     }
 
     fun startWithRequiredPermissions(
         @ShizukuSettings.StartMethod method: Int,
         action: HomeStartAction
     ) {
-        val missing = listOfNotNull(
-            localNetworkPermission()?.takeIf { context.needsLocalNetworkPermissionFor(method) },
-            localHotspotPermission()?.takeIf { context.needsLocalHotspotPermissionFor(method) }
-        ).distinct()
+        val missing = context.missingStartRuntimePermissions(method)
         if (missing.isEmpty()) {
-            performStart(action, method)
+            performStart(action, method, tryPreferredNoWifi = true)
         } else {
             pendingStartAction = action
             pendingStartMethod = method
@@ -773,7 +771,6 @@ fun HomeScreen(
                     nextMethod = nextMethod,
                     expanded = pickingMethod,
                     wirelessSupported = wirelessSupported,
-                    noWifiEnabled = noWifiEnabled,
                     rootAvailable = rootAvailable,
                     onChooseMethod = if (!running && startStatus !is StartStatus.Starting) {
                         { pickingMethod = !pickingMethod }
@@ -994,7 +991,6 @@ private fun HomeStartMethodPicker(
     selected: Int,
     defaultMethod: Int,
     wirelessSupported: Boolean,
-    noWifiEnabled: Boolean,
     rootAvailable: Boolean?,
     onSelect: (Int) -> Unit,
     onSetDefault: () -> Unit,
@@ -1005,9 +1001,6 @@ private fun HomeStartMethodPicker(
         add(ShizukuSettings.StartMethod.USB)
         add(ShizukuSettings.StartMethod.ROOT)
         add(ShizukuSettings.StartMethod.SYSTEM)
-        if (wirelessSupported && noWifiEnabled) {
-            add(ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK)
-        }
     }
 
     Column(
@@ -1018,6 +1011,7 @@ private fun HomeStartMethodPicker(
     ) {
         methods.forEach { method ->
             val isSelected = method == selected
+            val isWireless = method == ShizukuSettings.StartMethod.WIRELESS
             val supporting = listOfNotNull(
                 when {
                     method == defaultMethod -> stringResource(R.string.home_status_started_default)
@@ -1031,8 +1025,6 @@ private fun HomeStartMethodPicker(
                 }
             ).joinToString("\n").takeIf { it.isNotEmpty() }
             val canSetDefault = method != defaultMethod
-            val canPair = method == ShizukuSettings.StartMethod.WIRELESS ||
-                method == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK
             Surface(
                 color = if (isSelected) {
                     MaterialTheme.colorScheme.secondaryContainer
@@ -1048,12 +1040,15 @@ private fun HomeStartMethodPicker(
                         supporting = supporting,
                         onClick = { onSelect(method) }
                     )
-                    if (isSelected && (canPair || canSetDefault)) {
+                    if (isSelected && (isWireless || canSetDefault)) {
+                        if (isWireless) {
+                            HomeNoWifiStartOption()
+                        }
                         FlowRow(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                             horizontalArrangement = Arrangement.End
                         ) {
-                            if (canPair) {
+                            if (isWireless) {
                                 TextButton(onClick = onPair) {
                                     Text(stringResource(R.string.dialog_adb_pairing_title))
                                 }
@@ -1072,6 +1067,49 @@ private fun HomeStartMethodPicker(
 }
 
 @Composable
+private fun HomeNoWifiStartOption() {
+    var checked by remember { mutableStateOf(ShizukuSettings.getPreferNoWifiStart()) }
+    DisposableEffect(Unit) {
+        val preferences = ShizukuSettings.getPreferences()
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == ShizukuSettings.Keys.KEY_PREFER_NO_WIFI_START) {
+                checked = ShizukuSettings.getPreferNoWifiStart()
+            }
+        }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        checked = ShizukuSettings.getPreferNoWifiStart()
+        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .televisionFocusShape(MaterialTheme.shapes.small)
+            .toggleable(
+                value = checked,
+                role = Role.Checkbox,
+                onValueChange = ShizukuSettings::setPreferNoWifiStart
+            )
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier.size(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Checkbox(checked = checked, onCheckedChange = null)
+        }
+        Text(
+            text = stringResource(R.string.settings_prefer_no_wifi_start),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+}
+
+@Composable
 private fun StatusCard(
     running: Boolean,
     uid: Int,
@@ -1079,7 +1117,6 @@ private fun StatusCard(
     nextMethod: Int,
     expanded: Boolean,
     wirelessSupported: Boolean,
-    noWifiEnabled: Boolean,
     rootAvailable: Boolean?,
     onChooseMethod: (() -> Unit)?,
     onSelect: (Int) -> Unit,
@@ -1094,7 +1131,6 @@ private fun StatusCard(
             defaultMethod = defaultMethod,
             expanded = expanded,
             wirelessSupported = wirelessSupported,
-            noWifiEnabled = noWifiEnabled,
             rootAvailable = rootAvailable,
             onChooseMethod = onChooseMethod,
             onSelect = onSelect,
@@ -1122,7 +1158,6 @@ private fun StatusSummaryCard(
     defaultMethod: Int,
     expanded: Boolean,
     wirelessSupported: Boolean,
-    noWifiEnabled: Boolean,
     rootAvailable: Boolean?,
     onChooseMethod: (() -> Unit)?,
     onSelect: (Int) -> Unit,
@@ -1242,7 +1277,6 @@ private fun StatusSummaryCard(
                         selected = nextMethod,
                         defaultMethod = defaultMethod,
                         wirelessSupported = wirelessSupported,
-                        noWifiEnabled = noWifiEnabled,
                         rootAvailable = rootAvailable,
                         onSelect = onSelect,
                         onSetDefault = onSetDefault,

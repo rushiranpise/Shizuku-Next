@@ -214,7 +214,9 @@ internal fun transportLabel(context: Context, uid: Int): String = when {
 
 /** True when the running server is one this app started over adb. */
 private fun launchedByUsOverAdb(): Boolean = when (ShizukuSettings.getRunningStartMethod()) {
-    ShizukuSettings.StartMethod.WIRELESS, ShizukuSettings.StartMethod.USB -> true
+    ShizukuSettings.StartMethod.WIRELESS,
+    ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK,
+    ShizukuSettings.StartMethod.USB -> true
     else -> false
 }
 

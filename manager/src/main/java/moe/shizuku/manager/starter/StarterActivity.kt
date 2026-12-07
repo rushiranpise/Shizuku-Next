@@ -292,7 +292,15 @@ class ViewModel(application: Application) : AndroidViewModel(application) {
                 root -> { startRoot(); true }
                 isSystem && systemCustom -> { startSystemCustom(); true }
                 isSystem -> startSys()
-                else -> { AdbStarter.startAdb(appContext, port, { log(it) }); true }
+                else -> {
+                    AdbStarter.startAdb(
+                        appContext,
+                        port,
+                        ShizukuSettings.StartMethod.USB,
+                        log = { log(it) }
+                    )
+                    true
+                }
             }
             try {
                 if (waiting) Starter.waitForBinder({ log(it) })

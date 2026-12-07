@@ -55,6 +55,22 @@ fun Context.needsLocalNetworkPermissionFor(@ShizukuSettings.StartMethod method: 
         (method == ShizukuSettings.StartMethod.USB && EnvironmentUtils.getAdbTcpPort() <= 0)
 }
 
+/** Permissions the selected start and its wireless fallback can ask Android for. */
+fun Context.missingStartRuntimePermissions(
+    @ShizukuSettings.StartMethod method: Int,
+    tryPreferredNoWifi: Boolean = true
+): List<String> {
+    // Root normally has no network dependency. Its explicitly enabled fallback is only resolved
+    // after the shell check, where runtime permissions can be checked for the actual ADB route.
+    val firstMethod = if (method == ShizukuSettings.StartMethod.WIRELESS &&
+        tryPreferredNoWifi && ShizukuSettings.getPreferNoWifiStart()
+    ) ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK else method
+    return listOfNotNull(
+        localNetworkPermission()?.takeIf { needsLocalNetworkPermissionFor(firstMethod) },
+        localHotspotPermission()?.takeIf { needsLocalHotspotPermissionFor(firstMethod) }
+    ).distinct()
+}
+
 /**
  * True when the system won't put the request dialog up for [permission] again the user
  * answered "don't ask again", or denied it twice, which Android treats the same way.
@@ -124,10 +140,14 @@ fun Context.canWriteSecureSettings(): Boolean =
  * Settings switch cannot be reached without a network and the write is what a device that
  * is offline needs.
  */
-fun Context.needsWriteSecureSettingsFor(@ShizukuSettings.StartMethod startMethod: Int): Boolean =
-    (startMethod == ShizukuSettings.StartMethod.WIRELESS ||
-        startMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK) &&
-        EnvironmentUtils.wirelessDebuggingState() == DebugSwitchState.OFF
+fun Context.needsWriteSecureSettingsFor(@ShizukuSettings.StartMethod startMethod: Int): Boolean {
+    val withoutWifi = startMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK
+    if (!withoutWifi && startMethod != ShizukuSettings.StartMethod.WIRELESS) return false
+    // The property can outlive adbd. Probe it during the attempt and report a missing grant
+    // if the port turns out to be gone and discovery needs to enable wireless debugging.
+    if ((withoutWifi || ShizukuSettings.getTcpMode()) && EnvironmentUtils.getAdbTcpPort() > 0) return false
+    return EnvironmentUtils.wirelessDebuggingState() == DebugSwitchState.OFF
+}
 
 /**
  * Writes a global setting, and shrugs when the app isn't allowed to.
@@ -259,16 +279,13 @@ fun localHotspotPermission(): String? =
  * Whether a start over [method] is going to ask for the local-only hotspot, and so needs the
  * permission above.
  *
- * A no-network start always asks for the hotspot. A plain wireless start asks for one only with
- * the forced-wireless experiment on; every other method uses an existing interface or the classic
- * ADB port, so it would be a prompt for something the start never touches.
+ * Only an explicit start without Wi-Fi may ask for a hotspot. Other methods use an
+ * existing interface or the classic ADB port.
  */
 fun Context.needsLocalHotspotPermissionFor(@ShizukuSettings.StartMethod method: Int): Boolean {
+    if (method != ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK) return false
     val permission = localHotspotPermission() ?: return false
-    if (hasPermission(permission)) return false
-    return method == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK ||
-        (method == ShizukuSettings.StartMethod.WIRELESS &&
-            ShizukuSettings.getForceWirelessDebugging())
+    return !hasPermission(permission)
 }
 
 /**
