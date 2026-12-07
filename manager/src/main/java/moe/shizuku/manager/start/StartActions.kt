@@ -64,6 +64,7 @@ fun clearStartingStatus() {
 suspend fun openAdbPortAndStart(context: Context) {
     StartStatusReporter.starting()
 
+    ShizukuReceiverStarter.cancelPendingRootResolution()
     val result = runCatching {
         AdbStarter.openTcpPort(context, ShizukuSettings.getTcpPort())
     }

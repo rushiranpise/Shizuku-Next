@@ -59,13 +59,14 @@ object StartMethodGuard {
      * debugging, or to USB before Android 11, and a wireless method falls back to USB.
      * [configured] is kept as it is.
      *
-     * Call off the main thread: probing root spawns a shell.
+     * Resolve Root off the main thread or pass the result of a background probe.
      */
     @ShizukuSettings.StartMethod
     fun resolve(
-        @ShizukuSettings.StartMethod configured: Int = ShizukuSettings.getStartMethod()
+        @ShizukuSettings.StartMethod configured: Int = ShizukuSettings.getStartMethod(),
+        available: Boolean = isAvailable(configured)
     ): Int {
-        if (isAvailable(configured)) {
+        if (available) {
             droppedRoot = false
             return configured
         }
@@ -82,10 +83,11 @@ object StartMethodGuard {
             return configured
         }
 
-        droppedRoot = configured == ShizukuSettings.StartMethod.ROOT
+        val fellBackFromRoot = configured == ShizukuSettings.StartMethod.ROOT
+        droppedRoot = fellBackFromRoot
         val fallback =
             if (supportsWirelessDebugging() &&
-                (droppedRoot || configured == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK)
+                (fellBackFromRoot || configured == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK)
             ) {
                 ShizukuSettings.StartMethod.WIRELESS
             } else {
@@ -95,10 +97,10 @@ object StartMethodGuard {
         Log.w(
             AppConstants.TAG,
             when {
-                droppedRoot && supportsWirelessDebugging() ->
+                fellBackFromRoot && supportsWirelessDebugging() ->
                     "Root is not available on this device; using Wireless debugging for this start"
 
-                droppedRoot ->
+                fellBackFromRoot ->
                     "Root is not available on this device; using USB for this start"
 
                 isWireless(configured) ->

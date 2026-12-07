@@ -990,11 +990,10 @@ class AdbStartRun(
             if (inFlight) SystemClock.elapsedRealtime() - inFlightSince else null
 
         /**
-         * Whether a start is under way by any route: a worker running, or the state machine inside
-         * its STARTING grace (which also covers the watchdog's direct start and the root one).
+         * Whether a start is under way, including Root resolution and the STARTING grace period.
          */
         fun startInProgress(): Boolean =
-            inFlight || (ShizukuStateMachine.startingAgeMs()
+            inFlight || ShizukuReceiverStarter.isResolvingRoot() || (ShizukuStateMachine.startingAgeMs()
                 ?.let { it < ShizukuStateMachine.STARTING_GRACE_MS } == true)
 
         private val tlsPropertyLogged = AtomicBoolean(false)

@@ -68,9 +68,9 @@ object EnvironmentUtils {
         method == ShizukuSettings.StartMethod.WIRELESS &&
             StartTransport.wifiRequired(getAdbTcpPort(), ShizukuSettings.getTcpMode())
 
-    /** When root was last asked for, -1 before it ever was. See [isRooted]. */
-    @Volatile
-    private var lastRootProbeAt = -1L
+    /** When the last negative root probe completed, or -1 when there is no negative result. */
+    private var lastNegativeRootProbeAt = -1L
+    private val rootProbeLock = Any()
 
     /**
      * How long a "not root" answer stands before the question is asked again.
@@ -95,17 +95,20 @@ object EnvironmentUtils {
      * the bug. A cached shell that is not root is therefore dropped before the question is asked
      * again, at most once per [ROOT_REPROBE_MS].
      */
-    fun isRooted(): Boolean {
+    fun isRooted(): Boolean = synchronized(rootProbeLock) {
         val cached = Shell.getCachedShell()
-        if (cached != null && cached.isRoot) return true
+        if (cached != null && cached.isRoot) return@synchronized true
 
         val now = SystemClock.elapsedRealtime()
-        if (lastRootProbeAt >= 0 && now - lastRootProbeAt < ROOT_REPROBE_MS) return false
-        lastRootProbeAt = now
+        if (lastNegativeRootProbeAt >= 0 && now - lastNegativeRootProbeAt < ROOT_REPROBE_MS) {
+            return@synchronized false
+        }
 
         // Closed so the build below asks the root manager rather than reusing a plain shell.
         if (cached != null) runCatching { cached.close() }
-        return runCatching { Shell.getShell().isRoot }.getOrDefault(false)
+        val rooted = runCatching { Shell.getShell().isRoot }.getOrDefault(false)
+        lastNegativeRootProbeAt = if (rooted) -1L else SystemClock.elapsedRealtime()
+        rooted
     }
 
     /**

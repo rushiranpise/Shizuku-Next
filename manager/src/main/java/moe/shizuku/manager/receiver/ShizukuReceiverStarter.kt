@@ -12,10 +12,12 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.work.WorkManager
 import com.topjohnwu.superuser.Shell
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.ShizukuSettings
@@ -50,6 +52,13 @@ object ShizukuReceiverStarter {
 
     /** Root starts probe a shell and may wait for adbd to come back; never on the caller's thread. */
     private val rootScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val pendingRootResolution = AtomicReference<Any?>(null)
+
+    internal fun isResolvingRoot(): Boolean = pendingRootResolution.get() != null
+
+    internal fun cancelPendingRootResolution() {
+        pendingRootResolution.set(null)
+    }
 
     enum class WorkerState {
         AWAITING_WIFI,
@@ -126,7 +135,7 @@ object ShizukuReceiverStarter {
             binderAlive,
             forceStart,
             userInitiated,
-            startInFlight = inFlightAgeMs != null,
+            startInFlight = inFlightAgeMs != null || isResolvingRoot(),
             userUnlocked = userUnlocked,
             // A USB start has the classic port to reach or it has nothing: the port that is
             // already there is what makes it a locked start rather than one waiting for a cable.
@@ -182,21 +191,6 @@ object ShizukuReceiverStarter {
             }
             return
         }
-        // A forced start replaces whatever is there, so the binder death on the way is ours,
-        // and the watchdog reads a binder death as a crash unless it is told otherwise: it
-        // would answer a deliberate Restart with a crash notification and a second start
-        // racing this one.
-        //
-        // Marked for any forced start rather than only when this process can still see the
-        // server, because by the time a start request is handled the old server may already
-        // be gone: there is nothing left to ping then, and the death it left behind would go
-        // through unclaimed. The mark carries a deadline, so the worst a forced start with
-        // nothing to replace can do is ignore one genuine death inside the next half minute.
-        if (forceStart) {
-            Diag.info(AppConstants.TAG, "Forced start: the server's death is expected")
-            WatchdogGuard.expectDeath()
-        }
-
         // Root can be gone since the method was chosen (an OTA, root switched off), and a
         // root start with nothing to escalate with does nothing at all so a start that
         // asks for root on a device without it falls back to wireless debugging instead of
@@ -209,7 +203,42 @@ object ShizukuReceiverStarter {
         val requestedMethod = if (startMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK) {
             ShizukuSettings.StartMethod.WIRELESS
         } else startMethod
+
+        if (!lockedStart && requestedMethod == ShizukuSettings.StartMethod.ROOT) {
+            val resolution = Any()
+            pendingRootResolution.set(resolution)
+            val app = context.applicationContext
+            rootScope.launch {
+                val rootAvailable = StartMethodGuard.isAvailable(requestedMethod)
+                withContext(Dispatchers.Main.immediate) {
+                    if (!pendingRootResolution.compareAndSet(resolution, null) ||
+                        ShizukuSettings.getManuallyStopped() || (!forceStart && Shizuku.pingBinder())
+                    ) return@withContext
+                    val method = StartMethodGuard.resolve(requestedMethod, available = rootAvailable)
+                    dispatchStart(app, method, forceStart, userInitiated, false, tryPreferredNoWifi)
+                }
+            }
+            return
+        }
+
+        cancelPendingRootResolution()
         val method = if (lockedStart) requestedMethod else StartMethodGuard.resolve(requestedMethod)
+        dispatchStart(context, method, forceStart, userInitiated, lockedStart, tryPreferredNoWifi)
+    }
+
+    private fun dispatchStart(
+        context: Context,
+        method: Int,
+        forceStart: Boolean,
+        userInitiated: Boolean,
+        lockedStart: Boolean,
+        tryPreferredNoWifi: Boolean
+    ) {
+        // Arm the watchdog guard at dispatch so it covers the replacement even after a Root prompt.
+        if (forceStart) {
+            Diag.info(AppConstants.TAG, "Forced start: the server's death is expected")
+            WatchdogGuard.expectDeath()
+        }
 
         StartStatusReporter.starting()
 
