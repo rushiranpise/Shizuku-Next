@@ -174,7 +174,8 @@ object ShizukuReceiverStarter {
                     forceStart,
                     userInitiated,
                     startMethod,
-                    "$reason (after cancelling the start begun before the unlock)"
+                    "$reason (after cancelling the start begun before the unlock)",
+                    replaceInFlight = replaceInFlight
                 )
             }
             return
