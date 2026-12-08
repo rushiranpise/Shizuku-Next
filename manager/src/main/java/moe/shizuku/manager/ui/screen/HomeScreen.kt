@@ -461,14 +461,16 @@ fun HomeScreen(bottomPadding: Dp) {
                 item {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         shape = MaterialTheme.shapes.large
                     ) {
-                        val notes = releaseNotesText(release.notes)
+                        // The version and the two actions only: the notes can be long, so they
+                        // stay behind the button instead of pushing the page down.
+                        val hasNotes = releaseNotesText(release.notes).isNotEmpty()
                         Column(
                             modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text(
                                 text = stringResource(
@@ -477,23 +479,22 @@ fun HomeScreen(bottomPadding: Dp) {
                                 ),
                                 style = MaterialTheme.typography.titleSmall
                             )
-                            if (notes.isNotEmpty()) {
-                                // A few lines in the card, the whole thing behind the button:
-                                // the notes are what tells the user whether this update matters.
-                                Text(
-                                    text = notes,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 6,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (notes.isNotEmpty()) {
-                                    PillButtonQuiet(onClick = { showChangelog = true }) {
+                                if (hasNotes) {
+                                    // Transparent, in the card's own text colour: the neutral
+                                    // quiet pill turned dark on this card and took its label
+                                    // with it.
+                                    PillButtonQuiet(
+                                        onClick = { showChangelog = true },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color.Transparent,
+                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    ) {
                                         Text(stringResource(R.string.update_whats_new))
                                     }
                                 }
