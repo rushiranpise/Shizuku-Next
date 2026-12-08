@@ -153,7 +153,10 @@ class AdbPairingAccessibilityService : AccessibilityService() {
         // something else was touched. So a touch on Settings starts a short burst of reads
         // instead, and it stops as soon as there is a code to act on.
         // A screen change is also the cue to take the next tap of the automatic flow.
+        // The attempts start over with it: the user may have spent the last ones turning
+        // wireless debugging on, and the page that follows that is the one with the row to tap.
         if (!isTelevision && !driveDone) {
+            driveAttempts = 0
             handler.removeCallbacks(driveAgain)
             handler.postDelayed(driveAgain, DRIVE_EVENT_DELAY_MS)
         }
@@ -242,7 +245,15 @@ class AdbPairingAccessibilityService : AccessibilityService() {
                 // walked, yet neither row was there. Without this line a report of "nothing
                 // happened" cannot tell a phone whose Settings calls the rows something else
                 // from one where the service never saw Settings at all.
-                Diag.warn(TAG, "No pairing row found in Settings after $DRIVE_ATTEMPTS attempts")
+                val packages = runCatching { windows }
+                    .getOrNull()
+                    ?.map { it?.root?.packageName?.toString() }
+                val active = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+                Diag.warn(
+                    TAG,
+                    "No pairing row found in Settings after $DRIVE_ATTEMPTS attempts; " +
+                        "windows=$packages; active=$active"
+                )
             }
         }
     }
@@ -275,8 +286,14 @@ class AdbPairingAccessibilityService : AccessibilityService() {
     }
 
     private fun settingsRoot(): AccessibilityNodeInfo? {
+        // The window in front first. The window list can be stale, or hold only the system
+        // bars, while the page in front was opened before this service connected; the active
+        // root is the page itself and does not come from that list.
+        val active = runCatching { rootInActiveWindow }.getOrNull()
+        if (active != null && hostsPairingDialog(active.packageName?.toString())) return active
+
         val openWindows = runCatching { windows }.getOrNull().orEmpty()
-        for (window in openWindows) {
+        for (window in openWindows.sortedByDescending { it?.isActive == true }) {
             val root = window?.root ?: continue
             if (hostsPairingDialog(root.packageName?.toString())) return root
         }
@@ -362,12 +379,18 @@ class AdbPairingAccessibilityService : AccessibilityService() {
      * sibling text views.
      */
     private fun readPairingDialog(): PairingDialog? {
-        val windows = runCatching { windows }.getOrNull().orEmpty()
+        // The window in front first, for the same reason as [settingsRoot]: the list of open
+        // windows can be stale and can leave the dialog that is plainly on screen out of it.
+        val roots = mutableListOf<AccessibilityNodeInfo>()
+        runCatching { rootInActiveWindow }.getOrNull()
+            ?.takeIf { hostsPairingDialog(it.packageName?.toString()) }
+            ?.let { roots.add(it) }
 
         // The same test as the events, now applied to what is about to be read: the walk is
         // bounded by the app it is willing to look at, and not only by what the text in the
         // window happens to say. An app open beside the dialog is not read at all.
-        val roots = windows.mapNotNull { window ->
+        val windows = runCatching { windows }.getOrNull().orEmpty()
+        roots += windows.mapNotNull { window ->
             val root = window?.root ?: return@mapNotNull null
             root.takeIf { hostsPairingDialog(it.packageName?.toString()) }
         }
