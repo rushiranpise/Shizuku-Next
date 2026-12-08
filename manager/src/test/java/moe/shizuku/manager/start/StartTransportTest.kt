@@ -46,6 +46,32 @@ class StartTransportTest {
         assertFalse(StartTransport.wifiRequired(tcpPort = 5555, tcpMode = false, forceWireless = true))
     }
 
+    @Test
+    fun `the no-network start leaves USB debugging alone where the hotspot route works`() {
+        assertFalse(
+            StartTransport.needsUsbDebuggingForNoNetwork(
+                adbWifiOverhauled = false,
+                classicPortFallback = false
+            )
+        )
+    }
+
+    @Test
+    fun `the no-network start needs USB debugging where wireless cannot raise adbd`() {
+        assertTrue(
+            StartTransport.needsUsbDebuggingForNoNetwork(
+                adbWifiOverhauled = true,
+                classicPortFallback = false
+            )
+        )
+        assertTrue(
+            StartTransport.needsUsbDebuggingForNoNetwork(
+                adbWifiOverhauled = false,
+                classicPortFallback = true
+            )
+        )
+    }
+
     // -- which port a start uses ----------------------------------------------------------------
 
     @Test

@@ -30,6 +30,20 @@ object StartTransport {
         !forceWireless && (tcpPort <= 0 || !tcpMode)
 
     /**
+     * Whether Start without Wi-Fi has to turn USB debugging on to raise adbd.
+     *
+     * The hotspot route raises adbd by itself on Android 11 to 16, which is how the
+     * chaoscreater fork starts without touching the toggle. Two cases cannot use it:
+     * Android 17 refuses the wireless server without a connected Wi-Fi network, and a
+     * device whose no-network start rests on the classic port needs adbd for a port that
+     * outlives a reboot. There, USB debugging is the only way to start adbd.
+     */
+    fun needsUsbDebuggingForNoNetwork(
+        adbWifiOverhauled: Boolean,
+        classicPortFallback: Boolean
+    ): Boolean = adbWifiOverhauled || classicPortFallback
+
+    /**
      * Whether a start should go over the classic ADB port rather than look for a wireless one.
      *
      * The USB method is that port, and a platform without wireless debugging has no other; what is

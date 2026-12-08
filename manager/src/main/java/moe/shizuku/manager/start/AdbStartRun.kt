@@ -192,10 +192,15 @@ class AdbStartRun(
             // Which debugging toggle we use is the entire difference between the two
             // ADB start methods, so each one only ever touches its own:
             //   USB      -> USB debugging, never wireless debugging
-            //   WIRELESS -> wireless debugging, never USB debugging. Forcing USB
-            //               debugging on is what the old USB "fallback" did, and it
-            //               is what killed Shizuku on some Chinese devices when the
-            //               USB mode was File Transfer and the screen went off.
+            //   WIRELESS -> wireless debugging, never USB debugging, with one exception:
+            //               Start without Wi-Fi turns USB debugging on only where the
+            //               platform will not run wireless debugging without a network
+            //               (Android 17) or the start needs the classic port to outlive
+            //               a reboot (the head-unit fallback). See the branch below.
+            // Forcing USB debugging on is what the old USB "fallback" did, and it is
+            // what killed Shizuku on some Chinese devices when the USB mode was File
+            // Transfer and the screen went off, so the exception stays as narrow as
+            // those two cases.
             // Read through the one helper rather than the setting's name again here: the port's own
             // close asks the same question, and two spellings of it would eventually disagree.
             val wirelessAlreadyEnabled = EnvironmentUtils.isWirelessDebuggingEnabled()
@@ -225,11 +230,34 @@ class AdbStartRun(
                 // Don't let the authorized connection expire while we connect.
                 applicationContext.writeGlobalLongSetting("adb_allowed_connection_time", 0L)
             } else if (withoutNetwork) {
-                // "Without Wi-Fi" has no wireless network to raise adbd with, and the classic port it
-                // runs over exists only while adbd does, so the USB toggle is what starts it - but
-                // only when it is off. Android 17 redacts that read and answers "on" for a phone
-                // that has it off, so there the write is what "off" has to mean.
-                if (!EnvironmentUtils.isAdbEnabled() || Build.VERSION.SDK_INT >= 37) {
+                // The hotspot route raises adbd without USB debugging, which is what the
+                // chaoscreater fork relies on, and it works while the platform lets adbd's
+                // wireless server run without a connected Wi-Fi network: Android 11 to 16.
+                // Two cases leave no other way to make adbd run:
+                //
+                //  * Android 17 refuses the wireless server without a connected Wi-Fi network
+                //    ("Not connected to any wireless network. Not enabling adbwifi."), and a
+                //    local-only hotspot is not one. The classic port is the only transport
+                //    there, and it exists only while adbd does, so the USB toggle is what
+                //    starts adbd for it. [EnvironmentUtils.isAdbWifiOverhauled] records the
+                //    measurement; [StartTransport.classicPortInUse] explains the port.
+                //  * A device whose start without Wi-Fi rests on the classic port (a head unit
+                //    whose one radio drops Wi-Fi for a hotspot, or permissive SELinux) needs the
+                //    persistent port across reboots, and adbd must be running for it. See
+                //    [AdbPortPersistence.needsClassicPortFallback].
+                //
+                // Everywhere else the toggle is left alone. Where it is needed, it is written
+                // only when it is off. Android 17 redacts that read and answers "on" for a
+                // phone that has it off, so there the write is what "off" has to mean.
+                val displaces = ClientWifi.hotspotDisplacesClient(applicationContext)
+                val selinuxNotEnforced = AdbPortPersistence.selinuxNotEnforced()
+                val classicFallback = classicPortFallback(displaces, selinuxNotEnforced)
+                if (StartTransport.needsUsbDebuggingForNoNetwork(
+                        adbWifiOverhauled = EnvironmentUtils.isAdbWifiOverhauled(),
+                        classicPortFallback = classicFallback
+                    ) &&
+                    (!EnvironmentUtils.isAdbEnabled() || Build.VERSION.SDK_INT >= 37)
+                ) {
                     usbDebuggingOn = applicationContext.writeGlobalSetting(
                         Settings.Global.ADB_ENABLED, 1
                     )
@@ -240,10 +268,9 @@ class AdbStartRun(
                         )
                     }
                 }
-                // Android 17 refuses to run adbd's wireless server without a wireless network, so on
-                // that platform the classic port is this method's only transport rather than the
-                // faster one: TCP mode is switched on with it, which is the setting that keeps that
-                // port open for the restarts the method exists for.
+                // Where the classic port is the transport, TCP mode is switched on with the
+                // method: it is the setting that keeps that port open for the restarts the
+                // method exists for.
                 //
                 // The same holds on a device whose start without Wi-Fi rests on the classic port
                 // (see [AdbPortPersistence.needsClassicPortFallback]): a head unit whose one radio
@@ -251,9 +278,6 @@ class AdbStartRun(
                 // reboots there (see [AdbPortPersistence.reconcile]) needs TCP mode to stay open.
                 // Selecting Start without Wi-Fi switches it on; turning it back off afterwards is
                 // the user's override and is left alone here.
-                val displaces = ClientWifi.hotspotDisplacesClient(applicationContext)
-                val selinuxNotEnforced = AdbPortPersistence.selinuxNotEnforced()
-                val classicFallback = classicPortFallback(displaces, selinuxNotEnforced)
                 // One line that says why the boot start goes the way it does, for the next log.
                 Diag.info(
                     AppConstants.TAG,
