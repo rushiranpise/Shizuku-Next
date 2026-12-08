@@ -803,7 +803,6 @@
     <string name="snackbar_battery_optimization_settings">Будь ласка, вимкніть оптимізацію батареї,
         щоб використовувати цю функцію.</string>
     <string name="snackbar_action_fix">Виправити</string>
-    <string name="snackbar_update_available">З\'явилося оновлення</string>
     <string name="snackbar_action_update">Оновити</string>
     <!-- Updates -->
     <string name="check_for_updates">Перевірити наявність оновлень</string>

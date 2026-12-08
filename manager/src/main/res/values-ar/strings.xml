@@ -1040,7 +1040,6 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
     <string name="snackbar_battery_optimization_settings">يرجى تعطيل تحسين البطارية لاستخدام هذه
         الميزة.</string>
     <string name="snackbar_action_fix">اصلاح</string>
-    <string name="snackbar_update_available">يتوفر تحديث جديد</string>
     <string name="update_notification_channel">تحديثات التطبيق</string>
     <string name="update_notification_title">يتوفر تحديث شيزوكو</string>
     <string name="update_notification_text">الإصدار %1$s متوفر. انقر لفتح شيزوكو.</string>

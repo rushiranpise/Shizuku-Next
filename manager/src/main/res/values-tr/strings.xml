@@ -948,7 +948,6 @@
     <string name="snackbar_battery_optimization_settings">Bu özelliği kullanmak için lütfen pil
         optimizasyonunu devre dışı bırakın.</string>
     <string name="snackbar_action_fix">Düzeltmek</string>
-    <string name="snackbar_update_available">Yeni bir güncelleme mevcut</string>
     <string name="update_notification_channel">Uygulama güncellemeleri</string>
     <string name="update_notification_title">Shizuku güncellemesi mevcut</string>
     <string name="update_notification_text">%1$s sürümü mevcut. Shizuku\'yu açmak için dokunun.</string>

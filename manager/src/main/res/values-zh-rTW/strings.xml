@@ -935,7 +935,6 @@
     <!-- Snackbar -->
     <string name="snackbar_battery_optimization_settings">請先關閉電池最佳化，再使用此功能。</string>
     <string name="snackbar_action_fix">修正</string>
-    <string name="snackbar_update_available">有新版本可用</string>
     <string name="update_notification_channel">應用程式更新</string>
     <string name="update_notification_title">Shizuku 有可用更新</string>
     <string name="update_notification_text">版本 %1$s 已推出。點選以開啟 Shizuku。</string>

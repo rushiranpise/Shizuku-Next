@@ -922,7 +922,6 @@
     <string name="snackbar_battery_optimization_settings">Desative a otimização da bateria para
         utilizar esta funcionalidade.</string>
     <string name="snackbar_action_fix">Corrigir</string>
-    <string name="snackbar_update_available">Uma nova atualização está disponível</string>
     <string name="update_notification_channel">Atualizações de aplicativos</string>
     <string name="update_notification_title">Atualização do Shizuku está disponível</string>
     <string name="update_notification_text">A versão %1$s está disponível. Toque para abrir o Shizuku.</string>

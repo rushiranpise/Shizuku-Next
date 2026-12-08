@@ -949,7 +949,6 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="snackbar_battery_optimization_settings">Kérjük, kapcsolja ki az
         akkumulátoroptimalizálást a funkció használatához.</string>
     <string name="snackbar_action_fix">Javítás</string>
-    <string name="snackbar_update_available">Új frissítés érhető el</string>
     <string name="update_notification_channel">Alkalmazásfrissítések</string>
     <string name="update_notification_title">Shizuku-frissítés érhető el</string>
     <string name="update_notification_text">Elérhető az %1$s verzió. Koppints a Shizuku megnyitásához.</string>

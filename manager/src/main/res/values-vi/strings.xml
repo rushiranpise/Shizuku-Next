@@ -945,7 +945,6 @@
     <string name="snackbar_battery_optimization_settings">Vui lòng tắt tính năng tối ưu hóa pin để
         sử dụng tính năng này.</string>
     <string name="snackbar_action_fix">Sửa chữa</string>
-    <string name="snackbar_update_available">Có bản cập nhật mới</string>
     <string name="update_notification_channel">Cập nhật ứng dụng</string>
     <string name="update_notification_title">Có bản cập nhật Shizuku</string>
     <string name="update_notification_text">Phiên bản %1$s đã có. Nhấn để mở Shizuku.</string>

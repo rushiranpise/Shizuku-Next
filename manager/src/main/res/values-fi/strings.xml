@@ -636,7 +636,6 @@
     <string name="snackbar_battery_optimization_settings">Ole hyvä ja poista akun optimointi
         käytöstä tämän ominaisuuden käyttämiseksi.</string>
     <string name="snackbar_action_fix">Kiinnittää</string>
-    <string name="snackbar_update_available">Uusi päivitys on saatavilla</string>
     <string name="snackbar_action_update">Päivitä</string>
     <!-- Updates -->
     <string name="check_for_updates">Tarkista päivitykset</string>

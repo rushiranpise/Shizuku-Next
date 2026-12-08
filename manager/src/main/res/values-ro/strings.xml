@@ -954,7 +954,6 @@
     <!-- Snackbar -->
     <string name="snackbar_battery_optimization_settings">Dezactivează optimizarea bateriei pentru a utiliza această funcție.</string>
     <string name="snackbar_action_fix">Repară</string>
-    <string name="snackbar_update_available">O nouă actualizare este disponibilă</string>
     <string name="update_notification_channel">Actualizări ale aplicației</string>
     <string name="update_notification_title">Actualizare Shizuku disponibilă</string>
     <string name="update_notification_text">Versiunea %1$s este disponibilă. Atinge pentru a deschide Shizuku.</string>

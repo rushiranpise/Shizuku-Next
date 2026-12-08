@@ -465,7 +465,6 @@
     <string name="snackbar_battery_optimization_settings">Bu özelliği kullanmak için lütfen pil
         optimizasyonunu devre dışı bırakın.</string>
     <string name="snackbar_action_fix">Düzeltmek</string>
-    <string name="snackbar_update_available">Yeni bir güncelleme mevcut</string>
     <string name="snackbar_action_update">Güncelle</string>
     <!-- Updates -->
     <string name="check_for_updates">Güncellemeleri denetle</string>

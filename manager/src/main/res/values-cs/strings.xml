@@ -944,7 +944,6 @@
     <!-- Snackbar -->
     <string name="snackbar_battery_optimization_settings">Pro použití této funkce prosím vypněte optimalizaci baterie.</string>
     <string name="snackbar_action_fix">Opravit</string>
-    <string name="snackbar_update_available">K dispozici je nová aktualizace</string>
     <string name="update_notification_channel">Aktualizace aplikací</string>
     <string name="update_notification_title">Aktualizace Shizuku je k dispozici</string>
     <string name="update_notification_text">Verze %1$s je k dispozici. Klepnutím otevřete Shizuku.</string>

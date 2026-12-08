@@ -608,7 +608,6 @@
     <string name="snackbar_battery_optimization_settings">Wyłącz optymalizację baterii, aby
         korzystać z tej funkcji.</string>
     <string name="snackbar_action_fix">Napraw</string>
-    <string name="snackbar_update_available">Dostępna jest nowa aktualizacja</string>
     <string name="snackbar_action_update">Aktualizuj</string>
     <!-- Updates -->
     <string name="check_for_updates">Sprawdź aktualizacje</string>

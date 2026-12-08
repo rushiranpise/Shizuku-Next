@@ -669,7 +669,6 @@
     <!-- Snackbar -->
     <string name="snackbar_battery_optimization_settings">Schalten Sie die Akkuoptimierung aus, um diese Funktion zu nutzen.</string>
     <string name="snackbar_action_fix">Beheben</string>
-    <string name="snackbar_update_available">Ein neues Update ist verfügbar</string>
     <string name="snackbar_action_update">Aktualisieren</string>
     <!-- Updates -->
     <string name="check_for_updates">Nach Updates suchen</string>

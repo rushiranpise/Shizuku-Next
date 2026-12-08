@@ -605,7 +605,6 @@
     <string name="snackbar_battery_optimization_settings">Vennligst deaktiver batterioptimalisering
         for å bruke denne funksjonen.</string>
     <string name="snackbar_action_fix">Fiksere</string>
-    <string name="snackbar_update_available">En ny oppdatering er tilgjengelig</string>
     <string name="snackbar_action_update">Oppdater</string>
     <!-- Updates -->
     <string name="check_for_updates">Se etter oppdateringer</string>

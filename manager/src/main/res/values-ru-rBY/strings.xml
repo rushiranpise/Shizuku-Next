@@ -342,7 +342,6 @@
     <!-- Snackbar -->
     <string name="snackbar_battery_optimization_settings">Отключите оптимизацию батареи, чтобы использовать эту функцию.</string>
     <string name="snackbar_action_fix">Исправить</string>
-    <string name="snackbar_update_available">Доступно новое обновление</string>
     <string name="snackbar_action_update">Обновить</string>
     <!-- Updates -->
     <string name="check_for_updates">Проверить обновления</string>

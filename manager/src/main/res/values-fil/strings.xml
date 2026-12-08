@@ -334,7 +334,6 @@
     <string name="snackbar_battery_optimization_settings">Mangyaring huwag paganahin ang
         pag-optimize ng baterya upang magamit ang tampok na ito.</string>
     <string name="snackbar_action_fix">Ayusin</string>
-    <string name="snackbar_update_available">May bagong bersyon na available</string>
     <!-- Updates -->
     <!-- Toast -->
     <string name="toast_pairing_timeout">Nag-time out ang serbisyo ng pagpapares ng Shizuku.</string>
