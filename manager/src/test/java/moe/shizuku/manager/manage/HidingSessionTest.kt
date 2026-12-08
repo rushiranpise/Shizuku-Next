@@ -35,11 +35,21 @@ class HidingSessionTest {
     }
 
     @Test
-    fun `a start without Wi-Fi keeps both toggles`() {
-        listOf(Signal.USB_DEBUGGING, Signal.WIRELESS_DEBUGGING).forEach { signal ->
-            assertTrue(carries(signal, WIRELESS_NO_NETWORK, TCP))
-            assertTrue(carries(signal, WIRELESS_NO_NETWORK, TLS))
-        }
+    fun `a start without Wi-Fi over the classic port keeps only USB debugging`() {
+        assertTrue(carries(Signal.USB_DEBUGGING, WIRELESS_NO_NETWORK, TCP))
+        assertFalse(carries(Signal.WIRELESS_DEBUGGING, WIRELESS_NO_NETWORK, TCP))
+    }
+
+    @Test
+    fun `a start without Wi-Fi over the wireless port keeps only wireless debugging`() {
+        assertTrue(carries(Signal.WIRELESS_DEBUGGING, WIRELESS_NO_NETWORK, TLS))
+        assertFalse(carries(Signal.USB_DEBUGGING, WIRELESS_NO_NETWORK, TLS))
+    }
+
+    @Test
+    fun `an unknown transport keeps both toggles for a start without Wi-Fi`() {
+        assertTrue(carries(Signal.USB_DEBUGGING, WIRELESS_NO_NETWORK, UNKNOWN))
+        assertTrue(carries(Signal.WIRELESS_DEBUGGING, WIRELESS_NO_NETWORK, UNKNOWN))
     }
 
     @Test

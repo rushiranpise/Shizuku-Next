@@ -739,8 +739,9 @@ object Hiding {
      *
      * Which toggle that is comes from the transport the start actually used, not from the method
      * that was asked for: a wireless start in TCP mode reaches adbd over the classic port, and
-     * that port rides on USB debugging. A start without Wi-Fi needs both toggles, so either one
-     * is refused there.
+     * that port rides on USB debugging. A start without Wi-Fi follows the same rule for the
+     * transport it recorded; only when no transport was recorded are both toggles refused, since
+     * either could be the one carrying the server.
      */
     fun carriesSession(signal: Signal): Boolean =
         !hasUsageAccess() && carriesSignal(
@@ -754,8 +755,8 @@ object Hiding {
      *
      * [method] is how the running server was started and [transport] is the transport its start
      * recorded. A method that did not come over ADB has no toggle to protect. An unknown
-     * transport falls back to the method's own toggle, so an older record cannot turn the guard
-     * off.
+     * transport falls back to the method's own toggle, or to both toggles for a start without
+     * Wi-Fi, so an older record cannot turn the guard off.
      */
     internal fun carriesSignal(signal: Signal, method: Int, transport: Int): Boolean {
         if (signal != Signal.USB_DEBUGGING && signal != Signal.WIRELESS_DEBUGGING) return false
@@ -765,9 +766,17 @@ object Hiding {
         ) {
             return false
         }
-        // Without Wi-Fi raises adbd with USB debugging and keeps wireless debugging asked for,
-        // so both toggles carry that start whichever port it reached adbd on.
-        if (method == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK) return true
+        // A start without Wi-Fi can use either port: the classic one on Android 17, the
+        // wireless one on older platforms. The running server only needs the toggle behind
+        // the port it actually used, so the recorded transport decides. With no record, both
+        // are refused because either one could be the one carrying the server.
+        if (method == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK) {
+            return when (transport) {
+                ShizukuSettings.ADB_TRANSPORT_TCP -> signal == Signal.USB_DEBUGGING
+                ShizukuSettings.ADB_TRANSPORT_TLS -> signal == Signal.WIRELESS_DEBUGGING
+                else -> true
+            }
+        }
 
         val onClassicPort = when (transport) {
             ShizukuSettings.ADB_TRANSPORT_TCP -> true
