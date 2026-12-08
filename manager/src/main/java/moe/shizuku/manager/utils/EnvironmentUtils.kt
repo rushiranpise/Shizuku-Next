@@ -10,11 +10,8 @@ import android.os.Build
 import android.os.SystemClock
 import android.os.SystemProperties
 import android.provider.Settings
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.withTimeoutOrNull
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
-import moe.shizuku.manager.adb.AdbMdns
 import moe.shizuku.manager.start.StartTransport
 import com.topjohnwu.superuser.Shell
 
@@ -22,9 +19,6 @@ private val appContext = ShizukuApplication.appContext
 
 private const val DEVELOPMENT_SETTINGS_ENABLED = "development_settings_enabled"
 private const val ADB_WIFI_ENABLED = "adb_wifi_enabled"
-
-/** How long the wireless debugging advertisement is looked for before it is called absent. */
-private const val WIRELESS_ADVERTISEMENT_TIMEOUT_MS = 2_500L
 
 /** What a platform debugging switch says, including when Android hides it. */
 enum class DebugSwitchState {
@@ -197,30 +191,6 @@ object EnvironmentUtils {
      */
     fun isWirelessDebuggingEnabled(): Boolean =
         wirelessDebuggingState() != DebugSwitchState.OFF
-
-    /**
-     * Whether adbd is advertising its wireless debugging port.
-     *
-     * adbd advertises it while the toggle is on, and the advertisement goes with the toggle. That
-     * makes it the answer the setting cannot give on Android 17: the platform hides the setting
-     * from apps, and the shell that could read it for them is the server this pairing is for. The
-     * local network permission gates the discovery, and the pairing path asks for it before this
-     * is called.
-     */
-    suspend fun isWirelessDebuggingAdvertised(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
-
-        val found = CompletableDeferred<Unit>()
-        val discovery = AdbMdns(appContext, AdbMdns.TLS_CONNECT) { (_, port) ->
-            if (port > 0) found.complete(Unit)
-        }
-        discovery.start()
-        return try {
-            withTimeoutOrNull(WIRELESS_ADVERTISEMENT_TIMEOUT_MS) { found.await() } != null
-        } finally {
-            discovery.stop()
-        }
-    }
 
     /**
      * How a platform debugging switch reads when the raw setting is [rawOn].

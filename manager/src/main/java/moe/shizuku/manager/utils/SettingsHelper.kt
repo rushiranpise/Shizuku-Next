@@ -41,29 +41,6 @@ object SettingsHelper {
         } else SettingsPage.Developer.HighlightWirelessDebugging.launch(context)
     }
 
-    /**
-     * Developer options with the Wireless debugging row highlighted, for a caller that launches
-     * it for a result.
-     *
-     * The page's own flags are cleared: a result is delivered to the task that asked for it,
-     * and a new task has no way back to the screen that wants the answer. Null when Developer
-     * options is hidden, with the message the plain launch shows for that case.
-     */
-    fun wirelessDebuggingIntent(context: Context): Intent? {
-        if (!context.isDeveloperOptionsEnabled()) {
-            Toast.makeText(
-                context,
-                context.getString(R.string.toast_developer_options_required),
-                Toast.LENGTH_LONG
-            ).show()
-            return null
-        }
-
-        return SettingsPage.Developer.HighlightWirelessDebugging.buildIntent(context).apply {
-            flags = 0
-        }
-    }
-
     fun isIgnoringBatteryOptimizations(context: Context): Boolean {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         return pm.isIgnoringBatteryOptimizations(context.packageName)
