@@ -2,6 +2,7 @@ package moe.shizuku.starter;
 
 import android.content.IContentProvider;
 import android.os.Binder;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.Looper;
@@ -30,10 +31,13 @@ public class ServiceStarter {
     /**
      * The compiler filter only. A JDWP provider needs a client library that Android 17's art
      * APEX does not ship for this process, and the runtime aborts before the service starts;
-     * the hidden APIs need --debuggable, not a listening debugger socket.
+     * the hidden APIs need --debuggable, not a listening debugger socket. The option arrived
+     * with Android 9, so older runtimes get the marking alone.
      */
     public static final String DEBUG_ARGS =
-            "-Xcompiler-option --debuggable -XjdwpProvider:none";
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                    ? "-Xcompiler-option --debuggable -XjdwpProvider:none"
+                    : "-Xcompiler-option --debuggable";
 
     private static final String USER_SERVICE_CMD_FORMAT = "(CLASSPATH='%s' %s%s /system/bin " +
             "--nice-name='%s' moe.shizuku.starter.ServiceStarter " +

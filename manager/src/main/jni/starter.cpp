@@ -154,6 +154,9 @@ v_current = (uintptr_t) v + v_size - sizeof(char *); \
  * the runtime aborts before the server class loads. The process has to stay debuggable for
  * the hidden APIs, which makes ART pick the default provider, so the provider is turned off
  * by name: "none" loads no plugin and opens no socket.
+ *
+ * The option arrived with Android 9. An older runtime may not know it, so those devices get
+ * the debuggable marking without it.
  */
 #ifdef JAVA_DEBUGGABLE
 #define ARG_PUSH_DEBUG_ONLY(v, arg) ARG_PUSH(v, arg)
@@ -170,7 +173,9 @@ v_current = (uintptr_t) v + v_size - sizeof(char *); \
     ARG_PUSH_FMT(argv, "-Djava.class.path=%s", dex_path)
     ARG_PUSH_FMT(argv, "-Dshizuku.library.path=%s", lib_path)
     ARG_PUSH_DEBUGGABLE_PARAMS(argv)
-    ARG_PUSH(argv, "-XjdwpProvider:none")
+    if (android_get_device_api_level() >= 28) {
+        ARG_PUSH(argv, "-XjdwpProvider:none")
+    }
     ARG_PUSH(argv, "/system/bin")
     ARG_PUSH_FMT(argv, "--nice-name=%s", process_name)
     ARG_PUSH(argv, main_class)
