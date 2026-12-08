@@ -485,13 +485,12 @@ fun HomeScreen(bottomPadding: Dp) {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (hasNotes) {
-                                    // Transparent, in the card's own text colour: the neutral
-                                    // quiet pill turned dark on this card and took its label
-                                    // with it.
+                                    // A tint of the card's own text colour: a transparent pill
+                                    // blended into the card, and the neutral one went dark.
                                     PillButtonQuiet(
                                         onClick = { showChangelog = true },
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color.Transparent,
+                                            containerColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.16f),
                                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                                         )
                                     ) {
