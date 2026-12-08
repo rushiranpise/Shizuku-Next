@@ -462,9 +462,8 @@ fun HomeScreen(bottomPadding: Dp) {
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         shape = MaterialTheme.shapes.large
                     ) {
-                        // The version and the two actions only: the notes can be long, so they
+                        // The version and one action only: the notes can be long, so they
                         // stay behind the button instead of pushing the page down.
-                        val hasNotes = releaseNotesText(release.notes).isNotEmpty()
                         Column(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -478,25 +477,11 @@ fun HomeScreen(bottomPadding: Dp) {
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.End,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (hasNotes) {
-                                    // A tint of the card's own text colour: a transparent pill
-                                    // blended into the card, and the neutral one went dark.
-                                    PillButtonQuiet(
-                                        onClick = { showChangelog = true },
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.16f),
-                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                    ) {
-                                        Text(stringResource(R.string.update_whats_new))
-                                    }
-                                }
-                                Spacer(Modifier.weight(1f))
-                                // The notes come first, from either button: the download starts
-                                // only from the dialog's own Update.
+                                // The notes come first: the download starts only from the
+                                // dialog's own Update.
                                 PillButton(onClick = { showChangelog = true }) {
                                     Text(stringResource(R.string.snackbar_action_update))
                                 }
