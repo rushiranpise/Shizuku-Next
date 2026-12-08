@@ -110,16 +110,6 @@ object UpdateHelper {
 
     fun isCheckForUpdatesEnabled(): Boolean = ShizukuSettings.getUpdateMode() != ShizukuSettings.UpdateMode.OFF
 
-    /** A background check: it reports through its result, so it never toasts on its own. */
-    suspend fun isNewUpdateAvailable(): Boolean {
-        val lastPromptedVersion =
-            Version.parse(ShizukuSettings.getLastPromptedVersion())
-                ?: Version.parse(getVersionName())
-                ?: return false
-        val result = check()
-        return result is CheckResult.Available && result.release.version > lastPromptedVersion
-    }
-
     /** A background check as well, used as [update]'s guard; failures are swallowed. */
     suspend fun isUpdateAvailable(): Boolean = check() is CheckResult.Available
 
@@ -132,10 +122,10 @@ object UpdateHelper {
     /**
      * Checks for a release and posts one notification about it.
      *
-     * The home screen's prompt has its own record: opening the app and seeing that card must not
-     * count as having seen a notification, and a notification must not take the card away. The
-     * version is recorded only after the post succeeds, so a denied notification permission can
-     * be granted later and the next check will offer it again.
+     * The notification keeps its own record, apart from the card on the home screen: opening the
+     * app and seeing the card must not count as having seen a notification. The version is
+     * recorded only after the post succeeds, so a denied notification permission can be granted
+     * later and the next check will offer it again.
      */
     suspend fun checkAndNotify(): Boolean {
         if (!isCheckForUpdatesEnabled()) {
@@ -175,27 +165,6 @@ object UpdateHelper {
             CheckResult.Failed(appContext.getString(R.string.update_check_failed))
         }
 
-    fun updateLastPromptedVersion() = ShizukuSettings.setLastPromptedVersion(latestRelease.version.toString())
-
-    /**
-     * Forgets that this version has been offered, so the next check offers it again.
-     *
-     * The prompt is recorded the moment it is shown - that is what keeps it from nagging - and a
-     * failed attempt must not spend that record. Refusing the install (no permission to install
-     * unknown apps is the usual one) left the version marked as dealt with, and the update never
-     * came back: the card was gone for good and reinstalling the app was the only way to see it
-     * again. Any failure on the way to an install now hands the offer back.
-     */
-    fun clearPromptedVersion() {
-        // Said out loud because the symptom it answers is "the update disappeared" and nothing else
-        // on the phone would show why it is back.
-        Diag.info(
-            "UpdateHelper",
-            "the update offer was handed back after an attempt that did not install"
-        )
-        ShizukuSettings.setLastPromptedVersion("")
-    }
-
     suspend fun update() {
         if (!::latestRelease.isInitialized && !isUpdateAvailable()) return
 
@@ -233,7 +202,6 @@ object UpdateHelper {
                                 appContext.getString(R.string.update_failed),
                                 Toast.LENGTH_SHORT,
                             ).show()
-                        clearPromptedVersion()
                         return@update
                     }
                 } else {
@@ -247,7 +215,6 @@ object UpdateHelper {
                     appContext.getString(R.string.update_download_failed),
                     Toast.LENGTH_SHORT,
                 ).show()
-            clearPromptedVersion()
             return
         }
 
@@ -268,9 +235,6 @@ object UpdateHelper {
                 else appContext.getString(R.string.update_failed)
             Toast.makeText(appContext, toastMsg, Toast.LENGTH_SHORT).show()
             if (isSuccess) UpdateNotifier.cancel(appContext)
-            // The card that offered this update is gone from the home screen either way, and on a
-            // refusal the offer has to come back: see [clearPromptedVersion].
-            if (!isSuccess) clearPromptedVersion()
         }
     }
 

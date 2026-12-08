@@ -67,7 +67,6 @@ object SettingsBackup {
         "hiding_since",
         "hiding_vpn_client",
         "hotspot_displaces_wifi_build",
-        "lastPromptedVersion",
         "last_notified_update",
         "last_adb_port",
         "last_adb_port_boot",

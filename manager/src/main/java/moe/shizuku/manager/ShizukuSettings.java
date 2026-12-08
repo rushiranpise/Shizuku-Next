@@ -347,14 +347,6 @@ public class ShizukuSettings {
         getPreferences().edit().putInt(Keys.KEY_RINGER_LOCK_MODE, mode).apply();
     }
 
-    public static String getLastPromptedVersion() {
-        return getPreferences().getString("lastPromptedVersion", "");
-    }
-
-    public static void setLastPromptedVersion(String version) {
-        getPreferences().edit().putString("lastPromptedVersion", version).apply();
-    }
-
     /** The newest release a background check has already offered in a notification. */
     public static String getLastNotifiedUpdate() {
         return getPreferences().getString(Keys.KEY_LAST_NOTIFIED_UPDATE, "");

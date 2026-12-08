@@ -392,10 +392,7 @@ fun HomeScreen(bottomPadding: Dp) {
 
         pendingUpdate = runCatching {
             if (UpdateHelper.isCheckForUpdatesEnabled()) UpdateHelper.availableRelease() else null
-        }.getOrNull()
-        if (pendingUpdate != null) {
-            runCatching { UpdateHelper.updateLastPromptedVersion() }
-        }    }
+        }.getOrNull()    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -1064,10 +1061,9 @@ fun HomeScreen(bottomPadding: Dp) {
                 confirmButton = {
                     PillButton(onClick = {
                         showChangelog = false
-                        scope.launch {
-                            runCatching { UpdateHelper.update() }
-                            pendingUpdate = null
-                        }
+                        // The card stays until the process restarts after a successful install,
+                        // so a failed attempt leaves the offer in place.
+                        scope.launch { runCatching { UpdateHelper.update() } }
                     }) { Text(stringResource(R.string.snackbar_action_update)) }
                 },
                 dismissButton = {
