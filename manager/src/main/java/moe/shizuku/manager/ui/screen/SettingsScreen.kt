@@ -11,7 +11,6 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
@@ -65,6 +64,7 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.WifiTethering
 import moe.shizuku.manager.ui.component.AppAlertDialog
+import moe.shizuku.manager.ui.component.UpdateNotesDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -137,7 +137,6 @@ import moe.shizuku.manager.utils.SelinuxMode
 import moe.shizuku.manager.utils.SettingsHelper
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.UpdateHelper
-import moe.shizuku.manager.utils.releaseNotesText
 import moe.shizuku.manager.utils.readSelinuxMode
 import moe.shizuku.manager.worker.UpdateCheckWorker
 import androidx.compose.runtime.rememberCoroutineScope
@@ -2041,43 +2040,7 @@ fun SettingsScreen(
     }
 
     pendingUpdate?.let { release ->
-        AppAlertDialog(
-            onDismissRequest = { pendingUpdate = null },
-            title = {
-                Text(
-                    stringResource(
-                        R.string.update_available_version,
-                        release.version.toString()
-                    )
-                )
-            },
-            text = {
-                val notes = releaseNotesText(release.notes)
-                if (notes.isNotEmpty()) {
-                    Column(
-                        modifier = Modifier
-                            .heightIn(max = 360.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        Text(
-                            text = notes,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                PillButton(onClick = {
-                    pendingUpdate = null
-                    scope.launch { runCatching { UpdateHelper.update() } }
-                }) { Text(stringResource(R.string.snackbar_action_update)) }
-            },
-            dismissButton = {
-                PillButtonQuiet(onClick = { pendingUpdate = null }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            }
-        )
+        UpdateNotesDialog(release = release, onDismiss = { pendingUpdate = null })
     }
 }
 

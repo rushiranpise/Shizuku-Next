@@ -18,8 +18,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -132,6 +130,7 @@ import moe.shizuku.manager.ui.component.ExpressiveCard
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.component.UpdateNotesDialog
 import moe.shizuku.manager.ui.component.stripHtmlTags
 import moe.shizuku.manager.utils.CustomTabsHelper
 import moe.shizuku.manager.utils.EnvironmentUtils
@@ -1021,42 +1020,7 @@ fun HomeScreen(bottomPadding: Dp) {
 
     if (showChangelog) {
         pendingUpdate?.let { release ->
-            AppAlertDialog(
-                onDismissRequest = { showChangelog = false },
-                title = {
-                    Text(
-                        stringResource(
-                            R.string.update_whats_new_title,
-                            release.version.toString()
-                        )
-                    )
-                },
-                text = {
-                    Column(
-                        modifier = Modifier
-                            .heightIn(max = 360.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        Text(
-                            text = releaseNotesText(release.notes),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                },
-                confirmButton = {
-                    PillButton(onClick = {
-                        showChangelog = false
-                        // The card stays until the process restarts after a successful install,
-                        // so a failed attempt leaves the offer in place.
-                        scope.launch { runCatching { UpdateHelper.update() } }
-                    }) { Text(stringResource(R.string.snackbar_action_update)) }
-                },
-                dismissButton = {
-                    PillButtonQuiet(onClick = { showChangelog = false }) {
-                        Text(stringResource(android.R.string.cancel))
-                    }
-                }
-            )
+            UpdateNotesDialog(release = release, onDismiss = { showChangelog = false })
         }
     }
 }
