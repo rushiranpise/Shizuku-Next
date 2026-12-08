@@ -328,16 +328,18 @@ fun HomeScreen(bottomPadding: Dp) {
      * opens on the Wireless debugging row, and the resume that follows opens the automatic
      * pairing, which is the choice the tap already made.
      *
-     * The toggle is readable only where the platform still answers it. Android 17 hides it from
-     * apps, so there the trip is the only way to be sure, and the pairing follows on the return.
+     * "Off" is only answered when the toggle is known to be off. Android 17 hides the setting,
+     * and there its own advertisement is the signal: a toggle that is on has a port to find.
      */
     fun pairWireless() {
         startWithRequiredPermissions(ShizukuSettings.StartMethod.WIRELESS) {
-            if (EnvironmentUtils.wirelessDebuggingState() == DebugSwitchState.ON) {
-                runCatching { context.showAccessibilityDialog() }
-            } else {
-                pairOnReturn = true
-                SettingsHelper.launchOrHighlightWirelessDebugging(context)
+            scope.launch {
+                if (context.isWirelessDebuggingOn()) {
+                    runCatching { context.showAccessibilityDialog() }
+                } else {
+                    pairOnReturn = true
+                    SettingsHelper.launchOrHighlightWirelessDebugging(context)
+                }
             }
         }
     }
@@ -462,13 +464,17 @@ fun HomeScreen(bottomPadding: Dp) {
         // the declaration, or a reboot, and a warning that outlives its cause is one nobody reads.
         permissionOwner = readPermissionOwnership(context)
 
-        // Back from the screen that turns wireless debugging on. The pairing continues here and
-        // only automatic: the manual/automatic choice was the tap that started the trip, and
-        // asking it again is what made the first attempt feel like two.
-        if (pairOnReturn && EnvironmentUtils.wirelessDebuggingState() != DebugSwitchState.OFF) {
-            pairOnReturn = false
-            runCatching { context.startAutomaticPairing() }
-                .onFailure { Diag.warn(TAG, "Could not start the automatic pairing", it) }
+        // Back from the screen that turns wireless debugging on. With it on, the pairing
+        // continues here and only automatic: the manual/automatic choice was the tap that
+        // started the trip, and asking it again is what made the first attempt feel like two.
+        if (pairOnReturn) {
+            scope.launch {
+                if (context.isWirelessDebuggingOn()) {
+                    pairOnReturn = false
+                    runCatching { context.startAutomaticPairing() }
+                        .onFailure { Diag.warn(TAG, "Could not start the automatic pairing", it) }
+                }
+            }
         }
     }
 
@@ -1657,6 +1663,20 @@ private fun ServerActionButtons(
  * throwing. The group is asked as well as the permission: a reinstall can leave either of them
  * unprocessed, and the two together are what tells the two states apart.
  */
+/**
+ * Whether wireless debugging is on, by the best answer the platform gives.
+ *
+ * The setting answers directly where it is readable. Android 17 hides it, and the server that
+ * could read it as shell is the thing the pairing is for, so there the answer is adbd's own
+ * advertisement: it appears with the toggle and goes away with it.
+ */
+private suspend fun Context.isWirelessDebuggingOn(): Boolean =
+    when (EnvironmentUtils.wirelessDebuggingState()) {
+        DebugSwitchState.ON -> true
+        DebugSwitchState.OFF -> false
+        DebugSwitchState.UNKNOWN -> EnvironmentUtils.isWirelessDebuggingAdvertised()
+    }
+
 private fun readPermissionOwnership(context: Context): PermissionOwnership {
     val manager = context.packageManager
     val owner = runCatching {
