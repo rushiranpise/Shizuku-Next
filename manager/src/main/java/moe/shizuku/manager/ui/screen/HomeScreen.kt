@@ -461,29 +461,28 @@ fun HomeScreen(bottomPadding: Dp) {
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         shape = MaterialTheme.shapes.large
                     ) {
-                        // The version and one action only: the notes can be long, so they
-                        // stay behind the button instead of pushing the page down.
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        // One row: the version and the one action that opens the notes. The
+                        // notes can be long, so they stay behind the button instead of
+                        // pushing the page down.
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, top = 8.dp, end = 12.dp, bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
+                                modifier = Modifier.weight(1f),
                                 text = stringResource(
                                     R.string.update_available_version,
                                     release.version.toString()
                                 ),
                                 style = MaterialTheme.typography.titleSmall
                             )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                // The notes come first: the download starts only from the
-                                // dialog's own Update.
-                                PillButton(onClick = { showChangelog = true }) {
-                                    Text(stringResource(R.string.snackbar_action_update))
-                                }
+                            // The notes come first: the download starts only from the
+                            // dialog's own Update.
+                            PillButton(onClick = { showChangelog = true }) {
+                                Text(stringResource(R.string.snackbar_action_update))
                             }
                         }
                     }
