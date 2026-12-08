@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Numbers
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -171,6 +172,9 @@ fun HomeScreen(bottomPadding: Dp) {
     // configured Root method and the Root option in Settings all follow this answer.
     var adbRootSupported by remember { mutableStateOf(false) }
     var startMethod by remember { mutableStateOf(ShizukuSettings.getStartMethod()) }
+    // Whether the device trusts this app's ADB key. Read from the record rather than asked of
+    // the platform, which has no flag for it: see ShizukuSettings.getAdbPaired.
+    var paired by remember { mutableStateOf(ShizukuSettings.getAdbPaired()) }
     // Wireless debugging is Android 11 and newer. Below that, the card would offer a start that
     // has no wireless debugging toggle or TLS port to reach.
     val wirelessSupported = remember { StartMethodGuard.supportsWirelessDebugging() }
@@ -192,11 +196,10 @@ fun HomeScreen(bottomPadding: Dp) {
     var diagnostics by remember { mutableStateOf("") }
     val startStatus by StartStatusReporter.status.collectAsState()
 
-    // A wireless start with no pairing behind it fails at the handshake, and that failure is the
-    // only reliable way to learn the device is not paired: a pairing is a connection, not a flag.
-    // So it is not left in a card with a Pair button - the pairing flow opens itself, the same
-    // dialog that button opens, and the failure goes away with it. If the dialog cannot be shown,
-    // the card stays with its button, which is the way out that already existed.
+    // A start on a device that has not paired fails at the handshake. The pairing record says
+    // where that stands before the attempt, so the wireless Start becomes a Pair button on a
+    // fresh install. This stays as the fallback for the one case the record cannot know: the
+    // device forgot the key, and only the failed handshake can say so.
     LaunchedEffect(startStatus) {
         if ((startStatus as? StartStatus.Failed)?.kind == StartFailureKind.PAIRING) {
             runCatching { context.showAccessibilityDialog() }
@@ -204,6 +207,15 @@ fun HomeScreen(bottomPadding: Dp) {
         }
     }
     val scope = rememberCoroutineScope()
+
+    // A wireless start with no pairing behind it can only fail at the handshake, so the button
+    // that would attempt it is a Pair button instead. Methods that do not use the wireless port
+    // are left alone: USB, root and system have nothing to pair.
+    val needsPairing = !running &&
+        wirelessSupported &&
+        !paired &&
+        (startMethod == ShizukuSettings.StartMethod.WIRELESS ||
+            startMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK)
 
     /**
      * Flips one of the three platform switches, then reads it back.
@@ -335,6 +347,8 @@ fun HomeScreen(bottomPadding: Dp) {
             // guard because it asks the same question. Off the main thread for that reason, and
             // resolved here so the card cannot describe a root that is no longer there.
             startMethod = StartMethodGuard.resolve()
+            // Written by a pairing or a handshake, so it can change while this screen is open.
+            paired = ShizukuSettings.getAdbPaired()
             rooted = runCatching { EnvironmentUtils.isRooted() }.getOrDefault(false)
             adbRootSupported = AdbRoot.isSupported()
             val (selinux, seccomp) = readDeviceStatus()
@@ -703,6 +717,14 @@ fun HomeScreen(bottomPadding: Dp) {
                 ServerActionButtons(
                     running = running,
                     starting = startStatus is StartStatus.Starting,
+                    pairing = needsPairing,
+                    // The pairing flow the failure card opens: the permissions discovery
+                    // needs, then the dialog that reads the code out of the system one.
+                    onPair = {
+                        startWithRequiredPermissions(ShizukuSettings.StartMethod.WIRELESS) {
+                            runCatching { context.showAccessibilityDialog() }
+                        }
+                    },
                     // Uses whichever method is set in Settings; never guesses from the
                     // last one that happened to work.
                     onStart = {
@@ -1461,7 +1483,9 @@ private val RestartBlue = Color(0xFF2563EB)
 private fun ServerActionButtons(
     running: Boolean,
     starting: Boolean,
+    pairing: Boolean,
     onStart: () -> Unit,
+    onPair: () -> Unit,
     onStop: () -> Unit,
     onRestart: () -> Unit
 ) {
@@ -1479,7 +1503,7 @@ private fun ServerActionButtons(
                 .weight(1f)
                 .heightIn(min = 56.dp),
             enabled = !running && !starting,
-            onClick = onStart,
+            onClick = if (pairing) onPair else onStart,
             shape = CircleShape,
             contentPadding = buttonPadding
         ) {
@@ -1491,6 +1515,13 @@ private fun ServerActionButtons(
                     // The button is disabled while starting, so pick a colour that
                     // still reads against the disabled container.
                     color = MaterialTheme.colorScheme.primary
+                )
+            } else if (pairing) {
+                // Nothing can start before the device trusts this app's key, so the one
+                // action the row can offer is the pairing.
+                ButtonIconLabel(
+                    icon = Icons.Rounded.Link,
+                    label = stringResource(R.string.action_pair)
                 )
             } else {
                 ButtonIconLabel(

@@ -535,6 +535,8 @@ class AdbPairingAccessibilityService : AccessibilityService() {
     }
 
     private fun onPaired() {
+        // The device accepted this app's key, so the home screen stops offering a pairing.
+        ShizukuSettings.setAdbPaired(true)
         // The notification-driven search has nothing left to find.
         runCatching { startService(AdbPairingService.stopIntent(this)) }
 

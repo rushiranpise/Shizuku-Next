@@ -35,6 +35,9 @@ class AdbClient(private val host: String, private val port: Int, private val key
 
     private var useTls = false
 
+    /** Whether this connection upgraded to TLS, which is what the wireless port asks for. */
+    internal val usesTls: Boolean get() = useTls
+
     private lateinit var tlsSocket: SSLSocket
     private lateinit var tlsInputStream: DataInputStream
     private lateinit var tlsOutputStream: DataOutputStream

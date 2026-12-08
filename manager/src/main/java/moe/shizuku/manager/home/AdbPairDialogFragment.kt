@@ -29,6 +29,7 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.*
 import moe.shizuku.manager.databinding.AdbPairDialogBinding
+import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.utils.SettingsHelper
 import moe.shizuku.manager.utils.SettingsPage
 import java.net.ConnectException
@@ -178,9 +179,18 @@ class ViewModel(application: Application) : AndroidViewModel(application) {
                 _result.postValue(it)
                 it.printStackTrace()
             }.onSuccess {
-                if (it) {
-                    _result.postValue(null)
-                }
+                if (!it) return@onSuccess
+
+                // The device accepted this app's key, so a pairing there is no longer offered.
+                ShizukuSettings.setAdbPaired(true)
+                // And the pairing was the last thing between the user and a start, so start
+                // instead of sending them back to tap Start again.
+                ShizukuReceiverStarter.start(
+                    appContext,
+                    reason = "pairing-dialog",
+                    replaceInFlight = true
+                )
+                _result.postValue(null)
             }
         }
     }

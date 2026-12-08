@@ -88,6 +88,13 @@ public class ShizukuSettings {
         public static final String KEY_MANUALLY_STOPPED = "manually_stopped";
         public static final String KEY_LAST_ADB_TRANSPORT = "last_adb_transport";
 
+        /**
+         * Whether this app's ADB key is paired with the device. There is no system flag to
+         * read, so this is the result of the last pairing or wireless handshake, kept as a
+         * record rather than asked of the platform.
+         */
+        public static final String KEY_ADB_PAIRED = "adb_paired";
+
         /** The port a start last reached adbd on, whatever kind of port it was. */
         public static final String KEY_LAST_ADB_PORT = "last_adb_port";
 
@@ -521,6 +528,28 @@ public class ShizukuSettings {
 
     public static void setLastAdbTransport(int transport) {
         getPreferences().edit().putInt(Keys.KEY_LAST_ADB_TRANSPORT, transport).apply();
+    }
+
+    /**
+     * Whether the device trusts this app's ADB key.
+     *
+     * Asked as a record, because the platform publishes none: a pairing is a key the device
+     * accepted once and keeps, and the only proof is a handshake that uses it. The record is
+     * written when a pairing or a wireless handshake succeeds, and cleared when a handshake says
+     * the key is not trusted. An install from before the record existed answers with the last
+     * transport: a start over wireless debugging was that handshake, so it is proof the key was
+     * trusted then.
+     */
+    public static boolean getAdbPaired() {
+        SharedPreferences prefs = getPreferences();
+        if (prefs.contains(Keys.KEY_ADB_PAIRED)) {
+            return prefs.getBoolean(Keys.KEY_ADB_PAIRED, false);
+        }
+        return getLastAdbTransport() == ADB_TRANSPORT_TLS;
+    }
+
+    public static void setAdbPaired(boolean paired) {
+        getPreferences().edit().putBoolean(Keys.KEY_ADB_PAIRED, paired).apply();
     }
 
     /**

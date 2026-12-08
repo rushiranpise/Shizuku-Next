@@ -616,9 +616,17 @@ object AdbStarter {
     private suspend fun AdbClient.connectForPairing() {
         try {
             connect()
+            // A TLS handshake that finished used this app's key and the device accepted it.
+            // Every wireless connection goes through here, so this keeps the pairing record
+            // right on an install that was made before the record existed.
+            if (usesTls) ShizukuSettings.setAdbPaired(true)
         } catch (e: Exception) {
             if (e is AdbPairingRequiredException) throw e
             if (e is SSLException || e.isCertificateUnknown()) {
+                // The device named this key as one it does not trust, which is what an
+                // unpairing answers with. A handshake that failed for another reason is not
+                // this, and must not turn the Pair button on.
+                if (e.isCertificateUnknown()) ShizukuSettings.setAdbPaired(false)
                 // Expected whenever the device doesn't trust our key, and the UI turns it
                 // into the pairing flow so log one line, not a stack trace, which reads
                 // like a crash of its own.
