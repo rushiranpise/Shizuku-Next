@@ -5,6 +5,7 @@ package moe.shizuku.manager.ui.screen
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
 import java.io.File
 import moe.shizuku.manager.ui.component.PillButton
@@ -225,6 +226,19 @@ fun HomeScreen(bottomPadding: Dp) {
             startMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK)
 
     /**
+     * Whether the start has the classic ADB port to go over, which is what makes Pair
+     * unnecessary. Asked of the port itself: after TCP mode changes, after a debugging switch
+     * brings adbd up, and on the full refresh, so a Start only turns into a Pair while the
+     * wireless handshake really is the only route left.
+     */
+    suspend fun refreshClassicPort() {
+        val port = EnvironmentUtils.getAdbTcpPort()
+        classicPortOpen = ShizukuSettings.getTcpMode() &&
+            port > 0 &&
+            AdbStarter.isPortListening(port)
+    }
+
+    /**
      * Flips one of the three platform switches, then reads it back.
      *
      * The same call the tiles use, so this row and a tile cannot disagree, and the state shown is
@@ -247,6 +261,9 @@ fun HomeScreen(bottomPadding: Dp) {
             // the last state it had is the only honest one left.
             show(now ?: shown)
             switch.announce(context, now)
+            // A debugging switch is what brings adbd up, and with TCP mode on that is what
+            // puts the classic port behind the setting. The Pair button depends on it.
+            refreshClassicPort()
         }
     }
 
@@ -356,12 +373,6 @@ fun HomeScreen(bottomPadding: Dp) {
             startMethod = StartMethodGuard.resolve()
             // Written by a pairing or a handshake, so it can change while this screen is open.
             paired = ShizukuSettings.getAdbPaired()
-            // A connect, not the setting: `service.adb.tcp.port` outlives adbd, so the number
-            // alone can name a port nothing is behind. The same test the start makes.
-            val classicPort = EnvironmentUtils.getAdbTcpPort()
-            classicPortOpen = ShizukuSettings.getTcpMode() &&
-                classicPort > 0 &&
-                AdbStarter.isPortListening(classicPort)
             rooted = runCatching { EnvironmentUtils.isRooted() }.getOrDefault(false)
             adbRootSupported = AdbRoot.isSupported()
             val (selinux, seccomp) = readDeviceStatus()
@@ -379,6 +390,8 @@ fun HomeScreen(bottomPadding: Dp) {
                 rooted = rooted
             )
         }
+
+        refreshClassicPort()
     }
 
     /**
@@ -389,6 +402,20 @@ fun HomeScreen(bottomPadding: Dp) {
         ShizukuSettings.setAdbWithoutDeveloperOptions(context, false)
         restoreDeveloperOptions(context)
         scope.launch { refresh() }
+    }
+
+    // TCP mode decides whether a classic port is kept open, so turning it on removes the need
+    // for a pairing while this screen is still composed. Asked again on every change of the
+    // setting rather than left to the next resume.
+    DisposableEffect(Unit) {
+        val preferences = ShizukuSettings.getPreferences()
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == ShizukuSettings.Keys.KEY_TCP_MODE) {
+                scope.launch { refreshClassicPort() }
+            }
+        }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
     DisposableEffect(Unit) {
