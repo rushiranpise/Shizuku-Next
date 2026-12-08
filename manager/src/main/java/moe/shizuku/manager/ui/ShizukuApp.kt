@@ -2,12 +2,15 @@ package moe.shizuku.manager.ui
 
 import android.app.Activity
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,11 +26,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
@@ -35,6 +39,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
@@ -56,8 +61,6 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.FloatingToolbarExitDirection
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
@@ -69,12 +72,13 @@ import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -86,9 +90,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -96,21 +100,26 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.boundsInParent
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ui.component.TelevisionFocusOutline
@@ -148,6 +157,7 @@ import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 import moe.shizuku.manager.ui.theme.LocalTelevision
 import moe.shizuku.manager.ui.theme.LocalWatch
 import moe.shizuku.manager.ui.theme.ShizukuTheme
+import kotlin.math.abs
 
 /**
  * A secondary screen shown on top of the tab pager.
@@ -253,28 +263,6 @@ private data class Tab(
  */
 private const val TAB_PAGES = "tab-pages"
 
-/**
- * The tab bar's pill, and where the tabs it travels between sit on the bar.
- *
- * Both live above the switch that shows a detail screen, because the bar leaves the composition
- * while a detail is open. Measured again from nothing on the way back, the pill began its travel
- * at the bar's own zero - the left end, which is Home - so coming back from Intents the pill walked
- * the width of the bar to Settings before coming to rest on the tab that had never stopped being
- * the selected one. It is the same shape of bug as the pager's, one level down: state the way back
- * needs was remembered by the thing that goes away.
- *
- * The pill is an [Animatable] rather than an `animateFloatAsState` so that the first place it is
- * given can be given to it rather than travelled to. Only a tab actually chosen is a move.
- */
-private class TabPill {
-    val bounds = mutableStateMapOf<Int, Rect>()
-    val left = Animatable(0f)
-    val width = Animatable(0f)
-
-    /** False until the pill has been placed once, which is the one move there is nothing to make. */
-    var placed = false
-}
-
 private val tabs = listOf(
     Tab(R.string.tab_home, Icons.Filled.Home, Icons.Outlined.Home),
     // The two icons their own app uses for these two screens: the panel for what an app is
@@ -331,7 +319,17 @@ fun ShizukuApp(
                     }
                 }
                 val pagerState = rememberPagerState(pageCount = { tabs.size })
-                val pill = remember { TabPill() }
+                // The bar's selected position lives above the switch that shows a detail screen,
+                // because the bar leaves the composition while a detail is open. When it owned
+                // this state, returning from Intents made the pill slide from the bar's zero at
+                // Home to Settings even though the selected tab had never changed. It was the
+                // same bug as the pager's one level down: the state needed on the way back was
+                // remembered by the thing that went away.
+                //
+                // This is an Animatable rather than animateFloatAsState so its first position can
+                // be seeded from the current page instead of travelled to. Later selection changes
+                // animate from there, and tab units let the pill follow the bar as it resizes.
+                val pillPosition = remember { Animatable(pagerState.currentPage.toFloat()) }
                 // The pages leave the composition while a detail is open, and where a list is
                 // scrolled to is saveable state - which is discarded when the composable holding
                 // it goes away. So going back from Intents landed at the top of Settings rather
@@ -510,7 +508,7 @@ fun ShizukuApp(
                     pages.SaveableStateProvider(TAB_PAGES) {
                         MainTabs(
                             pagerState = pagerState,
-                            pill = pill,
+                            pillPosition = pillPosition,
                             alwaysShowNavigationBar = alwaysShowNavigationBar,
                             onAlwaysShowNavigationBarChange = {
                                 ShizukuSettings.setAlwaysShowNavigationBar(it)
@@ -573,7 +571,7 @@ internal fun backAction(
 @Composable
 private fun MainTabs(
     pagerState: PagerState,
-    pill: TabPill,
+    pillPosition: Animatable<Float, AnimationVector1D>,
     alwaysShowNavigationBar: Boolean,
     onAlwaysShowNavigationBarChange: (Boolean) -> Unit,
     onOpenDetail: (Detail) -> Unit,
@@ -598,9 +596,10 @@ private fun MainTabs(
     // The same rule on a tab: a search field's keyboard is what Back dismisses first, not the
     // tab. The pages' own handlers still answer before this one.
     val keyboardController = LocalSoftwareKeyboardController.current
-    val imeVisible = LocalWatch.current && WindowInsets.isImeVisible
+    val watch = LocalWatch.current
+    val watchImeVisible = watch && WindowInsets.isImeVisible
     BackHandler {
-        if (imeVisible) {
+        if (watchImeVisible) {
             keyboardController?.hide()
             return@BackHandler
         }
@@ -641,25 +640,36 @@ private fun MainTabs(
     // kept so the tab bar can show it without a second pass over the same packages.
     var grantedCount by remember { mutableIntStateOf(0) }
 
-    val scrollBehavior = if (alwaysShowNavigationBar) {
-        null
-    } else {
-        FloatingToolbarDefaults.exitAlwaysScrollBehavior(
-            exitDirection = FloatingToolbarExitDirection.Bottom
-        )
+    // Keep search results above the IME without putting the phone bar in the keyboard's space.
+    val navigationInsets = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    val imeOverlapsBar by remember(ime, navigationInsets, density) {
+        derivedStateOf { ime.getBottom(density) > navigationInsets.getBottom(density) }
     }
+    val showPhoneBar = !watch && !modulesFullscreen && !imeOverlapsBar
+    // The old bar slid out of the way of long lists by its own height and left a strip showing
+    // above the gesture inset unless its container clipped it. The bar now compacts in place.
+    // Keep the full bar during touch exploration so its targets stay put under the finger.
+    val touchExploration = !watch && touchExplorationEnabled()
+    val compactScroll = if (showPhoneBar && !alwaysShowNavigationBar && !touchExploration) {
+        val threshold = with(density) { 12.dp.toPx() }
+        remember(pagerState.settledPage, threshold) { CompactTabBarScroll(threshold) }
+    } else {
+        null
+    }
+    val backdrop = if (showPhoneBar) rememberNavigationBarBackdrop() else null
+
     // The bar's height as a constant, rather than as something it reports back. Measuring it
     // and feeding that measurement into every page as bottom padding made the pages re-lay out
     // whenever the bar re-measured mid-animation — a scroll, a tab change — which is what read
     // as the content bouncing and left a gap the size of the bar's largest frame.
-    val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    // The watch bar is a smaller pill, raised clear of the round display's bottom edge. Its
-    // 48dp height plus the 24dp lift is what the pages have to keep clear of, not the phone
-    // toolbar's 80dp.
-    val bottomPadding = if (LocalWatch.current) {
-        72.dp + navigationBottom
-    } else {
-        FloatingToolbarDefaults.ContainerSize +
+    // The watch reserves its own 48dp bar plus the 24dp lift above the round display's bottom edge.
+    val navigationBottom = navigationInsets.asPaddingValues().calculateBottomPadding()
+    val bottomPadding = when {
+        watch -> 72.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        imeOverlapsBar && !modulesFullscreen -> 0.dp
+        else -> FloatingToolbarDefaults.ContainerSize +
             FloatingToolbarDefaults.ScreenOffset +
             navigationBottom
     }
@@ -668,7 +678,7 @@ private fun MainTabs(
         modifier = Modifier
             .fillMaxSize()
             .then(
-                if (scrollBehavior != null) Modifier.nestedScroll(scrollBehavior)
+                if (compactScroll != null) Modifier.nestedScroll(compactScroll)
                 else Modifier
             )
     ) {
@@ -677,16 +687,28 @@ private fun MainTabs(
             // The pages still keep their own bottom padding for the scrollable end, but the
             // viewport now stops above the pill, so a button at the bottom of a page is never
             // hidden behind it.
-            modifier = if (LocalWatch.current && !modulesFullscreen) {
-                Modifier.padding(bottom = bottomPadding)
-            } else {
-                Modifier
+            modifier = when {
+                modulesFullscreen -> Modifier
+                watch -> Modifier.padding(bottom = bottomPadding)
+                else -> Modifier
+                    .windowInsetsPadding(navigationInsets.only(WindowInsetsSides.Horizontal))
+                    .then(
+                        if (imeOverlapsBar) {
+                            Modifier.windowInsetsPadding(
+                                navigationInsets
+                                    .union(ime)
+                                    .only(WindowInsetsSides.Bottom)
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
             }
         ) {
             HorizontalPager(
                 state = pagerState,
                 userScrollEnabled = !(pagerState.currentPage == 2 && modulesFullscreen),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(backdrop?.source() ?: Modifier),
                 // Every page stays composed. The pager otherwise builds a page only as it is
                 // dragged in, which is what the app lists were reading on; keeping them all
                 // alive is what lets the warm-up below reach them before anyone opens them,
@@ -721,7 +743,8 @@ private fun MainTabs(
                         bottomPadding = bottomPadding,
                         onOpenDetail = onOpenDetail,
                         onRunSetup = onRunSetup,
-                        showNavigationBarSetting = true,
+                        showNavigationBarSetting = !watch,
+                        touchExplorationEnabled = touchExploration,
                         alwaysShowNavigationBar = alwaysShowNavigationBar,
                         onAlwaysShowNavigationBarChange = onAlwaysShowNavigationBarChange
                     )
@@ -732,7 +755,7 @@ private fun MainTabs(
         // A module's own page, its action console and the catalog take the whole tab, and the
         // bar leaves with them: a floating bar sitting over somebody else's page is this app's
         // own furniture showing through. Its back arrow - or the back gesture - brings it back.
-        if (!modulesFullscreen && LocalWatch.current) {
+        if (!modulesFullscreen && watch) {
             WatchTabBar(
                 pagerState = pagerState,
                 grantedCount = grantedCount,
@@ -743,189 +766,245 @@ private fun MainTabs(
                 },
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
-        } else if (!modulesFullscreen) {
-            // The bar's own band, and the fade the pages run into. It is drawn here rather than
-            // by the pages for two reasons: it leaves with the bar, and it is already there
-            // before a page has scrolled a long list sitting at its top still has rows under
-            // the bar, which a scrim that waited for a scroll would leave with a hard edge.
-            // A gradient and not a blur: blurring a scrolling page means drawing it into an
-            // offscreen layer and re-blurring it every frame.
+        } else if (showPhoneBar) {
+            val background = MaterialTheme.colorScheme.background
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .zIndex(1f)
                     .fillMaxWidth()
-                    // Before the insets, so the fade reaches the bottom of the screen instead of
-                    // stopping at the top of the gesture area: below the bar is page the bar is
-                    // floating over too. It lands on the colour the pages themselves draw, so it
-                    // dissolves into them in every theme, black included.
+                    // Draw the fade with the bar from the first frame so a long list has no
+                    // hard edge beneath the bar before anyone scrolls. The fade leaves with it.
+                    // Apply it before the insets so it reaches the bottom of the gesture area.
+                    // The theme's page background lets it blend there, including in AMOLED.
                     .background(
                         Brush.verticalGradient(
                             0f to Color.Transparent,
-                            1f to MaterialTheme.colorScheme.background
+                            0.65f to background.copy(alpha = 0.32f),
+                            1f to background
                         )
                     )
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(bottom = FloatingToolbarDefaults.ScreenOffset),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                // The bar hides by moving down by its own height, and it stands clear of the
-                // gesture area — so it came to rest exactly that gap above the bottom of the
-                // screen with a strip of itself still showing. Clipping this box to its own edge
-                // cuts that strip off, and leaves the library's own timing alone: the box is
-                // exactly the bar's height, so at rest nothing is cut, and on the way down all of
-                // it is.
-                // Centre-aligned, and so is the band: a full-width box with the bar in it would
-                // otherwise leave the bar sitting against its left edge.
-                Box(
-                    modifier = Modifier.fillMaxWidth().clipToBounds(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    // Where each tab sits on the bar, so the selected pill can be drawn between
-                    // them: one shape that travels reads as a move, where a container colour that
-                    // appears on the new tab and leaves the old one reads as a flicker. The pill
-                    // is measured from the tab itself, so it is the tab's own size wherever the
-                    // bar's padding puts it.
-                    val selectedBounds = pill.bounds[pagerState.currentPage]
-                    val pillSpec = spring<Float>(
-                        dampingRatio = Spring.DampingRatioLowBouncy,
-                        stiffness = Spring.StiffnessLow
+                    .windowInsetsPadding(
+                        navigationInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                     )
-                    LaunchedEffect(selectedBounds) {
-                        val bounds = selectedBounds ?: return@LaunchedEffect
-                        if (pill.placed) {
-                            // Both ends of the move at once, which is the one thing that would have
-                            // been lost to doing this by hand: a tab that grows while it slides.
-                            launch { pill.left.animateTo(bounds.left, pillSpec) }
-                            launch { pill.width.animateTo(bounds.width, pillSpec) }
-                        } else {
-                            pill.left.snapTo(bounds.left)
-                            pill.width.snapTo(bounds.width)
-                            pill.placed = true
+                    .padding(start = 8.dp, end = 8.dp, bottom = FloatingToolbarDefaults.ScreenOffset),
+                contentAlignment = Alignment.Center
+            ) {
+                PhoneTabBar(
+                    selectedTab = pagerState.currentPage,
+                    compact = compactScroll?.compact == true,
+                    pillPosition = pillPosition,
+                    grantedCount = grantedCount,
+                    backdrop = backdrop,
+                    onSelect = { index ->
+                        // The pager composes what it scrolls past. Animating a jump from
+                        // Settings to Home used to start loading the Manage tab's six hundred
+                        // apps on the way. A direct jump avoids that while swiping still animates.
+                        if (index != pagerState.currentPage) {
+                            scope.launch { pagerState.scrollToPage(index) }
                         }
                     }
-                    val pillColor = MaterialTheme.colorScheme.secondaryContainer
+                )
+            }
+        }
+    }
+}
 
-                    HorizontalFloatingToolbar(
-                        expanded = true,
-                        modifier = Modifier,
-                        contentPadding = PaddingValues(0.dp),
-                        scrollBehavior = scrollBehavior
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .heightIn(min = FloatingToolbarDefaults.ContainerSize)
-                                .then(
-                                    if (LocalAmoledTheme.current) {
-                                        Modifier.border(
-                                            width = 1.dp,
-                                            color = MaterialTheme.colorScheme.outlineVariant,
-                                            shape = FloatingToolbarDefaults.ContainerShape
-                                        )
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .padding(FloatingToolbarDefaults.ContentPadding)
-                                // Last in the chain on purpose: the padding sits outside the Row, so
-                                // drawing here happens in the same space the tabs are placed in, and
-                                // their measured bounds can be used as they are.
-                                .drawWithContent {
-                                    val bounds = selectedBounds
-                                    val left = pill.left.value
-                                    val width = pill.width.value
-                                    if (bounds != null && width > 0f) {
-                                        drawRoundRect(
-                                            color = pillColor,
-                                            topLeft = Offset(left, bounds.top),
-                                            size = Size(width, bounds.height),
-                                            cornerRadius = CornerRadius(bounds.height / 2f)
-                                        )
-                                    }
-                                    drawContent()
-                                },
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            tabs.forEachIndexed { index, tab ->
-                                val selected = pagerState.currentPage == index
-                                // The icon's colour is animated rather than handed to the button's
-                                // checked state, because the pill behind it is still travelling when
-                                // the state flips: a flip would leave the icon dark on a pill that has
-                                // not arrived yet.
-                                val iconColor by animateColorAsState(
-                                    targetValue = if (selected) {
-                                        MaterialTheme.colorScheme.onSecondaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    animationSpec = MaterialTheme.motionScheme
-                                        .defaultEffectsSpec<Color>(),
-                                    label = "tabIconColor"
-                                )
-                                ToggleButton(
-                                    checked = selected,
-                                    modifier = Modifier.onGloballyPositioned {
-                                        pill.bounds[index] = it.boundsInParent()
-                                    },
-                                onCheckedChange = {
-                                    // Straight to the page, not through the ones between: the pager
-                                    // composes what it scrolls past, so going from Settings to Home
-                                    // started loading the Manage tab's six hundred apps on the way.
-                                    // Swiping still animates, because that is the gesture.
-                                    if (!selected) scope.launch { pagerState.scrollToPage(index) }
-                                },
-                                    shapes = ToggleButtonShapes(
-                                        shape = CircleShape,
-                                        pressedShape = CircleShape,
-                                        checkedShape = CircleShape
-                                    ),
-                                    colors = ToggleButtonDefaults.toggleButtonColors(
-                                        // Transparent either way: the pill is drawn by the bar, so the
-                                        // button must not draw a second one under it.
-                                        containerColor = Color.Transparent,
-                                        contentColor = iconColor,
-                                        checkedContainerColor = Color.Transparent,
-                                        checkedContentColor = iconColor
-                                    )
-                                ) {
-                                    // Icons only, with the name kept for anyone reading it aloud: a
-                                    // label that grows out of the selected tab makes the bar wider
-                                    // and taller, and the pages under it move. The filled pill says
-                                    // which tab is current, and the outlined icon resolving into the
-                                    // filled one says the pill has arrived.
-                                    // The count of granted apps rides on the Apps tab as a badge: it
-                                    // is the one number about the service that changes on its own,
-                                    // and drawn over the icon rather than beside it, so the bar's
-                                    // size does not depend on how large the number is.
-                                    BadgedBox(
-                                        badge = {
-                                            if (index == 1 && grantedCount > 0) {
-                                                // The accent at its low-emphasis tone rather than
-                                                // the badge's own default, which is the error red:
-                                                // a count of granted apps is not a problem, and
-                                                // the container role is the accent's quiet one.
-                                                Badge(
-                                                    containerColor = MaterialTheme.colorScheme
-                                                        .primaryContainer
-                                                ) { Text(grantedCount.toString()) }
-                                            }
-                                        }
-                                    ) {
-                                        Crossfade(
-                                            targetState = selected,
-                                            animationSpec = MaterialTheme.motionScheme
-                                                .defaultEffectsSpec<Float>(),
-                                            label = "tabIcon"
-                                        ) { isSelected ->
-                                            Icon(
-                                                if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-                                                contentDescription = stringResource(tab.label)
-                                            )
-                                        }
-                                    }
-                                }
+private class CompactTabBarScroll(private val threshold: Float) : NestedScrollConnection {
+    var compact by mutableStateOf(false)
+        private set
+    private var distance = 0f
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        val gesture = consumed + available
+        if (source != NestedScrollSource.UserInput || abs(gesture.x) > abs(gesture.y)) {
+            return Offset.Zero
+        }
+
+        // Positive y is downward content movement. Only movement the list actually consumed may
+        // compact the bar: a top overscroll leaves the list still and must not toggle it. Only
+        // upward movement can compact the bar, and only downward movement can expand it.
+        // Resetting on the opposite direction stops a continuing scroll from toggling the bar
+        // straight back after the first threshold.
+        val progress = if (compact) consumed.y else -consumed.y
+        if (progress <= 0f) {
+            distance = 0f
+            return Offset.Zero
+        }
+        distance += progress
+        if (distance >= threshold) {
+            compact = !compact
+            distance = 0f
+        }
+        return Offset.Zero
+    }
+}
+
+@Composable
+private fun touchExplorationEnabled(): Boolean {
+    val context = LocalContext.current
+    val manager = remember(context) { context.getSystemService(AccessibilityManager::class.java) }
+        ?: return false
+    var enabled by remember(manager) { mutableStateOf(manager.isTouchExplorationEnabled) }
+    DisposableEffect(manager) {
+        val listener = AccessibilityManager.TouchExplorationStateChangeListener { enabled = it }
+        manager.addTouchExplorationStateChangeListener(listener)
+        enabled = manager.isTouchExplorationEnabled
+        onDispose { manager.removeTouchExplorationStateChangeListener(listener) }
+    }
+    return enabled
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PhoneTabBar(
+    selectedTab: Int,
+    compact: Boolean,
+    pillPosition: Animatable<Float, AnimationVector1D>,
+    grantedCount: Int,
+    backdrop: NavigationBarBackdrop?,
+    onSelect: (Int) -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val expandedHeight = FloatingToolbarDefaults.ContainerSize
+    val height by animateDpAsState(
+        targetValue = if (compact) 52.dp else expandedHeight,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "tabBarHeight"
+    )
+    val horizontalPadding by animateDpAsState(
+        targetValue = if (compact) 4.dp else 8.dp,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "tabBarPadding"
+    )
+    val tabSpacing by animateDpAsState(
+        targetValue = if (compact) 0.dp else 4.dp,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "tabBarSpacing"
+    )
+    val tabSize = 48.dp
+    val width = tabSize * tabs.size + tabSpacing * (tabs.size - 1) + horizontalPadding * 2
+    val tint = Brush.verticalGradient(
+        0f to lerp(colors.surfaceContainerHigh, colors.primary, 0.08f)
+            .copy(alpha = if (backdrop != null) 0.68f else 0.84f),
+        1f to colors.surfaceContainer.copy(alpha = if (backdrop != null) 0.78f else 0.92f)
+    )
+    val rim = Brush.verticalGradient(
+        0f to lerp(colors.surfaceBright, Color.White, 0.6f).copy(alpha = 0.72f),
+        // AMOLED loses the tonal elevation that separates the glass from the background, so keep
+        // the rim stronger there instead of letting the bar dissolve into black.
+        1f to colors.outlineVariant.copy(alpha = if (LocalAmoledTheme.current) 0.9f else 0.66f)
+    )
+
+    LaunchedEffect(selectedTab) {
+        pillPosition.animateTo(
+            targetValue = selectedTab.toFloat(),
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = Spring.StiffnessLow
+            )
+        )
+    }
+    LaunchedEffect(Unit) {
+        // The bar leaves composition while the keyboard is open. The pager can still move, so
+        // seed a returning bar from the page that is selected now instead of animating from the
+        // position it had before it disappeared. Even when both round to the same tab, the old
+        // value may be between slots because the bar disappeared in the middle of a pill move.
+        pillPosition.snapTo(selectedTab.toFloat())
+    }
+
+    val pillBrush = Brush.verticalGradient(
+        0f to colors.secondaryContainer,
+        1f to lerp(colors.secondaryContainer, colors.secondary, 0.12f)
+    )
+    Row(
+        modifier = Modifier
+            .width(width)
+            .height(height)
+            .shadow(4.dp, CircleShape, clip = false)
+            .clip(CircleShape)
+            .then(backdrop?.sample(colors.background) ?: Modifier)
+            .background(tint)
+            .border(1.dp, rim, CircleShape)
+            .padding(horizontal = horizontalPadding)
+            // Draw inside the horizontal padding so the pill shares the tabs' content bounds
+            // as their spacing changes or their order is mirrored.
+            .drawWithContent {
+                val gap = tabSpacing.roundToPx().toFloat()
+                val pillWidth = (size.width - gap * tabs.lastIndex) / tabs.size
+                val pillHeight = tabSize.roundToPx().toFloat().coerceAtMost(size.height)
+                val position = pillPosition.value.coerceIn(0f, tabs.lastIndex.toFloat())
+                val left = (pillWidth + gap) *
+                    if (layoutDirection == LayoutDirection.Ltr) position else tabs.lastIndex - position
+                if (pillWidth > 0f && pillHeight > 0f) {
+                    drawRoundRect(
+                        brush = pillBrush,
+                        topLeft = Offset(left, (size.height - pillHeight) / 2f),
+                        size = Size(pillWidth, pillHeight),
+                        cornerRadius = CornerRadius(pillHeight / 2f)
+                    )
+                }
+                drawContent()
+            },
+        horizontalArrangement = Arrangement.spacedBy(tabSpacing),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val visualSelected = pillPosition.value.roundToInt().coerceIn(0, tabs.lastIndex)
+        tabs.forEachIndexed { index, tab ->
+            val selected = selectedTab == index
+            val iconSelected = visualSelected == index
+            val label = stringResource(tab.label)
+            // The pill is still travelling when the checked state flips. Following the pill's
+            // current nearest slot keeps its icon legible until the pill actually arrives.
+            val iconColor by animateColorAsState(
+                targetValue = if (iconSelected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>(),
+                label = "tabIconColor"
+            )
+            ToggleButton(
+                checked = selected,
+                onCheckedChange = { onSelect(index) },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(tabSize)
+                    // Keep the spoken name. A visible label on the selected tab would resize
+                    // the bar and move the page beneath it.
+                    .semantics { contentDescription = label },
+                contentPadding = PaddingValues(0.dp),
+                shapes = ToggleButtonShapes(
+                    shape = CircleShape,
+                    pressedShape = CircleShape,
+                    checkedShape = CircleShape
+                ),
+                // The bar draws one pill for the whole move. A checked fill here would draw
+                // a second highlight before that pill arrives.
+                colors = ToggleButtonDefaults.toggleButtonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = iconColor,
+                    checkedContainerColor = Color.Transparent,
+                    checkedContentColor = iconColor
+                )
+            ) {
+                // Overlay the count so its number of digits cannot change the bar's width.
+                // The accent container keeps this informational count out of the error palette.
+                BadgedBox(
+                    badge = {
+                        if (index == 1 && grantedCount > 0) {
+                            Badge(containerColor = colors.primaryContainer) {
+                                Text(grantedCount.toString())
                             }
                         }
+                    }
+                ) {
+                    Crossfade(
+                        targetState = iconSelected,
+                        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>(),
+                        label = "tabIcon"
+                    ) { isSelected ->
+                        Icon(
+                            if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                            contentDescription = null
+                        )
                     }
                 }
             }

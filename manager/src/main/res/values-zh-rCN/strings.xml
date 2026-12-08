@@ -726,6 +726,8 @@
     <string name="settings_use_system_color_summary">跟随系统配色</string>
     <string name="settings_always_show_navigation_bar">总是显示导航栏</string>
     <string name="settings_always_show_navigation_bar_summary">当你下滑时保持导航栏可见。</string>
+    <string name="settings_compact_navigation_bar_summary">关闭后，滚动时会缩成紧凑浮条。</string>
+    <string name="settings_navigation_bar_touch_exploration_summary">开启触摸探索后，滚动时导航栏不会缩小。</string>
     <string name="settings_secure_quick_tiles">保护快捷磁贴</string>
     <string name="settings_secure_quick_tiles_summary">手机锁定时阻止更改快捷磁贴。</string>
     <string name="settings_require_grant_authentication">应用授权验证</string>
