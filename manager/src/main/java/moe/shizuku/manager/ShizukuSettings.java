@@ -777,10 +777,10 @@ public class ShizukuSettings {
     /**
      * Whether the floating navigation bar stays visible while a page scrolls.
      *
-     * Off by default: the bar is meant to stay out of the way of long lists.
+     * Keep the full-size bar visible unless the user requests a compact bar while scrolling.
      */
     public static boolean getAlwaysShowNavigationBar() {
-        return getPreferences().getBoolean(Keys.KEY_ALWAYS_SHOW_NAVIGATION_BAR, false);
+        return getPreferences().getBoolean(Keys.KEY_ALWAYS_SHOW_NAVIGATION_BAR, true);
     }
 
     public static void setAlwaysShowNavigationBar(boolean enable) {

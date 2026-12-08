@@ -222,6 +222,7 @@ fun SettingsScreen(
     onOpenDetail: (Detail) -> Unit,
     onRunSetup: () -> Unit,
     showNavigationBarSetting: Boolean = false,
+    touchExplorationEnabled: Boolean = false,
     alwaysShowNavigationBar: Boolean = false,
     onAlwaysShowNavigationBarChange: (Boolean) -> Unit = {}
 ) {
@@ -1368,7 +1369,12 @@ fun SettingsScreen(
                                 leadingContent = { SettingsIcon(Icons.Outlined.Visibility) },
                                 headlineContent = { Text(stringResource(R.string.settings_always_show_navigation_bar)) },
                                 supportingContent = {
-                                    Text(stringResource(R.string.settings_always_show_navigation_bar_summary))
+                                    val summary = if (touchExplorationEnabled) {
+                                        R.string.settings_navigation_bar_touch_exploration_summary
+                                    } else {
+                                        R.string.settings_compact_navigation_bar_summary
+                                    }
+                                    Text(stringResource(summary))
                                 },
                                 switchState = alwaysShowNavigationBar,
                                 onSwitchChange = onAlwaysShowNavigationBarChange
