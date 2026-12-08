@@ -11,6 +11,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
@@ -136,6 +137,7 @@ import moe.shizuku.manager.utils.SelinuxMode
 import moe.shizuku.manager.utils.SettingsHelper
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.UpdateHelper
+import moe.shizuku.manager.utils.releaseNotesText
 import moe.shizuku.manager.utils.readSelinuxMode
 import moe.shizuku.manager.worker.UpdateCheckWorker
 import androidx.compose.runtime.rememberCoroutineScope
@@ -465,6 +467,8 @@ fun SettingsScreen(
     var tcpPortDialog by remember { mutableStateOf(false) }
     var systemStartDialog by remember { mutableStateOf(false) }
     var updateDialog by remember { mutableStateOf(false) }
+    // The release the check found, kept so its notes can be read before the download starts.
+    var pendingUpdate by remember { mutableStateOf<UpdateHelper.Release?>(null) }
     var selectedContributor by remember { mutableStateOf<Contributor?>(null) }
     // The wall is folded away until somebody asks for it. It is a credit rather than a setting, and
     // it is heavier than everything else on this screen put together - a hundred and forty faces,
@@ -2013,8 +2017,65 @@ fun SettingsScreen(
             confirmButton = {
                 PillButton(onClick = {
                     updateDialog = false
-                    scope.launch { runCatching { UpdateHelper.checkAndInstallUpdates() } }
+                    scope.launch {
+                        runCatching {
+                            when (val result = UpdateHelper.checkNow()) {
+                                is UpdateHelper.CheckResult.Available ->
+                                    pendingUpdate = result.release
+                                is UpdateHelper.CheckResult.UpToDate -> Toast.makeText(
+                                    context,
+                                    R.string.update_latest_installed,
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                is UpdateHelper.CheckResult.Failed -> Toast.makeText(
+                                    context,
+                                    result.message,
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
                 }) { Text(stringResource(R.string.check_for_updates_now)) }
+            }
+        )
+    }
+
+    pendingUpdate?.let { release ->
+        AppAlertDialog(
+            onDismissRequest = { pendingUpdate = null },
+            title = {
+                Text(
+                    stringResource(
+                        R.string.update_available_version,
+                        release.version.toString()
+                    )
+                )
+            },
+            text = {
+                val notes = releaseNotesText(release.notes)
+                if (notes.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = 360.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        Text(
+                            text = notes,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                PillButton(onClick = {
+                    pendingUpdate = null
+                    scope.launch { runCatching { UpdateHelper.update() } }
+                }) { Text(stringResource(R.string.snackbar_action_update)) }
+            },
+            dismissButton = {
+                PillButtonQuiet(onClick = { pendingUpdate = null }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
             }
         )
     }

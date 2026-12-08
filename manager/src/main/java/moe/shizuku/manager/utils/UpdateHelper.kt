@@ -101,22 +101,12 @@ object UpdateHelper {
     private class UpdateCheckException(message: String, cause: Throwable? = null) :
         Exception(message, cause)
 
-    private fun showToast(message: CharSequence, long: Boolean = false) =
-        Toast
-            .makeText(
-                appContext,
-                message,
-                if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT,
-            )
-            .show()
-
-    suspend fun checkAndInstallUpdates() {
-        when (val result = check()) {
-            is CheckResult.Available -> update()
-            is CheckResult.UpToDate -> showToast(appContext.getString(R.string.update_latest_installed))
-            is CheckResult.Failed -> showToast(result.message, long = true)
-        }
-    }
+    /**
+     * The check without the install, for a screen that shows the notes before downloading.
+     * Every failure comes back as [CheckResult.Failed], so the caller can say why nothing
+     * happened instead of reporting a silent "up to date".
+     */
+    suspend fun checkNow(): CheckResult = check()
 
     fun isCheckForUpdatesEnabled(): Boolean = ShizukuSettings.getUpdateMode() != ShizukuSettings.UpdateMode.OFF
 
