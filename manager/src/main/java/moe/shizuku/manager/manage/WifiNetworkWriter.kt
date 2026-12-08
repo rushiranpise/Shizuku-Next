@@ -109,35 +109,63 @@ internal object WifiNetworkWriter {
         val config = WifiConfiguration()
         config.SSID = quoted(network.ssid)
         config.hiddenSSID = network.hidden
+        applySecurity(config, type)
 
         when (type) {
             "wpa3" -> {
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
-                config.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.SAE)
                 config.preSharedKey = quoted(network.password)
             }
 
             "owe" -> {
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
-                config.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.OWE)
             }
 
-            "wpa2" -> {
-                config.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.WPA_PSK)
-                config.preSharedKey = quoted(network.password)
-            }
+            "wpa2" -> config.preSharedKey = quoted(network.password)
 
             "wep" -> {
-                config.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.NONE)
                 config.wepKeys[0] = quoted(network.password)
                 config.wepTxKeyIndex = 0
             }
-
-            else -> config.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.NONE)
         }
 
         if (!network.autojoin) autojoinOff(config)
         return config
+    }
+
+    /**
+     * The security bits every write needs, as the platform's own builder sets them.
+     *
+     * `setSecurityParams` arrived with Android 11 and fills in the fields that go with a type
+     * beyond key management - SAE's PMF requirement is the one that matters here. Older releases
+     * get the subset this app can set directly.
+     */
+    private fun applySecurity(config: WifiConfiguration, type: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            config.setSecurityParams(
+                when (type) {
+                    "wpa3" -> WifiConfiguration.SECURITY_TYPE_SAE
+                    "owe" -> WifiConfiguration.SECURITY_TYPE_OWE
+                    "wpa2" -> WifiConfiguration.SECURITY_TYPE_PSK
+                    "wep" -> WifiConfiguration.SECURITY_TYPE_WEP
+                    else -> WifiConfiguration.SECURITY_TYPE_OPEN
+                }
+            )
+            return
+        }
+
+        when (type) {
+            "wpa3" -> config.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.SAE)
+            "owe" -> config.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.OWE)
+            "wpa2" -> config.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.WPA_PSK)
+            "wep" -> {
+                config.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.NONE)
+                config.allowedAuthAlgorithms.set(WifiConfiguration.AuthAlgorithm.OPEN)
+                config.allowedAuthAlgorithms.set(WifiConfiguration.AuthAlgorithm.SHARED)
+            }
+
+            else -> config.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.NONE)
+        }
     }
 
     /**
@@ -168,7 +196,7 @@ internal object WifiNetworkWriter {
     }
 
     /**
-     * The attribution source the Android 12+ shape of the call carries. The builder is used for
+     * The attribution source the Android 13+ shape of the call carries. The builder is used for
      * the same reason as the read: the platform's constructor is not something to reach for.
      */
     @RequiresApi(Build.VERSION_CODES.S)
