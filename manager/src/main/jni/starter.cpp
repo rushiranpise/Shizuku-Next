@@ -85,6 +85,35 @@ static void log_to_manager(const char *fmt, ...) {
 #define ABI "arm64"
 #endif
 
+#if defined(__LP64__)
+#define SHIZUKU_LIB_DIR "lib64"
+#else
+#define SHIZUKU_LIB_DIR "lib"
+#endif
+
+/*
+ * app_process is exec'd from a shell this binary did not create. A root manager, a terminal
+ * app, or the exploit that started this process can leave LD_LIBRARY_PATH and LD_PRELOAD
+ * pointing at its own libraries, and app_process then dies in the linker before the runtime
+ * starts: "CANNOT LINK EXECUTABLE /system/bin/app_process: library libnativeloader.so not
+ * found". Give the runtime the platform's directories first, and the APK's native directory
+ * last so the server can still load its own JNI libraries.
+ */
+static void set_safe_library_path(const char *lib_path) {
+    unsetenv("LD_PRELOAD");
+
+    char path[PATH_MAX];
+    snprintf(path, sizeof(path),
+             "/system/%s:/system_ext/%s:/product/%s:/vendor/%s:/odm/%s:"
+             "/apex/com.android.runtime/%s:/apex/com.android.runtime/%s/bionic:"
+             "/apex/com.android.art/%s:%s",
+             SHIZUKU_LIB_DIR, SHIZUKU_LIB_DIR, SHIZUKU_LIB_DIR, SHIZUKU_LIB_DIR,
+             SHIZUKU_LIB_DIR, SHIZUKU_LIB_DIR, SHIZUKU_LIB_DIR, SHIZUKU_LIB_DIR, lib_path);
+    if (setenv("LD_LIBRARY_PATH", path, true)) {
+        perrorf("warn: can't set LD_LIBRARY_PATH (%d: %s)\n", errno, strerror(errno));
+    }
+}
+
 static void run_server(const char *dex_path, const char *main_class, const char *process_name) {
     if (setenv("CLASSPATH", dex_path, true)) {
         LOGE("can't set CLASSPATH\n");
@@ -151,6 +180,7 @@ v_current = (uintptr_t) v + v_size - sizeof(char *); \
 
     char lib_path[PATH_MAX]{0};
     snprintf(lib_path, PATH_MAX, "%s/lib/%s", dirname(dex_path), ABI);
+    set_safe_library_path(lib_path);
 
     ARG(argv)
     ARG_PUSH(argv, "/system/bin/app_process")
