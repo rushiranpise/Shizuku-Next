@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
 import moe.shizuku.manager.ShizukuApplication
+import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.utils.Diag
 import org.bouncycastle.asn1.x500.X500Name
@@ -261,6 +262,11 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
             }
         }
         if (privateKey == null) {
+            // A new key is one the device has never seen, so a pairing recorded for the key
+            // that could not be read does not describe it. Left set, Home would keep Start for
+            // a key the device will reject at the first handshake.
+            ShizukuSettings.setAdbPaired(false)
+
             val keyPairGenerator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA)
             keyPairGenerator.initialize(RSAKeyGenParameterSpec(2048, RSAKeyGenParameterSpec.F4))
             val keyPair = keyPairGenerator.generateKeyPair()
