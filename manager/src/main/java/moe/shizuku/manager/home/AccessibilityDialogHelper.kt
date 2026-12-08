@@ -21,6 +21,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.accessibility.canonicalAccessibilityId
 import moe.shizuku.manager.adb.AdbPairingAccessibilityService
 import moe.shizuku.manager.adb.AdbPairingTutorialActivity
 import moe.shizuku.manager.start.isDeveloperOptionsEnabled
@@ -297,8 +298,12 @@ private fun Context.showWatchPairingDialog(
  * out of the pairing dialog without the user typing them.
  */
 fun Context.isAccessibilityEnabled(): Boolean {
-    val accessibilityServiceName = "$packageName/${AdbPairingAccessibilityService::class.java.canonicalName}"
-    return getEnabledAccessibilityServices()?.any { it.equals(accessibilityServiceName) } ?: false
+    val accessibilityServiceName = canonicalAccessibilityId(
+        "$packageName/${AdbPairingAccessibilityService::class.java.canonicalName}"
+    )
+    return getEnabledAccessibilityServices()?.any {
+        canonicalAccessibilityId(it) == accessibilityServiceName
+    } ?: false
 }
 
 private fun Context.getEnabledAccessibilityServices(): List<String>? {
@@ -319,7 +324,9 @@ private fun Context.getEnabledAccessibilityServices(): List<String>? {
 private fun Context.enableAccessibilityService(): Boolean {
     if (isAccessibilityEnabled()) return true
 
-    val accessibilityServiceName = "$packageName/${AdbPairingAccessibilityService::class.java.canonicalName}"
+    val accessibilityServiceName = canonicalAccessibilityId(
+        "$packageName/${AdbPairingAccessibilityService::class.java.canonicalName}"
+    )
     val enabledServices = getEnabledAccessibilityServices()
     val newServices =
         if (enabledServices.isNullOrEmpty()) {

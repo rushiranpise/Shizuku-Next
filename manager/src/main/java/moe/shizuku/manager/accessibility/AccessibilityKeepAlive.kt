@@ -6,8 +6,9 @@ import android.content.Context
  * What the accessibility keep-alive remembers: whether it is armed, whether it comes back after a
  * restart, and which services were locked.
  *
- * Pinned ids are stored in the same colon-separated shape the system uses for its own list, so a
- * pinned entry can be compared with an enabled one directly.
+ * Pinned ids are stored in the same colon-separated shape the system uses for its own list, and
+ * reads and writes put them in the long component form, so a pinned entry can be compared with an
+ * enabled one directly.
  */
 object AccessibilityKeepAlive {
 
@@ -35,21 +36,28 @@ object AccessibilityKeepAlive {
 
     fun pinned(context: Context): Set<String> {
         val raw = prefs(context).getString(KEY_PINNED, null) ?: return emptySet()
-        return raw.split(':').filter { it.isNotBlank() }.toSet()
+        return raw.split(':')
+            .filter { it.isNotBlank() }
+            .map(::canonicalAccessibilityId)
+            .toSet()
     }
 
-    fun isPinned(context: Context, id: String): Boolean = id in pinned(context)
+    fun isPinned(context: Context, id: String): Boolean =
+        canonicalAccessibilityId(id) in pinned(context)
 
-    fun pin(context: Context, id: String) = writePinned(context, pinned(context) + id)
+    fun pin(context: Context, id: String) =
+        writePinned(context, pinned(context) + canonicalAccessibilityId(id))
 
     /** Locks every service that is on now, which is what the single switch promises. */
     fun pinAll(context: Context, ids: Set<String>) = writePinned(context, ids)
 
     fun clearPinned(context: Context) = writePinned(context, emptySet())
 
-    fun unpin(context: Context, id: String) = writePinned(context, pinned(context) - id)
+    fun unpin(context: Context, id: String) =
+        writePinned(context, pinned(context) - canonicalAccessibilityId(id))
 
     private fun writePinned(context: Context, ids: Set<String>) {
-        prefs(context).edit().putString(KEY_PINNED, ids.joinToString(":")).apply()
+        val value = ids.map(::canonicalAccessibilityId).toSet().joinToString(":")
+        prefs(context).edit().putString(KEY_PINNED, value).apply()
     }
 }

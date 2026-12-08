@@ -13,6 +13,22 @@ import moe.shizuku.manager.manage.Signal
 import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.utils.newShellProcess
 
+/**
+ * The long form of an accessibility service's component name.
+ *
+ * Android writes some enabled services as `pkg/.Class` and others as `pkg/pkg.Class`, while the
+ * installed list builds every id in the long form. Comparing the raw strings makes the same
+ * service look off, or look missing to the keep-alive, so both sides are put in one form first.
+ */
+internal fun canonicalAccessibilityId(id: String): String {
+    val slash = id.indexOf('/')
+    if (slash <= 0 || slash == id.lastIndex) return id
+
+    val pkg = id.substring(0, slash)
+    val cls = id.substring(slash + 1)
+    return if (cls.startsWith(".")) "$pkg/$pkg$cls" else id
+}
+
 /** One service the accessibility list can offer, with the labels the row shows. */
 data class AccessibilityServiceEntry(
     val id: String,
@@ -57,7 +73,9 @@ object AccessibilitySettings {
         return resolved.mapNotNull { it.serviceInfo }
             .map { info ->
                 AccessibilityServiceEntry(
-                    id = ComponentName(info.packageName, info.name).flattenToString(),
+                    id = canonicalAccessibilityId(
+                        ComponentName(info.packageName, info.name).flattenToString()
+                    ),
                     label = info.loadLabel(pm).toString(),
                     appLabel = info.applicationInfo?.loadLabel(pm)?.toString()
                         ?: info.packageName,
@@ -68,18 +86,22 @@ object AccessibilitySettings {
             .sortedBy { it.label.lowercase() }
     }
 
-    /** The flattened names that are on right now. */
+    /** The flattened names that are on right now, in their long form. */
     fun enabled(context: Context): Set<String> {
         val raw = Settings.Secure.getString(context.contentResolver, SERVICES)
             ?: return emptySet()
-        return raw.split(':').filter { it.isNotBlank() }.toSet()
+        return raw.split(':')
+            .filter { it.isNotBlank() }
+            .map(::canonicalAccessibilityId)
+            .toSet()
     }
 
     /** Adds or removes one service, leaving the rest of the list as it was. */
     fun setEnabled(context: Context, id: String, enabled: Boolean): Boolean {
+        val wanted = canonicalAccessibilityId(id)
         val current = enabled(context)
-        if (enabled == (id in current)) return true
-        val next = if (enabled) current + id else current - id
+        if (enabled == (wanted in current)) return true
+        val next = if (enabled) current + wanted else current - wanted
         return write(context, next)
     }
 
