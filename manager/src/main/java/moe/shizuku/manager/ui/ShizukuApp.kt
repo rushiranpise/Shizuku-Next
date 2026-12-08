@@ -159,7 +159,14 @@ import moe.shizuku.manager.ui.theme.ShizukuTheme
  */
 enum class Detail(
     /** The list this screen opens, for the six that are one list with one switch per app. */
-    val feature: AppToggleFeature? = null
+    val feature: AppToggleFeature? = null,
+    /**
+     * The detail Back returns to, or null for the tab grid.
+     *
+     * The six hiding lists are opened from [HIDING] rather than from the grid, so Back has to
+     * put that screen back instead of dropping out of the detail stack.
+     */
+    val backTo: Detail? = null
 ) {
     APP_OPS,
     SHELL,
@@ -172,12 +179,12 @@ enum class Detail(
      * through the screen it opens.
      */
     HIDING,
-    HIDE_DEVELOPER_OPTIONS(AppToggleFeature.HIDE_DEVELOPER_OPTIONS),
-    HIDE_USB_DEBUGGING(AppToggleFeature.HIDE_USB_DEBUGGING),
-    HIDE_WIRELESS_DEBUGGING(AppToggleFeature.HIDE_WIRELESS_DEBUGGING),
-    HIDE_ACCESSIBILITY(AppToggleFeature.HIDE_ACCESSIBILITY),
-    HIDE_PRIVATE_DNS(AppToggleFeature.HIDE_PRIVATE_DNS),
-    HIDE_VPN(AppToggleFeature.HIDE_VPN),
+    HIDE_DEVELOPER_OPTIONS(AppToggleFeature.HIDE_DEVELOPER_OPTIONS, HIDING),
+    HIDE_USB_DEBUGGING(AppToggleFeature.HIDE_USB_DEBUGGING, HIDING),
+    HIDE_WIRELESS_DEBUGGING(AppToggleFeature.HIDE_WIRELESS_DEBUGGING, HIDING),
+    HIDE_ACCESSIBILITY(AppToggleFeature.HIDE_ACCESSIBILITY, HIDING),
+    HIDE_PRIVATE_DNS(AppToggleFeature.HIDE_PRIVATE_DNS, HIDING),
+    HIDE_VPN(AppToggleFeature.HIDE_VPN, HIDING),
     LOG,
     DEVICE_INFO,
     FORCE_DARK,
@@ -340,7 +347,7 @@ fun ShizukuApp(onRunSetup: () -> Unit) {
                         if (imeVisible) {
                             keyboardController?.hide()
                         } else {
-                            detail = null
+                            detail = current.backTo
                         }
                     }
                     CenteredContent(
@@ -389,7 +396,7 @@ fun ShizukuApp(onRunSetup: () -> Unit) {
                                 // feature comes with the screen rather than beside it.
                                 feature = requireNotNull(current.feature),
                                 bottomPadding = 0.dp,
-                                onBack = { detail = null }
+                                onBack = { detail = current.backTo }
                             )
 
                             Detail.DEVICE_INFO -> DeviceInfoScreen(

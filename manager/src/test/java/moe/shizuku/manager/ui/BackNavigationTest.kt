@@ -1,6 +1,7 @@
 package moe.shizuku.manager.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -39,5 +40,23 @@ class BackNavigationTest {
     @Test
     fun `the window is inclusive`() {
         assertEquals(BackAction.EXIT, backAction(0, 1_000L, 3_000L))
+    }
+
+    @Test
+    fun `back from a hiding list returns to hiding`() {
+        listOf(
+            Detail.HIDE_DEVELOPER_OPTIONS,
+            Detail.HIDE_USB_DEBUGGING,
+            Detail.HIDE_WIRELESS_DEBUGGING,
+            Detail.HIDE_ACCESSIBILITY,
+            Detail.HIDE_PRIVATE_DNS,
+            Detail.HIDE_VPN
+        ).forEach { assertEquals(Detail.HIDING, it.backTo) }
+    }
+
+    @Test
+    fun `back from hiding itself returns to the grid`() {
+        assertNull(Detail.HIDING.backTo)
+        assertNull(Detail.APP_OPS.backTo)
     }
 }
