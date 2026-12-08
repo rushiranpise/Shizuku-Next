@@ -736,15 +736,46 @@ object Hiding {
      * it the only thing that could have put the setting back. Measured rather than guessed - with
      * Shizuku started over wireless debugging, hiding it left three writes unwritten and the
      * server dead, the watchdog brought the server back, and the next pass killed it again.
+     *
+     * Which toggle that is comes from the transport the start actually used, not from the method
+     * that was asked for: a wireless start in TCP mode reaches adbd over the classic port, and
+     * that port rides on USB debugging. A start without Wi-Fi needs both toggles, so either one
+     * is refused there.
      */
-    fun carriesSession(signal: Signal): Boolean = !hasUsageAccess() && when (signal) {
-        Signal.WIRELESS_DEBUGGING ->
-            runningStartMethod() == ShizukuSettings.StartMethod.WIRELESS
+    fun carriesSession(signal: Signal): Boolean =
+        !hasUsageAccess() && carriesSignal(
+            signal,
+            runningStartMethod(),
+            ShizukuSettings.getLastAdbTransport()
+        )
 
-        Signal.USB_DEBUGGING ->
-            runningStartMethod() == ShizukuSettings.StartMethod.USB
+    /**
+     * The transport rule behind [carriesSession], split out so it can be decided without a device.
+     *
+     * [method] is how the running server was started and [transport] is the transport its start
+     * recorded. A method that did not come over ADB has no toggle to protect. An unknown
+     * transport falls back to the method's own toggle, so an older record cannot turn the guard
+     * off.
+     */
+    internal fun carriesSignal(signal: Signal, method: Int, transport: Int): Boolean {
+        if (signal != Signal.USB_DEBUGGING && signal != Signal.WIRELESS_DEBUGGING) return false
+        if (method != ShizukuSettings.StartMethod.USB &&
+            method != ShizukuSettings.StartMethod.WIRELESS &&
+            method != ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK
+        ) {
+            return false
+        }
+        // Without Wi-Fi raises adbd with USB debugging and keeps wireless debugging asked for,
+        // so both toggles carry that start whichever port it reached adbd on.
+        if (method == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK) return true
 
-        else -> false
+        val onClassicPort = when (transport) {
+            ShizukuSettings.ADB_TRANSPORT_TCP -> true
+            ShizukuSettings.ADB_TRANSPORT_TLS -> false
+            // No start of ours recorded a transport: judge it by the method it used.
+            else -> method == ShizukuSettings.StartMethod.USB
+        }
+        return signal == if (onClassicPort) Signal.USB_DEBUGGING else Signal.WIRELESS_DEBUGGING
     }
 
     /**
