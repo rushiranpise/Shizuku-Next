@@ -198,9 +198,6 @@ fun HomeScreen(bottomPadding: Dp) {
     var hidingActive by remember { mutableStateOf(false) }
     // Saved, so the section somebody opened is still open after a rotation.
     var otherMethodsOpen by rememberSaveable { mutableStateOf(false) }
-    // Set when Pair has to go through Developer options first: wireless debugging was not known
-    // to be on, and pairing cannot start before it is. The resume that follows carries on.
-    var pairOnReturn by remember { mutableStateOf(false) }
     var selinuxRes by remember { mutableStateOf<Int?>(null) }
     var seccompRes by remember { mutableStateOf<Int?>(null) }
     var diagnostics by remember { mutableStateOf("") }
@@ -303,6 +300,23 @@ fun HomeScreen(bottomPadding: Dp) {
         action?.invoke()
     }
 
+    // The trip to Developer options, launched for a result so only the resume that follows it
+    // continues the pairing. A resume from anywhere else, including one after the activity was
+    // recreated, carries no result and must not open the pairing by itself.
+    val pairingSettingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        // With the toggle on, the pairing continues here and only automatic: the
+        // manual/automatic choice was the tap that started the trip, and asking it again is
+        // what made the first attempt feel like two.
+        scope.launch {
+            if (context.isWirelessDebuggingOn()) {
+                runCatching { context.startAutomaticPairing() }
+                    .onFailure { Diag.warn(TAG, "Could not start the automatic pairing", it) }
+            }
+        }
+    }
+
     fun startWithRequiredPermissions(
         @ShizukuSettings.StartMethod method: Int,
         action: () -> Unit
@@ -325,8 +339,8 @@ fun HomeScreen(bottomPadding: Dp) {
      * The pairing service has nothing to pair while the toggle is off, and opening the
      * manual/automatic question then sent the user to Settings only to be asked the same question
      * when they came back. So the question is not asked in that case at all: Developer options
-     * opens on the Wireless debugging row, and the resume that follows opens the automatic
-     * pairing, which is the choice the tap already made.
+     * opens on the Wireless debugging row, and its result opens the automatic pairing, which is
+     * the choice the tap already made.
      *
      * "Off" is only answered when the toggle is known to be off. Android 17 hides the setting,
      * and there its own advertisement is the signal: a toggle that is on has a port to find.
@@ -337,8 +351,12 @@ fun HomeScreen(bottomPadding: Dp) {
                 if (context.isWirelessDebuggingOn()) {
                     runCatching { context.showAccessibilityDialog() }
                 } else {
-                    pairOnReturn = true
-                    SettingsHelper.launchOrHighlightWirelessDebugging(context)
+                    // Launched for a result, so the pairing follows that trip and no other
+                    // resume: nothing is remembered after this call.
+                    SettingsHelper.wirelessDebuggingIntent(context)?.let { intent ->
+                        runCatching { pairingSettingsLauncher.launch(intent) }
+                            .onFailure { Diag.warn(TAG, "Could not open Developer options", it) }
+                    }
                 }
             }
         }
@@ -464,18 +482,6 @@ fun HomeScreen(bottomPadding: Dp) {
         // the declaration, or a reboot, and a warning that outlives its cause is one nobody reads.
         permissionOwner = readPermissionOwnership(context)
 
-        // Back from the screen that turns wireless debugging on. With it on, the pairing
-        // continues here and only automatic: the manual/automatic choice was the tap that
-        // started the trip, and asking it again is what made the first attempt feel like two.
-        if (pairOnReturn) {
-            scope.launch {
-                if (context.isWirelessDebuggingOn()) {
-                    pairOnReturn = false
-                    runCatching { context.startAutomaticPairing() }
-                        .onFailure { Diag.warn(TAG, "Could not start the automatic pairing", it) }
-                }
-            }
-        }
     }
 
     LaunchedEffect(Unit) {
