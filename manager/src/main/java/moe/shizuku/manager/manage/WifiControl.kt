@@ -160,6 +160,10 @@ object WifiControl {
      * because on another phone there is nothing to read them from. The platform's own flags carry
      * the two things a file can also say - a hidden network, and one that may not be joined by
      * itself - so a file written by the app this was ported from comes back as what it described.
+     *
+     * `cmd wifi add-network` is root-only on Android 13, so a manual start is refused there. The
+     * fallback saves the same network through the wifi service as the shell, which is the uid the
+     * command would have run as anyway.
      */
     suspend fun add(network: WifiBackup.Network): Boolean {
         val type = type(network.security)
@@ -172,9 +176,18 @@ object WifiControl {
             if (!network.autojoin) append(" -d")
         }
 
-        val result = runCommand(command) ?: return false
-        if (result.first != 0) Diag.warn(TAG, "adding ${network.ssid} exited ${result.first}")
-        return result.first == 0
+        val result = runCommand(command)
+        if (result?.first == 0) return true
+
+        if (result != null) {
+            Diag.warn(
+                TAG,
+                "adding ${network.ssid} with cmd wifi exited ${result.first}; trying the wifi service"
+            )
+        }
+        val added = WifiNetworkWriter.add(network)
+        Diag.info(TAG, "adding ${network.ssid} through the wifi service: $added")
+        return added
     }
 
     /**
