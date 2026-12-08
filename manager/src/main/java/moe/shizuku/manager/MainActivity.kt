@@ -1,7 +1,6 @@
 package moe.shizuku.manager
 
 import android.Manifest
-import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -15,9 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import moe.shizuku.manager.adb.AdbPairingService
 import moe.shizuku.manager.home.showAccessibilityDialog
-import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.ui.ShizukuApp
 import moe.shizuku.manager.ui.screen.SetupScreen
 import moe.shizuku.manager.ui.theme.ShizukuTheme
@@ -107,17 +104,11 @@ class MainActivity : FragmentActivity() {
     }
 
     /**
-     * Handles the extras that start Shizuku or ask for the pairing dialog, including the request
-     * sent by the accessibility service when it connects.
+     * Handles the extra that asks for the pairing dialog, sent by the accessibility service
+     * when it connects.
      */
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
-
-        if (intent.getBooleanExtra(AppConstants.EXTRA_START_SERVICE_VIA_WADB, false)) {
-            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
-                .cancel(AdbPairingService.NOTIFICATION_ID)
-            ShizukuReceiverStarter.start(this, forceStart = true, userInitiated = true, reason = "wadb-intent")
-        }
 
         if (intent.getBooleanExtra(AppConstants.EXTRA_SHOW_PAIRING_DIALOG, false)) {
             // Asked for by the pairing accessibility service as it connects. A throw here would
