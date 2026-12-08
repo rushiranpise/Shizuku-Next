@@ -106,6 +106,7 @@ import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.AdbRoot
 import moe.shizuku.manager.adb.AdbStarter
 import moe.shizuku.manager.home.showAccessibilityDialog
+import moe.shizuku.manager.home.startAutomaticPairing
 import moe.shizuku.manager.manage.Hiding
 import moe.shizuku.manager.manage.LabSwitch
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
@@ -136,6 +137,7 @@ import moe.shizuku.manager.ui.component.SegmentedListItem
 import moe.shizuku.manager.ui.component.UpdateNotesDialog
 import moe.shizuku.manager.ui.component.stripHtmlTags
 import moe.shizuku.manager.utils.CustomTabsHelper
+import moe.shizuku.manager.utils.DebugSwitchState
 import moe.shizuku.manager.utils.EnvironmentUtils
 import moe.shizuku.manager.utils.PermissionOwnership
 import moe.shizuku.manager.utils.SelinuxMode
@@ -196,6 +198,9 @@ fun HomeScreen(bottomPadding: Dp) {
     var hidingActive by remember { mutableStateOf(false) }
     // Saved, so the section somebody opened is still open after a rotation.
     var otherMethodsOpen by rememberSaveable { mutableStateOf(false) }
+    // Set when Pair has to go through Developer options first: wireless debugging was not known
+    // to be on, and pairing cannot start before it is. The resume that follows carries on.
+    var pairOnReturn by remember { mutableStateOf(false) }
     var selinuxRes by remember { mutableStateOf<Int?>(null) }
     var seccompRes by remember { mutableStateOf<Int?>(null) }
     var diagnostics by remember { mutableStateOf("") }
@@ -311,6 +316,29 @@ fun HomeScreen(bottomPadding: Dp) {
         } else {
             pendingStartAction = action
             startPermissionLauncher.launch(missing.toTypedArray())
+        }
+    }
+
+    /**
+     * Starts the pairing, but not before wireless debugging is on.
+     *
+     * The pairing service has nothing to pair while the toggle is off, and opening the
+     * manual/automatic question then sent the user to Settings only to be asked the same question
+     * when they came back. So the question is not asked in that case at all: Developer options
+     * opens on the Wireless debugging row, and the resume that follows opens the automatic
+     * pairing, which is the choice the tap already made.
+     *
+     * The toggle is readable only where the platform still answers it. Android 17 hides it from
+     * apps, so there the trip is the only way to be sure, and the pairing follows on the return.
+     */
+    fun pairWireless() {
+        startWithRequiredPermissions(ShizukuSettings.StartMethod.WIRELESS) {
+            if (EnvironmentUtils.wirelessDebuggingState() == DebugSwitchState.ON) {
+                runCatching { context.showAccessibilityDialog() }
+            } else {
+                pairOnReturn = true
+                SettingsHelper.launchOrHighlightWirelessDebugging(context)
+            }
         }
     }
 
@@ -433,6 +461,15 @@ fun HomeScreen(bottomPadding: Dp) {
         // Asked again every time the screen comes back: what clears this is the platform reading
         // the declaration, or a reboot, and a warning that outlives its cause is one nobody reads.
         permissionOwner = readPermissionOwnership(context)
+
+        // Back from the screen that turns wireless debugging on. The pairing continues here and
+        // only automatic: the manual/automatic choice was the tap that started the trip, and
+        // asking it again is what made the first attempt feel like two.
+        if (pairOnReturn && EnvironmentUtils.wirelessDebuggingState() != DebugSwitchState.OFF) {
+            pairOnReturn = false
+            runCatching { context.startAutomaticPairing() }
+                .onFailure { Diag.warn(TAG, "Could not start the automatic pairing", it) }
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -758,13 +795,9 @@ fun HomeScreen(bottomPadding: Dp) {
                     running = running,
                     starting = startStatus is StartStatus.Starting,
                     pairing = needsPairing,
-                    // The pairing flow the failure card opens: the permissions discovery
-                    // needs, then the dialog that reads the code out of the system one.
-                    onPair = {
-                        startWithRequiredPermissions(ShizukuSettings.StartMethod.WIRELESS) {
-                            runCatching { context.showAccessibilityDialog() }
-                        }
-                    },
+                    // Waits for wireless debugging before it opens the pairing, so a first
+                    // attempt does not ask the manual/automatic question twice.
+                    onPair = { pairWireless() },
                     // Uses whichever method is set in Settings; never guesses from the
                     // last one that happened to work.
                     onStart = {

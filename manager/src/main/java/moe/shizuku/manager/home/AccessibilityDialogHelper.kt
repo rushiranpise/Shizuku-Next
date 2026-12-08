@@ -190,7 +190,7 @@ private fun Context.showNavigateDialog() {
 }
 
 /** The automated branch: make sure the reader is on, then open the screen it drives. */
-private fun Context.startAutomaticPairing() {
+fun Context.startAutomaticPairing() {
     // Only now, having chosen the automated way, is the accessibility service
     // needed and only if Shizuku can't switch it on itself.
     // The screen this opens is under Developer options, which this app's own "ADB
