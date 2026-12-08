@@ -18,6 +18,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -141,6 +143,7 @@ import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.permissionOwnership
 import moe.shizuku.manager.utils.readSelinuxMode
 import moe.shizuku.manager.utils.UpdateHelper
+import moe.shizuku.manager.utils.releaseNotesText
 import rikka.core.util.ClipboardUtils
 import rikka.shizuku.Shizuku
 
@@ -161,7 +164,9 @@ fun HomeScreen(bottomPadding: Dp) {
     // The warning already read and put away. Only that one is hidden, so a state that changes
     // still comes up.
     var permissionWarningDismissed by remember { mutableStateOf<PermissionOwnership?>(null) }
-    var updateAvailable by remember { mutableStateOf(false) }
+    // The release the card offers, notes included: null when there is nothing newer.
+    var pendingUpdate by remember { mutableStateOf<UpdateHelper.Release?>(null) }
+    var showChangelog by remember { mutableStateOf(false) }
     var rooted by remember { mutableStateOf(false) }
     // Debuggable builds can give adbd root without a root manager. The Root card, the
     // configured Root method and the Root option in Settings all follow this answer.
@@ -385,10 +390,10 @@ fun HomeScreen(bottomPadding: Dp) {
         // and is not installed any more, and this is what tells the user whose it is.
         permissionOwner = readPermissionOwnership(context)
 
-        updateAvailable = runCatching {
-            UpdateHelper.isCheckForUpdatesEnabled() && UpdateHelper.isNewUpdateAvailable()
-        }.getOrDefault(false)
-        if (updateAvailable) {
+        pendingUpdate = runCatching {
+            if (UpdateHelper.isCheckForUpdatesEnabled()) UpdateHelper.availableRelease() else null
+        }.getOrNull()
+        if (pendingUpdate != null) {
             runCatching { UpdateHelper.updateLastPromptedVersion() }
         }    }
 
@@ -452,7 +457,7 @@ fun HomeScreen(bottomPadding: Dp) {
                 }
             }
 
-            if (updateAvailable) {
+            pendingUpdate?.let { release ->
                 item {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -460,21 +465,46 @@ fun HomeScreen(bottomPadding: Dp) {
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                         shape = MaterialTheme.shapes.large
                     ) {
-                        Row(
+                        val notes = releaseNotesText(release.notes)
+                        Column(
                             modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = stringResource(R.string.snackbar_update_available),
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodyMedium
+                                text = stringResource(
+                                    R.string.update_available_version,
+                                    release.version.toString()
+                                ),
+                                style = MaterialTheme.typography.titleSmall
                             )
-                            PillButton(onClick = {
-                                scope.launch {
-                                    runCatching { UpdateHelper.update() }
-                                    updateAvailable = false
+                            if (notes.isNotEmpty()) {
+                                // A few lines in the card, the whole thing behind the button:
+                                // the notes are what tells the user whether this update matters.
+                                Text(
+                                    text = notes,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 6,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (notes.isNotEmpty()) {
+                                    PillButtonQuiet(onClick = { showChangelog = true }) {
+                                        Text(stringResource(R.string.update_whats_new))
+                                    }
                                 }
-                            }) { Text(stringResource(R.string.snackbar_action_update)) }
+                                Spacer(Modifier.weight(1f))
+                                PillButton(onClick = {
+                                    scope.launch {
+                                        runCatching { UpdateHelper.update() }
+                                        pendingUpdate = null
+                                    }
+                                }) { Text(stringResource(R.string.snackbar_action_update)) }
+                            }
                         }
                     }
                 }
@@ -1006,6 +1036,48 @@ fun HomeScreen(bottomPadding: Dp) {
                 }
             }
         )
+    }
+
+    if (showChangelog) {
+        pendingUpdate?.let { release ->
+            AppAlertDialog(
+                onDismissRequest = { showChangelog = false },
+                title = {
+                    Text(
+                        stringResource(
+                            R.string.update_whats_new_title,
+                            release.version.toString()
+                        )
+                    )
+                },
+                text = {
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = 360.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        Text(
+                            text = releaseNotesText(release.notes),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                },
+                confirmButton = {
+                    PillButton(onClick = {
+                        showChangelog = false
+                        scope.launch {
+                            runCatching { UpdateHelper.update() }
+                            pendingUpdate = null
+                        }
+                    }) { Text(stringResource(R.string.snackbar_action_update)) }
+                },
+                dismissButton = {
+                    PillButtonQuiet(onClick = { showChangelog = false }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                }
+            )
+        }
     }
 }
 

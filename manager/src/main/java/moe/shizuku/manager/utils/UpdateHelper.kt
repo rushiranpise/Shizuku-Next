@@ -64,14 +64,16 @@ object UpdateHelper {
         val version: Version,
         val filename: String,
         val url: String,
-        val digest: String
+        val digest: String,
+        val notes: String = ""
     )
 
     @Serializable
     data class GitHubRelease(
         val tag_name: String,
         val prerelease: Boolean,
-        val assets: List<GitHubAsset>
+        val assets: List<GitHubAsset>,
+        val body: String = ""
     )
 
     @Serializable
@@ -130,6 +132,12 @@ object UpdateHelper {
 
     /** A background check as well, used as [update]'s guard; failures are swallowed. */
     suspend fun isUpdateAvailable(): Boolean = check() is CheckResult.Available
+
+    /**
+     * The newer release, for a caller that wants to describe it before offering the install.
+     * The home card shows its version and notes; null means there is nothing newer to offer.
+     */
+    suspend fun availableRelease(): Release? = (check() as? CheckResult.Available)?.release
 
     /**
      * Checks for a release and posts one notification about it.
@@ -397,7 +405,8 @@ object UpdateHelper {
                         version = version,
                         filename = asset.name,
                         url = asset.browser_download_url,
-                        digest = asset.digest
+                        digest = asset.digest,
+                        notes = release.body
                     )
                 }.maxByOrNull { it.version }
                 ?: throw UpdateCheckException(
