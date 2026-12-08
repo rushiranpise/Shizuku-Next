@@ -498,12 +498,11 @@ fun HomeScreen(bottomPadding: Dp) {
                                     }
                                 }
                                 Spacer(Modifier.weight(1f))
-                                PillButton(onClick = {
-                                    scope.launch {
-                                        runCatching { UpdateHelper.update() }
-                                        pendingUpdate = null
-                                    }
-                                }) { Text(stringResource(R.string.snackbar_action_update)) }
+                                // The notes come first, from either button: the download starts
+                                // only from the dialog's own Update.
+                                PillButton(onClick = { showChangelog = true }) {
+                                    Text(stringResource(R.string.snackbar_action_update))
+                                }
                             }
                         }
                     }
