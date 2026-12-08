@@ -200,6 +200,14 @@ class AdbStartRun(
             // close asks the same question, and two spellings of it would eventually disagree.
             val wirelessAlreadyEnabled = EnvironmentUtils.isWirelessDebuggingEnabled()
 
+            // Whether USB debugging is on for this start. Only a positive read, or a write this
+            // start makes below, proves it: Android 17 redacts the raw setting to 0, so a 0 there
+            // is not "off". A wireless start without proof must not send `tcpip:`, because that
+            // restarts adbd and takes a running server with it.
+            var usbDebuggingOn = usbMethod ||
+                (!EnvironmentUtils.isDebugSwitchReadRedacted(Settings.Global.ADB_ENABLED) &&
+                    EnvironmentUtils.isAdbEnabled())
+
             // All of the writes below go through helpers that swallow a permission denial:
             // on a fresh install (or after a re-signed update) the app has no
             // WRITE_SECURE_SETTINGS yet, and a settings write *throws* without it which
@@ -222,7 +230,10 @@ class AdbStartRun(
                 // only when it is off. Android 17 redacts that read and answers "on" for a phone
                 // that has it off, so there the write is what "off" has to mean.
                 if (!EnvironmentUtils.isAdbEnabled() || Build.VERSION.SDK_INT >= 37) {
-                    if (applicationContext.writeGlobalSetting(Settings.Global.ADB_ENABLED, 1)) {
+                    usbDebuggingOn = applicationContext.writeGlobalSetting(
+                        Settings.Global.ADB_ENABLED, 1
+                    )
+                    if (usbDebuggingOn) {
                         Diag.info(
                             AppConstants.TAG,
                             "Start without Wi-Fi: switched USB debugging on for adbd"
@@ -484,12 +495,12 @@ class AdbStartRun(
                 }
             }
 
-            // TCP mode promises a classic ADB port, and only a USB start ever opened one: a
-            // wireless start, which is what the no-network method is, left TCP mode meaning
-            // "keep whatever port there is", and after a reboot with no Wi-Fi there is none,
-            // so the unattended restarts the mode exists for had nothing to connect to. The
-            // port is opened over the wireless connection, which still needs the no-network
-            // start's hotspot, so it is best effort either way.
+            // TCP mode promises a classic ADB port, but opening one sends `tcpip:`, which
+            // restarts adbd and takes a running server with it. A start may do that only when it
+            // has proof USB debugging is on: a USB start or Start without Wi-Fi wrote it above, and
+            // a wireless start can prove it with an unredacted read. Without proof, a wireless
+            // start only takes a port that is already listening, which is the one TCP mode kept
+            // open.
             //
             // Before the start, not after it: the `tcpip` request restarts adbd, and the server
             // is a process adbd spawned, so a server started first went down with it. Measured
@@ -500,7 +511,7 @@ class AdbStartRun(
             // issue #71 above). When the start is already going over the classic port there is
             // nothing to open.
             val wanted = ShizukuSettings.getTcpPort()
-            if (!usbMethod && ShizukuSettings.getTcpMode() && port != wanted &&
+            if (!usbMethod && usbDebuggingOn && ShizukuSettings.getTcpMode() && port != wanted &&
                 !AdbStarter.isPortListening(wanted)
             ) {
                 // The restart can take down a server left from the previous run. That must read
