@@ -7,11 +7,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
 import moe.shizuku.manager.utils.UpdateHelper
 import moe.shizuku.manager.utils.releaseNotesText
@@ -21,13 +19,16 @@ import moe.shizuku.manager.utils.releaseNotesText
  *
  * The home card and the settings check show the same dialog from here, so the title, the scroll
  * limit and what Update does cannot drift apart.
+ *
+ * [onUpdate] runs in the caller's scope, not this dialog's: dismissing the dialog must not take
+ * the download with it.
  */
 @Composable
 fun UpdateNotesDialog(
     release: UpdateHelper.Release,
     onDismiss: () -> Unit,
+    onUpdate: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     AppAlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -53,7 +54,7 @@ fun UpdateNotesDialog(
         confirmButton = {
             PillButton(onClick = {
                 onDismiss()
-                scope.launch { runCatching { UpdateHelper.update() } }
+                onUpdate()
             }) { Text(stringResource(R.string.snackbar_action_update)) }
         },
         dismissButton = {

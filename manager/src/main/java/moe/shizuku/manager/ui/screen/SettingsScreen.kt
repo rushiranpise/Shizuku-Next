@@ -2040,7 +2040,11 @@ fun SettingsScreen(
     }
 
     pendingUpdate?.let { release ->
-        UpdateNotesDialog(release = release, onDismiss = { pendingUpdate = null })
+        UpdateNotesDialog(
+            release = release,
+            onDismiss = { pendingUpdate = null },
+            onUpdate = { scope.launch { runCatching { UpdateHelper.update() } } }
+        )
     }
 }
 

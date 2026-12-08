@@ -1020,7 +1020,11 @@ fun HomeScreen(bottomPadding: Dp) {
 
     if (showChangelog) {
         pendingUpdate?.let { release ->
-            UpdateNotesDialog(release = release, onDismiss = { showChangelog = false })
+            UpdateNotesDialog(
+                release = release,
+                onDismiss = { showChangelog = false },
+                onUpdate = { scope.launch { runCatching { UpdateHelper.update() } } }
+            )
         }
     }
 }
