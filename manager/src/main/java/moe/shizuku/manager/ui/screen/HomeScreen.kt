@@ -103,6 +103,7 @@ import moe.shizuku.manager.Manifest
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.AdbRoot
+import moe.shizuku.manager.adb.AdbStarter
 import moe.shizuku.manager.home.showAccessibilityDialog
 import moe.shizuku.manager.manage.Hiding
 import moe.shizuku.manager.manage.LabSwitch
@@ -175,6 +176,9 @@ fun HomeScreen(bottomPadding: Dp) {
     // Whether the device trusts this app's ADB key. Read from the record rather than asked of
     // the platform, which has no flag for it: see ShizukuSettings.getAdbPaired.
     var paired by remember { mutableStateOf(ShizukuSettings.getAdbPaired()) }
+    // Whether the classic ADB port is there right now. A start over it needs no pairing, so
+    // the wireless handshake is not the only route while it is open.
+    var classicPortOpen by remember { mutableStateOf(false) }
     // Wireless debugging is Android 11 and newer. Below that, the card would offer a start that
     // has no wireless debugging toggle or TLS port to reach.
     val wirelessSupported = remember { StartMethodGuard.supportsWirelessDebugging() }
@@ -210,10 +214,13 @@ fun HomeScreen(bottomPadding: Dp) {
 
     // A wireless start with no pairing behind it can only fail at the handshake, so the button
     // that would attempt it is a Pair button instead. Methods that do not use the wireless port
-    // are left alone: USB, root and system have nothing to pair.
+    // are left alone: USB, root and system have nothing to pair. So is a start that has the
+    // classic ADB port to go over: that port accepts a key it already trusts, and TCP mode is
+    // what keeps it open, so Start stays while it answers.
     val needsPairing = !running &&
         wirelessSupported &&
         !paired &&
+        !classicPortOpen &&
         (startMethod == ShizukuSettings.StartMethod.WIRELESS ||
             startMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK)
 
@@ -349,6 +356,12 @@ fun HomeScreen(bottomPadding: Dp) {
             startMethod = StartMethodGuard.resolve()
             // Written by a pairing or a handshake, so it can change while this screen is open.
             paired = ShizukuSettings.getAdbPaired()
+            // A connect, not the setting: `service.adb.tcp.port` outlives adbd, so the number
+            // alone can name a port nothing is behind. The same test the start makes.
+            val classicPort = EnvironmentUtils.getAdbTcpPort()
+            classicPortOpen = ShizukuSettings.getTcpMode() &&
+                classicPort > 0 &&
+                AdbStarter.isPortListening(classicPort)
             rooted = runCatching { EnvironmentUtils.isRooted() }.getOrDefault(false)
             adbRootSupported = AdbRoot.isSupported()
             val (selinux, seccomp) = readDeviceStatus()
