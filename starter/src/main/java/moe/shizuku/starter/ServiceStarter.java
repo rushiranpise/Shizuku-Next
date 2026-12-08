@@ -2,7 +2,6 @@ package moe.shizuku.starter;
 
 import android.content.IContentProvider;
 import android.os.Binder;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.Looper;
@@ -28,23 +27,13 @@ public class ServiceStarter {
     private static final int PROVIDER_ATTEMPTS = 5;
     private static final long PROVIDER_RETRY_DELAY_MS = 200L;
 
-    public static final String DEBUG_ARGS;
-
-    static {
-        int sdk = Build.VERSION.SDK_INT;
-        if (sdk >= 30) {
-            DEBUG_ARGS = "-Xcompiler-option" + " --debuggable" +
-                    " -XjdwpProvider:adbconnection" +
-                    " -XjdwpOptions:suspend=n,server=y";
-        } else if (sdk >= 28) {
-            DEBUG_ARGS = "-Xcompiler-option" + " --debuggable" +
-                    " -XjdwpProvider:internal" +
-                    " -XjdwpOptions:transport=dt_android_adb,suspend=n,server=y";
-        } else {
-            DEBUG_ARGS = "-Xcompiler-option" + " --debuggable" +
-                    " -agentlib:jdwp=transport=dt_android_adb,suspend=n,server=y";
-        }
-    }
+    /**
+     * The compiler filter only. A JDWP provider needs a client library that Android 17's art
+     * APEX does not ship for this process, and the runtime aborts before the service starts;
+     * the hidden APIs need --debuggable, not a listening debugger socket.
+     */
+    public static final String DEBUG_ARGS =
+            "-Xcompiler-option --debuggable -XjdwpProvider:none";
 
     private static final String USER_SERVICE_CMD_FORMAT = "(CLASSPATH='%s' %s%s /system/bin " +
             "--nice-name='%s' moe.shizuku.starter.ServiceStarter " +
