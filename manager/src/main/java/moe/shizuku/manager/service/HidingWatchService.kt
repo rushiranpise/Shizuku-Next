@@ -29,6 +29,7 @@ import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ktx.isUserUnlockedCompat
+import moe.shizuku.manager.manage.FirewallKey
 import moe.shizuku.manager.manage.ForceDark
 import moe.shizuku.manager.manage.Hiding
 import moe.shizuku.manager.manage.HidingGrants
@@ -342,7 +343,7 @@ class HidingWatchService : Service() {
                     it != holding.get() &&
                     Hiding.isRestartOnOpenEnabled() &&
                     !Hiding.isOpening(it) &&
-                    Hiding.isListed(it) &&
+                    Hiding.isListed(FirewallKey.of(Hiding.foregroundUser(), it)) &&
                     // Not the app the user just closed, while the platform still names it.
                     Hiding.mayActFor(it) &&
                     Hiding.shellAvailable()
@@ -353,7 +354,8 @@ class HidingWatchService : Service() {
                 // user is looking at. One attempt per launch, and the way to try again is to
                 // leave the app and come back.
                 restartedFor = restartTarget
-                if (runCatching { Hiding.restartForLaunch(restartTarget) }.getOrDefault(false)) {
+                val restartKey = FirewallKey.of(Hiding.foregroundUser(), restartTarget)
+                if (runCatching { Hiding.restartForLaunch(restartKey) }.getOrDefault(false)) {
                     Diag.info(TAG, "restarted $restartTarget so it reads the hidden settings")
                 }
                 delay(POLL_MS)
@@ -392,7 +394,7 @@ class HidingWatchService : Service() {
             when {
                 !Hiding.isSignalEnabled(signal) -> "${signal.name}=off"
                 Hiding.appsFor(signal).isEmpty() -> "${signal.name}=off-list"
-                Hiding.isHidden(signal) -> "${signal.name}=HIDDEN"
+                Hiding.isHidden(signal, Hiding.foregroundUser()) -> "${signal.name}=HIDDEN"
                 else -> "${signal.name}=visible"
             }
         }

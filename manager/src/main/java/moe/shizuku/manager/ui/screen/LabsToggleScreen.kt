@@ -297,11 +297,12 @@ fun LabsToggleScreen(
     val scope = rememberCoroutineScope()
 
     /** The key one row's state is kept under: a package, or a package under another user. */
-    fun slotKey(pi: PackageInfo): String = when (feature) {
-        // Both lists keep their state per user, so a work profile app is its own entry.
-        AppToggleFeature.FIREWALL, AppToggleFeature.AUTOSTART -> pi.firewallKey()
-        else -> pi.packageName
-    }
+    fun slotKey(pi: PackageInfo): String =
+        // Hidden settings are per user, and so are the firewall and autostart lists: a work
+        // profile app is its own entry, never the owner's copy of the same name.
+        if (feature.signal != null || feature == AppToggleFeature.FIREWALL ||
+            feature == AppToggleFeature.AUTOSTART
+        ) pi.firewallKey() else pi.packageName
 
     /** What putting one app on or off this list writes, whichever kind of list it is. */
     suspend fun writeBlocked(packageName: String, shouldBlock: Boolean): Boolean = when {
@@ -1017,7 +1018,7 @@ fun LabsToggleScreen(
                                                     withContext(Dispatchers.IO) {
                                                         Hiding.openWithHiding(
                                                             openWithHiding,
-                                                            pi.packageName
+                                                            pi.firewallKey()
                                                         )
                                                     }
                                                 }

@@ -158,7 +158,10 @@ object Hiding {
     const val ACTION_RESTORE_HIDING = "moe.shizuku.manager.action.RESTORE_HIDING"
     const val ACTION_RESUME_HIDING = "moe.shizuku.manager.action.RESUME_HIDING"
 
-    private fun originalsPref(signal: Signal) = "$PREF_PREFIX_ORIGINALS${signal.name}"
+    private fun originalsPref(signal: Signal, userId: Int) =
+        // The owner keeps the old name, so a record written before this change is still found.
+        if (userId == UserHandleCompat.myUserId()) "$PREF_PREFIX_ORIGINALS${signal.name}"
+        else "${PREF_PREFIX_ORIGINALS}${signal.name}_$userId"
 
     private fun appsPref(signal: Signal) = "$PREF_PREFIX_APPS${signal.name}"
 
@@ -172,8 +175,33 @@ object Hiding {
      * emptied accessibility list looks like and the null is what a key nobody ever wrote looks
      * like, so they are told apart here rather than two screens up.
      */
-    fun readKey(key: SettingKey): String? = runCatching { resolver.getString(key.namespace, key.name) }
-        .getOrNull()
+    fun readKey(key: SettingKey, userId: Int = UserHandleCompat.myUserId()): String? =
+        if (userId == UserHandleCompat.myUserId()) {
+            runCatching { resolver.getString(key.namespace, key.name) }.getOrNull()
+        } else {
+            readKeyAsShell(key, userId)
+        }
+
+    /**
+     * One key read under another user, through the shell.
+     *
+     * The app's own resolver reads its own user; a work profile's secure settings are not its
+     * to read. `settings get` prints `null` for a key that is not there and nothing for one that
+     * is empty, and the two are told apart here because an emptied accessibility list is a
+     * value this app wrote and has to be able to put back.
+     */
+    private fun readKeyAsShell(key: SettingKey, userId: Int): String? {
+        val out = runShellCommand(
+            "v=\$(settings --user $userId get ${key.namespace} ${key.name}); " +
+                "if [ \"\$v\" = null ]; then echo __NULL__; " +
+                "elif [ -z \"\$v\" ]; then echo __EMPTY__; else printf '%s' \"\$v\"; fi"
+        ) ?: return null
+        return when (out) {
+            "__NULL__" -> null
+            "__EMPTY__" -> ""
+            else -> out
+        }
+    }
 
     /**
      * The settings provider, reached directly.
@@ -221,12 +249,14 @@ object Hiding {
      * [markHidden] - because otherwise hiding USB debugging would see the redacted zero, decide
      * it was already hidden, and never write anything at all.
      */
-    fun isHidden(signal: Signal): Boolean = when (signal) {
-        Signal.VPN -> vpnTakenDown()
-        else -> signal.keys.all { key ->
-            if (isRedacted(key)) key.id in hiddenKeys() else readKey(key) == key.hidden
+    fun isHidden(signal: Signal, userId: Int = UserHandleCompat.myUserId()): Boolean =
+        when (signal) {
+            Signal.VPN -> vpnTakenDown()
+            else -> signal.keys.all { key ->
+                if (isRedacted(key, userId)) key.id in hiddenKeys(userId)
+                else readKey(key, userId) == key.hidden
+            }
         }
-    }
 
     /**
      * Whether [key] is one of the debugging switches Android 17 hides from third-party apps.
@@ -237,20 +267,32 @@ object Hiding {
     private fun isRedacted(key: SettingKey): Boolean =
         key.namespace == "global" && EnvironmentUtils.isDebugSwitchReadRedacted(key.name)
 
-    private fun hiddenKeys(): Set<String> =
+    /** Only the owner's read is redacted: the shell reads another user's value in full. */
+    private fun isRedacted(key: SettingKey, userId: Int): Boolean =
+        userId == UserHandleCompat.myUserId() && isRedacted(key)
+
+    private fun hiddenKeysPref(userId: Int) =
+        if (userId == UserHandleCompat.myUserId()) PREF_HIDDEN_KEYS
+        else "${PREF_HIDDEN_KEYS}_$userId"
+
+    private fun hiddenKeys(userId: Int = UserHandleCompat.myUserId()): Set<String> =
         ShizukuSettings.getPreferences()
-            .getStringSet(PREF_HIDDEN_KEYS, emptySet()).orEmpty().toSet()
+            .getStringSet(hiddenKeysPref(userId), emptySet()).orEmpty().toSet()
 
     /** Remembers a redacted key this app wrote hidden, or forgets one it has put back. */
-    private fun markHidden(key: SettingKey, hidden: Boolean) {
-        val keys = hiddenKeys().toMutableSet()
+    private fun markHidden(key: SettingKey, hidden: Boolean, userId: Int) {
+        val keys = hiddenKeys(userId).toMutableSet()
         if (hidden) keys.add(key.id) else keys.remove(key.id)
-        ShizukuSettings.getPreferences().edit().putStringSet(PREF_HIDDEN_KEYS, keys).apply()
+        ShizukuSettings.getPreferences().edit()
+            .putStringSet(hiddenKeysPref(userId), keys).apply()
     }
 
     /** The apps this signal is hidden for. */
     fun appsFor(signal: Signal): Set<String> =
-        ShizukuSettings.getPreferences().getStringSet(appsPref(signal), emptySet()).orEmpty().toSet()
+        // Stored as keys: a bare name is an owner key from before this app kept the user, which
+        // [FirewallKey.of] also writes bare, so old lists need no migration.
+        ShizukuSettings.getPreferences()
+            .getStringSet(appsPref(signal), emptySet()).orEmpty().toSet()
 
     /** When the settings were first hidden for the app in front, or 0 when nothing is hidden. */
     private fun hiddenSince(): Long =
@@ -584,6 +626,8 @@ object Hiding {
      */
     fun reconcile(): String? {
         val foreground = foregroundPackage()
+        val fgUser = foregroundUser()
+        val foregroundKey = foreground?.let { FirewallKey.of(fgUser, it) }
 
         // An app this app just launched counts as in front until it really is: the hiding has to be
         // in place before the app reads the settings, and the app being in front is already too late
@@ -595,10 +639,10 @@ object Hiding {
         // still be named; releasing on that let the next pass see the launch activity in front
         // and put everything back while it was still waiting to reopen the app.
         val hold = openingHold()
-        if (hold != null && openingSeen(hold.first, hold.second, foreground, foregroundResumedAt)) {
+        if (hold != null && openingSeen(hold.first, hold.second, foregroundKey, foregroundResumedAt)) {
             releaseOpening(hold)
         }
-        val opening = openingPackage()
+        val opening = openingKey()
 
         var hidingFor: String? = null
 
@@ -617,8 +661,9 @@ object Hiding {
         ) {
             closedApp = null
         }
-        val inFront = opening ?: foreground?.takeIf {
-            !closedByUserSince(it, hiddenSince()) && mayActFor(it)
+        val inFront = opening ?: foregroundKey?.takeIf {
+            foreground != null &&
+                !closedByUserSince(foreground, hiddenSince()) && mayActFor(foreground)
         }
 
         Signal.entries.forEach { signal ->
@@ -639,19 +684,17 @@ object Hiding {
                 return@forEach
             }
 
-            val wanted = inFront != null && inFront in apps
-            when {
-                wanted -> {
-                    if (!isHidden(signal)) hide(signal)
-                    // Only a signal that is really hidden names the app, so the notification says
-                    // what is true rather than what was asked for.
-                    if (isHidden(signal)) hidingFor = inFront
-                }
-
+            if (inFront != null && inFront in apps) {
+                val userId = FirewallKey.userIdOf(inFront)
+                if (!isHidden(signal, userId)) hide(signal, userId)
+                // Only a signal that is really hidden names the app, so the notification says
+                // what is true rather than what was asked for.
+                if (isHidden(signal, userId)) hidingFor = FirewallKey.packageOf(inFront)
+            } else {
                 // Only signals this app hid are put back; a setting that is already off with no
                 // record belongs to the user or to another setting such as "Disable Developer
                 // options" and must be left alone.
-                else -> putBack(signal)
+                putBack(signal)
             }
         }
 
@@ -670,7 +713,7 @@ object Hiding {
             }
             Diag.info(
                 TAG,
-                "stopped hiding for $wasHidingFor: foreground=${foreground ?: "nothing"}, " +
+                "stopped hiding for $wasHidingFor: foreground=${foregroundKey ?: "nothing"}, " +
                     "opening=${opening ?: "none"}, " +
                     "closedByUser=${closedAt != null}"
             )
@@ -726,7 +769,8 @@ object Hiding {
 
     /**
      * Whether the foreground report shows the app a hold is waiting for, come to the front after
-     * the hold was taken at [openingAt].
+     * the hold was taken at [openingAt]. Both are keys, so a work copy is not mistaken for the
+     * owner's app of the same name.
      *
      * [foregroundSince] null is a live read with no event behind it, which cannot be stale.
      */
@@ -829,20 +873,20 @@ object Hiding {
      * Membership is a rule, so it is written down whether or not the setting is hidden at this
      * moment: whether it should be hidden is a question only the foreground can answer.
      */
-    fun setOnList(signal: Signal, packageName: String, listed: Boolean): Boolean {
+    fun setOnList(signal: Signal, key: String, listed: Boolean): Boolean {
         val apps = appsFor(signal).toMutableSet()
-        if (listed) apps.add(packageName) else apps.remove(packageName)
+        if (listed) apps.add(key) else apps.remove(key)
         ShizukuSettings.getPreferences().edit().putStringSet(appsPref(signal), apps).apply()
         // Changing a list is asking for the rule to run, so it also ends a suspension.
         setPaused(false)
-        return appsFor(signal).contains(packageName) == listed
+        return appsFor(signal).contains(key) == listed
     }
 
     /** Takes an app off every list, which is what the notification's Restore does. */
-    fun unlist(packageName: String): Boolean {
+    fun unlist(key: String): Boolean {
         var changed = false
         Signal.entries.forEach { signal ->
-            if (setOnList(signal, packageName, false)) changed = true
+            if (setOnList(signal, key, false)) changed = true
         }
         return changed
     }
@@ -864,26 +908,76 @@ object Hiding {
      * coming: without that the watch's next pass would see nothing in front and put it straight
      * back, before the app had even drawn.
      */
-    fun openWithHiding(signal: Signal, packageName: String): Boolean {
-        val hidden = hide(signal)
+    fun openWithHiding(signal: Signal, key: String): Boolean {
+        val userId = FirewallKey.userIdOf(key)
+        val hidden = hide(signal, userId)
 
-        val intent = ShizukuApplication.appContext.packageManager
-            .getLaunchIntentForPackage(packageName)
-            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (intent == null) {
+        if (!launchable(key)) {
             // No way to open it: the hiding was asked for and stays, but nothing is coming for the
             // hold to wait on.
             forgetOpening()
             return hidden
         }
 
-        openingRef.set(packageName to System.currentTimeMillis())
-        runCatching { ShizukuApplication.appContext.startActivity(intent) }
-            .onFailure {
-                Diag.warn(TAG, "could not open $packageName with its settings hidden", it)
-                forgetOpening()
-            }
+        openingRef.set(key to System.currentTimeMillis())
+        if (!launch(key)) {
+            Diag.warn(TAG, "could not open $key with its settings hidden")
+            forgetOpening()
+        }
         return hidden
+    }
+
+    /** Whether the app has something to open, asked for its own user. */
+    private fun launchable(key: String): Boolean {
+        val packageName = FirewallKey.packageOf(key)
+        val userId = FirewallKey.userIdOf(key)
+        if (userId == UserHandleCompat.myUserId()) {
+            return runCatching {
+                ShizukuApplication.appContext.packageManager
+                    .getLaunchIntentForPackage(packageName) != null
+            }.getOrDefault(false)
+        }
+        return resolveComponent(packageName, userId) != null
+    }
+
+    /** The activity `am start` would name for a package under [userId], or null. */
+    private fun resolveComponent(packageName: String, userId: Int): String? {
+        val out = runShellCommand(
+            "cmd package resolve-activity --brief --user $userId $packageName"
+        ) ?: return null
+        return out.lineSequence().map { it.trim() }.lastOrNull { it.contains('/') }
+    }
+
+    /**
+     * Opens a key, for the user it belongs to.
+     *
+     * The owner is opened directly, through the package manager, which is what the launch
+     * activity needs to be able to do. Another user's copy is opened by the shell with
+     * `am start --user`, which is also the only way to name it.
+     */
+    fun launch(key: String): Boolean {
+        val packageName = FirewallKey.packageOf(key)
+        val userId = FirewallKey.userIdOf(key)
+        if (userId == UserHandleCompat.myUserId()) {
+            val intent = ShizukuApplication.appContext.packageManager
+                .getLaunchIntentForPackage(packageName)
+                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                ?: return false
+            return runCatching { ShizukuApplication.appContext.startActivity(intent) }
+                .onFailure { Diag.warn(TAG, "could not open $packageName", it) }
+                .isSuccess
+        }
+
+        val component = resolveComponent(packageName, userId)
+        val command = if (component != null) {
+            "am start --user $userId -n $component"
+        } else {
+            "monkey --user $userId -p $packageName -c android.intent.category.LAUNCHER 1"
+        }
+        // `set -e` keeps the marker off a start that failed, and am prints Error on the ones
+        // it answers anyway.
+        val out = runShellCommand("set -e; $command; echo hiding-opened") ?: return false
+        return out.contains("hiding-opened") && !out.contains("Error")
     }
 
     /**
@@ -892,17 +986,17 @@ object Hiding {
      * What decides whether an app opened from the launcher is worth restarting: an app no list
      * applies to has nothing to read again.
      */
-    fun isListed(packageName: String): Boolean = Signal.entries.any { signal ->
-        isSignalEnabled(signal) && packageName in appsFor(signal) && !carriesSession(signal)
+    fun isListed(key: String): Boolean = Signal.entries.any { signal ->
+        isSignalEnabled(signal) && key in appsFor(signal) && !carriesSession(signal)
     }
 
-    /** Whether the accessibility list names [packageName] and is hidden now. */
-    fun isAccessibilityHiddenFor(packageName: String): Boolean =
+    /** Whether the accessibility list names [key] and is hidden for its user now. */
+    fun isAccessibilityHiddenFor(key: String): Boolean =
         isSignalEnabled(Signal.ACCESSIBILITY) &&
-            packageName in appsFor(Signal.ACCESSIBILITY) &&
-            isHidden(Signal.ACCESSIBILITY)
+            key in appsFor(Signal.ACCESSIBILITY) &&
+            isHidden(Signal.ACCESSIBILITY, FirewallKey.userIdOf(key))
 
-    /** Whether [packageName] is the app a hide-then-open is waiting for. */
+    /** Whether the app named by [packageName] is the one a hide-then-open is waiting for. */
     fun isOpening(packageName: String): Boolean = openingPackage() == packageName
 
     /**
@@ -910,15 +1004,16 @@ object Hiding {
      * hidden until the platform names the app in front. The first half of a hide-then-open; the
      * caller does the opening.
      */
-    fun hideAllFor(packageName: String): Boolean {
+    fun hideAllFor(key: String): Boolean {
+        val userId = FirewallKey.userIdOf(key)
         var hidden = false
         Signal.entries.forEach { signal ->
             if (!isSignalEnabled(signal)) return@forEach
-            if (packageName !in appsFor(signal)) return@forEach
+            if (key !in appsFor(signal)) return@forEach
             if (carriesSession(signal)) return@forEach
-            if (runCatching { hide(signal) }.getOrDefault(false)) hidden = true
+            if (runCatching { hide(signal, userId) }.getOrDefault(false)) hidden = true
         }
-        openingRef.set(packageName to System.currentTimeMillis())
+        openingRef.set(key to System.currentTimeMillis())
         return hidden
     }
 
@@ -941,7 +1036,9 @@ object Hiding {
      * The same hold [openWithHiding] uses is taken first, so the pass after the kill keeps
      * hiding instead of putting the settings back in the gap before the app is up again.
      */
-    fun restartForLaunch(packageName: String): Boolean {
+    fun restartForLaunch(key: String): Boolean {
+        val packageName = FirewallKey.packageOf(key)
+        val userId = FirewallKey.userIdOf(key)
         if (!PACKAGE_NAME.matches(packageName)) {
             Diag.warn(TAG, "not restarting $packageName: not a package name")
             return false
@@ -950,17 +1047,12 @@ object Hiding {
             Diag.warn(TAG, "not restarting $packageName: there is no shell to do it with")
             return false
         }
-
-        val launchable = runCatching {
-            ShizukuApplication.appContext.packageManager
-                .getLaunchIntentForPackage(packageName) != null
-        }.getOrDefault(false)
-        if (!launchable) {
+        if (!launchable(key)) {
             Diag.warn(TAG, "not restarting $packageName: it has nothing to launch")
             return false
         }
 
-        openingRef.set(packageName to System.currentTimeMillis())
+        openingRef.set(key to System.currentTimeMillis())
 
         // Remembered so the exit this stop leaves behind is not read as the user closing the app.
         // Before the call, so the time cannot be later than the exit record: a stop that took
@@ -971,7 +1063,7 @@ object Hiding {
         // process that already read the settings back to the front. The pass after this one
         // hides for it in the ordinary way. A stop that did not happen leaves no exit, so its
         // record goes too, or it would take the user's own close a moment later.
-        if (!PackageTools.forceStop(ShizukuApplication.appContext, packageName)) {
+        if (!PackageTools.forceStop(ShizukuApplication.appContext, packageName, userId)) {
             Diag.warn(TAG, "not restarting $packageName: the force-stop did not succeed")
             managerStops.forget(packageName, stopAt)
             forgetOpening()
@@ -981,7 +1073,7 @@ object Hiding {
         val self = ShizukuApplication.appContext.packageName
         val trampoline = "$self/${HidingLaunchActivity::class.java.name}"
         val output = runShellCommand(
-            "am start -n $trampoline --es ${HidingLaunchActivity.EXTRA_PACKAGE} $packageName"
+            "am start -n $trampoline --es ${HidingLaunchActivity.EXTRA_KEY} $key"
         )
         // No output is not a failure here: the trampoline may hide the shell's own transport
         // before `am start` has finished answering.
@@ -1084,7 +1176,9 @@ object Hiding {
         openingRef.compareAndSet(hold, null)
     }
 
-    private fun openingPackage(): String? = openingHold()?.first
+    private fun openingKey(): String? = openingHold()?.first
+
+    private fun openingPackage(): String? = openingKey()?.let { FirewallKey.packageOf(it) }
 
     /**
      * The app a hide-then-open is holding the settings hidden for, or null.
@@ -1098,9 +1192,9 @@ object Hiding {
         openingRef.set(null)
     }
 
-    fun hide(signal: Signal): Boolean {
+    fun hide(signal: Signal, userId: Int = UserHandleCompat.myUserId()): Boolean {
         if (signal == Signal.VPN) return takeVpnDown()
-        if (isHidden(signal)) return true
+        if (isHidden(signal, userId)) return true
 
         // When the hiding started, which is what the exit records are compared against: an app
         // closed before this was hidden is not news.
@@ -1110,27 +1204,27 @@ object Hiding {
                 .apply()
         }
 
-        val saved = originals(signal)
+        val saved = originals(signal, userId)
         signal.keys.forEach { key ->
             // A redacted read cannot say what the switch was, so it is not recorded at all:
             // restoring a redacted zero as if it were the truth is what would leave the toggle
             // off afterwards.
-            if (isRedacted(key)) return@forEach
+            if (isRedacted(key, userId)) return@forEach
             if (!saved.containsKey(key.id)) {
-                val current = readKey(key)
+                val current = readKey(key, userId)
                 // What the setting says now is only an original if it is not already the lie.
                 if (trustworthy(key, current)) saved[key.id] = current
             }
         }
-        writeOriginals(signal, saved)
+        writeOriginals(signal, saved, userId)
 
         var applied = true
         signal.keys.forEach { key ->
-            if (!writeKey(key, key.hidden)) {
-                Diag.warn(TAG, "hiding ${signal.name} would not take: ${key.id}")
+            if (!writeKey(key, key.hidden, userId)) {
+                Diag.warn(TAG, "hiding ${signal.name} for user $userId would not take: ${key.id}")
                 applied = false
-            } else if (isRedacted(key)) {
-                markHidden(key, true)
+            } else if (isRedacted(key, userId)) {
+                markHidden(key, true, userId)
             }
         }
         return applied
@@ -1142,23 +1236,23 @@ object Hiding {
      * A key that will not go back keeps its recorded value, so that a restore that did not take
      * is offered again rather than forgotten along with the value that would have put it back.
      */
-    fun restore(signal: Signal): Boolean {
+    fun restore(signal: Signal, userId: Int = UserHandleCompat.myUserId()): Boolean {
         if (signal == Signal.VPN) return bringVpnBack()
 
-        val saved = originals(signal)
+        val saved = originals(signal, userId)
         var applied = true
 
         signal.keys.forEach { key ->
             if (!saved.containsKey(key.id)) {
                 // A redacted key is never recorded, so the marker is the only record that it was
                 // hidden. Put the switch back into view rather than leaving it off for good.
-                if (isRedacted(key) && key.id in hiddenKeys()) {
+                if (isRedacted(key, userId) && key.id in hiddenKeys(userId)) {
                     val visible = key.visible
-                    if (visible == null || !writeKey(key, visible)) {
+                    if (visible == null || !writeKey(key, visible, userId)) {
                         Diag.warn(TAG, "bringing ${key.id} back would not take")
                         applied = false
                     } else {
-                        markHidden(key, false)
+                        markHidden(key, false, userId)
                     }
                 }
                 return@forEach
@@ -1167,42 +1261,69 @@ object Hiding {
             val value = saved.remove(key.id)
             // A stored value for a redacted key cannot be what the switch was, so the value that
             // brings it back is used instead of replaying a redacted zero.
-            val restoreTo = if (isRedacted(key)) key.visible else value
+            val restoreTo = if (isRedacted(key, userId)) key.visible else value
 
             if (restoreTo == null) {
-                if (isRedacted(key)) return@forEach
-                if (!deleteKey(key)) {
+                if (isRedacted(key, userId)) return@forEach
+                if (!deleteKey(key, userId)) {
                     Diag.warn(TAG, "restoring ${key.id} would not take")
                     applied = false
                     saved[key.id] = value
                 } else {
-                    markHidden(key, false)
+                    markHidden(key, false, userId)
                 }
                 return@forEach
             }
 
-            if (!isRedacted(key) && !trustworthy(key, value)) {
+            if (!isRedacted(key, userId) && !trustworthy(key, value)) {
                 // Nothing is written: putting the lie back is not a restore, and the value the
                 // setting really had was never recorded, so there is nothing to put back.
                 Diag.warn(TAG, "not restoring ${key.id}: the remembered value is the hidden one")
                 return@forEach
             }
 
-            if (!writeKey(key, restoreTo)) {
+            if (!writeKey(key, restoreTo, userId)) {
                 Diag.warn(TAG, "restoring ${key.id} would not take")
                 applied = false
                 saved[key.id] = value
             } else {
-                markHidden(key, false)
+                markHidden(key, false, userId)
             }
         }
 
-        writeOriginals(signal, saved)
+        writeOriginals(signal, saved, userId)
         return applied
     }
 
-    /** Puts everything back, which is what anything that stops hiding does. */
-    fun restoreAll(): Boolean = Signal.entries.fold(true) { all, signal -> restore(signal) && all }
+    /** Puts everything back, for every user a record was written under. */
+    fun restoreAll(): Boolean {
+        var all = restore(Signal.VPN)
+        usersWithRecords().forEach { userId ->
+            Signal.entries.forEach { signal ->
+                if (signal != Signal.VPN && hasRecord(signal, userId)) {
+                    all = restore(signal, userId) && all
+                }
+            }
+        }
+        return all
+    }
+
+    /**
+     * Every user this app has hidden settings for: the owner always, and any other user named
+     * by a saved record or a redacted-key marker.
+     */
+    private fun usersWithRecords(): Set<Int> {
+        val ids = linkedSetOf(UserHandleCompat.myUserId())
+        ShizukuSettings.getPreferences().all.keys.forEach { name ->
+            if (!name.startsWith(PREF_PREFIX_ORIGINALS) &&
+                !name.startsWith(PREF_HIDDEN_KEYS)
+            ) {
+                return@forEach
+            }
+            name.substringAfterLast('_', "").toIntOrNull()?.let { ids.add(it) }
+        }
+        return ids
+    }
 
     /**
      * Puts a signal back only when this app recorded hiding it.
@@ -1211,7 +1332,9 @@ object Hiding {
      * "Disable Developer options" and any debugging switch the user turned off themselves.
      */
     private fun putBack(signal: Signal) {
-        if (hasRecord(signal)) restore(signal)
+        usersWithRecords().forEach { userId ->
+            if (hasRecord(signal, userId)) restore(signal, userId)
+        }
     }
 
     /**
@@ -1227,16 +1350,21 @@ object Hiding {
     private fun trustworthy(key: SettingKey, value: String?): Boolean = value != key.hidden
 
     /** Whether this app holds a record (saved originals, VPN client, or redacted marker) for [signal]. */
-    private fun hasRecord(signal: Signal): Boolean = when (signal) {
+    private fun hasRecord(
+        signal: Signal,
+        userId: Int = UserHandleCompat.myUserId()
+    ): Boolean = when (signal) {
         Signal.VPN -> rememberedVpnClient() != null
-        else -> originals(signal).isNotEmpty() || run {
-            val hidden = hiddenKeys()
-            signal.keys.any { isRedacted(it) && it.id in hidden }
+        else -> originals(signal, userId).isNotEmpty() || run {
+            val hidden = hiddenKeys(userId)
+            signal.keys.any { isRedacted(it, userId) && it.id in hidden }
         }
     }
 
-    /** Whether a signal is hidden, or a record says it is being hidden right now. */
-    fun isHeld(signal: Signal): Boolean = hasRecord(signal) || isHidden(signal)
+    /** Whether any user's record says a signal is hidden, or it is hidden anywhere. */
+    fun isHeld(signal: Signal): Boolean = usersWithRecords().any { userId ->
+        hasRecord(signal, userId) || isHidden(signal, userId)
+    }
 
     // ---- the tunnel --------------------------------------------------------------
 
@@ -1394,9 +1522,12 @@ object Hiding {
             "-n com.nebula.clashmi/com.nebula.clashmi.AutomationCommandReceiver"
     )
 
-    private fun originals(signal: Signal): MutableMap<String, String?> =
+    private fun originals(
+        signal: Signal,
+        userId: Int = UserHandleCompat.myUserId()
+    ): MutableMap<String, String?> =
         ShizukuSettings.getPreferences()
-            .getStringSet(originalsPref(signal), emptySet())
+            .getStringSet(originalsPref(signal, userId), emptySet())
             .orEmpty()
             .associate { entry ->
                 val split = entry.indexOf('=')
@@ -1406,44 +1537,76 @@ object Hiding {
             }
             .toMutableMap()
 
-    private fun writeOriginals(signal: Signal, saved: Map<String, String?>) {
+    private fun writeOriginals(
+        signal: Signal,
+        saved: Map<String, String?>,
+        userId: Int = UserHandleCompat.myUserId()
+    ) {
         val entries = saved.entries.map { (id, value) -> if (value == null) id else "$id=$value" }
         ShizukuSettings.getPreferences().edit()
-            .putStringSet(originalsPref(signal), entries.toSet())
+            .putStringSet(originalsPref(signal, userId), entries.toSet())
             .apply()
     }
 
-    private fun writeKey(key: SettingKey, value: String): Boolean = runCatching {
-        val put = when (key.namespace) {
-            "global" -> Settings.Global.putString(resolver, key.name, value)
-            "secure" -> Settings.Secure.putString(resolver, key.name, value)
-            else -> false
+    private fun writeKey(
+        key: SettingKey,
+        value: String,
+        userId: Int = UserHandleCompat.myUserId()
+    ): Boolean {
+        if (userId != UserHandleCompat.myUserId()) {
+            val quoted = "'" + value.replace("'", "'\\''") + "'"
+            val out = runShellCommand(
+                "set -e; settings --user $userId put ${key.namespace} ${key.name} $quoted; " +
+                    "echo hiding-write-ok"
+            )
+            if (out?.contains("hiding-write-ok") != true) return false
+            return readKey(key, userId) == value
         }
-        when {
-            !put -> false
-            // Android 17 will not read a redacted debug switch back, so the accepted write is the
-            // only evidence there is; a read there answers 0 whatever was written.
-            isRedacted(key) -> true
-            // Read back, always: a write the provider accepted is not the same as a setting the
-            // platform is using, and the switches have to be able to say which happened.
-            else -> readKey(key) == value
-        }
-    }.getOrDefault(false)
+        return runCatching {
+            val put = when (key.namespace) {
+                "global" -> Settings.Global.putString(resolver, key.name, value)
+                "secure" -> Settings.Secure.putString(resolver, key.name, value)
+                else -> false
+            }
+            when {
+                !put -> false
+                // Android 17 will not read a redacted debug switch back, so the accepted write is
+                // the only evidence there is; a read there answers 0 whatever was written.
+                isRedacted(key, userId) -> true
+                // Read back, always: a write the provider accepted is not the same as a setting
+                // the platform is using, and the switches have to be able to say which happened.
+                else -> readKey(key, userId) == value
+            }
+        }.getOrDefault(false)
+    }
 
     /**
      * Removes a key rather than setting it to nothing, which is the only way back to a key that
      * was never there: an empty string is a value somebody chose.
      */
-    private fun deleteKey(key: SettingKey): Boolean = runCatching {
-        val put = when (key.namespace) {
-            "global" -> Settings.Global.putString(resolver, key.name, null)
-            "secure" -> Settings.Secure.putString(resolver, key.name, null)
-            else -> false
+    private fun deleteKey(
+        key: SettingKey,
+        userId: Int = UserHandleCompat.myUserId()
+    ): Boolean {
+        if (userId != UserHandleCompat.myUserId()) {
+            val out = runShellCommand(
+                "set -e; settings --user $userId delete ${key.namespace} ${key.name}; " +
+                    "echo hiding-delete-ok"
+            )
+            if (out?.contains("hiding-delete-ok") != true) return false
+            return readKey(key, userId) == null
         }
-        when {
-            !put -> false
-            isRedacted(key) -> true
-            else -> readKey(key) == null
-        }
-    }.getOrDefault(false)
+        return runCatching {
+            val put = when (key.namespace) {
+                "global" -> Settings.Global.putString(resolver, key.name, null)
+                "secure" -> Settings.Secure.putString(resolver, key.name, null)
+                else -> false
+            }
+            when {
+                !put -> false
+                isRedacted(key, userId) -> true
+                else -> readKey(key, userId) == null
+            }
+        }.getOrDefault(false)
+    }
 }
