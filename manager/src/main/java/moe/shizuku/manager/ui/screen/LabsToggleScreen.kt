@@ -298,14 +298,23 @@ fun LabsToggleScreen(
     val scope = rememberCoroutineScope()
 
     /** The key one row's state is kept under: a package, or a package under another user. */
-    fun slotKey(pi: PackageInfo): String =
-        if (feature == AppToggleFeature.FIREWALL) pi.firewallKey() else pi.packageName
+    fun slotKey(pi: PackageInfo): String = when (feature) {
+        // Both lists keep their state per user, so a work profile app is its own entry.
+        AppToggleFeature.FIREWALL, AppToggleFeature.AUTOSTART -> pi.firewallKey()
+        else -> pi.packageName
+    }
 
     /** What putting one app on or off this list writes, whichever kind of list it is. */
     suspend fun writeBlocked(packageName: String, shouldBlock: Boolean): Boolean = when {
         feature.signal != null -> Hiding.setOnList(feature.signal, packageName, shouldBlock)
         feature == AppToggleFeature.AUTOSTART ->
-            PackageTools.setOpBlocked(context, packageName, feature.op, shouldBlock)
+            PackageTools.setOpBlocked(
+                context,
+                FirewallKey.packageOf(packageName),
+                feature.op,
+                shouldBlock,
+                FirewallKey.userIdOf(packageName)
+            )
 
         else -> PackageTools.setNetworkBlocked(context, packageName, shouldBlock)
     }
@@ -1344,7 +1353,8 @@ private suspend fun readBlocked(
     !BlockedGates.isEnabled(feature.name) -> BlockedGates.kept(feature.name)
 
     // One command for every app in the mode.
-    feature == AppToggleFeature.AUTOSTART -> PackageTools.readOpDeniedInstalled(feature.op)
+    feature == AppToggleFeature.AUTOSTART ->
+        PackageTools.readOpDeniedInstalledKeys(context, feature.op)
 
     // This app's own record; the platform cannot be asked for the list.
     else -> PackageTools.readFirewallBlockedInstalled(context)

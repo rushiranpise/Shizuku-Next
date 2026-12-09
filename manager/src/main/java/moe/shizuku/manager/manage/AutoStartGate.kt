@@ -29,15 +29,22 @@ object AutoStartGate {
      */
     fun setOn(context: Context, on: Boolean): Boolean {
         if (on) {
-            BlockedGates.kept(KEY).forEach { app ->
-                PackageTools.setOpBlocked(context, app, OP, true)
+            BlockedGates.kept(KEY).forEach { key ->
+                PackageTools.setOpBlocked(
+                    context, FirewallKey.packageOf(key), OP, true, FirewallKey.userIdOf(key)
+                )
             }
             BlockedGates.setEnabled(KEY, true)
             return true
         }
 
-        val denied = PackageTools.readOpDeniedInstalled(OP)
-        val stayed = denied.filterNot { app -> PackageTools.setOpBlocked(context, app, OP, false) }
+        // The list is keyed by user, so a work profile app is allowed again under its own user.
+        val denied = PackageTools.readOpDeniedInstalledKeys(context, OP)
+        val stayed = denied.filterNot { key ->
+            PackageTools.setOpBlocked(
+                context, FirewallKey.packageOf(key), OP, false, FirewallKey.userIdOf(key)
+            )
+        }
         return if (stayed.isEmpty()) {
             BlockedGates.setKept(KEY, denied)
             BlockedGates.setEnabled(KEY, false)

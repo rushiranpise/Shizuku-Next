@@ -875,8 +875,8 @@ object PackageTools {
      * query-op` prints a package name per line: one shell round trip answers for six hundred
      * apps instead of six hundred of them.
      */
-    fun readOpDenied(op: String): Set<String> =
-        parseOpDenied(runShellCommand("cmd appops query-op $op deny"))
+    fun readOpDenied(op: String, userId: Int = UserHandleCompat.myUserId()): Set<String> =
+        parseOpDenied(runShellCommand("cmd appops query-op --user $userId $op deny"))
 
     /**
      * The names `cmd appops query-op` printed, and only the ones that are names.
@@ -921,6 +921,26 @@ object PackageTools {
      */
     fun readOpDeniedInstalled(op: String): Set<String> =
         readOpDenied(op) intersect installedPackageNames()
+
+    /**
+     * The apps with [op] denied under any user, as `user:package` keys, among those installed.
+     *
+     * The op service answers one user at a time, so each user on the device is asked. The key
+     * is the firewall's own shape: a bare package for the reader's user, a prefixed one for a
+     * work profile or another user.
+     */
+    fun readOpDeniedInstalledKeys(context: Context, op: String): Set<String> {
+        if (!ShizukuStateMachine.isRunning()) return emptySet()
+
+        val installed = InstalledPackages.allUsers(context, 0)
+            .mapNotNull { pi ->
+                pi.applicationInfo?.uid?.let { FirewallKey.fromUid(it, pi.packageName) }
+            }
+            .toSet()
+        return ShizukuSystemApis.getUsers().flatMap { user ->
+            readOpDenied(op, user.id).map { FirewallKey.of(user.id, it) }
+        }.filterTo(mutableSetOf()) { it in installed }
+    }
 
     /**
      * The packages this app has blocked with the platform's firewall, as far as it knows.

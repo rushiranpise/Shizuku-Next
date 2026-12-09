@@ -303,7 +303,7 @@ private fun activeFeatures(context: Context): Set<Detail> = buildSet {
                 else 0
 
             feature == AppToggleFeature.AUTOSTART ->
-                PackageTools.readOpDeniedInstalled(feature.op).size
+                PackageTools.readOpDeniedInstalledKeys(context, feature.op).size
             else -> PackageTools.readFirewallBlockedInstalled(context).size
         }
 
