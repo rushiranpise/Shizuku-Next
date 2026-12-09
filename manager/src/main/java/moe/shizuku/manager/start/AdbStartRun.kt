@@ -694,6 +694,9 @@ class AdbStartRun(
                     Starter.waitForBinder()
                     AdbStarter.logStartedPids(ShizukuSettings.getLastAdbPort())
                 }.onFailure {
+                    // The attempt set STARTING before it connected; without this the state sat
+                    // there for the whole grace period and the watchdog skipped restarts.
+                    ShizukuStateMachine.markStartFailed()
                     Diag.warn(AppConstants.TAG, "The second connect did not take either", it)
                 }
             }

@@ -115,8 +115,9 @@ object ShizukuReceiverStarter {
         // set them.
         val inFlightAgeMs = AdbStartRun.inFlightAgeMs()
             ?: ShizukuStateMachine.startingAgeMs()?.takeIf { it < ShizukuStateMachine.STARTING_GRACE_MS }
-        val binderAlive = UserHandleCompat.myUserId() > 0 ||
-            ShizukuStateMachine.update() == ShizukuStateMachine.State.RUNNING
+        // Asked of the binder on every user. A non-owner user is not proof that a server runs:
+        // the manager in a work profile can see the binder too.
+        val binderAlive = ShizukuStateMachine.update() == ShizukuStateMachine.State.RUNNING
         // Before the first unlock nothing below may touch WorkManager: its database is in storage
         // that cannot be read yet, and asking for it takes the process down. A wireless start is
         // made in the foreground service instead; any other waits for the unlock to ask again.
@@ -203,8 +204,35 @@ object ShizukuReceiverStarter {
         // Not asked before the unlock: the guard exists to fall back when root has gone, and it
         // answers by spawning a shell. A locked start is made with the method as it is asked for,
         // and [rootStart] says so itself when root is not there, which is the same answer.
-        val method = if (lockedStart) startMethod else StartMethodGuard.resolve(startMethod)
+        if (!lockedStart && startMethod == ShizukuSettings.StartMethod.ROOT) {
+            // Probing root spawns a shell, and a tap or a broadcast reaches this on the main
+            // thread. Resolved where the root start itself runs.
+            rootScope.launch {
+                startResolved(
+                    context,
+                    StartMethodGuard.resolve(startMethod),
+                    userInitiated,
+                    lockedStart
+                )
+            }
+            return
+        }
 
+        startResolved(
+            context,
+            if (lockedStart) startMethod else StartMethodGuard.resolve(startMethod),
+            userInitiated,
+            lockedStart
+        )
+    }
+
+    /** The part of a start after its method is known. Split out because the root probe can wait. */
+    private fun startResolved(
+        context: Context,
+        @ShizukuSettings.StartMethod method: Int,
+        userInitiated: Boolean,
+        lockedStart: Boolean
+    ) {
         StartStatusReporter.starting()
 
         // Remember how this launch was started: the status card and the notification

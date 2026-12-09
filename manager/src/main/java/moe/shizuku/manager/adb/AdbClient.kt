@@ -27,6 +27,14 @@ import javax.net.ssl.SSLSocket
 
 private const val TAG = "AdbClient"
 
+private const val CONNECT_TIMEOUT_MS = 5_000
+
+/** A peer that accepts and then says nothing must not hold the attempt forever. */
+private const val READ_TIMEOUT_MS = 30_000
+
+/** The largest data length the protocol can carry, so a bad header cannot ask for gigabytes. */
+private const val MAX_DATA_LENGTH = 1024 * 1024
+
 class AdbClient(private val host: String, private val port: Int, private val key: AdbKey) : Closeable {
 
     private lateinit var socket: Socket
@@ -46,10 +54,20 @@ class AdbClient(private val host: String, private val port: Int, private val key
     private val outputStream get() = if (useTls) tlsOutputStream else plainOutputStream
 
     fun connect() {
-        val socket = Socket()
-        val address = InetSocketAddress(host, port)
-        socket.connect(address, 5000)
+        // Assigned to the field, not a local: close() has to reach the same socket, and a
+        // connection that fails halfway must not leave it open.
+        socket = Socket()
+        try {
+            doConnect()
+        } catch (e: Throwable) {
+            close()
+            throw e
+        }
+    }
 
+    private fun doConnect() {
+        socket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
+        socket.soTimeout = READ_TIMEOUT_MS
         socket.tcpNoDelay = true
         plainInputStream = DataInputStream(socket.getInputStream())
         plainOutputStream = DataOutputStream(socket.getOutputStream())
@@ -65,6 +83,7 @@ class AdbClient(private val host: String, private val port: Int, private val key
 
             val sslContext = key.sslContext
             tlsSocket = sslContext.socketFactory.createSocket(socket, host, port, true) as SSLSocket
+            tlsSocket.soTimeout = READ_TIMEOUT_MS
             tlsSocket.startHandshake()
             Log.d(TAG, "Handshake succeeded.")
 
@@ -146,6 +165,9 @@ class AdbClient(private val host: String, private val port: Int, private val key
         val dataLength = buffer.int
         val checksum = buffer.int
         val magic = buffer.int
+        if (dataLength > MAX_DATA_LENGTH) {
+            error("message data length $dataLength is out of range")
+        }
         val data: ByteArray?
         if (dataLength >= 0) {
             data = ByteArray(dataLength)

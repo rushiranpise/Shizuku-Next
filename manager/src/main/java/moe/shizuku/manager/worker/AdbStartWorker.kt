@@ -172,7 +172,10 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
                 ShizukuSettings.getForceWirelessDebugging()
             )
             if (needsNetwork && !immediate)
-                cb.setRequiredNetworkType(NetworkType.UNMETERED)
+                // Local network is enough here: mDNS and the wireless port do not need an
+                // unmetered one, and requiring it skipped every start on a metered Wi-Fi or
+                // a hotspot.
+                cb.setRequiredNetworkType(NetworkType.CONNECTED)
             val constraints = cb.build()
 
             val inputData = workDataOf(

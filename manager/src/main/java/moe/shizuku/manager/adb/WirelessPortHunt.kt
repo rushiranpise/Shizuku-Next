@@ -62,6 +62,9 @@ import moe.shizuku.manager.utils.EnvironmentUtils
  *   reason as the failure [fresh] throws, instead of asking again and carrying on without one.
  *   For a start that began before the unlock, where a refusal is likely to be the lock's.
  */
+/** How long a paused discovery may hold the start before it gives up with no port. */
+private const val PAUSED_WAIT_TIMEOUT_MS = 2 * 60 * 1000L
+
 class WirelessPortHunt(
     context: Context,
     private val forced: Boolean,
@@ -123,7 +126,9 @@ class WirelessPortHunt(
             // Unbounded, as the discovery deadline always was while the network waited to be
             // authorized: that wait can be as long as it takes somebody to unlock the phone. A
             // hotspot that goes wrong ends it through [failure], not through running out of time.
-            state.first { it.discovering || it.failure != null || usable(it.port, exclude) }
+            withTimeoutOrNull(PAUSED_WAIT_TIMEOUT_MS) {
+                state.first { it.discovering || it.failure != null || usable(it.port, exclude) }
+            } ?: return null
             val reached = withTimeoutOrNull(timeoutMs) {
                 state.first { it.failure != null || !it.discovering || usable(it.port, exclude) }
             } ?: return null
