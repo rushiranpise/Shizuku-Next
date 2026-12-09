@@ -83,6 +83,7 @@ import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.APP_OPS
 import moe.shizuku.manager.manage.AppOpChoice
+import moe.shizuku.manager.manage.FirewallKey
 import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.manage.OpMode
 import moe.shizuku.manager.manage.PackageTools
@@ -159,6 +160,7 @@ private fun ManageFilter.next(): ManageFilter = when (this) {
 
 private data class BulkTarget(
     val packageName: String,
+    val userId: Int,
     val label: String
 )
 
@@ -170,6 +172,7 @@ private data class BulkRequest(
 
 private data class BulkOutcome(
     val packageName: String,
+    val userId: Int,
     val label: String,
     val changed: Boolean
 )
@@ -227,7 +230,9 @@ fun ManageScreen(
     // a different filter afterwards).
     var version by remember { mutableIntStateOf(0) }
     // Selecting apps is its own mode: while it is open the rows pick apps instead of
-    // opening them, and the batch editor applies one app op to the whole set.
+    // opening them, and the batch editor applies one app op to the whole set. The set holds
+    // row keys, not package names: a work profile copy and a personal copy are two apps and
+    // must be chosen, and changed, separately.
     var selecting by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
     var pinned by remember { mutableStateOf(PinnedApps.all()) }
@@ -371,11 +376,17 @@ fun ManageScreen(
                             context,
                             target.packageName,
                             request.choice.name,
-                            request.mode
+                            request.mode,
+                            target.userId
                         )
                     }.getOrDefault(false)
                 }
-                outcomes += BulkOutcome(target.packageName, target.label, changed)
+                outcomes += BulkOutcome(
+                    target.packageName,
+                    target.userId,
+                    target.label,
+                    changed
+                )
                 bulkState = BulkState.Running(request, outcomes.size)
             }
             selecting = false
@@ -427,19 +438,21 @@ fun ManageScreen(
             actions = {
                 if (selecting) {
                     // Select all is scoped to what is shown, so a search or filter is a way
-                    // to pick a subset instead of having to tap every row.
-                    val selectableNames = shown.mapTo(HashSet()) { it.packageName } - pinned
-                    val allShownSelected = selectableNames.isNotEmpty() &&
-                        selected.containsAll(selectableNames)
+                    // to pick a subset instead of having to tap every row. A pinned package
+                    // is left out on every profile, which is what a pin means.
+                    val selectableKeys = shown.filter { it.packageName !in pinned }
+                        .mapTo(HashSet()) { it.rowKey() }
+                    val allShownSelected = selectableKeys.isNotEmpty() &&
+                        selected.containsAll(selectableKeys)
                     IconButton(
                         onClick = {
                             selected = if (allShownSelected) {
-                                selected - selectableNames
+                                selected - selectableKeys
                             } else {
-                                selected + selectableNames
+                                selected + selectableKeys
                             }
                         },
-                        enabled = selectableNames.isNotEmpty()
+                        enabled = selectableKeys.isNotEmpty()
                     ) {
                         Icon(
                             Icons.Filled.SelectAll,
@@ -604,10 +617,11 @@ fun ManageScreen(
                         SegmentedListItem(
                             onClick = {
                                 if (selecting) {
-                                    selected = if (pi.packageName in selected) {
-                                        selected - pi.packageName
+                                    val key = pi.rowKey()
+                                    selected = if (key in selected) {
+                                        selected - key
                                     } else {
-                                        selected + pi.packageName
+                                        selected + key
                                     }
                                 } else {
                                     openPackage = pi.packageName
@@ -642,7 +656,7 @@ fun ManageScreen(
                                                 pinned - pi.packageName
                                             }
                                             if (nowPinned) {
-                                                selected = selected - pi.packageName
+                                                selected = selected - pi.rowKey()
                                             }
                                         }
                                     ) {
@@ -762,11 +776,13 @@ fun ManageScreen(
             onDismiss = { bulkPicker = false },
             onApply = { choice, mode ->
                 bulkPicker = false
-                val targets = selected.map { packageName ->
-                    val info = apps.firstOrNull { it.packageName == packageName }
+                // The row key names the app and the user it belongs to, so a work profile
+                // copy is read as itself rather than as the first copy of that package.
+                val targets = apps.filter { it.rowKey() in selected }.map { info ->
                     BulkTarget(
-                        packageName = packageName,
-                        label = info?.let { appLabel(pm, it) } ?: packageName
+                        packageName = info.packageName,
+                        userId = UserHandleCompat.getUserId(info.applicationInfo?.uid ?: 0),
+                        label = appLabel(pm, info)
                     )
                 }.sortedBy { it.label.lowercase() }
                 if (targets.isNotEmpty()) {
@@ -921,7 +937,10 @@ private fun BulkConfirmDialog(
                         .fillMaxWidth()
                         .heightIn(max = 280.dp)
                 ) {
-                    items(request.targets, key = { it.packageName }) { target ->
+                    items(
+                        request.targets,
+                        key = { FirewallKey.of(it.userId, it.packageName) }
+                    ) { target ->
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1044,7 +1063,10 @@ private fun BulkResultDialog(report: BulkReport, onDismiss: () -> Unit) {
                     } else {
                         report.outcomes
                     }
-                    items(shown, key = { it.packageName }) { outcome ->
+                    items(
+                        shown,
+                        key = { FirewallKey.of(it.userId, it.packageName) }
+                    ) { outcome ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
