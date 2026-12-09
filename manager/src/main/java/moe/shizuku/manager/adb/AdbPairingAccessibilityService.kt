@@ -1,7 +1,10 @@
 package moe.shizuku.manager.adb
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
 import android.content.Intent
+import android.graphics.Path
+import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -353,23 +356,44 @@ class AdbPairingAccessibilityService : AccessibilityService() {
         return null
     }
 
+    /**
+     * Taps the row the way a finger does.
+     *
+     * A click action on the row's parent is the polite way, but a One UI preference row can
+     * take it and do nothing: the row only follows a touch. The tap gesture is the same input
+     * the user gives, so it opens the page; the click action stays as a fallback for devices
+     * where a gesture cannot be dispatched.
+     */
     private fun clickRow(node: AccessibilityNodeInfo, target: String): Boolean {
         val now = System.currentTimeMillis()
         if (target == lastDriveTarget && now - lastDriveAt < CLICK_DEBOUNCE_MS) return false
 
-        var clickable: AccessibilityNodeInfo? = node
-        while (clickable != null && !clickable.isClickable) {
-            clickable = clickable.parent
+        if (!tapNode(node)) {
+            var clickable: AccessibilityNodeInfo? = node
+            while (clickable != null && !clickable.isClickable) {
+                clickable = clickable.parent
+            }
+            val clicked = runCatching {
+                clickable?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+            }.getOrDefault(false)
+            if (!clicked) return false
         }
-        val clicked = runCatching {
-            clickable?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-        }.getOrDefault(false)
-        if (clicked) {
-            lastDriveTarget = target
-            lastDriveAt = now
-            return true
-        }
-        return false
+
+        lastDriveTarget = target
+        lastDriveAt = now
+        return true
+    }
+
+    private fun tapNode(node: AccessibilityNodeInfo): Boolean {
+        val bounds = Rect()
+        node.getBoundsInScreen(bounds)
+        if (bounds.isEmpty) return false
+
+        val tap = Path().apply { moveTo(bounds.exactCenterX(), bounds.exactCenterY()) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(tap, 0, TAP_DURATION_MS))
+            .build()
+        return runCatching { dispatchGesture(gesture, null, null) }.getOrDefault(false)
     }
 
     /**
@@ -667,6 +691,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
         private const val DRIVE_EVENT_DELAY_MS = 350L
         private const val DRIVE_ATTEMPTS = 20
         private const val CLICK_DEBOUNCE_MS = 1_500L
+        private const val TAP_DURATION_MS = 50L
 
         /** The connected service, so the app can ask it to drive after opening Settings. */
         @Volatile
