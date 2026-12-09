@@ -287,7 +287,8 @@ fun LabsToggleScreen(
     // PairVPN, and "com.pairvpn" is the answer to a different question.
     val vpnClientLabel = vpnClient
         ?.let { chosen ->
-            apps.firstOrNull { it.packageName == chosen }?.let { appLabel(pm, it) } ?: chosen
+            apps.firstOrNull { it.firewallKey() == chosen }?.let { appLabel(pm, it) }
+                ?: FirewallKey.packageOf(chosen)
         }
         ?: stringResource(R.string.hiding_vpn_client_none)
     var pickingVpn by remember { mutableStateOf(false) }
@@ -487,8 +488,8 @@ fun LabsToggleScreen(
             text = {
                 LazyColumn {
                     items(
-                        candidates.mapNotNull { pkg ->
-                            apps.firstOrNull { it.packageName == pkg }
+                        candidates.mapNotNull { key ->
+                            apps.firstOrNull { it.firewallKey() == key }
                         },
                         key = { it.rowKey() }
                     ) { pi ->
@@ -496,13 +497,13 @@ fun LabsToggleScreen(
                         // app's icon after the radio: which app is chosen is a choice like any
                         // other, and the icon is only how the row is found among the rest.
                         ChoiceRow(
-                            selected = pi.packageName == vpnClient,
+                            selected = pi.firewallKey() == vpnClient,
                             label = appLabel(pm, pi),
-                            supporting = pi.packageName,
+                            supporting = pi.packageLine(),
                             leading = { AppIcon(pi) },
                             onClick = {
-                                Hiding.chooseVpnClient(pi.packageName)
-                                vpnClient = pi.packageName
+                                Hiding.chooseVpnClient(pi.firewallKey())
+                                vpnClient = pi.firewallKey()
                                 pickingVpn = false
                                 version++
                             }

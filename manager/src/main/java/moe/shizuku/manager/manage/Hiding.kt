@@ -1402,9 +1402,31 @@ object Hiding {
      */
     fun vpnCandidates(): List<String> = runCatching {
         val manager = ShizukuApplication.application.packageManager
-        manager.queryIntentServices(Intent("android.net.VpnService"), 0)
-            .map { it.serviceInfo.packageName }
-            .distinct()
+        val keys = linkedSetOf<String>()
+        val myUser = UserHandleCompat.myUserId()
+        ShizukuSystemApis.getUsers().forEach { user ->
+            if (user.id == myUser) {
+                manager.queryIntentServices(Intent("android.net.VpnService"), 0)
+                    .forEach { resolve ->
+                        val info = resolve.serviceInfo ?: return@forEach
+                        val uid = info.applicationInfo?.uid ?: return@forEach
+                        keys.add(FirewallKey.fromUid(uid, info.packageName))
+                    }
+            } else {
+                // `pm` names the user, which the in-process query cannot do for a work copy.
+                runShellCommand(
+                    "pm query-services --brief --user ${user.id} -a android.net.VpnService"
+                )?.lineSequence()?.map { it.trim() }?.forEach { line ->
+                    val packageName = line.substringBefore('/').trim()
+                    if (line.contains('/') && packageName.isNotEmpty() &&
+                        !packageName.contains(' ')
+                    ) {
+                        keys.add(FirewallKey.of(user.id, packageName))
+                    }
+                }
+            }
+        }
+        keys.toList()
     }.getOrDefault(emptyList())
 
     /**
@@ -1414,7 +1436,7 @@ object Hiding {
      * stopping the wrong client is a tunnel taken down that can never be put back - the client
      * that was running is the only thing that knows how to bring it back.
      */
-    private fun vpnClientPackage(): String? {
+    private fun vpnClientKey(): String? {
         chosenVpnClient()?.let { return it }
 
         val candidates = vpnCandidates()
@@ -1432,15 +1454,15 @@ object Hiding {
         ShizukuSettings.getPreferences().getString(PREF_VPN_CHOSEN, null)
 
     /** Set once a choice has been made, so a second client cannot be acted on by accident. */
-    fun chooseVpnClient(packageName: String) {
-        ShizukuSettings.getPreferences().edit().putString(PREF_VPN_CHOSEN, packageName).apply()
+    fun chooseVpnClient(key: String) {
+        ShizukuSettings.getPreferences().edit().putString(PREF_VPN_CHOSEN, key).apply()
     }
 
     private fun rememberedVpnClient(): String? =
         ShizukuSettings.getPreferences().getString(PREF_VPN_CLIENT, null)
 
-    private fun rememberVpnClient(packageName: String) {
-        ShizukuSettings.getPreferences().edit().putString(PREF_VPN_CLIENT, packageName).apply()
+    private fun rememberVpnClient(key: String) {
+        ShizukuSettings.getPreferences().edit().putString(PREF_VPN_CLIENT, key).apply()
     }
 
     private fun forgetVpnClient() {
@@ -1462,14 +1484,17 @@ object Hiding {
             return true
         }
 
-        val client = vpnClientPackage()
+        val client = vpnClientKey()
         if (client == null) {
             Diag.warn(TAG, "a VPN is up and the client behind it was not identified")
             return false
         }
 
         rememberVpnClient(client)
-        runShellCommand("am force-stop $client")
+        runShellCommand(
+            "am force-stop --user ${FirewallKey.userIdOf(client)} " +
+                FirewallKey.packageOf(client)
+        )
         // Asked, not assumed: the tunnel is gone when the platform says there is no VPN network.
         return !vpnUp()
     }
@@ -1484,6 +1509,8 @@ object Hiding {
      */
     private fun bringVpnBack(): Boolean {
         val client = rememberedVpnClient() ?: return true
+        val packageName = FirewallKey.packageOf(client)
+        val userId = FirewallKey.userIdOf(client)
 
         // Somebody else already brought it back, or it never really went down.
         if (vpnUp()) {
@@ -1493,8 +1520,15 @@ object Hiding {
 
         if (!shellAvailable()) return false
 
-        val command = VPN_START[client]
-            ?: "monkey -p $client -c android.intent.category.LAUNCHER 1"
+        val template = VPN_START[packageName]
+        val command = if (template != null) {
+            // The client may be a work copy, so every command that names an app carries the
+            // user it belongs to.
+            template.replace("{user}", userId.toString()).replace("{package}", packageName)
+        } else {
+            "am start --user $userId -a android.intent.action.MAIN " +
+                "-c android.intent.category.LAUNCHER -p $packageName"
+        }
         Diag.info(TAG, "asking $client for the tunnel back")
         runShellCommand(command)
         forgetVpnClient()
@@ -1503,24 +1537,26 @@ object Hiding {
 
     private val VPN_START = mapOf(
         "com.github.metacubex.clash.meta" to
-            "am start -a com.github.metacubex.clash.meta.action.START_CLASH " +
+            "am start --user {user} -a com.github.metacubex.clash.meta.action.START_CLASH " +
             "-n com.github.metacubex.clash.meta/com.github.kr328.clash.ExternalControlActivity " +
             "--activity-multiple-task --activity-no-history --activity-no-animation " +
             "--activity-exclude-from-recents",
         "com.appshub.bettbox" to
-            "am start -a com.appshub.bettbox.action.START " +
+            "am start --user {user} -a com.appshub.bettbox.action.START " +
             "-n com.appshub.bettbox/com.appshub.bettbox.TempActivity " +
             "--activity-multiple-task --activity-no-history --activity-no-animation " +
             "--activity-exclude-from-recents",
         "com.follow.clash" to
-            "am start -a com.follow.clash.action.START -n com.follow.clash/.TempActivity " +
+            "am start --user {user} -a com.follow.clash.action.START " +
+            "-n com.follow.clash/.TempActivity " +
             "--activity-multiple-task --activity-no-history --activity-no-animation " +
             "--activity-exclude-from-recents",
         "com.getsurfboard" to
-            "am start -a android.intent.action.VIEW -d surfboard:///start -p com.getsurfboard",
+            "am start --user {user} -a android.intent.action.VIEW " +
+            "-d surfboard:///start -p com.getsurfboard",
         "com.nebula.clashmi" to
-            "cmd deviceidle tempwhitelist -d 10000 com.nebula.clashmi >/dev/null 2>&1; " +
-            "am broadcast --user current --receiver-foreground --include-stopped-packages " +
+            "cmd deviceidle tempwhitelist -u {user} -d 10000 {package} >/dev/null 2>&1; " +
+            "am broadcast --user {user} --receiver-foreground --include-stopped-packages " +
             "-a com.nebula.clashmi.action.CONNECT " +
             "-n com.nebula.clashmi/com.nebula.clashmi.AutomationCommandReceiver"
     )

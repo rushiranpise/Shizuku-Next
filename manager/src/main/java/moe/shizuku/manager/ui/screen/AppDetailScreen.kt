@@ -713,7 +713,9 @@ fun AppDetailScreen(
                                             enabled = !busy,
                                             onCheckedChange = { checked ->
                                                 runAction(R.string.app_battery_unrestricted) {
-                                                    PackageTools.setBatteryUnrestricted(context, packageName, checked)
+                                                    PackageTools.setBatteryUnrestricted(
+                                                        context, packageName, checked, userId
+                                                    )
                                                 }
                                             }
                                         )

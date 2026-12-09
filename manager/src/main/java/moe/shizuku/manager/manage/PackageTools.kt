@@ -306,7 +306,7 @@ object PackageTools {
             permissions = permissionsOf(pm, info),
             ops = if (running) readOps(context, packageName, userId) else emptyList(),
             bucket = if (running) readBucket(context, packageName, userId) else null,
-            batteryUnrestricted = running && isBatteryUnrestricted(context, packageName),
+            batteryUnrestricted = running && isBatteryUnrestricted(context, packageName, userId),
             networkBlocked = if (running) {
                 readNetworkBlockedForDisplay(context, FirewallKey.of(userId, packageName))
             } else {
@@ -500,11 +500,25 @@ object PackageTools {
         return OpMode.from(value)
     }
 
-    private fun isBatteryUnrestricted(context: Context, packageName: String): Boolean {
+    private fun isBatteryUnrestricted(
+        context: Context,
+        packageName: String,
+        userId: Int = UserHandleCompat.myUserId()
+    ): Boolean {
         val output = runShellCommand("dumpsys deviceidle whitelist") ?: return false
-        // Lines are "<list>,<package>", where the list is "system" or "user".
-        return output.lineSequence().any {
-            it.trim().substringAfter(',', "").trim() == packageName
+        val uid = uidOf(context, packageName, userId) ?: return false
+        // Lines are "<list>,<package>" or, on newer platforms, "<list>,<package>,<uid>".
+        // The uid is what tells a work copy from the owner's app of the same name.
+        return output.lineSequence().any { line ->
+            val fields = line.trim().split(',')
+            if (fields.size < 2) return@any false
+            val listedUid = fields.getOrNull(2)?.trim()?.toIntOrNull()
+            if (listedUid != null) {
+                listedUid == uid
+            } else {
+                // No uid column: the list cannot name a copy, so only the owner's app matches.
+                userId == UserHandleCompat.myUserId() && fields[1].trim() == packageName
+            }
         }
     }
 
@@ -652,14 +666,30 @@ object PackageTools {
         return readBucket(context, packageName, userId) == bucket
     }
 
-    fun setBatteryUnrestricted(context: Context, packageName: String, unrestricted: Boolean): Boolean {
+    fun setBatteryUnrestricted(
+        context: Context,
+        packageName: String,
+        unrestricted: Boolean,
+        userId: Int = UserHandleCompat.myUserId()
+    ): Boolean {
+        if (userId != UserHandleCompat.myUserId()) {
+            // `cmd deviceidle whitelist` takes no user: it resolves the package in the owner's
+            // user. Running it here would change the personal copy and leave this one as it was,
+            // so it is refused rather than misreported.
+            Diag.warn(
+                TAG,
+                "not changing the battery whitelist for $packageName in user $userId: " +
+                    "the command has no user argument"
+            )
+            return false
+        }
+
         val sign = if (unrestricted) "+" else "-"
         // The two entry points that exist across the range we support; the second is the
-        // newer one and is where the first goes missing. The whitelist is keyed by package
-        // name and has no per-user form, so this is the same list for every profile.
+        // newer one and is where the first goes missing.
         val ran = shellOk("dumpsys deviceidle whitelist $sign$packageName") ||
             shellOk("cmd deviceidle whitelist $sign$packageName")
-        return ran && isBatteryUnrestricted(context, packageName) == unrestricted
+        return ran && isBatteryUnrestricted(context, packageName, userId) == unrestricted
     }
 
     /** Whether the metered deny chain exists on this platform. */
