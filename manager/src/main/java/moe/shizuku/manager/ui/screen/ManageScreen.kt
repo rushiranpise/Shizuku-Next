@@ -626,8 +626,7 @@ fun ManageScreen(
                                     }
                                 } else {
                                     openPackage = pi.packageName
-                                    openUserId =
-                                        UserHandleCompat.getUserId(pi.applicationInfo?.uid ?: 0)
+                                    openUserId = FirewallKey.userIdOf(pi.firewallKey())
                                 }
                             },
                             leadingContent = {

@@ -26,6 +26,14 @@ import moe.shizuku.manager.utils.runShellCommand
  * The local package manager is the fallback rather than the starting point: on a phone with no
  * Shizuku running there is nothing else, and a short list beats no list.
  */
+/**
+ * A package that is not installed, tagged with the user it is gone from.
+ *
+ * A removed package has no application record, so it has no uid to tell a work copy from the
+ * owner's. The tag is what keys the row, filters its profile, and opens the right detail screen.
+ */
+class RemovedPackageInfo(val removedUser: Int) : PackageInfo()
+
 object InstalledPackages {
 
     private const val TAG = "InstalledPackages"
@@ -68,14 +76,15 @@ object InstalledPackages {
             ShizukuSystemApis.getInstalledPackagesAsShell(flags.toLong(), user.id).forEach { pi ->
                 val uid = pi.applicationInfo?.uid
                 if (uid == null) {
-                    // A package with no application record is one that was removed. Its row has
-                    // no uid to tell two copies apart, so only the owner's row is kept: a work
-                    // profile's removed row cannot be keyed safely and is left out.
-                    if (user.id == UserHandleCompat.myUserId() &&
-                        seen.add("${pi.packageName}#0")
-                    ) {
-                        packages += pi
-                    }
+                    // A package with no application record is one that was removed. It has no
+                    // uid, so the user it was removed from is carried on the row instead.
+                    val removed = RemovedPackageInfo(user.id)
+                    removed.packageName = pi.packageName
+                    removed.versionName = pi.versionName
+                    removed.versionCode = pi.versionCode
+                    removed.firstInstallTime = pi.firstInstallTime
+                    removed.lastUpdateTime = pi.lastUpdateTime
+                    if (seen.add("${pi.packageName}#removed@${user.id}")) packages += removed
                     return@forEach
                 }
                 if (seen.add("${pi.packageName}#$uid")) packages += pi

@@ -53,6 +53,9 @@ import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
+import moe.shizuku.manager.manage.FirewallKey
+import moe.shizuku.manager.manage.RemovedPackageInfo
+import moe.shizuku.manager.manage.firewallKey
 import moe.shizuku.manager.utils.UserHandleCompat
 
 /**
@@ -374,11 +377,15 @@ fun ProcessCountChip(
 fun appRowKey(packageName: String, uid: Int): String = "$packageName#$uid"
 
 /** The key for a row, taken from the package record itself. */
-fun PackageInfo.rowKey(): String = appRowKey(packageName, applicationInfo?.uid ?: 0)
+fun PackageInfo.rowKey(): String =
+    // A removed package has no uid, so the user it was removed from is the part that keeps two
+    // copies from sharing a row key.
+    if (this is RemovedPackageInfo) "removed:${firewallKey()}"
+    else appRowKey(packageName, applicationInfo?.uid ?: 0)
 
 /** True for the apps in the profile of the person holding the phone, not a work profile. */
 fun PackageInfo.isPersonalProfile(): Boolean =
-    UserHandleCompat.getUserId(applicationInfo?.uid ?: 0) == UserHandleCompat.myUserId()
+    FirewallKey.userIdOf(firewallKey()) == UserHandleCompat.myUserId()
 
 /**
  * The user a row belongs to, when it is not the one holding the phone, and null when it is.
@@ -393,7 +400,8 @@ fun otherUserId(uid: Int, myUserId: Int): Int? =
 /** The package name, with the user it belongs to when that is not the reader's own. */
 @Composable
 fun PackageInfo.packageLine(): String {
-    val other = otherUserId(applicationInfo?.uid ?: 0, UserHandleCompat.myUserId())
+    val other = FirewallKey.userIdOf(firewallKey())
+        .takeIf { it != UserHandleCompat.myUserId() }
     return if (other == null) packageName else "$packageName  \u00b7  " +
         stringResource(R.string.app_row_user, other)
 }
