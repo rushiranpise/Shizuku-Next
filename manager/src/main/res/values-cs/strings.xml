@@ -944,6 +944,8 @@
     <!-- Snackbar -->
     <string name="snackbar_battery_optimization_settings">Pro použití této funkce prosím vypněte optimalizaci baterie.</string>
     <string name="snackbar_action_fix">Opravit</string>
+    <string name="update_available_version">Verze %1$s je k dispozici</string>
+    <string name="update_whats_new_title">Co je nového ve verzi %1$s</string>
     <string name="update_notification_channel">Aktualizace aplikací</string>
     <string name="update_notification_title">Aktualizace Shizuku je k dispozici</string>
     <string name="update_notification_text">Verze %1$s je k dispozici. Klepnutím otevřete Shizuku.</string>
@@ -1122,6 +1124,8 @@
     <string name="manage_filter_system">Systém</string>
     <string name="manage_filter_disabled">Zakázáno</string>
     <string name="manage_filter_hidden">Skryto</string>
+    <string name="manage_filter_personal">Osobní profil</string>
+    <string name="manage_filter_work">Pracovní profil</string>
     <string name="manage_filter_empty">Nic v tomto filtru.</string>
     <string name="manage_empty">Nebyly nalezeny žádné aplikace.</string>
     <string name="manage_status_system">Systém</string>
