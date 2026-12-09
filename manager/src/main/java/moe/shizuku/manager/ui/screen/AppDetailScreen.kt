@@ -188,7 +188,7 @@ fun AppDetailScreen(
         scope.launch {
             busy = true
             val changed = withContext(Dispatchers.IO) {
-                runCatching { RotationOverride.setMode(packageName, mode) }
+                runCatching { RotationOverride.setMode(userId, packageName, mode) }
                     .getOrDefault(false)
             }
             withContext(Dispatchers.IO) { HidingWatchService.refresh(context) }
@@ -217,6 +217,7 @@ fun AppDetailScreen(
                 AppDataArchive.export(
                     context,
                     packageName,
+                    userId,
                     uri,
                     onProgress = { progress -> dataJob = dataJob?.copy(progress = progress) },
                     cancelled = { cancelData }
@@ -225,6 +226,7 @@ fun AppDetailScreen(
                 AppDataArchive.import(
                     context,
                     packageName,
+                    userId,
                     uri,
                     onProgress = { progress -> dataJob = dataJob?.copy(progress = progress) },
                     cancelled = { cancelData }
@@ -265,7 +267,7 @@ fun AppDetailScreen(
         scope.launch {
             busy = true
             val sections = withContext(Dispatchers.IO) {
-                AppDataArchive.availableSections(packageName)
+                AppDataArchive.availableSections(packageName, userId)
             }
             busy = false
             if (sections.isEmpty()) {

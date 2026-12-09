@@ -294,7 +294,7 @@ object PackageTools {
                 null
             },
             rotationMode = if (RotationOverride.isSupported()) {
-                RotationOverride.modeFor(packageName)
+                RotationOverride.modeFor(userId, packageName)
             } else {
                 null
             }

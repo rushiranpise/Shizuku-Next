@@ -66,6 +66,7 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.manage.RotationMode
 import moe.shizuku.manager.manage.RotationOverride
+import moe.shizuku.manager.manage.firewallKey
 import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.ui.component.AppFilterChip
 import moe.shizuku.manager.ui.component.AppIcon
@@ -86,6 +87,7 @@ import moe.shizuku.manager.ui.component.WatchSearchField
 import moe.shizuku.manager.ui.theme.LocalWatch
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.ShizukuStateMachine
+import moe.shizuku.manager.utils.UserHandleCompat
 
 private fun RotationMode.icon(): ImageVector = when (this) {
     RotationMode.OFF -> Icons.Outlined.Block
@@ -142,16 +144,17 @@ fun RotationScreen(bottomPadding: Dp, onBack: () -> Unit) {
         loading = false
     }
 
-    fun choose(packageName: String, mode: RotationMode) {
+    fun choose(app: PackageInfo, mode: RotationMode) {
         picking = null
         if (!running || !gateOn) return
+        val userId = UserHandleCompat.getUserId(app.applicationInfo?.uid ?: 0)
         scope.launch {
             val changed = withContext(Dispatchers.IO) {
-                runCatching { RotationOverride.setMode(packageName, mode) }
+                runCatching { RotationOverride.setMode(userId, app.packageName, mode) }
                     .getOrDefault(false)
             }
             if (!changed) {
-                Diag.warn(AppConstants.TAG, "rotation: $packageName would not change")
+                Diag.warn(AppConstants.TAG, "rotation: ${app.packageName} would not change")
                 Toast.makeText(context, R.string.app_action_failed, Toast.LENGTH_SHORT).show()
             }
             // Starting or stopping the watch is what makes a forced mode live. A mode saved
@@ -184,7 +187,7 @@ fun RotationScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
     val shown = remember(apps, modes, query, showOnlyConfigured, sort.order, sort.keepInPlace) {
         val byState = if (showOnlyConfigured) {
-            apps.filter { it.packageName in modes }
+            apps.filter { it.firewallKey() in modes }
         } else {
             apps
         }
@@ -201,11 +204,11 @@ fun RotationScreen(bottomPadding: Dp, onBack: () -> Unit) {
         // opens this screen for is usually one already set. A stable sort keeps the chosen order
         // inside each group, and keeping them in place is the same list without that second pass.
         val ordered = searched.sortedForDisplay(sort.order) { appLabel(pm, it) }
-        if (sort.keepInPlace) ordered else ordered.sortedBy { it.packageName !in modes }
+        if (sort.keepInPlace) ordered else ordered.sortedBy { it.firewallKey() !in modes }
     }
 
     picking?.let { app ->
-        val current = modes[app.packageName] ?: RotationMode.OFF
+        val current = modes[app.firewallKey()] ?: RotationMode.OFF
         if (LocalWatch.current) {
             WatchDialogPanel(
                 title = stringResource(R.string.rotation_mode_title),
@@ -217,7 +220,7 @@ fun RotationScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         selected = current == option,
                         label = stringResource(option.labelRes),
                         supporting = stringResource(option.noteRes),
-                        onClick = { choose(app.packageName, option) }
+                        onClick = { choose(app, option) }
                     )
                 }
             }
@@ -236,7 +239,7 @@ fun RotationScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                 selected = current == option,
                                 label = stringResource(option.labelRes),
                                 supporting = stringResource(option.noteRes),
-                                onClick = { choose(app.packageName, option) }
+                                onClick = { choose(app, option) }
                             )
                         }
                     }
@@ -329,7 +332,7 @@ fun RotationScreen(bottomPadding: Dp, onBack: () -> Unit) {
             AppFilterChip(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.rotation_filter_configured),
-                count = apps.count { it.packageName in modes },
+                count = apps.count { it.firewallKey() in modes },
                 selected = showOnlyConfigured,
                 enabled = gateOn,
                 onClick = { showOnlyConfigured = true }
@@ -401,7 +404,7 @@ fun RotationScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(shown, key = { it.rowKey() }) { pi ->
-                    val mode = modes[pi.packageName] ?: RotationMode.OFF
+                    val mode = modes[pi.firewallKey()] ?: RotationMode.OFF
                     SegmentedCard {
                         ListItem(
                             onClick = { picking = pi },

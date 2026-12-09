@@ -293,8 +293,11 @@ class HidingWatchService : Service() {
                 .getOrNull()
 
             runCatching {
-                if (RotationOverride.hasForceWork()) RotationOverride.applyFor(foreground)
-                else RotationOverride.restore()
+                if (RotationOverride.hasForceWork()) {
+                    RotationOverride.applyFor(foreground, Hiding.foregroundUser())
+                } else {
+                    RotationOverride.restore()
+                }
             }.onFailure { Diag.warn(TAG, "the rotation pass failed", it) }
 
             runCatching {
