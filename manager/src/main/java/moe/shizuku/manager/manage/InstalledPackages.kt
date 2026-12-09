@@ -31,16 +31,21 @@ object InstalledPackages {
     private const val TAG = "InstalledPackages"
 
     /**
-     * The installed packages matching [flags], from the shell when it is up.
+     * The installed packages matching [flags] for every Android user, from the shell when it is
+     * up. This is the list every screen uses.
+     *
+     * A work profile is a second Android user, and its apps are not in the current user's list:
+     * `getInstalledPackages` asked for [UserHandleCompat.myUserId] returned the owner's apps only,
+     * which is why every list but the firewall showed no work apps. A work profile can also hold
+     * the same package name as the owner, so the rows are keyed by the uid as well as the name.
      *
      * A shell that answers with nothing is treated as a shell that could not answer, not as a
      * device with nothing installed, which is why the fallback looks at both - the two are the
-     * same answer from this side and only one of them is true.
+     * same answer from this side and only one of them is true. The fallback is this app's own
+     * package manager, which can only see the current user, because there is nothing else to ask.
      */
     fun all(context: Context, flags: Int): List<PackageInfo> {
-        val fromShell = ShizukuSystemApis.getInstalledPackagesAsShell(
-            flags.toLong(), UserHandleCompat.myUserId()
-        )
+        val fromShell = shellAllUsers(flags)
         if (fromShell.isNotEmpty()) return fromShell
 
         Diag.info(TAG, "no shell to list the packages, asking this app's own")
@@ -50,15 +55,12 @@ object InstalledPackages {
             .getOrDefault(emptyList())
     }
 
-    /**
-     * The installed packages for every Android user, from the shell.
-     *
-     * A work profile can hold the same package name as the main user, so the rows are keyed by
-     * the uid as well as the name. The current user's list is the fallback when the shell is not
-     * up, because there is nothing else to ask.
-     */
-    fun allUsers(context: Context, flags: Int): List<PackageInfo> {
-        if (!ShizukuStateMachine.isRunning()) return all(context, flags)
+    /** Kept for the firewall, which asked for every user before the rest of the screens did. */
+    fun allUsers(context: Context, flags: Int): List<PackageInfo> = all(context, flags)
+
+    /** Every user's packages, deduplicated by the uid that tells two copies of an app apart. */
+    private fun shellAllUsers(flags: Int): List<PackageInfo> {
+        if (!ShizukuStateMachine.isRunning()) return emptyList()
 
         val seen = mutableSetOf<String>()
         val packages = mutableListOf<PackageInfo>()
@@ -68,7 +70,7 @@ object InstalledPackages {
                 if (seen.add("${pi.packageName}#$uid")) packages += pi
             }
         }
-        return packages.ifEmpty { all(context, flags) }
+        return packages
     }
 
     /**
