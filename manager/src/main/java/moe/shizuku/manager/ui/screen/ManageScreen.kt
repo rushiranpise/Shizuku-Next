@@ -87,6 +87,7 @@ import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.manage.OpMode
 import moe.shizuku.manager.manage.PackageTools
 import moe.shizuku.manager.manage.PinnedApps
+import moe.shizuku.manager.utils.UserHandleCompat
 import moe.shizuku.manager.ui.component.AppFilterChip
 import moe.shizuku.manager.ui.component.appLabel
 import moe.shizuku.manager.ui.component.isPersonalProfile
@@ -219,6 +220,9 @@ fun ManageScreen(
     // The open app is remembered across rotation, like the tab itself: coming back should
     // not drop you out of the app you were reading.
     var openPackage by rememberSaveable { mutableStateOf<String?>(null) }
+    // The app's own user, so a work profile copy opens onto its own detail rather than the
+    // personal one of the same name.
+    var openUserId by rememberSaveable { mutableIntStateOf(0) }
     // Bumped whenever something changed, to re-read the list (a removed app belongs under
     // a different filter afterwards).
     var version by remember { mutableIntStateOf(0) }
@@ -337,6 +341,7 @@ fun ManageScreen(
         BackHandler { openPackage = null }
         AppDetailScreen(
             packageName = open,
+            userId = openUserId,
             bottomPadding = bottomPadding,
             onBack = { openPackage = null },
             onChanged = { version++ }
@@ -606,6 +611,8 @@ fun ManageScreen(
                                     }
                                 } else {
                                     openPackage = pi.packageName
+                                    openUserId =
+                                        UserHandleCompat.getUserId(pi.applicationInfo?.uid ?: 0)
                                 }
                             },
                             leadingContent = {

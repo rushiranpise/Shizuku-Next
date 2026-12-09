@@ -79,12 +79,19 @@ object InstalledPackages {
      * For the callers that already have a package name - the detail screens - and need its record
      * rather than the whole list.
      */
-    fun one(context: Context, packageName: String, flags: Int): PackageInfo? {
+    fun one(
+        context: Context,
+        packageName: String,
+        flags: Int,
+        userId: Int = UserHandleCompat.myUserId()
+    ): PackageInfo? {
         val fromShell = ShizukuSystemApis.getPackageInfoAsShell(
-            packageName, flags.toLong(), UserHandleCompat.myUserId()
+            packageName, flags.toLong(), userId
         )
         if (fromShell != null) return fromShell
 
+        // The local package manager only knows the user this process runs as.
+        if (userId != UserHandleCompat.myUserId()) return null
         return runCatching { context.packageManager.getPackageInfo(packageName, flags) }.getOrNull()
     }
 

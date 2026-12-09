@@ -233,7 +233,7 @@ object PackageTools {
      * need the server and cannot fail because it is down; the three facts that only shell
      * can read (ops, bucket, battery exemption) come back empty when it is.
      */
-    fun loadDetail(context: Context, packageName: String): AppDetail? {
+    fun loadDetail(context: Context, packageName: String, userId: Int): AppDetail? {
         val pm = context.packageManager
         // The signing and signature flags have to be asked for explicitly: without them
         // `signingInfo` comes back null and the signature fact reads as missing rather
@@ -246,7 +246,7 @@ object PackageTools {
         // Through [InstalledPackages], not this app's package manager: a package the shell listed
         // may be one this app cannot look up, and a row that opens onto "not found" is worse than
         // a row that was never there.
-        val info = InstalledPackages.one(context, packageName, flags) ?: return null
+        val info = InstalledPackages.one(context, packageName, flags, userId) ?: return null
 
         val ai = info.applicationInfo
         val uninstalled = ai == null
@@ -285,10 +285,14 @@ object PackageTools {
             hasLauncher = runCatching { pm.getLaunchIntentForPackage(packageName) != null }
                 .getOrDefault(false),
             permissions = permissionsOf(pm, info),
-            ops = if (running) readOps(context, packageName) else emptyList(),
-            bucket = if (running) readBucket(context, packageName) else null,
+            ops = if (running) readOps(context, packageName, userId) else emptyList(),
+            bucket = if (running) readBucket(context, packageName, userId) else null,
             batteryUnrestricted = running && isBatteryUnrestricted(context, packageName),
-            networkBlocked = if (running) readNetworkBlockedForDisplay(context, packageName) else null,
+            networkBlocked = if (running) {
+                readNetworkBlockedForDisplay(context, FirewallKey.of(userId, packageName))
+            } else {
+                null
+            },
             rotationMode = if (RotationOverride.isSupported()) {
                 RotationOverride.modeFor(packageName)
             } else {
@@ -385,12 +389,12 @@ object PackageTools {
      * read and shown whole. The curated ones keep their sentences; the rest are named after the
      * platform's own name for them.
      */
-    private fun readOps(context: Context, packageName: String): List<AppOp> {
+    private fun readOps(context: Context, packageName: String, userId: Int): List<AppOp> {
         // `cmd appops` is the modern entry point; the old `appops` binary still answers on
         // a few releases where the cmd is unavailable.
         val modes = parseOpModes(
-            runShellCommand("cmd appops get $packageName")
-                ?: runShellCommand("appops get $packageName")
+            runShellCommand("cmd appops get --user $userId $packageName")
+                ?: runShellCommand("appops get --user $userId $packageName")
         )
 
         // The curated ones are always drawn, in the order they are written: an op the platform
@@ -461,12 +465,13 @@ object PackageTools {
             .replaceFirstChar { it.titlecase() }
     }
 
-    private fun readBucket(context: Context, packageName: String): StandbyBucket? =
-        StandbyBucket.from(runShellCommand("am get-standby-bucket $packageName"))
+    private fun readBucket(context: Context, packageName: String, userId: Int): StandbyBucket? =
+        StandbyBucket.from(runShellCommand("am get-standby-bucket --user $userId $packageName"))
 
     /** The mode one op is in, or the default when it has never been set. */
-    private fun readOp(packageName: String, op: String): OpMode {
-        val output = runShellCommand("cmd appops get $packageName $op") ?: return OpMode.DEFAULT
+    private fun readOp(packageName: String, op: String, userId: Int): OpMode {
+        val output = runShellCommand("cmd appops get --user $userId $packageName $op")
+            ?: return OpMode.DEFAULT
         val line = output.lineSequence().lastOrNull { it.isNotBlank() } ?: return OpMode.DEFAULT
         val value = line.substringAfterLast(':')
             .trim()
@@ -518,13 +523,19 @@ object PackageTools {
     }.getOrNull()
 
     /** The permission state as the platform reports it the only answer worth trusting. */
-    private fun granted(context: Context, packageName: String, permission: String): Boolean? =
+    private fun granted(
+        context: Context,
+        packageName: String,
+        permission: String,
+        userId: Int
+    ): Boolean? =
         runCatching {
             // Read as the shell, like the list that named the app: a package this app cannot see
             // is one whose declared permissions it cannot read either, and the answer would be a
             // null that reads as "not granted" rather than as "could not tell".
-            val info = InstalledPackages.one(context, packageName, PackageManager.GET_PERMISSIONS)
-                ?: return@runCatching null
+            val info = InstalledPackages.one(
+                context, packageName, PackageManager.GET_PERMISSIONS, userId
+            ) ?: return@runCatching null
             val declared = info.requestedPermissions ?: return@runCatching null
             val flags = info.requestedPermissionsFlags ?: return@runCatching null
             val index = declared.indexOf(permission)
@@ -543,19 +554,24 @@ object PackageTools {
      * what decides the result, not the call's return, and the shell is tried as a second
      * opinion before giving up.
      */
-    fun setPermission(context: Context, packageName: String, permission: String, grant: Boolean): Boolean {
+    fun setPermission(
+        context: Context,
+        packageName: String,
+        permission: String,
+        grant: Boolean,
+        userId: Int = UserHandleCompat.myUserId()
+    ): Boolean {
         if (!ShizukuStateMachine.isRunning()) return false
-        val userId = UserHandleCompat.myUserId()
 
         runCatching {
             if (grant) ShizukuSystemApis.grantRuntimePermission(packageName, permission, userId)
             else ShizukuSystemApis.revokeRuntimePermission(packageName, permission, userId)
         }
-        if (granted(context, packageName, permission) == grant) return true
+        if (granted(context, packageName, permission, userId) == grant) return true
 
         val verb = if (grant) "grant" else "revoke"
         shellOk("pm $verb --user $userId $packageName $permission")
-        return granted(context, packageName, permission) == grant
+        return granted(context, packageName, permission, userId) == grant
     }
 
     /**
@@ -565,9 +581,15 @@ object PackageTools {
      * would report a change that never happened. Reading the op back is the difference
      * between a switch that works and one that lies.
      */
-    fun setOp(context: Context, packageName: String, op: String, mode: OpMode): Boolean {
-        shellOk("cmd appops set $packageName $op ${mode.id}")
-        return readOp(packageName, op) == mode
+    fun setOp(
+        context: Context,
+        packageName: String,
+        op: String,
+        mode: OpMode,
+        userId: Int = UserHandleCompat.myUserId()
+    ): Boolean {
+        shellOk("cmd appops set --user $userId $packageName $op ${mode.id}")
+        return readOp(packageName, op, userId) == mode
     }
 
     /** Sets [op] for one app to allowed or denied, and reports whether it took. */
@@ -575,18 +597,27 @@ object PackageTools {
         context: Context,
         packageName: String,
         op: String,
-        blocked: Boolean
-    ): Boolean = setOp(context, packageName, op, if (blocked) OpMode.DENY else OpMode.ALLOW)
+        blocked: Boolean,
+        userId: Int = UserHandleCompat.myUserId()
+    ): Boolean = setOp(
+        context, packageName, op, if (blocked) OpMode.DENY else OpMode.ALLOW, userId
+    )
 
-    fun setBucket(context: Context, packageName: String, bucket: StandbyBucket): Boolean {
-        shellOk("am set-standby-bucket $packageName ${bucket.id}")
-        return readBucket(context, packageName) == bucket
+    fun setBucket(
+        context: Context,
+        packageName: String,
+        bucket: StandbyBucket,
+        userId: Int = UserHandleCompat.myUserId()
+    ): Boolean {
+        shellOk("am set-standby-bucket --user $userId $packageName ${bucket.id}")
+        return readBucket(context, packageName, userId) == bucket
     }
 
     fun setBatteryUnrestricted(context: Context, packageName: String, unrestricted: Boolean): Boolean {
         val sign = if (unrestricted) "+" else "-"
         // The two entry points that exist across the range we support; the second is the
-        // newer one and is where the first goes missing.
+        // newer one and is where the first goes missing. The whitelist is keyed by package
+        // name and has no per-user form, so this is the same list for every profile.
         val ran = shellOk("dumpsys deviceidle whitelist $sign$packageName") ||
             shellOk("cmd deviceidle whitelist $sign$packageName")
         return ran && isBatteryUnrestricted(context, packageName) == unrestricted
@@ -1060,46 +1091,61 @@ object PackageTools {
         }
     }
 
-    fun forceStop(context: Context, packageName: String): Boolean =
-        shellOk("am force-stop $packageName")
+    fun forceStop(
+        context: Context,
+        packageName: String,
+        userId: Int = UserHandleCompat.myUserId()
+    ): Boolean = shellOk("am force-stop --user $userId $packageName")
 
-    fun clearData(context: Context, packageName: String): Boolean =
-        shellOk("pm clear --user ${UserHandleCompat.myUserId()} $packageName")
+    fun clearData(
+        context: Context,
+        packageName: String,
+        userId: Int = UserHandleCompat.myUserId()
+    ): Boolean = shellOk("pm clear --user $userId $packageName")
 
-    fun setSuspended(context: Context, packageName: String, suspended: Boolean): Boolean {
+    fun setSuspended(
+        context: Context,
+        packageName: String,
+        suspended: Boolean,
+        userId: Int = UserHandleCompat.myUserId()
+    ): Boolean {
         val verb = if (suspended) "suspend" else "unsuspend"
-        return shellOk("pm $verb --user ${UserHandleCompat.myUserId()} $packageName")
+        return shellOk("pm $verb --user $userId $packageName")
     }
 
     /**
      * Disabling is a state change the package manager reports back, so [setDisabled] can
      * check it landed instead of trusting the command's exit code alone.
      */
-    fun setDisabled(context: Context, packageName: String, disabled: Boolean): Boolean {
-        val userId = UserHandleCompat.myUserId()
+    fun setDisabled(
+        context: Context,
+        packageName: String,
+        disabled: Boolean,
+        userId: Int = UserHandleCompat.myUserId()
+    ): Boolean {
         val verb = if (disabled) "disable-user" else "enable"
         shellOk("pm $verb --user $userId $packageName")
-        val now = runCatching {
-            context.packageManager.getApplicationInfo(packageName, 0).enabled
-        }.getOrNull() ?: return false
+        val now = InstalledPackages.one(context, packageName, 0, userId)
+            ?.applicationInfo?.enabled ?: return false
         return now != disabled
     }
 
-    fun uninstallForUser(context: Context, packageName: String): Boolean {
-        val userId = UserHandleCompat.myUserId()
+    fun uninstallForUser(
+        context: Context,
+        packageName: String,
+        userId: Int = UserHandleCompat.myUserId()
+    ): Boolean {
         shellOk("pm uninstall --user $userId $packageName")
-        return runCatching {
-            context.packageManager.getApplicationInfo(packageName, 0)
-            false
-        }.getOrDefault(true)
+        return InstalledPackages.one(context, packageName, 0, userId) == null
     }
 
-    fun restoreSystemApp(context: Context, packageName: String): Boolean {
-        val userId = UserHandleCompat.myUserId()
+    fun restoreSystemApp(
+        context: Context,
+        packageName: String,
+        userId: Int = UserHandleCompat.myUserId()
+    ): Boolean {
         shellOk("pm install-existing --user $userId $packageName")
-        return runCatching {
-            context.packageManager.getApplicationInfo(packageName, 0) != null
-        }.getOrDefault(false)
+        return InstalledPackages.one(context, packageName, 0, userId) != null
     }
 
     // ---- shell plumbing ----------------------------------------------------------

@@ -67,6 +67,7 @@ import moe.shizuku.manager.files.AppDataArchive
 import moe.shizuku.manager.files.FileOperations
 import moe.shizuku.manager.manage.AppDetail
 import moe.shizuku.manager.manage.AppOp
+import moe.shizuku.manager.manage.FirewallKey
 import moe.shizuku.manager.manage.AppPermission
 import moe.shizuku.manager.manage.OpMode
 import moe.shizuku.manager.manage.PackageTools
@@ -117,6 +118,7 @@ private data class DataJob(
 @Composable
 fun AppDetailScreen(
     packageName: String,
+    userId: Int,
     bottomPadding: Dp,
     onBack: () -> Unit,
     onChanged: () -> Unit
@@ -124,9 +126,9 @@ fun AppDetailScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var detail by remember(packageName) { mutableStateOf<AppDetail?>(null) }
-    var loading by remember(packageName) { mutableStateOf(true) }
-    var version by remember(packageName) { mutableIntStateOf(0) }
+    var detail by remember(packageName, userId) { mutableStateOf<AppDetail?>(null) }
+    var loading by remember(packageName, userId) { mutableStateOf(true) }
+    var version by remember(packageName, userId) { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     // Read rather than remembered, so a server that comes or goes while this screen is up
     // is picked up by the next recomposition instead of leaving the rows lying.
@@ -143,9 +145,11 @@ fun AppDetailScreen(
     var dataJob by remember { mutableStateOf<DataJob?>(null) }
     var cancelData by remember { mutableStateOf(false) }
 
-    LaunchedEffect(packageName, version) {
+    LaunchedEffect(packageName, userId, version) {
         loading = detail == null
-        val loaded = withContext(Dispatchers.IO) { PackageTools.loadDetail(context, packageName) }
+        val loaded = withContext(Dispatchers.IO) {
+            PackageTools.loadDetail(context, packageName, userId)
+        }
         detail = loaded
         loading = false
     }
@@ -175,7 +179,7 @@ fun AppDetailScreen(
 
     fun changePermission(permission: AppPermission, grant: Boolean) {
         runAction(if (grant) R.string.app_permission_granted else R.string.app_permission_revoked) {
-            PackageTools.setPermission(context, packageName, permission.name, grant)
+            PackageTools.setPermission(context, packageName, permission.name, grant, userId)
         }
     }
 
@@ -529,7 +533,7 @@ fun AppDetailScreen(
                                     enabled = running && !busy
                                 ) {
                                     runAction(R.string.app_action_restore) {
-                                        PackageTools.restoreSystemApp(context, packageName)
+                                        PackageTools.restoreSystemApp(context, packageName, userId)
                                     }
                                 }
                             }
@@ -541,7 +545,7 @@ fun AppDetailScreen(
                                     enabled = running && !busy
                                 ) {
                                     runAction(R.string.app_action_force_stop) {
-                                        PackageTools.forceStop(context, packageName)
+                                        PackageTools.forceStop(context, packageName, userId)
                                     }
                                 }
                             }
@@ -556,7 +560,7 @@ fun AppDetailScreen(
                                         if (app.suspended) R.string.app_action_unsuspend
                                         else R.string.app_action_suspend
                                     ) {
-                                        PackageTools.setSuspended(context, packageName, !app.suspended)
+                                        PackageTools.setSuspended(context, packageName, !app.suspended, userId)
                                     }
                                 }
                             }
@@ -577,11 +581,11 @@ fun AppDetailScreen(
                                                 name = app.label,
                                                 done = R.string.app_action_disable
                                             ) {
-                                                PackageTools.setDisabled(context, packageName, true)
+                                                PackageTools.setDisabled(context, packageName, true, userId)
                                             }
                                         } else {
                                             runAction(R.string.app_action_enable) {
-                                                PackageTools.setDisabled(context, packageName, false)
+                                                PackageTools.setDisabled(context, packageName, false, userId)
                                             }
                                         }
                                     }
@@ -599,7 +603,7 @@ fun AppDetailScreen(
                                         name = app.label,
                                         done = R.string.app_action_clear_data
                                     ) {
-                                        PackageTools.clearData(context, packageName)
+                                        PackageTools.clearData(context, packageName, userId)
                                     }
                                 }
                             }
@@ -615,7 +619,7 @@ fun AppDetailScreen(
                                         name = app.label,
                                         done = R.string.app_action_uninstall
                                     ) {
-                                        PackageTools.uninstallForUser(context, packageName)
+                                        PackageTools.uninstallForUser(context, packageName, userId)
                                     }
                                 }
                             }
@@ -742,7 +746,11 @@ fun AppDetailScreen(
                                             enabled = !busy,
                                             onCheckedChange = { checked ->
                                                 runAction(R.string.app_network_block) {
-                                                    PackageTools.setNetworkBlocked(context, packageName, checked)
+                                                    PackageTools.setNetworkBlocked(
+                                                        context,
+                                                        FirewallKey.of(userId, packageName),
+                                                        checked
+                                                    )
                                                 }
                                             }
                                         )
@@ -816,7 +824,9 @@ fun AppDetailScreen(
             onDismiss = { opPicker = null }
         ) { mode ->
             opPicker = null
-            runAction(R.string.app_op_set) { PackageTools.setOp(context, packageName, op.name, mode) }
+            runAction(R.string.app_op_set) {
+                PackageTools.setOp(context, packageName, op.name, mode, userId)
+            }
         }
     }
 
@@ -855,7 +865,7 @@ fun AppDetailScreen(
         ) { bucket ->
             bucketPicker = false
             runAction(R.string.app_battery_bucket) {
-                PackageTools.setBucket(context, packageName, bucket)
+                PackageTools.setBucket(context, packageName, bucket, userId)
             }
         }
     }
