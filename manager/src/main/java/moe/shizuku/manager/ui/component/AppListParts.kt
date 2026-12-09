@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -212,7 +213,9 @@ enum class ChipEmphasis {
  * is behind the chip - a card, a sheet, a pressed row - instead of over its own layer. Five
  * parts in ten of the colour and a near-white label, because the first attempt used a low alpha
  * with the same hue as the text: brown at a quarter over a dark card came out as rgb(75,73,75),
- * which is grey, and the label on it could not be read either.
+ * which is grey, and the label on it could not be read either. The near-white label only works
+ * over a dark card: the same tint over a light page is pale, so the light labels below are the
+ * dark shades of each hue and the chip picks them from the page it sits on.
  */
 /** The room a chip leaves around its label, on each side. */
 private val ChipPadding = 8.dp
@@ -271,10 +274,13 @@ fun statusChipMinWidth(labels: List<Int>): Dp {
 
 private val ChipRedSurface = Color(0x4DFF5252)
 private val ChipRedLabel = Color(0xFFFFDAD6)
+private val ChipRedLabelLight = Color(0xFF8C1D18)
 private val ChipGreenSurface = Color(0x4D2E7D32)
 private val ChipGreenLabel = Color(0xFFD7F5D9)
+private val ChipGreenLabelLight = Color(0xFF1B5E20)
 private val ChipBrownSurface = Color(0x4DD7A87E)
 private val ChipBrownLabel = Color(0xFFF2DCC8)
+private val ChipBrownLabelLight = Color(0xFF5D4037)
 
 @Composable
 fun StatusChip(
@@ -297,13 +303,17 @@ fun StatusChip(
         ChipEmphasis.USER -> ChipGreenSurface
         ChipEmphasis.HIDDEN -> ChipBrownSurface
     }
+    // The page the chip sits on decides the label, not the system setting: the app's own
+    // night mode can differ from it. A light page makes the translucent tint pale, so the
+    // near-white label disappears into it and the dark shade of the same hue is used instead.
+    val lightTheme = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     val content = when (emphasis) {
         ChipEmphasis.NONE -> MaterialTheme.colorScheme.onSurfaceVariant
         ChipEmphasis.SOFT -> MaterialTheme.colorScheme.onSecondaryContainer
         ChipEmphasis.WARN -> MaterialTheme.colorScheme.onErrorContainer
-        ChipEmphasis.SYSTEM -> ChipRedLabel
-        ChipEmphasis.USER -> ChipGreenLabel
-        ChipEmphasis.HIDDEN -> ChipBrownLabel
+        ChipEmphasis.SYSTEM -> if (lightTheme) ChipRedLabelLight else ChipRedLabel
+        ChipEmphasis.USER -> if (lightTheme) ChipGreenLabelLight else ChipGreenLabel
+        ChipEmphasis.HIDDEN -> if (lightTheme) ChipBrownLabelLight else ChipBrownLabel
     }
     Text(
         text = text,
