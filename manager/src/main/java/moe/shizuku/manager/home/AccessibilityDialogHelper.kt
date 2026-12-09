@@ -27,6 +27,7 @@ import moe.shizuku.manager.accessibility.canonicalAccessibilityId
 import moe.shizuku.manager.adb.AdbPairingAccessibilityService
 import moe.shizuku.manager.adb.AdbPairingTutorialActivity
 import moe.shizuku.manager.start.isDeveloperOptionsEnabled
+import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.EnvironmentUtils
 import moe.shizuku.manager.utils.SettingsPage
 
@@ -85,27 +86,61 @@ private fun Context.ensureAccessibilityService(): Boolean {
 private fun Context.refreshAccessibilityServiceIfNeeded() {
     if (EnvironmentUtils.isTelevision() || EnvironmentUtils.isWatch()) return
     if (ShizukuSettings.getAccessibilityConfigVersion() >= ACCESSIBILITY_CONFIG_VERSION) return
+    // Without this permission the write throws. Skipping leaves the service with the
+    // declaration it has, which is the state the flow ran in before this restart existed.
+    if (checkSelfPermission(WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED) return
 
     val serviceName = canonicalAccessibilityId(
         "$packageName/${AdbPairingAccessibilityService::class.java.canonicalName}"
     )
     val enabled = getEnabledAccessibilityServices()?.filter { it.isNotBlank() } ?: return
     val without = enabled.filterNot { canonicalAccessibilityId(it) == serviceName }
+    // The service was not in the list after all. Leave the setting alone.
+    if (without.size == enabled.size) return
 
-    Settings.Secure.putString(
-        contentResolver,
-        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        without.joinToString(":"),
-    )
-    Handler(Looper.getMainLooper()).postDelayed({
-        val current = getEnabledAccessibilityServices()?.filter { it.isNotBlank() }.orEmpty()
+    val removed = runCatching {
         Settings.Secure.putString(
             contentResolver,
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-            (current + serviceName).distinct().joinToString(":"),
+            without.joinToString(":"),
         )
-        ShizukuSettings.setAccessibilityConfigVersion(ACCESSIBILITY_CONFIG_VERSION)
+    }.onFailure { Diag.warn(TAG, "Could not restart the pairing service", it) }
+    if (removed.isFailure) return
+
+    Handler(Looper.getMainLooper()).postDelayed({
+        restoreAccessibilityService(serviceName)
     }, 400)
+}
+
+/**
+ * Puts the service back after the restart, and tries again if the first write failed: the
+ * setting was just cleared, so leaving it that way would turn the reader off for good.
+ */
+private fun Context.restoreAccessibilityService(serviceName: String) {
+    val restored = writeAccessibilityService(serviceName)
+    if (restored.isSuccess) {
+        ShizukuSettings.setAccessibilityConfigVersion(ACCESSIBILITY_CONFIG_VERSION)
+        return
+    }
+    Diag.warn(TAG, "Could not turn the pairing service back on", restored.exceptionOrNull())
+
+    Handler(Looper.getMainLooper()).postDelayed({
+        val retried = writeAccessibilityService(serviceName)
+        if (retried.isSuccess) {
+            ShizukuSettings.setAccessibilityConfigVersion(ACCESSIBILITY_CONFIG_VERSION)
+        } else {
+            Diag.warn(TAG, "The pairing service is still off", retried.exceptionOrNull())
+        }
+    }, 1_000)
+}
+
+private fun Context.writeAccessibilityService(serviceName: String): Result<Unit> = runCatching {
+    val current = getEnabledAccessibilityServices()?.filter { it.isNotBlank() }.orEmpty()
+    Settings.Secure.putString(
+        contentResolver,
+        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+        (current + serviceName).distinct().joinToString(":"),
+    )
 }
 
 /**
@@ -231,6 +266,8 @@ private fun Context.showNavigateDialog() {
 
 /** The version of the declaration in accessibility_service_config.xml. */
 private const val ACCESSIBILITY_CONFIG_VERSION = 1
+
+private const val TAG = "AccessibilityPairing"
 
 /** The automated branch: make sure the reader is on, then open the screen it drives. */
 fun Context.startAutomaticPairing() {
@@ -381,11 +418,17 @@ private fun Context.enableAccessibilityService(): Boolean {
     // This app is enabling the service, so the connection that follows belongs to this
     // flow. Leave Developer options in front instead of pulling Shizuku back over it.
     AdbPairingAccessibilityService.noteAppEnabledService()
-    Settings.Secure.putString(
-        contentResolver,
-        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        newServices,
-    )
+    val written = runCatching {
+        Settings.Secure.putString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            newServices,
+        )
+    }.onFailure { Diag.warn(TAG, "Could not turn the pairing service on", it) }
+    if (written.isFailure) {
+        AdbPairingAccessibilityService.clearAppEnabledService()
+        return false
+    }
 
     return isAccessibilityEnabled().also { enabled ->
         if (!enabled) AdbPairingAccessibilityService.clearAppEnabledService()
