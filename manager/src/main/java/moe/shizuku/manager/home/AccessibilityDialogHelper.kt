@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.graphics.drawable.ColorDrawable
 import android.provider.Settings
 import android.text.Spannable
@@ -56,16 +58,54 @@ fun Context.showAccessibilityDialog() {
  * that would save them the asking.
  */
 private fun Context.ensureAccessibilityService(): Boolean {
-    if (isAccessibilityEnabled()) return true
+    if (isAccessibilityEnabled()) {
+        refreshAccessibilityServiceIfNeeded()
+        return true
+    }
 
     if (checkSelfPermission(WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED &&
         enableAccessibilityService()
     ) {
+        ShizukuSettings.setAccessibilityConfigVersion(ACCESSIBILITY_CONFIG_VERSION)
         return true
     }
 
     showEnableDialog()
     return false
+}
+
+/**
+ * Restarts an already enabled service when its declaration changed.
+ *
+ * The system keeps the declaration a service was bound with: a new APK that adds a capability,
+ * or marks the service as an accessibility tool, is not seen until the service binds again, and
+ * the flow keeps using the old, blind reader. Removing and re-adding the component gives that
+ * bind. Phones only: on TV the rebind would bring the app over the screen it is about to use.
+ */
+private fun Context.refreshAccessibilityServiceIfNeeded() {
+    if (EnvironmentUtils.isTelevision() || EnvironmentUtils.isWatch()) return
+    if (ShizukuSettings.getAccessibilityConfigVersion() >= ACCESSIBILITY_CONFIG_VERSION) return
+
+    val serviceName = canonicalAccessibilityId(
+        "$packageName/${AdbPairingAccessibilityService::class.java.canonicalName}"
+    )
+    val enabled = getEnabledAccessibilityServices()?.filter { it.isNotBlank() } ?: return
+    val without = enabled.filterNot { canonicalAccessibilityId(it) == serviceName }
+
+    Settings.Secure.putString(
+        contentResolver,
+        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+        without.joinToString(":"),
+    )
+    Handler(Looper.getMainLooper()).postDelayed({
+        val current = getEnabledAccessibilityServices()?.filter { it.isNotBlank() }.orEmpty()
+        Settings.Secure.putString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            (current + serviceName).distinct().joinToString(":"),
+        )
+        ShizukuSettings.setAccessibilityConfigVersion(ACCESSIBILITY_CONFIG_VERSION)
+    }, 400)
 }
 
 /**
@@ -188,6 +228,9 @@ private fun Context.showNavigateDialog() {
         .setNegativeButton(R.string.auto_pair_manual) { _, _ -> startManualPairing() }
         .show()
 }
+
+/** The version of the declaration in accessibility_service_config.xml. */
+private const val ACCESSIBILITY_CONFIG_VERSION = 1
 
 /** The automated branch: make sure the reader is on, then open the screen it drives. */
 fun Context.startAutomaticPairing() {

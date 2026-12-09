@@ -95,6 +95,14 @@ public class ShizukuSettings {
          */
         public static final String KEY_ADB_PAIRED = "adb_paired";
 
+        /**
+         * The version of the accessibility service declaration last applied. An enabled
+         * service keeps the declaration it was bound with, so a changed declaration is only
+         * seen after the service is bound again.
+         */
+        public static final String KEY_ACCESSIBILITY_CONFIG_VERSION =
+                "accessibility_config_version";
+
         /** The port a start last reached adbd on, whatever kind of port it was. */
         public static final String KEY_LAST_ADB_PORT = "last_adb_port";
 
@@ -550,6 +558,14 @@ public class ShizukuSettings {
 
     public static void setAdbPaired(boolean paired) {
         getPreferences().edit().putBoolean(Keys.KEY_ADB_PAIRED, paired).apply();
+    }
+
+    public static int getAccessibilityConfigVersion() {
+        return getPreferences().getInt(Keys.KEY_ACCESSIBILITY_CONFIG_VERSION, 0);
+    }
+
+    public static void setAccessibilityConfigVersion(int version) {
+        getPreferences().edit().putInt(Keys.KEY_ACCESSIBILITY_CONFIG_VERSION, version).apply();
     }
 
     /**
