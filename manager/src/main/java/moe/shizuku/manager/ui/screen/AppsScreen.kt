@@ -218,13 +218,14 @@ fun AppsScreen(
     // Both sets are worked out once per loaded list, off the main thread: the granted one is
     // a server round trip per app, and the chips want its size before anyone picks that
     // filter. Recomputed when a toggle changes something (version), which is what keeps the
-    // counts honest.
-    var permanentGrantedNames by remember { mutableStateOf(emptySet<String>()) }
+    // counts honest. The grant set holds row keys, not package names: two copies of one app
+    // are two grants, and a granted personal copy says nothing about its work copy.
+    var permanentGrantedKeys by remember { mutableStateOf(emptySet<String>()) }
     var launcherless by remember { mutableStateOf(emptySet<String>()) }
     var derivedFor by remember { mutableStateOf<Pair<Boolean, Int>?>(null) }
     LaunchedEffect(all, version, active, warmUp) {
         if ((!active && !warmUp) || all.isEmpty()) {
-            permanentGrantedNames = emptySet()
+            permanentGrantedKeys = emptySet()
             launcherless = emptySet()
             return@LaunchedEffect
         }
@@ -233,7 +234,7 @@ fun AppsScreen(
             val granted = all.filter {
                 val uid = it.applicationInfo?.uid ?: return@filter false
                 runCatching { AuthorizationManager.granted(it.packageName, uid) }.getOrDefault(false)
-            }.map { it.packageName }.toSet()
+            }.map { it.rowKey() }.toSet()
 
             // An app with no launcher entry is what "hidden" means: it is in the list, but
             // never in the app drawer. The leanback category counts as an entry on TV.
@@ -241,27 +242,28 @@ fun AppsScreen(
 
             granted to withoutLauncher
         }
-        permanentGrantedNames = granted
+        permanentGrantedKeys = granted
         launcherless = withoutLauncher
     }
 
     // A temporary grant lives in the server's attached process, not in the saved flags. Its app
     // is still holding access, so the Granted filter and the tab count include it. The row keeps
-    // the switch off because there is no permanent grant to switch off.
-    val oneTimeNames = remember(all, clientProcessesByUid, permanentGrantedNames) {
-        val namesByUid = all.mapNotNull { pi ->
-            pi.applicationInfo?.uid?.let { uid -> uid to pi.packageName }
+    // the switch off because there is no permanent grant to switch off. A process names its app
+    // by uid, which is also what tells the two copies of an app apart here.
+    val oneTimeKeys = remember(all, clientProcessesByUid, permanentGrantedKeys) {
+        val keyByUid = all.mapNotNull { pi ->
+            pi.applicationInfo?.uid?.let { uid -> uid to pi.rowKey() }
         }.toMap()
         clientProcessesByUid
             .filterValues { processes -> processes.any { it.allowed } }
             .keys
-            .mapNotNull { namesByUid[it] }
-            .filterNot { it in permanentGrantedNames }
+            .mapNotNull { keyByUid[it] }
+            .filterNot { it in permanentGrantedKeys }
             .toSet()
     }
-    val grantedNames = permanentGrantedNames + oneTimeNames
+    val grantedKeys = permanentGrantedKeys + oneTimeKeys
 
-    LaunchedEffect(grantedNames.size) { onGrantedCount(grantedNames.size) }
+    LaunchedEffect(grantedKeys.size) { onGrantedCount(grantedKeys.size) }
 
     // What kind of app it is, which needs no server: the flags and the record are on the app
     // already, so these three are worked out from the list the package manager just handed over.
@@ -286,7 +288,7 @@ fun AppsScreen(
 
     val shown = remember(
         all, query, sort.order, filter, kind,
-        userPackages, systemPackages, disabledPackages, launcherless, grantedNames
+        userPackages, systemPackages, disabledPackages, launcherless, grantedKeys
     ) {
         val q = query.trim()
         val byKind = when (kind) {
@@ -300,8 +302,8 @@ fun AppsScreen(
         }
         val byFilter = when (filter) {
             AppFilter.ALL -> byKind
-            AppFilter.GRANTED -> byKind.filter { it.packageName in grantedNames }
-            AppFilter.REVOKED -> byKind.filter { it.packageName !in grantedNames }
+            AppFilter.GRANTED -> byKind.filter { it.rowKey() in grantedKeys }
+            AppFilter.REVOKED -> byKind.filter { it.rowKey() !in grantedKeys }
         }
         val filtered = if (q.isBlank()) {
             byFilter
@@ -582,7 +584,7 @@ fun AppsScreen(
                                 text = {
                                     Text(
                                         stringResource(R.string.apps_filter_granted) +
-                                            "  " + grantedNames.size
+                                            "  " + grantedKeys.size
                                     )
                                 },
                                 onClick = {
@@ -598,7 +600,7 @@ fun AppsScreen(
                                 text = {
                                     Text(
                                         stringResource(R.string.apps_filter_revoked) +
-                                            "  " + (all.size - grantedNames.size)
+                                            "  " + (all.size - grantedKeys.size)
                                     )
                                 },
                                 onClick = {
@@ -629,7 +631,7 @@ fun AppsScreen(
                                         moreMenu = false
                                         scope.launch {
                                             val allGranted = shown.all {
-                                                it.packageName in grantedNames
+                                                it.rowKey() in grantedKeys
                                             }
                                             pendingToggleAll = !allGranted
                                         }
@@ -674,7 +676,7 @@ fun AppsScreen(
                                 // A temporary grant is access too, so an app holding one
                                 // counts as granted here. Otherwise Toggle all offers to grant
                                 // it permanently instead of taking the access away.
-                                val allGranted = shown.all { it.packageName in grantedNames }
+                                val allGranted = shown.all { it.rowKey() in grantedKeys }
                                 pendingToggleAll = !allGranted
                             }
                         }) { Text(stringResource(R.string.app_management_toggle_all)) }
@@ -761,7 +763,7 @@ fun AppsScreen(
                 AppFilterChip(
                     modifier = Modifier.weight(1f),
                     label = stringResource(R.string.apps_filter_granted),
-                    count = grantedNames.size,
+                    count = grantedKeys.size,
                     selected = filter == AppFilter.GRANTED,
                     onClick = {
                         filter = if (filter == AppFilter.GRANTED) AppFilter.ALL else AppFilter.GRANTED
@@ -770,7 +772,7 @@ fun AppsScreen(
                 AppFilterChip(
                     modifier = Modifier.weight(1f),
                     label = stringResource(R.string.apps_filter_revoked),
-                    count = all.size - grantedNames.size,
+                    count = all.size - grantedKeys.size,
                     selected = filter == AppFilter.REVOKED,
                     onClick = {
                         filter = if (filter == AppFilter.REVOKED) AppFilter.ALL else AppFilter.REVOKED
@@ -829,14 +831,14 @@ fun AppsScreen(
         ) {
             items(shown, key = { it.rowKey() }) { pi ->
                 val uid = pi.applicationInfo!!.uid
-                val permanentGranted = remember(pi.packageName, version) {
+                val rowKey = pi.rowKey()
+                val permanentGranted = remember(rowKey, version) {
                     runCatching { AuthorizationManager.granted(pi.packageName, uid) }.getOrDefault(false)
                 }
-                val oneTime = pi.packageName in oneTimeNames
+                val oneTime = rowKey in oneTimeKeys
                 // The switch is on while either kind of access is held, so turning it off
                 // revokes the temporary grant as well as the permanent one.
                 val granted = permanentGranted || oneTime
-                val rowKey = pi.rowKey()
                 val isSelected = rowKey in selected
                 val processes = clientProcessesByUid[uid].orEmpty().filter { it.allowed }
 
