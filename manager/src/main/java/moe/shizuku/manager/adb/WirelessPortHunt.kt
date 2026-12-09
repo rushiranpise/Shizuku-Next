@@ -112,10 +112,10 @@ class WirelessPortHunt(
      * The most recent wireless port that is not in [exclude], waiting up to [timeoutMs] for one to
      * be announced, or null when none was.
      *
-     * The wait is for a search that is running: while discovery is paused (the network has to be
-     * authorized first, possibly on a screen nobody has unlocked), the clock is too, as the
-     * discovery deadline always was. Throws the failure that ended the hunt - [SecurityException]
-     * when the network was refused.
+     * The wait is for a search that is running. While discovery is paused for the user to
+     * authorize the network, or to unlock the phone for it, there is no deadline: the answer can
+     * take as long as the person needs. A pause with no prompt to answer still has one. Throws the
+     * failure that ended the hunt - [SecurityException] when the network was refused.
      */
     suspend fun fresh(exclude: Set<Int>, timeoutMs: Long): Int? {
         if (closed) return null
@@ -126,9 +126,17 @@ class WirelessPortHunt(
             // Unbounded, as the discovery deadline always was while the network waited to be
             // authorized: that wait can be as long as it takes somebody to unlock the phone. A
             // hotspot that goes wrong ends it through [failure], not through running out of time.
-            withTimeoutOrNull(PAUSED_WAIT_TIMEOUT_MS) {
+            // While a system prompt is waiting for the user, there is no clock: a person
+            // answering "allow wireless debugging on this network" can take longer than any
+            // cap short enough to be useful, and a start that gave up while the dialog was up
+            // failed for no reason. The deadline applies only to a pause with nobody to answer.
+            val resumed = if (awaitingAuth) {
                 state.first { it.discovering || it.failure != null || usable(it.port, exclude) }
-            } ?: return null
+            } else {
+                withTimeoutOrNull(PAUSED_WAIT_TIMEOUT_MS) {
+                    state.first { it.discovering || it.failure != null || usable(it.port, exclude) }
+                } ?: return null
+            }
             val reached = withTimeoutOrNull(timeoutMs) {
                 state.first { it.failure != null || !it.discovering || usable(it.port, exclude) }
             } ?: return null
@@ -268,6 +276,8 @@ class WirelessPortHunt(
             if (closed) return
             val discovery = mdns ?: return
             discovery.start()
+            // The search runs again, so whatever prompt was up has been answered.
+            awaitingAuth = false
             state.update { it.copy(discovering = true) }
         }
     }
@@ -314,6 +324,8 @@ class WirelessPortHunt(
             if (unlockReceiver != null || closed) return
             val km = appContext.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
             if (km.isKeyguardLocked) {
+                // The unlock is the answer this pause is waiting for, so it also lifts the clock.
+                awaitingAuth = true
                 onWaitingForUnlock()
                 val receiver = object : BroadcastReceiver() {
                     override fun onReceive(context: Context, intent: Intent) {
