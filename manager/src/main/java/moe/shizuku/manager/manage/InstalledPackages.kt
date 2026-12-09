@@ -174,17 +174,19 @@ object InstalledPackages {
     }
 
     /**
-     * The packages of [apps] with nothing in the launcher.
+     * The apps of [apps] with nothing in the launcher, keyed the way a stored mode is keyed.
      *
      * Asked of the shell where it can be, and one package at a time only when it cannot - the
      * fallback is what this did everywhere before, and it is wrong in the same way for the same
-     * reason.
+     * reason. The rows are keyed by [FirewallKey] rather than by name: a work profile has its own
+     * launcher entries, so a work-only app was being marked hidden because the personal copy's
+     * entries were the only ones asked for.
      */
     fun launcherless(context: Context, apps: List<PackageInfo>): Set<String> {
-        val launchable = launchable()
+        val launchable = launchableKeys()
         if (launchable != null) {
-            return apps.filterNot { it.packageName in launchable }
-                .map { it.packageName }
+            return apps.filterNot { it.firewallKey() in launchable }
+                .map { it.firewallKey() }
                 .toSet()
         }
 
@@ -199,6 +201,6 @@ object InstalledPackages {
                         0
                     ).isNotEmpty()
             }.getOrDefault(true)
-        }.map { it.packageName }.toSet()
+        }.map { it.firewallKey() }.toSet()
     }
 }

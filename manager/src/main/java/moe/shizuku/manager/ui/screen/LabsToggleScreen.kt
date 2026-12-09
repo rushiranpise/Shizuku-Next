@@ -119,7 +119,6 @@ import moe.shizuku.manager.ui.component.isPersonalProfile
 import moe.shizuku.manager.ui.component.packageLine
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.ShizukuStateMachine
-import moe.shizuku.manager.utils.UserHandleCompat
 
 /**
  * One switch per app, over one state, with the filters that make such a list usable: everything,
@@ -451,7 +450,7 @@ fun LabsToggleScreen(
             ManageFilter.USER -> apps.filter { it.packageName in userPackages }
             ManageFilter.SYSTEM -> apps.filter { it.packageName in systemPackages }
             ManageFilter.DISABLED -> apps.filter { it.packageName in disabledPackages }
-            ManageFilter.HIDDEN -> apps.filter { it.packageName in launcherless }
+            ManageFilter.HIDDEN -> apps.filter { it.firewallKey() in launcherless }
             ManageFilter.PERSONAL -> apps.filter { it.isPersonalProfile() }
             ManageFilter.WORK -> apps.filterNot { it.isPersonalProfile() }
         }
@@ -1040,9 +1039,7 @@ fun LabsToggleScreen(
                                     if (!LocalWatch.current) {
                                         AppStatusChips(
                                             pi,
-                                            hidden = FirewallKey.userIdOf(slot) ==
-                                                UserHandleCompat.myUserId() &&
-                                                pi.packageName in launcherless
+                                            hidden = pi.firewallKey() in launcherless
                                         )
                                     }
                                     if (!LocalWatch.current &&

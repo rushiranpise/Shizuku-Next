@@ -86,6 +86,7 @@ import moe.shizuku.manager.authorization.AuthorizationManager
 import moe.shizuku.manager.authorization.ClientProcessInfo
 import moe.shizuku.manager.authorization.GrantAuthenticator
 import moe.shizuku.manager.manage.InstalledPackages
+import moe.shizuku.manager.manage.firewallKey
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.ui.component.AppFilterChip
 import moe.shizuku.manager.ui.component.AppIcon
@@ -296,7 +297,7 @@ fun AppsScreen(
             ManageFilter.USER -> all.filter { it.packageName in userPackages }
             ManageFilter.SYSTEM -> all.filter { it.packageName in systemPackages }
             ManageFilter.DISABLED -> all.filter { it.packageName in disabledPackages }
-            ManageFilter.HIDDEN -> all.filter { it.packageName in launcherless }
+            ManageFilter.HIDDEN -> all.filter { it.firewallKey() in launcherless }
             ManageFilter.PERSONAL -> all.filter { it.isPersonalProfile() }
             ManageFilter.WORK -> all.filterNot { it.isPersonalProfile() }
         }
@@ -888,7 +889,7 @@ fun AppsScreen(
                                     }
                                     AppStatusChips(
                                         pi,
-                                        hidden = pi.packageName in launcherless,
+                                        hidden = pi.firewallKey() in launcherless,
                                         oneTime = oneTime
                                     )
                                     if (selectionMode) {

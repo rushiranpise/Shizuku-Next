@@ -88,6 +88,7 @@ import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.manage.OpMode
 import moe.shizuku.manager.manage.PackageTools
 import moe.shizuku.manager.manage.PinnedApps
+import moe.shizuku.manager.manage.firewallKey
 import moe.shizuku.manager.utils.UserHandleCompat
 import moe.shizuku.manager.ui.component.AppFilterChip
 import moe.shizuku.manager.ui.component.appLabel
@@ -315,7 +316,7 @@ fun ManageScreen(
             ManageFilter.USER -> apps.filter { it.packageName in userPackages }
             ManageFilter.SYSTEM -> apps.filter { it.packageName in systemPackages }
             ManageFilter.DISABLED -> apps.filter { it.packageName in disabledPackages }
-            ManageFilter.HIDDEN -> apps.filter { it.packageName in launcherless }
+            ManageFilter.HIDDEN -> apps.filter { it.firewallKey() in launcherless }
             ManageFilter.PERSONAL -> apps.filter { it.isPersonalProfile() }
             ManageFilter.WORK -> apps.filterNot { it.isPersonalProfile() }
         }
@@ -644,7 +645,7 @@ fun ManageScreen(
                                     // knowing about it.
                                     AppStatusChips(
                                         pi,
-                                        hidden = pi.packageName in launcherless,
+                                        hidden = pi.firewallKey() in launcherless,
                                         removed = removed
                                     )
                                     IconButton(
