@@ -1175,6 +1175,8 @@
     <string name="manage_filter_system">System</string>
     <string name="manage_filter_disabled">Disabled</string>
     <string name="manage_filter_hidden">Hidden</string>
+    <string name="manage_filter_personal">Personal profile</string>
+    <string name="manage_filter_work">Work profile</string>
     <string name="manage_filter_empty">Nothing in this filter.</string>
     <string name="manage_empty">No apps found.</string>
     <string name="manage_status_system">System</string>

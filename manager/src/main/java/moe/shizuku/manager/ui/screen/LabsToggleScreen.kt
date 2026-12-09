@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -114,6 +115,7 @@ import moe.shizuku.manager.ui.component.ExpressiveSwitch
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.WatchSearchField
 import moe.shizuku.manager.ui.component.appLabel
+import moe.shizuku.manager.ui.component.isPersonalProfile
 import moe.shizuku.manager.ui.component.packageLine
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.ShizukuStateMachine
@@ -424,6 +426,11 @@ fun LabsToggleScreen(
         }
     }
 
+    // A work profile is another Android user, so the uid says which side of the profile
+    // filter a row belongs to.
+    val personalCount = remember(apps) { apps.count { it.isPersonalProfile() } }
+    val hasWork = personalCount < apps.size
+
     val shown = remember(
         apps, blocked, launcherless, systemPackages, userPackages, disabledPackages,
         query, filter, kind, pinned, sort.order, sort.keepInPlace
@@ -436,6 +443,8 @@ fun LabsToggleScreen(
             ManageFilter.SYSTEM -> apps.filter { it.packageName in systemPackages }
             ManageFilter.DISABLED -> apps.filter { it.packageName in disabledPackages }
             ManageFilter.HIDDEN -> apps.filter { it.packageName in launcherless }
+            ManageFilter.PERSONAL -> apps.filter { it.isPersonalProfile() }
+            ManageFilter.WORK -> apps.filterNot { it.isPersonalProfile() }
         }
         val byState = when (filter) {
             ToggleFilter.ALL -> byKind
@@ -770,13 +779,15 @@ fun LabsToggleScreen(
             }
         }
 
-        // Every chip gets an equal slot and shrinks its label to fit. A wide font changes
-        // the text size, not the number of rows. On a watch the kind row is left out: the
-        // state row is the question this screen is about, and two rows of chips leave no list.
+        // The chips scroll sideways: with the profile filters there are more than fit, and
+        // sharing the width would shrink the labels past reading. On a watch the kind row is
+        // left out: the state row is the question this screen is about, and two rows of chips
+        // leave no list.
         if (!LocalWatch.current) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
                     .alpha(contentAlpha)
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -784,16 +795,20 @@ fun LabsToggleScreen(
             ) {
                 // Not on a hiding list: everything on one is an app somebody installed, so there
                 // is no second kind of app to tell it apart from.
-                if (!feature.userAppsOnly) ManageFilter.entries.forEach { option ->
+                if (!feature.userAppsOnly) ManageFilter.entries.filter {
+                    hasWork || it == kind ||
+                        (it != ManageFilter.PERSONAL && it != ManageFilter.WORK)
+                }.forEach { option ->
                     val count = when (option) {
                         ManageFilter.ALL -> apps.size
                         ManageFilter.USER -> userPackages.size
                         ManageFilter.SYSTEM -> systemPackages.size
                         ManageFilter.DISABLED -> disabledPackages.size
                         ManageFilter.HIDDEN -> launcherless.size
+                        ManageFilter.PERSONAL -> personalCount
+                        ManageFilter.WORK -> apps.size - personalCount
                     }
                     AppFilterChip(
-                        modifier = Modifier.weight(1f),
                         label = stringResource(
                             when (option) {
                                 ManageFilter.ALL -> R.string.manage_filter_all
@@ -801,11 +816,14 @@ fun LabsToggleScreen(
                                 ManageFilter.SYSTEM -> R.string.manage_filter_system
                                 ManageFilter.DISABLED -> R.string.manage_filter_disabled
                                 ManageFilter.HIDDEN -> R.string.manage_filter_hidden
+                                ManageFilter.PERSONAL -> R.string.manage_filter_personal
+                                ManageFilter.WORK -> R.string.manage_filter_work
                             }
                         ),
                         count = count,
                         selected = kind == option,
                         enabled = gateOn,
+                        fill = false,
                         onClick = { kind = option }
                     )
                 }

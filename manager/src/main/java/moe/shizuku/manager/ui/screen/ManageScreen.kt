@@ -9,6 +9,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,6 +89,7 @@ import moe.shizuku.manager.manage.PackageTools
 import moe.shizuku.manager.manage.PinnedApps
 import moe.shizuku.manager.ui.component.AppFilterChip
 import moe.shizuku.manager.ui.component.appLabel
+import moe.shizuku.manager.ui.component.isPersonalProfile
 import moe.shizuku.manager.ui.component.packageLine
 import moe.shizuku.manager.ui.component.rowKey
 import moe.shizuku.manager.ui.component.AppIcon
@@ -123,7 +125,13 @@ enum class ManageFilter {
      * Apps with no launcher entry, so they never appear in the app drawer services,
      * system pieces and background components. The same meaning the Apps tab gives it.
      */
-    HIDDEN
+    HIDDEN,
+
+    /** Apps in the profile of the person holding the phone. */
+    PERSONAL,
+
+    /** Apps in a work profile or any other Android user. */
+    WORK
 }
 
 @StringRes
@@ -133,15 +141,19 @@ private fun ManageFilter.labelRes(): Int = when (this) {
     ManageFilter.SYSTEM -> R.string.manage_filter_system
     ManageFilter.DISABLED -> R.string.manage_filter_disabled
     ManageFilter.HIDDEN -> R.string.manage_filter_hidden
+    ManageFilter.PERSONAL -> R.string.manage_filter_personal
+    ManageFilter.WORK -> R.string.manage_filter_work
 }
 
-/** The next filter on a watch, where one chip takes the place of five. */
+/** The next filter on a watch, where one chip takes the place of the whole row. */
 private fun ManageFilter.next(): ManageFilter = when (this) {
     ManageFilter.ALL -> ManageFilter.USER
     ManageFilter.USER -> ManageFilter.SYSTEM
     ManageFilter.SYSTEM -> ManageFilter.DISABLED
     ManageFilter.DISABLED -> ManageFilter.HIDDEN
-    ManageFilter.HIDDEN -> ManageFilter.ALL
+    ManageFilter.HIDDEN -> ManageFilter.PERSONAL
+    ManageFilter.PERSONAL -> ManageFilter.WORK
+    ManageFilter.WORK -> ManageFilter.ALL
 }
 
 private data class BulkTarget(
@@ -264,6 +276,10 @@ fun ManageScreen(
     val removedPackages = remember(apps) {
         apps.filter { it.applicationInfo == null }.map { it.packageName }.toSet()
     }
+    // A work profile is another Android user, so the uid says which side of the profile
+    // filter a row belongs to.
+    val personalCount = remember(apps) { apps.count { it.isPersonalProfile() } }
+    val hasWork = personalCount < apps.size
 
     // Worked out off the main thread, and once per loaded list: it is a package manager
     // question per app, and the chip needs its size before anyone picks it.
@@ -291,6 +307,8 @@ fun ManageScreen(
             ManageFilter.SYSTEM -> apps.filter { it.packageName in systemPackages }
             ManageFilter.DISABLED -> apps.filter { it.packageName in disabledPackages }
             ManageFilter.HIDDEN -> apps.filter { it.packageName in launcherless }
+            ManageFilter.PERSONAL -> apps.filter { it.isPersonalProfile() }
+            ManageFilter.WORK -> apps.filterNot { it.isPersonalProfile() }
         }
         val trimmed = query.trim()
         val filtered = if (trimmed.isBlank()) {
@@ -458,12 +476,14 @@ fun ManageScreen(
             }
         )
 
-        // Each chip gets an equal slot and shrinks its label to fit. A wide font changes the
-        // text size, not the number of rows. On a watch the five choices become one chip and a
-        // menu: five chips and a search button left the chosen one with no room for its name.
+        // The chips scroll sideways: with the profile filters there are more than fit, and
+        // sharing the width would shrink the labels past reading. On a watch the choices
+        // become one chip and a menu: the row and a search button left the chosen one with
+        // no room for its name.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -478,6 +498,8 @@ fun ManageScreen(
                         ManageFilter.SYSTEM -> systemPackages.size
                         ManageFilter.DISABLED -> disabledPackages.size
                         ManageFilter.HIDDEN -> launcherless.size
+                        ManageFilter.PERSONAL -> personalCount
+                        ManageFilter.WORK -> apps.size - personalCount
                     },
                     selected = true,
                     onClick = { filter = filter.next() }
@@ -492,19 +514,24 @@ fun ManageScreen(
                     )
                 }
             } else {
-                ManageFilter.entries.forEach { option ->
+                ManageFilter.entries.filter {
+                    hasWork || it == filter ||
+                        (it != ManageFilter.PERSONAL && it != ManageFilter.WORK)
+                }.forEach { option ->
                     val count = when (option) {
                         ManageFilter.ALL -> apps.size
                         ManageFilter.USER -> userPackages.size
                         ManageFilter.SYSTEM -> systemPackages.size
                         ManageFilter.DISABLED -> disabledPackages.size
                         ManageFilter.HIDDEN -> launcherless.size
+                        ManageFilter.PERSONAL -> personalCount
+                        ManageFilter.WORK -> apps.size - personalCount
                     }
                     AppFilterChip(
-                        modifier = Modifier.weight(1f),
                         label = stringResource(option.labelRes()),
                         count = count,
                         selected = filter == option,
+                        fill = false,
                         onClick = { filter = option }
                     )
                 }

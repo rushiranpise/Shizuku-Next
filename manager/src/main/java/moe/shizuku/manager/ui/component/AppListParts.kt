@@ -376,6 +376,10 @@ fun appRowKey(packageName: String, uid: Int): String = "$packageName#$uid"
 /** The key for a row, taken from the package record itself. */
 fun PackageInfo.rowKey(): String = appRowKey(packageName, applicationInfo?.uid ?: 0)
 
+/** True for the apps in the profile of the person holding the phone, not a work profile. */
+fun PackageInfo.isPersonalProfile(): Boolean =
+    UserHandleCompat.getUserId(applicationInfo?.uid ?: 0) == UserHandleCompat.myUserId()
+
 /**
  * The user a row belongs to, when it is not the one holding the phone, and null when it is.
  *

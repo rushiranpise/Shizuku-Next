@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -89,6 +90,7 @@ import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.ui.component.AppFilterChip
 import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.ui.component.appLabel
+import moe.shizuku.manager.ui.component.isPersonalProfile
 import moe.shizuku.manager.ui.component.packageLine
 import moe.shizuku.manager.ui.component.rowKey
 import moe.shizuku.manager.ui.component.AppRowLine
@@ -275,6 +277,10 @@ fun AppsScreen(
             !ai.enabled || (ai.flags and ApplicationInfo.FLAG_SUSPENDED) != 0
         }.map { it.packageName }.toSet()
     }
+    // A work profile is another Android user, so the uid says which side of the profile
+    // filter a row belongs to.
+    val personalCount = remember(all) { all.count { it.isPersonalProfile() } }
+    val hasWork = personalCount < all.size
 
     val shown = remember(
         all, query, sort.order, filter, kind,
@@ -287,6 +293,8 @@ fun AppsScreen(
             ManageFilter.SYSTEM -> all.filter { it.packageName in systemPackages }
             ManageFilter.DISABLED -> all.filter { it.packageName in disabledPackages }
             ManageFilter.HIDDEN -> all.filter { it.packageName in launcherless }
+            ManageFilter.PERSONAL -> all.filter { it.isPersonalProfile() }
+            ManageFilter.WORK -> all.filterNot { it.isPersonalProfile() }
         }
         val byFilter = when (filter) {
             AppFilter.ALL -> byKind
@@ -533,13 +541,18 @@ fun AppsScreen(
                             expanded = filterMenu,
                             onDismissRequest = { filterMenu = false }
                         ) {
-                            ManageFilter.entries.forEach { option ->
+                            ManageFilter.entries.filter {
+                                hasWork || it == kind ||
+                                    (it != ManageFilter.PERSONAL && it != ManageFilter.WORK)
+                            }.forEach { option ->
                                 val count = when (option) {
                                     ManageFilter.ALL -> all.size
                                     ManageFilter.USER -> userPackages.size
                                     ManageFilter.SYSTEM -> systemPackages.size
                                     ManageFilter.DISABLED -> disabledPackages.size
                                     ManageFilter.HIDDEN -> launcherless.size
+                                    ManageFilter.PERSONAL -> personalCount
+                                    ManageFilter.WORK -> all.size - personalCount
                                 }
                                 DropdownMenuItem(
                                     text = {
@@ -551,6 +564,8 @@ fun AppsScreen(
                                                     ManageFilter.SYSTEM -> R.string.manage_filter_system
                                                     ManageFilter.DISABLED -> R.string.manage_filter_disabled
                                                     ManageFilter.HIDDEN -> R.string.manage_filter_hidden
+                                                    ManageFilter.PERSONAL -> R.string.manage_filter_personal
+                                                    ManageFilter.WORK -> R.string.manage_filter_work
                                                 }
                                             ) + "  " + count
                                         )
@@ -688,28 +703,33 @@ fun AppsScreen(
         // rounded shape and a quieter outline, so this reads as "search" at a glance
         // instead of as a box someone put a magnifier in.
         // Same two rows as the app-ops and Labs lists: what kind of app it is on one row,
-        // then Shizuku's own question on a row of its own. Every chip gets an equal slot and
-        // its label shrinks to fit, so a wide font never pushes the row onto a second line.
+        // then Shizuku's own question on a row of its own. The kind row scrolls sideways:
+        // with the profile filters there are more than fit.
         // Filter first, search within it: the two answer different questions and the search
         // box alone cannot say "only what is granted".
         if (!LocalWatch.current) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ManageFilter.entries.forEach { option ->
+                ManageFilter.entries.filter {
+                    hasWork || it == kind ||
+                        (it != ManageFilter.PERSONAL && it != ManageFilter.WORK)
+                }.forEach { option ->
                     val count = when (option) {
                         ManageFilter.ALL -> all.size
                         ManageFilter.USER -> userPackages.size
                         ManageFilter.SYSTEM -> systemPackages.size
                         ManageFilter.DISABLED -> disabledPackages.size
                         ManageFilter.HIDDEN -> launcherless.size
+                        ManageFilter.PERSONAL -> personalCount
+                        ManageFilter.WORK -> all.size - personalCount
                     }
                     AppFilterChip(
-                        modifier = Modifier.weight(1f),
                         label = stringResource(
                             when (option) {
                                 ManageFilter.ALL -> R.string.manage_filter_all
@@ -717,10 +737,13 @@ fun AppsScreen(
                                 ManageFilter.SYSTEM -> R.string.manage_filter_system
                                 ManageFilter.DISABLED -> R.string.manage_filter_disabled
                                 ManageFilter.HIDDEN -> R.string.manage_filter_hidden
+                                ManageFilter.PERSONAL -> R.string.manage_filter_personal
+                                ManageFilter.WORK -> R.string.manage_filter_work
                             }
                         ),
                         count = count,
                         selected = kind == option,
+                        fill = false,
                         onClick = { kind = option }
                     )
                 }
