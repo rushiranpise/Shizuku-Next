@@ -291,7 +291,11 @@ private val tabs = listOf(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ShizukuApp(onRunSetup: () -> Unit) {
+fun ShizukuApp(
+    onRunSetup: () -> Unit,
+    openShell: Boolean = false,
+    onShellOpened: () -> Unit = {}
+) {
     ShizukuTheme {
         var alwaysShowNavigationBar by remember {
             mutableStateOf(ShizukuSettings.getAlwaysShowNavigationBar())
@@ -317,6 +321,15 @@ fun ShizukuApp(onRunSetup: () -> Unit) {
                 // again on the first tab (back from a Settings screen landed on Home). And
                 // neither was saveable, so a rotation dropped both and did the same thing.
                 var detail by rememberSaveable { mutableStateOf<Detail?>(null) }
+                // A tile click starts the activity with the flag set. The screen is opened
+                // here rather than in the activity so the pager exists first, and the flag
+                // is cleared so a rotation does not open it again.
+                LaunchedEffect(openShell) {
+                    if (openShell) {
+                        detail = Detail.SHELL
+                        onShellOpened()
+                    }
+                }
                 val pagerState = rememberPagerState(pageCount = { tabs.size })
                 val pill = remember { TabPill() }
                 // The pages leave the composition while a detail is open, and where a list is

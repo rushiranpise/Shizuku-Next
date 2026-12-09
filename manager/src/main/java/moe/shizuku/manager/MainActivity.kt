@@ -32,6 +32,9 @@ class MainActivity : FragmentActivity() {
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
+    /** Set when the shade's shell tile starts this activity, so the app can open that screen. */
+    private var openShell by mutableStateOf(false)
+
     private fun requestNotificationPermission() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
@@ -92,7 +95,11 @@ class MainActivity : FragmentActivity() {
                     )
                 }
             } else {
-                ShizukuApp(onRunSetup = { setup = true })
+                ShizukuApp(
+                    onRunSetup = { setup = true },
+                    openShell = openShell,
+                    onShellOpened = { openShell = false }
+                )
             }
         }
     }
@@ -109,6 +116,10 @@ class MainActivity : FragmentActivity() {
      */
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
+
+        if (intent.getBooleanExtra(AppConstants.EXTRA_OPEN_SHELL, false)) {
+            openShell = true
+        }
 
         if (intent.getBooleanExtra(AppConstants.EXTRA_SHOW_PAIRING_DIALOG, false)) {
             // Asked for by the pairing accessibility service as it connects. A throw here would

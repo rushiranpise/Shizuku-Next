@@ -15,4 +15,5 @@ public class AppConstants {
     // Previously declared on HomeActivity; kept so existing intents keep working.
     public static final String EXTRA_SHOW_PAIRING_DIALOG = "show_pairing_dialog";
     public static final String EXTRA_START_METHOD = "start_method";
+    public static final String EXTRA_OPEN_SHELL = "open_shell";
 }
