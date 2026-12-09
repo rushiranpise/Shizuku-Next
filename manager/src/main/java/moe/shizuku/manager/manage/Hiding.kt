@@ -23,6 +23,7 @@ import moe.shizuku.manager.utils.runShellCommand
 import rikka.shizuku.Shizuku
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.EnvironmentUtils
+import moe.shizuku.manager.utils.ShizukuSystemApis
 import moe.shizuku.manager.utils.UserHandleCompat
 import java.util.concurrent.atomic.AtomicReference
 
@@ -417,8 +418,19 @@ object Hiding {
      * where a watch that cannot see is still better than no watch - and where the transport
      * lists are refused for exactly this reason.
      */
-    fun foregroundPackage(): String? =
-        if (hasUsageAccess()) foregroundFromUsage() else foregroundFromShell()
+    fun foregroundPackage(): String? {
+        if (!hasUsageAccess()) return foregroundFromShell()
+        if (!hasOtherUser()) return foregroundFromUsage()
+
+        // Usage events are answered for this app's user only. With a work profile, an app in
+        // that profile can be in front while the events name nothing, so the shell is asked:
+        // its line names both the package and the user. A failed read falls back to the events.
+        return foregroundFromShell() ?: foregroundFromUsage()
+    }
+
+    /** Whether another Android user, such as a work profile, holds apps. */
+    private fun hasOtherUser(): Boolean =
+        ShizukuSystemApis.getUsers().any { it.id != UserHandleCompat.myUserId() }
 
     /** The Android user of the app in front, as far as the last read could tell. */
     fun foregroundUser(): Int = cachedForegroundUser ?: UserHandleCompat.myUserId()

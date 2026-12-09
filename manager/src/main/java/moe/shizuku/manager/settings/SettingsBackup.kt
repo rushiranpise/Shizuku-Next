@@ -8,6 +8,7 @@ import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.accessibility.AccessibilityKeepAlive
 import moe.shizuku.manager.accessibility.AccessibilityKeepAliveService
 import moe.shizuku.manager.manage.AutoStartGate
+import moe.shizuku.manager.manage.FirewallKey
 import moe.shizuku.manager.manage.PackageTools
 import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.service.RingerLockService
@@ -151,7 +152,8 @@ object SettingsBackup {
             val accessibility = encode(accessibilityPreferences(context))
             val bookmarks = encode(bookmarkPreferences(context))
             val autostart = if (shellAvailable()) {
-                PackageTools.readOpDeniedInstalled(AutoStartGate.OP)
+                // Every user, not the reader's: a work copy is its own autostart entry.
+                PackageTools.readOpDeniedInstalledKeys(context, AutoStartGate.OP)
             } else {
                 null
             }
@@ -209,7 +211,7 @@ object SettingsBackup {
      */
     fun apply(context: Context, backup: Backup): Int? {
         val oldAutostart = if (backup.autostart != null && shellAvailable()) {
-            PackageTools.readOpDeniedInstalled(AutoStartGate.OP)
+            PackageTools.readOpDeniedInstalledKeys(context, AutoStartGate.OP)
         } else {
             null
         }
@@ -254,11 +256,19 @@ object SettingsBackup {
         UpdateCheckWorker.schedule(context)
 
         if (backup.autostart != null && oldAutostart != null) {
-            (oldAutostart - backup.autostart).forEach { packageName ->
-                PackageTools.setOpBlocked(context, packageName, AutoStartGate.OP, false)
+            // The keys name the user as well as the package. A backup written before that holds
+            // bare package names, and those parse as the owner's, which is where they were from.
+            (oldAutostart - backup.autostart).forEach { key ->
+                PackageTools.setOpBlocked(
+                    context, FirewallKey.packageOf(key), AutoStartGate.OP, false,
+                    FirewallKey.userIdOf(key)
+                )
             }
-            (backup.autostart - oldAutostart).forEach { packageName ->
-                PackageTools.setOpBlocked(context, packageName, AutoStartGate.OP, true)
+            (backup.autostart - oldAutostart).forEach { key ->
+                PackageTools.setOpBlocked(
+                    context, FirewallKey.packageOf(key), AutoStartGate.OP, true,
+                    FirewallKey.userIdOf(key)
+                )
             }
         }
 

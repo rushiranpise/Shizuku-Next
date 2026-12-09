@@ -90,6 +90,8 @@ import moe.shizuku.manager.ui.component.statusChipMinWidth
 import moe.shizuku.manager.ui.theme.LocalWatch
 import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.utils.ShizukuStateMachine
+import moe.shizuku.manager.utils.UserHandleCompat
+import moe.shizuku.manager.utils.runShellCommand
 
 /** A destructive action waiting for a yes. */
 private class PendingConfirm(
@@ -298,7 +300,7 @@ fun AppDetailScreen(
                 // granted-at-install permissions. Away from a removed app it is the
                 // fastest way to anything the app itself owns.
                 if (loaded?.uninstalled != true) {
-                    IconButton(onClick = { openAppInfo(context, packageName) }) {
+                    IconButton(onClick = { openAppInfo(context, packageName, userId) }) {
                         Icon(
                             Icons.AutoMirrored.Filled.OpenInNew,
                             contentDescription = stringResource(R.string.app_open_info)
@@ -1054,8 +1056,23 @@ private fun facts(app: AppDetail, yes: String, no: String): List<Pair<Int, Strin
     return facts
 }
 
-/** Opens the system page for [packageName], which is where the platform keeps the rest. */
-private fun openAppInfo(context: Context, packageName: String) {
+/**
+ * Opens the system page for [packageName], which is where the platform keeps the rest.
+ *
+ * The page is per user. A work copy has its own, and the local intent would open the personal
+ * one, so a non-owner user is asked through the shell, which can name the user.
+ */
+private fun openAppInfo(context: Context, packageName: String, userId: Int) {
+    if (userId != UserHandleCompat.myUserId()) {
+        if (!ShizukuStateMachine.isRunning()) return
+        runShellCommand(
+            "am start --user $userId" +
+                " -a ${Settings.ACTION_APPLICATION_DETAILS_SETTINGS}" +
+                " -d package:$packageName"
+        )
+        return
+    }
+
     val intent = Intent(
         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
         Uri.fromParts("package", packageName, null)

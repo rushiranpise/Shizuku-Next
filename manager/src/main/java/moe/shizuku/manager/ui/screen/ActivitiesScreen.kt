@@ -68,6 +68,8 @@ import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.Activities
 import moe.shizuku.manager.manage.ActivityFavorites
+import moe.shizuku.manager.manage.FirewallKey
+import moe.shizuku.manager.manage.firewallKey
 import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.ui.component.rowKey
 import moe.shizuku.manager.ui.component.CenteredMessage
@@ -83,6 +85,7 @@ import moe.shizuku.manager.ui.theme.LocalWatch
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.StatusChip
 import moe.shizuku.manager.ui.component.appLabel
+import moe.shizuku.manager.ui.component.packageLine
 import rikka.core.util.ClipboardUtils
 
 /**
@@ -103,6 +106,8 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     var apps by remember { mutableStateOf<List<PackageInfo>>(emptyList()) }
+    // The chosen app is a package and a user, not a name: a work copy and a personal copy can
+    // be the same package, and they declare different activities.
     var chosen by remember { mutableStateOf<String?>(null) }
     var activities by remember { mutableStateOf<List<Activities.Activity>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -140,10 +145,12 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
     }
 
     LaunchedEffect(chosen) {
-        val packageName = chosen ?: return@LaunchedEffect
+        val key = chosen ?: return@LaunchedEffect
         activitiesLoading = true
         message = null
-        activities = withContext(Dispatchers.IO) { Activities.of(context, packageName) }
+        activities = withContext(Dispatchers.IO) {
+            Activities.of(context, FirewallKey.packageOf(key), FirewallKey.userIdOf(key))
+        }
         activitiesLoading = false
     }
 
@@ -176,7 +183,7 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
      * package on its own is not an activity.
      */
     fun prefill(activity: Activities.Activity) {
-        draft.prefill(activity.packageName, activity.name)
+        draft.prefill(activity.packageName, activity.name, activity.userId)
         picking = false
         tab = 1
     }
@@ -198,8 +205,8 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
         val broadcast = draft.operation == IntentOperation.BROADCAST
         scope.launch {
             val outcome = withContext(Dispatchers.IO) {
-                if (broadcast) Activities.broadcast(context, intent)
-                else Activities.launch(context, intent)
+                if (broadcast) Activities.broadcast(context, intent, draft.userId)
+                else Activities.launch(context, intent, draft.userId)
             }
             draft.message = when (outcome) {
                 Activities.Outcome.STARTED, Activities.Outcome.ELEVATED -> null
@@ -231,7 +238,7 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
     fun unsave(entry: ActivityFavorites.Saved) {
         scope.launch {
             savedActivities = withContext(Dispatchers.IO) {
-                ActivityFavorites.remove(entry.packageName, entry.name)
+                ActivityFavorites.remove(entry.packageName, entry.name, entry.userId)
             }
         }
     }
@@ -246,7 +253,7 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
     fun startSaved(entry: ActivityFavorites.Saved) {
         scope.launch {
             val activity = withContext(Dispatchers.IO) {
-                Activities.one(context, entry.packageName, entry.name)
+                Activities.one(context, entry.packageName, entry.name, entry.userId)
             }
 
             // While the builder is waiting for a component this list is its picker here too.
@@ -337,9 +344,10 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
         }
     }
 
-    val packageName = chosen
-    val appLabelText = remember(packageName, apps) {
-        packageName?.let { name -> apps.firstOrNull { it.packageName == name } }
+    val chosenKey = chosen
+    val packageName = chosenKey?.let { FirewallKey.packageOf(it) }
+    val appLabelText = remember(chosenKey, apps) {
+        chosenKey?.let { key -> apps.firstOrNull { it.firewallKey() == key } }
             ?.let { appLabel(pm, it) } ?: packageName.orEmpty()
     }
 
@@ -514,7 +522,10 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         }
 
                         items(shownSaved, key = { "saved:" + it.key }) { entry ->
-                            val pi = apps.firstOrNull { it.packageName == entry.packageName }
+                            val pi = apps.firstOrNull {
+                                it.firewallKey() ==
+                                    FirewallKey.of(entry.userId, entry.packageName)
+                            }
                             SegmentedCard {
                                 ListItem(
                                     modifier = Modifier.clickable { startSaved(entry) },
@@ -564,13 +575,13 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                 modifier = Modifier.clickable {
                                     query = ""
                                     message = null
-                                    chosen = pi.packageName
+                                    chosen = pi.firewallKey()
                                 },
                                 leadingContent = { AppIcon(pi) },
                                 headlineContent = { Text(appLabel(pm, pi)) },
                                 supportingContent = {
                                     Text(
-                                        pi.packageName,
+                                        pi.packageLine(),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )

@@ -155,11 +155,19 @@ object InstalledPackages {
         if (!ShizukuStateMachine.isRunning()) return null
 
         val found = mutableSetOf<String>()
+        var readAny = false
         ShizukuSystemApis.getUsers().forEach { user ->
-            LauncherCategories.forEach { category ->
+            LauncherCategories.forEach categoryLoop@ { category ->
                 val command = "cmd package query-activities --brief" +
                     " -a android.intent.action.MAIN -c $category --user ${user.id}"
-                val output = runShellCommand(command) ?: return null
+                // One user whose query fails must not hide the entries the other users gave:
+                // the list keeps what it could read, and is only unknown when nothing worked.
+                val output = runShellCommand(command)
+                if (output == null) {
+                    Diag.warn(TAG, "no launcher entries for user ${user.id} from $category")
+                    return@categoryLoop
+                }
+                readAny = true
 
                 output.lineSequence()
                     .map { it.trim() }
@@ -170,7 +178,7 @@ object InstalledPackages {
             }
         }
 
-        return found
+        return if (readAny) found else null
     }
 
     /**

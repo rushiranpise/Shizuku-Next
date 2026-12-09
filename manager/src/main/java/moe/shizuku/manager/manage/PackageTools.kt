@@ -250,10 +250,22 @@ object PackageTools {
 
         val ai = info.applicationInfo
         val uninstalled = ai == null
-        val label = runCatching { ai?.loadLabel(pm)?.toString() ?: packageName }
-            .getOrDefault(packageName)
+        // A work copy's label cannot be read from here: the local package manager knows the
+        // personal user, so asking it would show the personal copy's label for the work row.
+        // The package name is the honest answer instead.
+        val label = if (userId == UserHandleCompat.myUserId()) {
+            runCatching { ai?.loadLabel(pm)?.toString() }
+                .getOrNull()
+                ?.takeIf { it.isNotBlank() }
+                ?: packageName
+        } else {
+            packageName
+        }
 
         val running = ShizukuStateMachine.isRunning()
+        // Every user's launcher entries, so a work copy is answered for its own user and not
+        // for a personal app that happens to have the same name.
+        val launchable = InstalledPackages.launchableKeys()
 
         return AppDetail(
             packageName = packageName,
@@ -273,7 +285,7 @@ object PackageTools {
             abi = abiOf(ai),
             dataDir = ai?.dataDir,
             signature = signatureOf(info),
-            installer = installerOf(context, packageName),
+            installer = installerOf(context, packageName, userId),
             debuggable = ai != null && (ai.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
             backupAllowed = ai != null && (ai.flags and ApplicationInfo.FLAG_ALLOW_BACKUP) != 0,
             systemApp = ai != null && (ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0,
@@ -282,8 +294,15 @@ object PackageTools {
             enabled = ai?.enabled ?: false,
             firstInstall = info.firstInstallTime,
             lastUpdate = info.lastUpdateTime,
-            hasLauncher = runCatching { pm.getLaunchIntentForPackage(packageName) != null }
-                .getOrDefault(false),
+            hasLauncher = if (launchable != null) {
+                FirewallKey.of(userId, packageName) in launchable
+            } else {
+                // Without a shell only this app's user can be asked, and only when it is the one
+                // the copy belongs to.
+                userId == UserHandleCompat.myUserId() &&
+                    runCatching { pm.getLaunchIntentForPackage(packageName) != null }
+                        .getOrDefault(false)
+            },
             permissions = permissionsOf(pm, info),
             ops = if (running) readOps(context, packageName, userId) else emptyList(),
             bucket = if (running) readBucket(context, packageName, userId) else null,
@@ -513,14 +532,34 @@ object PackageTools {
             .take(32) + "…"
     }.getOrNull()
 
-    private fun installerOf(context: Context, packageName: String): String? = runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            context.packageManager.getInstallSourceInfo(packageName).installingPackageName
-        } else {
-            @Suppress("DEPRECATION")
-            context.packageManager.getInstallerPackageName(packageName)
+    /**
+     * The package that installed [packageName], asked for the user the copy belongs to.
+     *
+     * The local package manager only knows the user this process runs as, and for a work copy it
+     * would answer for the personal one. A non-owner user is asked through the shell, the same
+     * way the list that named the app was read.
+     */
+    private fun installerOf(context: Context, packageName: String, userId: Int): String? {
+        if (userId != UserHandleCompat.myUserId()) {
+            val output = runShellCommand(
+                "pm list packages -i --user $userId $packageName"
+            ) ?: return null
+            return output.lineSequence()
+                .firstOrNull { it.contains("package:$packageName") }
+                ?.substringAfter("installer=", "")
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() && it != "null" }
         }
-    }.getOrNull()
+
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                context.packageManager.getInstallSourceInfo(packageName).installingPackageName
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getInstallerPackageName(packageName)
+            }
+        }.getOrNull()
+    }
 
     /** The permission state as the platform reports it the only answer worth trusting. */
     private fun granted(

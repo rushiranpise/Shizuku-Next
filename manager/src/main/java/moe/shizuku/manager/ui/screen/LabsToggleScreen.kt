@@ -421,7 +421,7 @@ fun LabsToggleScreen(
         apps.filter {
             val ai = it.applicationInfo ?: return@filter false
             !ai.enabled || (ai.flags and ApplicationInfo.FLAG_SUSPENDED) != 0
-        }.map { it.packageName }.toSet()
+        }.map { it.firewallKey() }.toSet()
     }
     var launcherless by remember { mutableStateOf<Set<String>>(emptySet()) }
     LaunchedEffect(apps) {
@@ -449,7 +449,7 @@ fun LabsToggleScreen(
             ManageFilter.ALL -> apps
             ManageFilter.USER -> apps.filter { it.packageName in userPackages }
             ManageFilter.SYSTEM -> apps.filter { it.packageName in systemPackages }
-            ManageFilter.DISABLED -> apps.filter { it.packageName in disabledPackages }
+            ManageFilter.DISABLED -> apps.filter { it.firewallKey() in disabledPackages }
             ManageFilter.HIDDEN -> apps.filter { it.firewallKey() in launcherless }
             ManageFilter.PERSONAL -> apps.filter { it.isPersonalProfile() }
             ManageFilter.WORK -> apps.filterNot { it.isPersonalProfile() }
@@ -473,7 +473,7 @@ fun LabsToggleScreen(
         // unless the list was asked to keep them in place. A stable sort leaves the order within
         // each group alone, so nothing moves except across those lines.
         val ordered = searched.sortedForDisplay(sort.order) { appLabel(pm, it) }
-        val pinnedFirst = ordered.sortedBy { it.packageName !in pinned }
+        val pinnedFirst = ordered.sortedBy { slotKey(it) !in pinned }
         if (sort.keepInPlace) pinnedFirst
         else pinnedFirst.sortedBy { slotKey(it) !in blocked }
     }
@@ -585,7 +585,7 @@ fun LabsToggleScreen(
             BulkToggleRequest(
                 block = block,
                 packages = packages,
-                pinnedSkipped = shown.count { it.packageName in pinned }
+                pinnedSkipped = shown.count { slotKey(it) in pinned }
             )
         )
     }
@@ -643,7 +643,7 @@ fun LabsToggleScreen(
             ) {
                 val canBulk = gateOn && !carriesSession &&
                     (!feature.needsShell || running) &&
-                    shown.any { it.packageName !in pinned }
+                    shown.any { slotKey(it) !in pinned }
                 DropdownMenuItem(
                     text = {
                         Text(
@@ -1094,21 +1094,22 @@ fun LabsToggleScreen(
                                     if (!LocalWatch.current) {
                                         IconButton(
                                             onClick = {
-                                                val nowPinned = PinnedApps.toggle(pi.packageName)
+                                                val pinKey = slotKey(pi)
+                                                val nowPinned = PinnedApps.toggle(pinKey)
                                                 pinned = if (nowPinned) {
-                                                    pinned + pi.packageName
+                                                    pinned + pinKey
                                                 } else {
-                                                    pinned - pi.packageName
+                                                    pinned - pinKey
                                                 }
                                             }
                                         ) {
                                             Icon(
                                                 Icons.Outlined.PushPin,
                                                 contentDescription = stringResource(
-                                                    if (pi.packageName in pinned) R.string.labs_unpin_app
+                                                    if (slotKey(pi) in pinned) R.string.labs_unpin_app
                                                     else R.string.labs_pin_app
                                                 ),
-                                                tint = if (pi.packageName in pinned) {
+                                                tint = if (slotKey(pi) in pinned) {
                                                     MaterialTheme.colorScheme.primary
                                                 } else {
                                                     MaterialTheme.colorScheme.onSurfaceVariant

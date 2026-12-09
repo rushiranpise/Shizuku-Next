@@ -57,15 +57,23 @@ object ForceDark {
         prefs().edit().putBoolean(PREF_ENABLED, enabled).apply()
     }
 
-    /** The apps to force dark while they are open. */
+    /**
+     * The apps to force dark while they are open, keyed by user as well as package.
+     *
+     * The owner's key is the bare package name, which is what the set held before work profiles
+     * were keyed this way, so an existing list still reads. A work copy is its own entry: two
+     * copies of an app have different settings and can be forced apart.
+     */
     fun apps(): Set<String> = prefs().getStringSet(PREF_APPS, emptySet()).orEmpty().toSet()
 
-    fun isForced(packageName: String): Boolean = packageName in apps()
+    fun isForced(userId: Int, packageName: String): Boolean =
+        FirewallKey.of(userId, packageName) in apps()
 
-    fun setForced(packageName: String, forced: Boolean) {
+    fun setForced(userId: Int, packageName: String, forced: Boolean) {
         if (packageName.isBlank()) return
+        val key = FirewallKey.of(userId, packageName)
         val apps = apps().toMutableSet()
-        if (forced) apps.add(packageName) else apps.remove(packageName)
+        if (forced) apps.add(key) else apps.remove(key)
         prefs().edit().putStringSet(PREF_APPS, apps).apply()
     }
 
@@ -141,8 +149,9 @@ object ForceDark {
      * left forced dark by a process that died in the middle of a switch - the next pass, in
      * whichever process that is, finds no app on the list in front and lets go.
      */
-    fun applyFor(foreground: String?) {
-        val wanted = hasWorkToDo() && foreground != null && foreground in apps()
+    fun applyFor(foreground: String?, userId: Int) {
+        val wanted = hasWorkToDo() && foreground != null &&
+            FirewallKey.of(userId, foreground) in apps()
         if (wanted == isApplied()) return
         apply(wanted)
     }
@@ -205,9 +214,11 @@ object ForceDark {
      * being toggled is behind it rather than in front, so it can be closed out from under them
      * without anything visible happening.
      */
-    fun restart(packageName: String) {
+    fun restart(userId: Int, packageName: String) {
         if (packageName.isBlank()) return
-        runShellCommand("am force-stop $packageName")
-        Diag.info(TAG, "restarted $packageName so it picks the switches up")
+        // The user is part of the command: without it am stops the owner's copy and leaves the
+        // work one running with the switches it read first.
+        runShellCommand("am force-stop --user $userId $packageName")
+        Diag.info(TAG, "restarted $packageName in user $userId so it picks the switches up")
     }
 }

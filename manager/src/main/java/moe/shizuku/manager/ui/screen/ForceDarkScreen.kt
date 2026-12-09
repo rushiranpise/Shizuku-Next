@@ -29,6 +29,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,6 +54,7 @@ import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.ForceDark
 import moe.shizuku.manager.manage.InstalledPackages
+import moe.shizuku.manager.manage.firewallKey
 import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.ui.component.AppFilterChip
 import moe.shizuku.manager.ui.component.AppIcon
@@ -67,6 +69,7 @@ import moe.shizuku.manager.ui.component.WatchSearchField
 import moe.shizuku.manager.ui.theme.LocalWatch
 import moe.shizuku.manager.ui.component.appLabel
 import moe.shizuku.manager.utils.ShizukuStateMachine
+import moe.shizuku.manager.utils.UserHandleCompat
 
 /**
  * One switch per app, over the force-dark rule.
@@ -108,9 +111,10 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
             // Only apps with something in the launcher: force dark applies to an app somebody
             // opens. Which those are is asked of the shell, for the same reason the list is.
             val all = InstalledPackages.all(context, 0)
-            val launchable = InstalledPackages.launchable()
+            // Every user's launcher entries, as the keys the list is stored under.
+            val launchable = InstalledPackages.launchableKeys()
             if (launchable != null) {
-                all.filter { it.packageName in launchable }
+                all.filter { it.firewallKey() in launchable }
             } else {
                 all.filter {
                     runCatching { pm.getLaunchIntentForPackage(it.packageName) != null }
@@ -138,24 +142,36 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
      * is here rather than in a note is that a force-dark feature that appears not to work is
      * indistinguishable from one that does not exist.
      */
-    fun toggle(packageName: String, wanted: Boolean) {
-        forced = if (wanted) forced + packageName else forced - packageName
-        justToggled = packageName
+    fun toggle(app: PackageInfo, wanted: Boolean) {
+        val key = app.firewallKey()
+        val userId = UserHandleCompat.getUserId(app.applicationInfo?.uid ?: 0)
+        forced = if (wanted) forced + key else forced - key
+        justToggled = key
         scope.launch {
             withContext(Dispatchers.IO) {
-                ForceDark.setForced(packageName, wanted)
+                ForceDark.setForced(userId, app.packageName, wanted)
                 if (running) {
                     // The app is closed whether it is being turned on or off: in both directions
                     // the running process is holding the old answer.
-                    ForceDark.restart(packageName)
+                    ForceDark.restart(userId, app.packageName)
                     HidingWatchService.refresh(context)
                 }
             }
         }
     }
 
+    // The server can stop while this screen is open. The switches close with it, the same way
+    // the other app lists do, instead of changing only the saved list.
+    DisposableEffect(Unit) {
+        val listener: (ShizukuStateMachine.State) -> Unit = { state ->
+            running = state == ShizukuStateMachine.State.RUNNING
+        }
+        ShizukuStateMachine.addListener(listener)
+        onDispose { ShizukuStateMachine.removeListener(listener) }
+    }
+
     val shown = remember(apps, forced, query, showOnlyForced, sort.order, sort.keepInPlace) {
-        val byState = if (showOnlyForced) apps.filter { it.packageName in forced } else apps
+        val byState = if (showOnlyForced) apps.filter { it.firewallKey() in forced } else apps
         val trimmed = query.trim()
         val searched = if (trimmed.isBlank()) {
             byState
@@ -169,7 +185,7 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
         // opens this screen for are the ones already on. A stable sort keeps the chosen order
         // inside each group, and keeping them in place is the same list without that second pass.
         val ordered = searched.sortedForDisplay(sort.order) { appLabel(pm, it) }
-        if (sort.keepInPlace) ordered else ordered.sortedBy { it.packageName !in forced }
+        if (sort.keepInPlace) ordered else ordered.sortedBy { it.firewallKey() !in forced }
     }
 
     // One place for what turning the mode on or off does: the setting, the screen's own state and
@@ -286,7 +302,7 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
             AppFilterChip(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.force_dark_filter_not),
-                count = apps.count { it.packageName !in forced },
+                count = apps.count { it.firewallKey() !in forced },
                 selected = !showOnlyForced,
                 enabled = gateOn,
                 onClick = { showOnlyForced = false }
@@ -294,7 +310,7 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
             AppFilterChip(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.force_dark_filter_forced),
-                count = apps.count { it.packageName in forced },
+                count = apps.count { it.firewallKey() in forced },
                 selected = showOnlyForced,
                 enabled = gateOn,
                 onClick = { showOnlyForced = true }
@@ -369,7 +385,8 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(shown, key = { it.rowKey() }) { pi ->
-                    val isForced = pi.packageName in forced
+                    val key = pi.firewallKey()
+                    val isForced = key in forced
                     SegmentedCard {
                         ListItem(
                             leadingContent = { AppIcon(pi) },
@@ -378,7 +395,7 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                 AppRowLine(
                                     // The line under the name answers the one question the switch
                                     // raises the moment it moves: whether anything happened.
-                                    text = if (justToggled == pi.packageName) {
+                                    text = if (justToggled == key) {
                                         stringResource(R.string.force_dark_toggled)
                                     } else {
                                         pi.packageName
@@ -391,7 +408,7 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                         // kept, not applied, and a switch that changes nothing is
                                         // one to stop offering.
                                         enabled = running && gateOn,
-                                        onCheckedChange = { checked -> toggle(pi.packageName, checked) }
+                                        onCheckedChange = { checked -> toggle(pi, checked) }
                                     )
                                 }
                             },

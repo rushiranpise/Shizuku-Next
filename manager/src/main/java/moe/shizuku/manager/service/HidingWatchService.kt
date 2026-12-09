@@ -292,16 +292,19 @@ class HidingWatchService : Service() {
                 .onFailure { Diag.warn(TAG, "the foreground read failed", it) }
                 .getOrNull()
 
+            // One answer about the user for both rules: the app in front may be a work copy.
+            val foregroundUser = Hiding.foregroundUser()
+
             runCatching {
                 if (RotationOverride.hasForceWork()) {
-                    RotationOverride.applyFor(foreground, Hiding.foregroundUser())
+                    RotationOverride.applyFor(foreground, foregroundUser)
                 } else {
                     RotationOverride.restore()
                 }
             }.onFailure { Diag.warn(TAG, "the rotation pass failed", it) }
 
             runCatching {
-                if (ForceDark.hasWorkToDo()) ForceDark.applyFor(foreground)
+                if (ForceDark.hasWorkToDo()) ForceDark.applyFor(foreground, foregroundUser)
                 else ForceDark.restore()
             }.onFailure { Diag.warn(TAG, "the force dark pass failed", it) }
 
