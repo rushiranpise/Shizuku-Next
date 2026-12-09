@@ -972,7 +972,10 @@ object Hiding {
         val command = if (component != null) {
             "am start --user $userId -n $component"
         } else {
-            "monkey --user $userId -p $packageName -c android.intent.category.LAUNCHER 1"
+            // No component named: let am resolve the launcher activity itself. `-p` is the
+            // package filter, and this form is the one am documents.
+            "am start --user $userId -a android.intent.action.MAIN " +
+                "-c android.intent.category.LAUNCHER -p $packageName"
         }
         // `set -e` keeps the marker off a start that failed, and am prints Error on the ones
         // it answers anyway.

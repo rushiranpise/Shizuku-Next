@@ -51,7 +51,16 @@ class HidingLaunchActivity : Activity() {
         thread(name = "hiding-launch") {
             runCatching { Hiding.hideAllFor(key) }
                 .onFailure { Diag.warn(TAG, "hiding before reopening $key failed", it) }
-            if (Hiding.isAccessibilityHiddenFor(key)) waitForAccessibilityToSettle()
+            if (Hiding.isAccessibilityHiddenFor(key)) {
+                if (FirewallKey.userIdOf(key) == UserHandleCompat.myUserId()) {
+                    waitForAccessibilityToSettle()
+                } else {
+                    // Another user's bound services are not visible from this process. The write
+                    // is in place, and the platform unbinds them on its own, so wait the same
+                    // short time rather than reading the owner's manager and reopening too early.
+                    SystemClock.sleep(WORK_SETTLE_MS)
+                }
+            }
             runOnUiThread {
                 if (!Hiding.launch(key)) {
                     Diag.warn(TAG, "could not reopen $key")
@@ -89,4 +98,5 @@ class HidingLaunchActivity : Activity() {
 
     private val SETTLE_LIMIT_MS = 3_000L
     private val SETTLE_POLL_MS = 100L
+    private val WORK_SETTLE_MS = 500L
 }
