@@ -785,7 +785,11 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         if (code == ServerConstants.BINDER_TRANSACTION_getApplications) {
             data.enforceInterface(ShizukuApiConstants.BINDER_DESCRIPTOR);
             int userId = data.readInt();
-            ParcelableListSlice<PackageInfo> result = getApplications(userId);
+            // The manager asks this to fill its app lists. Any other holder of the binder gets
+            // an empty answer rather than every user's installed packages.
+            ParcelableListSlice<PackageInfo> result = isManagerAppId(Binder.getCallingUid())
+                    ? getApplications(userId)
+                    : new ParcelableListSlice<>(new ArrayList<>());
             reply.writeNoException();
             result.writeToParcel(reply, android.os.Parcelable.PARCELABLE_WRITE_RETURN_VALUE);
             return true;
