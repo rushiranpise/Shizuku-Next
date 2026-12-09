@@ -261,8 +261,11 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
     LaunchedEffect(searching) { if (searching) runCatching { searchFocus.requestFocus() } }
 
     // Recomputed when the output grows or the query changes, and never per frame.
-    val printed = remember(lines.size) { lines.map { it.text } }
-    val matches = remember(lines.size, searchQuery) { ShellOutput.matchingLines(printed, searchQuery) }
+    // The size stops changing once the buffer trims at its cap, so the last line is part of the
+    // key as well: without it the marks stayed from before the trim and pointed at the wrong
+    // lines once the buffer was full.
+    val printed = remember(lines.size, lines.lastOrNull()?.text) { lines.map { it.text } }
+    val matches = remember(printed, searchQuery) { ShellOutput.matchingLines(printed, searchQuery) }
 
     // Writing the output out, through the system file picker: no storage permission, and the
     // file lands where the user chose rather than somewhere only this app can reach.

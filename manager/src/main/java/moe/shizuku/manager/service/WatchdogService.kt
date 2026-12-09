@@ -508,6 +508,18 @@ class WatchdogService : Service() {
                 userInitiated = true,
                 reason = "watchdog-notification"
             )
+            // A service that returns without going to the foreground is a service the platform
+            // may stop at once, and this branch is the notification's own start button. The
+            // notification is put up here as well so the watchdog stays alive while it starts.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    NOTIFICATION_ID_WATCHDOG,
+                    buildNotification(),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+            } else {
+                startForeground(NOTIFICATION_ID_WATCHDOG, buildNotification())
+            }
             return START_STICKY
         }
         if (intent?.action == "ACTION_STOP_SERVICE") {

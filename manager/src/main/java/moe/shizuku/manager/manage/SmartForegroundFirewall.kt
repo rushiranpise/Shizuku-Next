@@ -210,7 +210,16 @@ object SmartForegroundFirewall {
         } catch (_: FileNotFoundException) {
             return emptySet()
         }
-        return decodeRules(fields)
+        return try {
+            decodeRules(fields)
+        } catch (e: Throwable) {
+            // A record written by an older build, or one torn by a crash, must not fail every
+            // pass: the service would stay in "restoring" forever and never block anything.
+            // It names no rule that can be trusted, so it is dropped.
+            Diag.warn("Firewall", "Dropping a damaged recovery record", e)
+            journal.delete()
+            emptySet()
+        }
     }
 
     // Keep reading multiple records so upgrades can restore exceptions from older Hybrid sessions.

@@ -845,8 +845,9 @@ object PackageTools {
     private fun changeNetworkBlocked(context: Context, key: String, blocked: Boolean): Boolean {
         if (!FirewallChain.supportsFirewall()) return false
 
-        if (FirewallChain.isOn() != true) {
-            FirewallChain.setOn(true)
+        if (FirewallChain.isOn() != true && !FirewallChain.setOn(true)) {
+            Diag.warn(TAG, "Firewall $key: the chain could not be switched on")
+            return false
         }
 
         val packageName = FirewallKey.packageOf(key)

@@ -66,7 +66,18 @@ object InstalledPackages {
         val packages = mutableListOf<PackageInfo>()
         ShizukuSystemApis.getUsers().forEach { user ->
             ShizukuSystemApis.getInstalledPackagesAsShell(flags.toLong(), user.id).forEach { pi ->
-                val uid = pi.applicationInfo?.uid ?: return@forEach
+                val uid = pi.applicationInfo?.uid
+                if (uid == null) {
+                    // A package with no application record is one that was removed. Its row has
+                    // no uid to tell two copies apart, so only the owner's row is kept: a work
+                    // profile's removed row cannot be keyed safely and is left out.
+                    if (user.id == UserHandleCompat.myUserId() &&
+                        seen.add("${pi.packageName}#0")
+                    ) {
+                        packages += pi
+                    }
+                    return@forEach
+                }
                 if (seen.add("${pi.packageName}#$uid")) packages += pi
             }
         }

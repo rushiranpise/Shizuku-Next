@@ -228,6 +228,10 @@ fun AppsScreen(
         if ((!active && !warmUp) || all.isEmpty()) {
             permanentGrantedKeys = emptySet()
             launcherless = emptySet()
+            // The list is empty because the server went away, so what was derived from it is
+            // stale. Dropped here, because the next list can be the same list: the guard below
+            // would otherwise see the same running flag and version and keep the empty sets.
+            derivedFor = null
             return@LaunchedEffect
         }
         if (derivedFor == (running to version)) return@LaunchedEffect
@@ -835,7 +839,7 @@ fun AppsScreen(
             items(shown, key = { it.rowKey() }) { pi ->
                 val uid = pi.applicationInfo!!.uid
                 val rowKey = pi.rowKey()
-                val permanentGranted = remember(rowKey, version) {
+                val permanentGranted = remember(rowKey, version, refreshKey) {
                     runCatching { AuthorizationManager.granted(pi.packageName, uid) }.getOrDefault(false)
                 }
                 val oneTime = rowKey in oneTimeKeys

@@ -29,10 +29,24 @@ object AutoStartGate {
      */
     fun setOn(context: Context, on: Boolean): Boolean {
         if (on) {
+            val applied = mutableListOf<String>()
+            val failed = mutableListOf<String>()
             BlockedGates.kept(KEY).forEach { key ->
-                PackageTools.setOpBlocked(
+                val ok = PackageTools.setOpBlocked(
                     context, FirewallKey.packageOf(key), OP, true, FirewallKey.userIdOf(key)
                 )
+                (if (ok) applied else failed).add(key)
+            }
+            if (failed.isNotEmpty()) {
+                // A gate is one switch, so a half-armed list is not reported as on. What did
+                // take is put back, and the list stays for the next try.
+                applied.forEach { key ->
+                    PackageTools.setOpBlocked(
+                        context, FirewallKey.packageOf(key), OP, false, FirewallKey.userIdOf(key)
+                    )
+                }
+                BlockedGates.setEnabled(KEY, false)
+                return false
             }
             BlockedGates.setEnabled(KEY, true)
             return true

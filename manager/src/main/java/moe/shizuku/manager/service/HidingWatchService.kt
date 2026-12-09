@@ -252,6 +252,7 @@ class HidingWatchService : Service() {
         // The display lock is device-wide, so a watch that goes away must put it back. If the
         // shell is already gone, restore keeps its saved base and the next watch tries again.
         runCatching { RotationOverride.restore() }
+        runCatching { ForceDark.restore() }
         scope.cancel()
         super.onDestroy()
     }
@@ -279,6 +280,7 @@ class HidingWatchService : Service() {
             // transport Shizuku is using.
             if (!Hiding.canWatch()) {
                 Hiding.restoreAll()
+                ForceDark.restore()
                 RotationOverride.restore()
                 notify(notification(hidingFor = null, paused = false, unavailable = true))
                 stopSelf()

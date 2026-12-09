@@ -19,27 +19,37 @@ object ShizukuSystemApis {
     }
 
     private val users = arrayListOf<UserInfoCompat>()
+    private var usersAt = 0L
 
-    private fun getUsers(): List<UserInfoCompat> {
-        return if (!ShizukuStateMachine.isRunning()) {
-            arrayListOf(UserInfoCompat(UserHandleCompat.myUserId(), "Owner"))
-        } else try {
-            val list = UserManagerApis.getUsers(true, true, true)
-            val users: MutableList<UserInfoCompat> = ArrayList<UserInfoCompat>()
-            for (ui in list) {
-                users.add(UserInfoCompat(ui.id, ui.name))
-            }
-            return users
-        } catch (tr: Throwable) {
-            arrayListOf(UserInfoCompat(UserHandleCompat.myUserId(), "Owner"))
+    /** How long the user list is trusted before the platform is asked again. */
+    private const val USERS_TTL_MS = 30_000L
+
+    /** The platform's user list, or null when the shell could not answer. */
+    private fun readUsers(): List<UserInfoCompat>? {
+        if (!ShizukuStateMachine.isRunning()) {
+            return arrayListOf(UserInfoCompat(UserHandleCompat.myUserId(), "Owner"))
         }
+        return runCatching {
+            UserManagerApis.getUsers(true, true, true).map { UserInfoCompat(it.id, it.name) }
+        }.getOrNull()
     }
 
     fun getUsers(useCache: Boolean = true): List<UserInfoCompat> {
         synchronized(users) {
-            if (!useCache || users.isEmpty()) {
-                users.clear()
-                users.addAll(getUsers())
+            val stale = System.currentTimeMillis() - usersAt > USERS_TTL_MS
+            if (!useCache || users.isEmpty() || stale) {
+                val fresh = readUsers()
+                if (fresh != null) {
+                    users.clear()
+                    users.addAll(fresh)
+                    usersAt = System.currentTimeMillis()
+                } else if (users.isEmpty()) {
+                    // Nothing cached and no shell: the current user is the only safe answer.
+                    // A failed refresh with a cache is not allowed to replace it, or a work
+                    // profile that was just created would vanish from every list.
+                    users.add(UserInfoCompat(UserHandleCompat.myUserId(), "Owner"))
+                    usersAt = System.currentTimeMillis()
+                }
             }
             return users
         }

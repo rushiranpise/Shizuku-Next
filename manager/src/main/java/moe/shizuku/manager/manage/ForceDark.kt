@@ -184,7 +184,14 @@ object ForceDark {
             if (on) "forcing dark${if (usesSystemTheme()) " (and the system theme)" else ""}"
             else "letting go"
         )
-        runShellCommand(command.toString())
+        // The shell reports a failure through its exit code, and a chain stops at the first
+        // command that fails under `set -e`. Recording the switch as applied when a `settings
+        // put` was refused would leave the next pass believing it has nothing to put back.
+        val ran = runShellCommand("set -e; $command; echo force-dark-ok")
+        if (ran?.contains("force-dark-ok") != true) {
+            Diag.warn(TAG, "the force dark switches did not take")
+            return
+        }
         prefs().edit().putBoolean(PREF_APPLIED, on).apply()
     }
 

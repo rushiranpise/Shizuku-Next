@@ -500,9 +500,11 @@ object Hiding {
      */
     private var settledUntil = 0L
     private var settledTop: TopActivity? = null
+    @Volatile
     private var cachedForeground: String? = null
     // The user the cached foreground belongs to. Usage events are the calling user's; the
     // shell's activity line names the user, which is what a work profile app needs.
+    @Volatile
     private var cachedForegroundUser: Int? = null
 
     /**
