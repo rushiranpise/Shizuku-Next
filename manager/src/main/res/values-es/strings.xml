@@ -938,6 +938,8 @@
     <!-- Snackbar -->
     <string name="snackbar_battery_optimization_settings">Desactive la optimización de batería para usar esta función.</string>
     <string name="snackbar_action_fix">Arreglar</string>
+    <string name="update_available_version">La versión %1$s está disponible</string>
+    <string name="update_whats_new_title">Novedades de la versión %1$s</string>
     <string name="update_notification_channel">Actualizaciones de la aplicación</string>
     <string name="update_notification_title">Actualización de Shizuku disponible</string>
     <string name="update_notification_text">La versión %1$s está disponible. Toque para abrir Shizuku.</string>
@@ -1116,6 +1118,8 @@
     <string name="manage_filter_system">Sistema</string>
     <string name="manage_filter_disabled">Desactivado</string>
     <string name="manage_filter_hidden">Oculto</string>
+    <string name="manage_filter_personal">Perfil personal</string>
+    <string name="manage_filter_work">Perfil de trabajo</string>
     <string name="manage_filter_empty">No hay nada en este filtro.</string>
     <string name="manage_empty">No se encontraron aplicaciones.</string>
     <string name="manage_status_system">Sistema</string>

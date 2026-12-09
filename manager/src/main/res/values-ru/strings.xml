@@ -944,6 +944,8 @@
     <!-- Snackbar -->
     <string name="snackbar_battery_optimization_settings">Чтобы использовать эту функцию, отключите оптимизацию расхода батареи.</string>
     <string name="snackbar_action_fix">Исправить</string>
+    <string name="update_available_version">Версия %1$s доступна</string>
+    <string name="update_whats_new_title">Что нового в %1$s</string>
     <string name="update_notification_channel">Обновления приложения</string>
     <string name="update_notification_title">Доступно обновление Shizuku</string>
     <string name="update_notification_text">Версия %1$s доступна. Нажмите, чтобы открыть Shizuku.</string>
@@ -1122,6 +1124,8 @@
     <string name="manage_filter_system">system</string>
     <string name="manage_filter_disabled">disabled</string>
     <string name="manage_filter_hidden">hide</string>
+    <string name="manage_filter_personal">Личный профиль</string>
+    <string name="manage_filter_work">Рабочий профиль</string>
     <string name="manage_filter_empty">В этом фильтре ничего нет.</string>
     <string name="manage_empty">Приложения не найдены.</string>
     <string name="manage_status_system">system</string>
