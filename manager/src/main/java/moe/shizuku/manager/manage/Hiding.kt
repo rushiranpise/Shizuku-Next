@@ -1002,6 +1002,9 @@ object Hiding {
     /** Whether the app named by [packageName] is the one a hide-then-open is waiting for. */
     fun isOpening(packageName: String): Boolean = openingPackage() == packageName
 
+    /** Whether this exact copy is the one a hide-then-open is waiting for. */
+    fun isOpeningKey(key: String): Boolean = openingKey() == key
+
     /**
      * Hides every signal whose list names [packageName], and takes the hold that keeps them
      * hidden until the platform names the app in front. The first half of a hide-then-open; the

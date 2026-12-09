@@ -342,7 +342,7 @@ class HidingWatchService : Service() {
                 it != restartedFor &&
                     it != holding.get() &&
                     Hiding.isRestartOnOpenEnabled() &&
-                    !Hiding.isOpening(it) &&
+                    !Hiding.isOpeningKey(FirewallKey.of(Hiding.foregroundUser(), it)) &&
                     Hiding.isListed(FirewallKey.of(Hiding.foregroundUser(), it)) &&
                     // Not the app the user just closed, while the platform still names it.
                     Hiding.mayActFor(it) &&
