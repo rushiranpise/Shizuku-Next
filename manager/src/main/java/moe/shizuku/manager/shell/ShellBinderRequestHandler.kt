@@ -4,13 +4,33 @@ import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import android.os.Parcel
+import moe.shizuku.manager.authorization.AuthorizationManager
 import moe.shizuku.manager.utils.Logger.LOGGER
+import moe.shizuku.manager.utils.ApkUtils.ORIGINAL_PACKAGE_NAME
 import rikka.shizuku.Shizuku
 
 object ShellBinderRequestHandler {
 
-    fun handleRequest(context: Context, intent: Intent): Boolean {
-        if (intent.action != "rikka.shizuku.intent.action.REQUEST_BINDER") {
+    private const val ACTION = "rikka.shizuku.intent.action.REQUEST_BINDER"
+
+    private const val ROOT_UID = 0
+    private const val SHELL_UID = 2000
+
+    /**
+     * Answers a legacy binder request.
+     *
+     * [callerUid] is the uid of the app or shell that asked, when the platform can name it. A null
+     * keeps the old answer for versions that cannot name it. From Android 14 every request is
+     * checked: a request from an app with no grant is not answered, because the binder is a key to
+     * the whole API surface even though the server checks each call again.
+     */
+    fun handleRequest(context: Context, intent: Intent, callerUid: Int? = null): Boolean {
+        if (intent.action != ACTION) {
+            return false
+        }
+
+        if (callerUid != null && !isTrustedCaller(context, callerUid)) {
+            LOGGER.w("Binder request from uid $callerUid refused")
             return false
         }
 
@@ -32,5 +52,31 @@ object ShellBinderRequestHandler {
         } finally {
             data.recycle()
         }
+    }
+
+    /**
+     * Root, the shell and this app always ask. So does the stub that carries the old package name:
+     * it is the forwarding point a client reaches when the manager was renamed to hide it, and
+     * nothing here can tell it from an app that took the name while it was free. An app that
+     * already holds a Shizuku grant is allowed too, because it can reach the same binder through
+     * the provider; an app with no grant is not.
+     */
+    private fun isTrustedCaller(context: Context, uid: Int): Boolean {
+        if (uid == ROOT_UID || uid == SHELL_UID || uid == android.os.Process.myUid()) {
+            return true
+        }
+
+        val packages = runCatching { context.packageManager.getPackagesForUid(uid) }
+            .getOrNull()
+            .orEmpty()
+        for (packageName in packages) {
+            if (packageName == ORIGINAL_PACKAGE_NAME) return true
+            if (runCatching { AuthorizationManager.granted(packageName, uid) }
+                    .getOrDefault(false)
+            ) {
+                return true
+            }
+        }
+        return false
     }
 }
