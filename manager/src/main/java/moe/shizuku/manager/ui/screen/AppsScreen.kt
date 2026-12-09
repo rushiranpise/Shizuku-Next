@@ -142,6 +142,8 @@ fun AppsScreen(
     var query by remember { mutableStateOf("") }
     // The order this list was last left in. Defaults to recently added.
     val sort = rememberAppSort("APPS", SortOrder.RECENTLY_INSTALLED)
+    // The set holds row keys, not package names: a work profile copy and a personal copy
+    // are two different grants, and the list has to select them separately.
     var selected by remember { mutableStateOf(setOf<String>()) }
     var version by remember { mutableIntStateOf(0) }
     var sortMenu by remember { mutableStateOf(false) }
@@ -459,7 +461,7 @@ fun AppsScreen(
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.app_management_action_select_all)) },
                                 onClick = {
-                                    selected = shown.map { it.packageName }.toSet()
+                                    selected = shown.map { it.rowKey() }.toSet()
                                     selectionMenu = false
                                 }
                             )
@@ -491,7 +493,7 @@ fun AppsScreen(
                     }
                 },
                 actions = {
-                    PillButtonQuiet(onClick = { selected = shown.map { it.packageName }.toSet() }) {
+                    PillButtonQuiet(onClick = { selected = shown.map { it.rowKey() }.toSet() }) {
                         Text(stringResource(R.string.app_management_action_select_all))
                     }
                     PillButtonQuiet(onClick = { pendingBatch = true }) {
@@ -834,7 +836,8 @@ fun AppsScreen(
                 // The switch is on while either kind of access is held, so turning it off
                 // revokes the temporary grant as well as the permanent one.
                 val granted = permanentGranted || oneTime
-                val isSelected = pi.packageName in selected
+                val rowKey = pi.rowKey()
+                val isSelected = rowKey in selected
                 val processes = clientProcessesByUid[uid].orEmpty().filter { it.allowed }
 
                 SegmentedCard(
@@ -851,13 +854,13 @@ fun AppsScreen(
                             modifier = Modifier.combinedClickable(
                                 onClick = {
                                     if (selectionMode) {
-                                        selected = if (isSelected) selected - pi.packageName else selected + pi.packageName
+                                        selected = if (isSelected) selected - rowKey else selected + rowKey
                                     } else {
                                         updateGrant(pi, !granted)
                                     }
                                 },
                                 onLongClick = {
-                                    selected = if (isSelected) selected - pi.packageName else selected + pi.packageName
+                                    selected = if (isSelected) selected - rowKey else selected + rowKey
                                 }
                             ),
                             leadingContent = { AppIcon(pi) },
@@ -1056,7 +1059,7 @@ fun AppsScreen(
                 PillButton(onClick = {
                     // Same path as Toggle all, so a hand-picked batch can be taken back
                     // just as easily.
-                    val target = all.filter { it.packageName in selected }
+                    val target = all.filter { it.rowKey() in selected }
                     pendingBatch = null
                     selected = emptySet()
                     applyBatch(grant, target)

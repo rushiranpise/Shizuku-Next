@@ -685,7 +685,7 @@ fun ManageScreen(
                             trailingContent = if (selecting) {
                                 {
                                     Checkbox(
-                                        checked = pi.packageName in selected,
+                                        checked = pi.rowKey() in selected,
                                         onCheckedChange = null
                                     )
                                 }
