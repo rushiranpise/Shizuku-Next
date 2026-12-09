@@ -141,6 +141,39 @@ object InstalledPackages {
     }
 
     /**
+     * The launcher entries of every user, keyed the way a stored mode is keyed.
+     *
+     * [launchable] asks for the user the command runs as, because `cmd package query-activities`
+     * answers for that user unless it is told otherwise. A work profile is a second user, so its
+     * apps were all missing from that answer, and the rotation list - which keeps only the apps
+     * that can come to the front - showed the personal copy of an app and never the work one.
+     *
+     * A package name on its own does not tell the two copies apart, so this returns the
+     * [FirewallKey] the saved rotation modes use.
+     */
+    fun launchableKeys(): Set<String>? {
+        if (!ShizukuStateMachine.isRunning()) return null
+
+        val found = mutableSetOf<String>()
+        ShizukuSystemApis.getUsers().forEach { user ->
+            LauncherCategories.forEach { category ->
+                val command = "cmd package query-activities --brief" +
+                    " -a android.intent.action.MAIN -c $category --user ${user.id}"
+                val output = runShellCommand(command) ?: return null
+
+                output.lineSequence()
+                    .map { it.trim() }
+                    .filter { it.contains('/') }
+                    .map { it.substringBefore('/') }
+                    .filter { it.isNotEmpty() }
+                    .forEach { found += FirewallKey.of(user.id, it) }
+            }
+        }
+
+        return found
+    }
+
+    /**
      * The packages of [apps] with nothing in the launcher.
      *
      * Asked of the shell where it can be, and one package at a time only when it cannot - the

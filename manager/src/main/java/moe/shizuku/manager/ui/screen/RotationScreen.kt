@@ -128,9 +128,12 @@ fun RotationScreen(bottomPadding: Dp, onBack: () -> Unit) {
         loading = true
         apps = withContext(Dispatchers.IO) {
             val all = InstalledPackages.all(context, 0)
-            val launchable = InstalledPackages.launchable()
+            // Every user's launcher entries, not just this user's: a work copy has its own
+            // entry behind its own user, and the package name alone would let the personal
+            // copy stand in for it.
+            val launchable = InstalledPackages.launchableKeys()
             if (launchable != null) {
-                all.filter { it.packageName in launchable }
+                all.filter { it.firewallKey() in launchable }
             } else {
                 all.filter {
                     runCatching { pm.getLaunchIntentForPackage(it.packageName) != null }
