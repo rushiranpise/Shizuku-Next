@@ -205,13 +205,13 @@ class AdbStartRun(
             // close asks the same question, and two spellings of it would eventually disagree.
             val wirelessAlreadyEnabled = EnvironmentUtils.isWirelessDebuggingEnabled()
 
-            // Whether USB debugging is on for this start. Only a positive read, or a write this
-            // start makes below, proves it: Android 17 redacts the raw setting to 0, so a 0 there
-            // is not "off". A wireless start without proof must not send `tcpip:`, because that
-            // restarts adbd and takes a running server with it.
-            var usbDebuggingOn = usbMethod ||
-                (!EnvironmentUtils.isDebugSwitchReadRedacted(Settings.Global.ADB_ENABLED) &&
-                    EnvironmentUtils.isAdbEnabled())
+            // Whether USB debugging is on for this start. A positive read, or a write this start
+            // makes below, proves it. Android 17 redacts the raw setting to 0 and offers no better
+            // answer, so there the toggle is taken as on - the same assumption the rest of the app
+            // makes, and the one that lets TCP mode keep the classic port open. Opening the port
+            // is what makes a start after Wi-Fi is gone possible at all, and it happens before the
+            // starter goes out, so only a restart takes the running server down, on purpose.
+            var usbDebuggingOn = usbMethod || EnvironmentUtils.isAdbEnabled()
 
             // All of the writes below go through helpers that swallow a permission denial:
             // on a fresh install (or after a re-signed update) the app has no
@@ -293,29 +293,7 @@ class AdbStartRun(
                 if (classicFallback) {
                     applicationContext.writeGlobalLongSetting("adb_allowed_connection_time", 0L)
                 }
-            } else if (wirelessAlreadyEnabled && !forcedWireless) {
-                // Wireless is already active. Writing adb_wifi_enabled=1 again is a
-                // no-op (SettingsProvider does not notify on the same value), so adbd
-                // never reinitialises wireless and mDNS discovery finds nothing. Write
-                // 0 first so the re-enable below is a real 0->1 change, forcing adbd to
-                // restart wireless and emit a fresh mDNS announcement. Skipped entirely
-                // when we may not write: bouncing the toggle is not worth failing for.
-                //
-                // Also skipped with the experiment on, where the framework is reverting
-                // the setting every tenth of a second anyway: there is no need to force a
-                // change, and writing 0 would only help it stop the daemon.
-                if (applicationContext.writeGlobalSetting("adb_wifi_enabled", 0)) {
-                    try {
-                        delay(200)
-                    } finally {
-                        // Restore unconditionally: normally a harmless no-op, and on
-                        // cancellation it avoids leaving wireless disabled.
-                        applicationContext.writeGlobalSetting("adb_wifi_enabled", 1)
-                    }
-                }
             }
-            // else: wireless is off and we are starting over it the callbackFlow
-            // below writes adb_wifi_enabled=1 so the start proceeds over wireless.
 
             var tcpPort = EnvironmentUtils.getAdbTcpPort()
             // "TCP mode off" means don't keep a port open for wireless restarts but
@@ -446,6 +424,51 @@ class AdbStartRun(
                 tcpMode = ShizukuSettings.getTcpMode(),
                 portListening = classicPortListening
             )
+
+            // Wireless debugging only helps where a network exists for it to run on, and Android
+            // 17 refuses to start its server without one. With no port listening at all, the
+            // search below could only write the setting, which the framework answers with a
+            // protocol error, and then time out. Say what is needed instead. A start that asked
+            // for no network is the exception: its hotspot is the network.
+            if (!usbMethod && !forcedWireless && !EnvironmentUtils.isTelevision() &&
+                liveFound == null && !useClassicPort &&
+                !ClientWifi.isConnected(applicationContext)
+            ) {
+                Diag.info(
+                    AppConstants.TAG,
+                    "Start needs Wi-Fi: no ADB port is listening and no network is connected"
+                )
+                if (lockedStart) {
+                    ShizukuStateMachine.markStartFailed()
+                    return Outcome.RETRY
+                }
+                StartStatusReporter.failed(
+                    applicationContext.getString(R.string.start_failed_wifi_required),
+                    StartFailureKind.WIFI
+                )
+                notify(WorkerState.AWAITING_RETRY)
+                return Outcome.RETRY
+            }
+
+            // A start that already has a port must not touch the setting. The bounce is 0 -> 1,
+            // so it stops the wireless server and asks the framework to start it again; doing
+            // that while a live port was about to be used took that port down, and the restart
+            // that pressed it failed. Ask for a fresh announcement only when nothing answered
+            // and the search below is really going to run. Writing 1 again is a no-op otherwise.
+            if (wirelessAlreadyEnabled && !usbMethod && !forcedWireless &&
+                liveFound == null && !useClassicPort &&
+                ClientWifi.isConnected(applicationContext)
+            ) {
+                if (applicationContext.writeGlobalSetting("adb_wifi_enabled", 0)) {
+                    try {
+                        delay(200)
+                    } finally {
+                        // Restore unconditionally: normally a harmless no-op, and on
+                        // cancellation it avoids leaving wireless disabled.
+                        applicationContext.writeGlobalSetting("adb_wifi_enabled", 1)
+                    }
+                }
+            }
 
             // The search for a wireless port, kept for the whole attempt rather than for the first
             // answer: with the experiment on it is also the asking that keeps wireless debugging
