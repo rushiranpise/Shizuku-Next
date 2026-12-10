@@ -41,9 +41,9 @@
     <string name="diagnostics_root">Root</string>
     <string name="diagnostics_granted">concedido</string>
     <string name="diagnostics_missing">ausente</string>
-    <string name="diagnostics_not_required">não necessário</string>
+    <string name="diagnostics_not_required">Não é necessário</string>
     <string name="diagnostics_connected">conectado</string>
-    <string name="diagnostics_not_connected">não conectado</string>
+    <string name="diagnostics_not_connected">Não conectado</string>
     <!-- The platform says "not optimized" and Samsung says "unrestricted" for the same state,
          and "Battery optimization: not optimized" reads as a fault to anyone holding the phone.
          "unrestricted" says what the app did and what it is: left alone. -->
@@ -106,7 +106,7 @@
     <string name="home_root_button_start">Iniciar</string>
     <!-- Home - Application management -->
     <plurals name="home_app_management_authorized_apps_count">
-        <item quantity="one"><![CDATA[%d aplicativo autorizado]]></item>
+        <item quantity="one"><![CDATA[%d Aplicativo autorizado]]></item>
         <item quantity="other"><![CDATA[%d Aplicativos autorizados]]></item>
     </plurals>
     <!-- Home - Automation -->
@@ -129,7 +129,7 @@
     <string name="app_management_search_hint">Pesquisar por aplicativos</string>
     <string name="app_management_sort">Ordenar</string>
     <string name="apps_needs_shizuku">Inicie o Shizuku para ver os aplicativos</string>
-    <string name="apps_empty">Nenhum app para mostrar</string>
+    <string name="apps_empty">Nenhum aplicativo para mostrar</string>
     <string name="apps_filter_empty">Nenhum aplicativo neste filtro</string>
     <string name="apps_filter_title">Filtrar aplicativos</string>
     <string name="apps_filter_all">Todos</string>
@@ -154,7 +154,7 @@
     <string name="apps_process_stop_failed">Não foi possível parar o processo.</string>
     <string name="apps_processes_title">Processos anexados (%1$d)</string>
     <plurals name="apps_processes_count">
-        <item quantity="one">%1$d processo</item>
+        <item quantity="one">%1$d Processo</item>
         <item quantity="other">%1$d processos</item>
     </plurals>
     <string name="apps_processes_hide_short">Ocultar</string>
@@ -171,16 +171,16 @@
     <string name="labs_blocked_count">%1$d bloqueado</string>
     <string name="labs_blocked_empty">Nada está bloqueado.</string>
     <string name="labs_bulk_actions">Ações em lote</string>
-    <string name="labs_bulk_allow_all">Permitir todos os exibidos</string>
-    <string name="labs_bulk_block_all">Bloquear todos os exibidos</string>
-    <string name="labs_bulk_show_all">Mostrar todos na lista</string>
-    <string name="labs_bulk_hide_all">Ocultar todos na lista</string>
+    <string name="labs_bulk_allow_all">Permitir todos os mostrados</string>
+    <string name="labs_bulk_block_all">Bloquear todos os mostrados</string>
+    <string name="labs_bulk_show_all">Mostrar tudo na lista</string>
+    <string name="labs_bulk_hide_all">Esconder tudo na lista</string>
     <string name="labs_bulk_confirm_title">Alteração em massa</string>
     <string name="labs_bulk_confirm_count">Aplicativos para atualizar: %1$d</string>
     <string name="labs_bulk_confirm_state">Novo estado: %1$s</string>
     <string name="labs_bulk_confirm_pinned">Ignorados fixados: %1$d</string>
     <string name="labs_bulk_confirm_warning">Apenas os aplicativos desta lista são alterados. Aplicativos fixados são deixados sozinhos.</string>
-    <string name="labs_bulk_progress_title">Atualizando apps</string>
+    <string name="labs_bulk_progress_title">Atualização de aplicativos</string>
     <string name="labs_bulk_progress">Alterando %1$d de %2$d...</string>
     <string name="labs_bulk_result_title">Atualização em massa concluída</string>
     <string name="labs_bulk_result_summary">Alterado: %1$d, falhou: %2$d.</string>
@@ -235,7 +235,19 @@
     <string name="hiding_signal_private_dns">DNS privado</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">Cliente VPN para ocultar</string>
+    <string name="tab_sound_lock">Bloqueio de som</string>
+    <string name="ringer_lock_summary">Mantém o modo de toque no valor que tinha antes do dispositivo ser bloqueado.</string>
+    <string name="ringer_lock_switch">Travar o toque enquanto bloqueado</string>
+    <string name="ringer_lock_on_summary">É revertida logo em seguida.</string>
+    <string name="ringer_lock_off_summary">O modo de toque pode ser alterado na tela de bloqueio.</string>
+    <string name="ringer_lock_requirements">Usa o shell do Shizuku, então o Shizuku precisa estar em execução. Uma alteração é revertida pouco depois de ser feita, em vez de ser impedida. Requer Android 15 ou mais recente.</string>
+    <string name="ringer_lock_notification_channel">Bloqueio de som</string>
+    <string name="ringer_lock_notification_title">Modo de som travado</string>
+    <string name="ringer_lock_notification_text">Fica em %1$s enquanto o aparelho estiver bloqueado.</string>
+    <string name="ringer_lock_notification_watching">Aguardando o aparelho ser bloqueado.</string>
+    <string name="ringer_lock_mode_normal">Toque</string>
     <string name="ringer_lock_mode_vibrate">Vibrar</string>
+    <string name="ringer_lock_mode_silent">Silencioso</string>
     <string name="tab_force_dark">Forçar o modo escuro</string>
     <string name="force_dark_gate">Forçar o modo escuro</string>
     <string name="force_dark_gate_disabled">O modo escuro forçado está desativado</string>
@@ -296,12 +308,12 @@
     <string name="display_failed">Não foi possível alterar %1$s</string>
     <string name="display_hz">%1$d Hz</string>
     <string name="display_modes_missing">Não foi possível detectar as taxas de atualização suportadas. Insira um valor manualmente.</string>
-    <string name="activities_apps_count">Apps %1$d</string>
+    <string name="activities_apps_count">%1$d apps</string>
     <string name="activities_count">%1$d atividades</string>
     <string name="activities_launcher">Iniciador</string>
     <string name="activities_exported">Exportado</string>
     <string name="activities_not_exported">Não exportado</string>
-    <string name="activities_empty">Este aplicativo não declara nenhuma atividade.</string>
+    <string name="activities_empty">Este aplicativo declara que não há nenhuma atividade.</string>
     <string name="activities_needs_shizuku">O Shizuku não está em execução e só ele pode iniciar uma atividade que o app manteve restrita a si mesmo.</string>
     <string name="activities_refused">A atividade não pôde ser iniciada.</string>
     <string name="activities_long_press">Pressione e segure uma linha para ver o nome inteiro.</string>
@@ -533,10 +545,10 @@
     <string name="catalog_view_github">Ver no GitHub</string>
     <string name="modules_repo_retry">Repetir</string>
     <string name="modules_repo_error">Não foi possível carregar os repositórios.</string>
-    <string name="modules_repo_by_author">por %1$s</string>
+    <string name="modules_repo_by_author">Por %1$s</string>
     <string name="modules_repo_latest_version">Versão mais recente</string>
     <string name="modules_repo_loading">Carregando...</string>
-    <string name="modules_repo_sort_stars_low_to_high"></string>
+    <string name="modules_repo_sort_stars_low_to_high">Estrelas (menos primeiro)</string>
     <string name="modules_repo_sort_stars_high_to_low">Estrelas (do maior para o menor)</string>
     <string name="modules_find_modules">Encontrar módulos</string>
     <string name="modules_install_from_file">Instalar a partir de um arquivo</string>
@@ -580,9 +592,9 @@
     <string name="modules_warning">Um módulo é um script de shell criado por outra pessoa. Ele é executado pelo Shizuku com o mesmo nível de acesso que o próprio Shizuku tem. Instale apenas módulos em que você confia e leia os comandos que eles pedem para executar.</string>
     <string name="modules_none">Nenhum módulo instalado ainda.</string>
     <string name="modules_search">Buscar módulos</string>
-    <string name="modules_no_match">Nenhum módulo correspondente.</string>
+    <string name="modules_no_match">Nenhum módulo corresponde a isso.</string>
     <string name="modules_install">Instalar um módulo</string>
-    <string name="modules_installed">%1$s instalado</string>
+    <string name="modules_installed">%1$s Instalado</string>
     <string name="modules_access_full">Acesso total</string>
     <string name="modules_access_full_summary">Permita que os módulos executem scripts de serviço e usem a ponte de shell da WebUI. Sem isso, apenas as ações serão executadas.</string>
     <string name="modules_allow_background">Permitir ações em segundo plano</string>
@@ -596,7 +608,7 @@
     <string name="modules_delete_confirm">Excluir %1$s?</string>
     <string name="modules_delete_confirm_message">O módulo e tudo o que estiver no diretório dele serão removidos, incluindo os registros.</string>
     <string name="modules_review_title">Executar este comando?</string>
-    <string name="modules_review_message">%1$s pediu ao Shizuku para executar:</string>
+    <string name="modules_review_message">%1$s Solicitou que o Shizuku executasse:</string>
     <string name="modules_review_approve">Executar</string>
     <string name="modules_review_trust">Confiar em %1$s, e não perguntar novamente</string>
     <string name="modules_result_title">%1$s</string>
@@ -614,7 +626,7 @@
     <string name="about_package">Pacote</string>
     <string name="check_for_updates_now">Verificar agora</string>
     <string name="start_failed">Não foi possível iniciar Shizuku</string>
-    <string name="start_failed_write_secure_settings">O Shizuku não pode ativar Depuração por Wi-Fi sem a permissão WRITE_SECURE_SETTINGS. Ative-a manualmente em Opções do Desenvolvedor &gt; Depuração por Wi-Fi, ou conceda a permissão com <b>adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS</b>. Assim que o Shizuku estiver em execução, ele manterá essa permissão, então isso só precisa ser feito uma vez.</string>
+    <string name="start_failed_write_secure_settings">O Shizuku não pode ativar depuração por Wi-Fi sem a permissão WRITE_SECURE_SETTINGS. Ative-a manualmente em Opções do desenvolvedor &gt; Depuração por Wi-Fi, ou conceda a permissão com <b>adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS</b>. Assim que o Shizuku estiver em execução, ele manterá essa permissão, então isso só precisa ser feito uma vez.</string>
     <string name="action_open_wireless_debugging">Depuração por Wi‑Fi</string>
     <string name="start_failed_unsupported">Este dispositivo não pode iniciá-lo em segundo plano</string>
     <string name="start_failed_wifi_required">Conecte-se a uma rede Wi-Fi o sistema desativa a depuração sem uma. Ou inicie um computador usando o comando ADB abaixo.</string>
@@ -628,8 +640,9 @@
     <string name="start_failed_pairing_required">Este dispositivo não está pareado via depuração por Wi-Fi. Pareie-o novamente.</string>
     <string name="start_failed_connection_lost">A conexão ADB foi fechada durante o início. Tente novamente.</string>
     <string name="start_failed_usb_no_port">Nenhuma porta ADB local está aberta. O Android a limpa a cada reinicialização, e reabri-la exige uma conexão ativa. Conecte-se ao Wi-Fi para o Shizuku reabri-la via depuração por Wi-Fi, execute <b>adb tcpip 5555</b> pelo computador ou escolha <b>Iniciar sem Wi-Fi</b> como método de inicialização.</string>
-    <string name="start_failed_usb_no_port_no_option">Nenhuma porta ADB local está aberta. O Android limpa essa configuração toda vez que o dispositivo é reiniciado. Para reabri-la, é necessário usar uma conexão de rede temporariamente. Conecte-se ao Wi-Fi uma vez ou execute <b>adb tcpip 5555</b> em um computador.</string>
+    <string name="start_failed_usb_no_port_no_option">Nenhuma porta ADB local está aberta. O Android a limpa a cada reinicialização, e reabri-la precisa de uma conexão de rede emprestada. Conecte-se ao Wi-Fi uma vez, ou execute <b>adb tcpip 5555</b> em um computador.</string>
     <string name="start_failed_root_unavailable">O root não está mais disponível neste dispositivo, então o Shizuku não pode iniciar via root. Escolha outro método de início.</string>
+    <string name="start_failed_root_no_fallback">O root não está disponível e a opção Permitir fallback por ADB está desativada. Ative-a em Configurações &gt; Inicialização ou escolha outro método de início.</string>
     <string name="start_failed_adb_root">O acesso root via ADB não está disponível. Ative a depuração USB em uma build do Android com suporte à depuração ou escolha outro método de inicialização.</string>
     <string name="start_failed_system_needs_app">O método de início do sistema deve ser iniciado a partir do aplicativo.</string>
     <string name="start_failed_system_no_exploit">Este dispositivo não envia o agente da Samsung FOTA (com.sdet. otaagent), que é o único componente que o método de início do sistema pode utilizar, portanto não há nada com que aumentar aqui. Alterne o método de início do sistema para o comando Personalizado: o aplicativo irá mostrar a você o que executar com um escalonamento do seu dispositivo tem.</string>
@@ -652,9 +665,9 @@
     <string name="settings_backup_restore_summary">Substitui as configurações do aplicativo e as listas do Labs pelas informações de um arquivo de backup.</string>
     <string name="settings_backup_exported">%1$d Configurações salvas.</string>
     <string name="settings_backup_export_failed">Não foi possível salvar o backup.</string>
-    <string name="settings_backup_unreadable">Este arquivo não é um backup de configurações do Shizuku.</string>
+    <string name="settings_backup_unreadable">Esse arquivo não é um backup das configurações do Shizuku.</string>
     <string name="settings_backup_restore_title">Restaurar as configurações?</string>
-    <string name="settings_backup_restore_message">Isto substitui as configurações e listas de %1$d.</string>
+    <string name="settings_backup_restore_message">Isso substituirá %1$d configurações e listas.</string>
     <string name="settings_backup_restore_action">Restaurar</string>
     <string name="settings_backup_restored">%1$d Configurações restauradas. Reinicie o Shizuku para aplicar as alterações de inicialização.</string>
     <string name="settings_backup_restore_failed">Não foi possível restaurar o backup.</string>
@@ -679,7 +692,7 @@
     <string name="intents_adb_command">Inicie através do Computador</string>
     <string name="intents_status_broadcast">Transmissão de status</string>
     <string name="intents_status_broadcast_extra">status extra: 1 = em execução, 0 = não está</string>
-    <string name="labs_gate_stays_on">Não foi possível alterar certos aplicativos, então a lista continua ativa</string>
+    <string name="labs_gate_stays_on">Alguns aplicativos não puderam ser alterados, então a lista permanecerá ativada</string>
     <string name="intents_values">Para aplicativos de automação</string>
     <string name="intents_package">Pacote</string>
     <string name="intents_action_for">Ação de %1$s</string>
@@ -738,23 +751,28 @@
     <string name="settings_show_scroll_to_top_summary">Mostrar o botão flutuante que retorna listas longas para o topo.</string>
     <string name="settings_secure_quick_tiles">Proteger blocos de Configurações Rápidas</string>
     <string name="settings_secure_quick_tiles_summary">Impedir alterações nos blocos de Configurações Rápidas enquanto o dispositivo estiver bloqueado.</string>
-    <string name="settings_require_grant_authentication">Confirmar concessões a aplicativos</string>
+    <string name="settings_require_grant_authentication">Confirmar permissões de aplicativos</string>
     <string name="settings_require_grant_authentication_summary">Solicitar autenticação biométrica ou bloqueio de tela antes de permitir que um aplicativo acesse o Shizuku.</string>
     <string name="settings_watchdog">Cão de guarda</string>
     <string name="settings_watchdog_summary">Reiniciar o Shizuku automaticamente se ele travar</string>
     <string name="settings_auto_disable_wireless_debugging">Desativar depuração por Wi-Fi</string>
     <string name="settings_auto_disable_wireless_debugging_summary">Desativar a depuração por Wi-Fi após uma inicialização TCP ou quando o Shizuku parar.</string>
+    <string name="settings_auto_disable_wireless_after_start_summary">Também desativa a depuração wireless após cada início, não apenas em inícios por TCP. Não é aplicado enquanto Iniciar sem Wi-Fi estiver ativado.</string>
     <string name="settings_start_method">Método de início padrão</string>
+    <string name="settings_adb_fallback">Permitir fallback por ADB</string>
+    <string name="settings_adb_fallback_summary">Quando o root não está disponível, inicia pela depuração wireless ou USB em vez disso. Desativada, o início falha e as configurações de ADB ficam intactas.</string>
     <string name="settings_start_method_root_unavailable">Este dispositivo não tem root, então a inicialização recorrerá à depuração por Wi-Fi.</string>
     <string name="settings_start_method_root_unavailable_usb">Este dispositivo não tem acesso root, então a inicialização é feita via USB.</string>
     <string name="start_method_wireless_no_network">Sem Wi-Fi</string>
-    <string name="start_method_wireless">Sem fio</string>
-    <string name="start_method_usb">BR</string>
+    <string name="start_method_wireless">Por Wi-Fi</string>
+    <string name="start_method_usb">USB</string>
     <string name="start_method_system">Sistema</string>
     <string name="start_method_root">Root</string>
+    <string name="start_method_root_unavailable_detail">O root não está disponível: este aparelho não tem root. Escolha outro método ou ative Permitir fallback por ADB.</string>
     <string name="transport_adb">adb</string>
     <string name="settings_adb_without_developer_options">Desabilitar opções do desenvolvedor</string>
     <string name="settings_adb_without_developer_options_summary">Desativa as opções do desenvolvedor, mas mantém as configurações do ADB que o Shizuku precisa. O Shizuku continuará funcionando, e estas configurações serão restauradas após cada reinicialização.</string>
+    <string name="settings_adb_without_developer_options_after_start_summary">Oculta novamente as Opções do desenvolvedor depois que o Shizuku iniciar.</string>
     <string name="start_failed_developer_options_off">As opções do desenvolvedor estão desativadas porque o ADB sem as opções do desenvolvedor está ativado</string>
     <string name="action_turn_on_developer_options">Ativar opções de desenvolvedor</string>
     <string name="toast_developer_options_required">Desativar ADB sem as Opções do desenvolvedor</string>
@@ -764,6 +782,8 @@
     <string name="settings_adb_without_developer_options_failed">Shizuku não pôde alterar as configurações. Conceda WRITE_SECURE_SETTINGS na página de permissões primeiro.</string>
     <string name="settings_wait_for_wifi">Aguardar por Wi-Fi</string>
     <string name="settings_wait_for_wifi_summary">As reinicializações automáticas do Shizuku aguardam uma conexão Wi-Fi ilimitada.</string>
+    <string name="settings_forced_off_override">Iniciar sem Wi-Fi normalmente desativa esta opção. Você pode alterá-la, mas esse início pode parar de funcionar.</string>
+    <string name="settings_forced_on_override">Iniciar sem Wi-Fi precisa desta opção ativada. Você pode desativá-la, mas esse início vai parar de funcionar.</string>
     <string name="settings_force_wireless_debugging">Iniciar sem Wi-Fi (experimental)</string>
     <string name="settings_force_wireless_debugging_summary">Tenta iniciar o Shizuku sem Wi-Fi ou depuração USB. Compatível com Android 11 a 16. Isso também desativa a espera por Wi-Fi e a depuração por Wi-Fi automática.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the
@@ -783,8 +803,7 @@
     <string name="home_system_summary">Execute Shizuku como usuário do sistema (UID 1000) em vez de como adb: Samsung apenas, através do agente FOTA essas construções</string>
     <string name="home_adb_command_summary">Iniciar Shizuku a partir de um computador usando o ADB. Toque para copiar o comando</string>
     <string name="settings_tcp_mode">Modo TCP</string>
-    <string name="settings_tcp_mode_summary">"Permite que o Shizuku reinicie sem Wi-Fi. (O Shizuku
-        deve ter sido iniciado pelo menos uma vez desde o reinício)"</string>
+    <string name="settings_tcp_mode_summary">"Permite que o Shizuku reinicie sem Wi-Fi. (O Shizuku precisa ter sido iniciado pelo menos uma vez desde o boot)"</string>
     <string name="settings_tcp_mode_dialog_close_port">"A porta TCP será fechada imediatamente.
         Precisará de Wi-Fi para ativar novamente o modo TCP. Continuar?"</string>
     <string name="settings_tcp_mode_close_wireless">Não está fechada: a depuração por Wi-Fi está ativada. Fechar a porta interromperia esse processo. A porta será fechada quando o dispositivo for reiniciado.</string>
@@ -797,6 +816,8 @@
     <string name="settings_tcp_port">Porta TCP</string>
     <string name="settings_auto_disable_usb_debugging">Desativar depuração USB</string>
     <string name="settings_auto_disable_usb_debugging_summary">Desativar depuração USB ao parar Shizuku</string>
+    <string name="settings_after_start">Depois que o Shizuku iniciar</string>
+    <string name="settings_auto_disable_usb_after_start_summary">Desativa a depuração USB depois que o Shizuku iniciar. Não é aplicado enquanto Iniciar sem Wi-Fi estiver ativado.</string>
     <string name="settings_language">Idioma</string>
     <string name="settings_language_system">Padrão do sistema</string>
     <string name="settings_black_night_theme">Tema escuro</string>
@@ -914,7 +935,7 @@
     <string name="bug_report_dialog_link_wiki">wiki</string>
     <string name="bug_report_dialog_issues">Pesquise em todos os relatórios ^1 para ver se o seu bug
         já foi reportado.</string>
-    <string name="bug_report_dialog_link_issues">problemas existentes</string>
+    <string name="bug_report_dialog_link_issues">Problemas existentes</string>
     <string name="bug_report_dialog_method">Por favor, envie um relatório de problema em ^1.</string>
     <string name="bug_report_dialog_log_note">Se o relatório de problema precisa de um log, compartilhe o log completo abaixo em anexo.</string>
     <string name="bug_report_dialog_share_log">Compartilhe o log</string>
@@ -922,6 +943,8 @@
     <string name="snackbar_battery_optimization_settings">Desative a otimização da bateria para
         utilizar esta funcionalidade.</string>
     <string name="snackbar_action_fix">Corrigir</string>
+    <string name="update_available_version">Versão %1$s disponível</string>
+    <string name="update_whats_new_title">Novidades da versão %1$s</string>
     <string name="update_notification_channel">Atualizações de aplicativos</string>
     <string name="update_notification_title">Atualização do Shizuku está disponível</string>
     <string name="update_notification_text">A versão %1$s está disponível. Toque para abrir o Shizuku.</string>
@@ -1090,7 +1113,7 @@
     <string name="dialog_legacy_not_support_title">%1$s Não é compatível com Shizuku</string>
     <string name="dialog_legacy_not_support_message"><![CDATA[O Shizuku legado está obsoleto desde março de 2019. Além disso, o Shizuku legado não funciona em sistemas Android mais recentes.<p>Peça ao desenvolvedor de <b>%1$s</b> para atualizar.]]></string>
     <string name="dialog_requesting_legacy_title">%1$s está solicitando Shizuku</string>
-    <string name="dialog_requesting_legacy_message"><![CDATA[<b>%1$s</b> tem suporte moderno para Shizuku, mas está solicitando Shizuku legado. Isso pode acontecer porque o Shizuku não está em execução. Verifique no aplicativo Shizuku.<p>O uso do Shizuku legado foi suspenso desde março de 2019.]]></string>
+    <string name="dialog_requesting_legacy_message"><![CDATA[<b>%1$s</b> Tem suporte moderno para Shizuku, mas está solicitando Shizuku legado. Isso pode acontecer porque o Shizuku não está em execução. Verifique no aplicativo Shizuku.<p>O uso do Shizuku legado foi suspenso desde março de 2019.]]></string>
     <string name="dialog_requesting_legacy_button_open_shizuku">Abrir Shizuku</string>
     <string name="wadb_notification_attempt_now">Repetir</string>
     <!-- Manage tab -->
@@ -1101,6 +1124,8 @@
     <string name="manage_filter_system">SISTEMA</string>
     <string name="manage_filter_disabled">Desabilitado</string>
     <string name="manage_filter_hidden">Ocultos</string>
+    <string name="manage_filter_personal">Perfil pessoal</string>
+    <string name="manage_filter_work">Perfil de trabalho</string>
     <string name="manage_filter_empty">Nada neste filtro.</string>
     <string name="manage_empty">Nenhum aplicativo encontrado.</string>
     <string name="manage_status_system">SISTEMA</string>
@@ -1129,7 +1154,7 @@
     <string name="manage_bulk_review">Revisão</string>
     <string name="manage_bulk_apply">Aplicar</string>
     <string name="manage_bulk_confirm_title">Revisar alteração em lote</string>
-    <string name="manage_bulk_confirm_op">App op: %1$s</string>
+    <string name="manage_bulk_confirm_op">Operação do aplicativo: %1$s</string>
     <string name="manage_bulk_confirm_mode">Modo:%1$s</string>
     <string name="manage_bulk_confirm_targets">Aplicativos: %1$d</string>
     <string name="manage_bulk_confirm_warning">Estas alterações são aplicadas imediatamente. Alguns aplicativos podem rejeitar a operação.</string>
@@ -1215,22 +1240,22 @@
     <string name="app_action_restore_note">Restaura um aplicativo do sistema removido para este usuário.</string>
     <string name="app_section_data">Dados do aplicativo</string>
     <string name="app_data_note">Exporta OBB e Android/data. Os dados internos do aplicativo precisam de root e não estão incluídos.</string>
-    <string name="app_data_needs_shizuku">Inicie o Shizuku para exportar ou importar dados do app.</string>
-    <string name="app_data_export">Exportar dados do app</string>
+    <string name="app_data_needs_shizuku">Inicie o Shizuku para exportar ou importar dados do aplicativo.</string>
+    <string name="app_data_export">Exportar dados do aplicativo</string>
     <string name="app_data_export_note">Para o aplicativo e salva OBB e dados externos em um arquivo ZIP.</string>
     <string name="app_data_import">Importar dados do aplicativo</string>
-    <string name="app_data_import_note">Para o app e substitui os OBB e dados externos de um arquivo ZIP.</string>
+    <string name="app_data_import_note">Para o aplicativo e substitui OBB e dados externos a partir de um arquivo ZIP.</string>
     <string name="app_data_none">Este aplicativo não tem OBB nem dados externos para exportar.</string>
     <string name="app_data_exporting">Exportando dados do aplicativo</string>
     <string name="app_data_importing">Importando dados do aplicativo</string>
     <string name="app_data_preparing">Preparando...</string>
-    <string name="app_data_exported">Dados de app exportados.</string>
+    <string name="app_data_exported">Dados de aplicativos exportados.</string>
     <string name="app_data_imported">Dados do aplicativo importados. Inicie o aplicativo para usá-los.</string>
     <string name="app_data_export_failed">Não foi possível exportar dados de aplicativos: %1$s</string>
     <string name="app_data_import_failed">Não foi possível importar dados de aplicativos: %1$s</string>
     <string name="app_data_cancelled">Cancelado.</string>
     <string name="app_data_import_title">Importar dados do aplicativo?</string>
-    <string name="app_data_import_message">Trocar OBB e dados externos por %1$s desse arquivo? Seções faltando no arquivo serão ignoradas.</string>
+    <string name="app_data_import_message">Substituir os dados OBB e externos de %1$s por este arquivo? As seções ausentes no arquivo são mantidas.</string>
     <string name="app_data_import_action">Importar</string>
     <string name="app_confirm_title">Você tem certeza?</string>
     <string name="app_confirm_disable">Desativar %1$s? Ele para de executar até que você o ative novamente.</string>
@@ -1266,7 +1291,20 @@
     <string name="firewall_mobile_only_on">Apenas redes móveis</string>
     <string name="firewall_mobile_only_off">Todas as redes</string>
     <string name="firewall_mobile_only_failed">Não foi possível alterar a regra de redes móveis</string>
+    <string name="firewall_smart_title">App em foco inteligente</string>
+    <string name="firewall_smart_summary">Permite temporariamente o app selecionado em primeiro plano enquanto a tela estiver desbloqueada. Se o monitoramento for interrompido, a última exceção pode permanecer até o Shizuku reconectar.</string>
+    <string name="firewall_smart_running">Aplicando regras dinâmicas de firewall enquanto o Shizuku está em execução</string>
+    <string name="firewall_smart_unavailable">Aguardando acesso ao firewall ou detecção do aplicativo em primeiro plano</string>
+    <string name="firewall_smart_restoring">Aguardando para restaurar os bloqueios de rede</string>
+    <string name="firewall_smart_stop">Parar regras dinâmicas de firewall</string>
+    <string name="firewall_smart_change_failed">Não foi possível alterar o modo do firewall</string>
+    <string name="firewall_mode_title">Modo Firewall</string>
+    <string name="firewall_mode_summary">Escolha como os Aplicativos selecionados são bloqueados.</string>
     <string name="firewall_default_title">Padrão</string>
+    <string name="firewall_hybrid_title">Híbrido</string>
+    <string name="firewall_hybrid_summary">Escolha uma política para cada app selecionado. Se o monitoramento for interrompido, o acesso temporário poderá permanecer até que o Shizuku se reconecte.</string>
+    <string name="firewall_app_always_block">Sempre bloquear</string>
+    <string name="firewall_app_foreground_only">Somente em primeiro plano</string>
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->
     <string name="lab_state_on">Ligado</string>
@@ -1292,7 +1330,7 @@
     <string name="lab_widget_description">Ative ou desative está funcionalidade.</string>
     <!-- Said after a switch outside the app is tapped, since a tile or a widget gives no other
          answer: the state is on the control, but the control is not where the finger is. -->
-    <string name="lab_switch_is_on">%1$s está ativado</string>
+    <string name="lab_switch_is_on">%1$s Está ativado</string>
     <string name="lab_switch_is_off">%1$s Está desativado</string>
     <string name="lab_switch_could_not_change">Não foi possível alterar %1$s</string>
     <string name="lab_switch_locked">Desbloqueie o dispositivo para alterar este título.</string>
@@ -1312,7 +1350,7 @@
     <string name="app_info_updated">Atualizado</string>
     <string name="app_info_debuggable">Depurável</string>
     <string name="app_info_backup">Backup permitido</string>
-    <string name="app_info_launcher">Lançador de referências</string>
+    <string name="app_info_launcher">Entrada do iniciador</string>
     <string name="app_info_yes">sim</string>
     <string name="app_info_no">Não</string>
     <string name="tab_wifi_passwords">Senhas de Wi-Fi</string>
@@ -1336,35 +1374,35 @@
     <string name="wifi_passwords_empty">Nenhuma rede salva.</string>
     <string name="wifi_passwords_needs_shizuku">O Shizuku não está em execução, portanto não há shell para ler as redes salvas.</string>
     <string name="wifi_passwords_failed">O serviço de Wi‑Fi não respondeu. O log contém o que ele disse.</string>
-    <string name="wifi_passwords_unsupported">A leitura das redes salvas requer Android 9 ou posterior, que é onde o serviço de Wi‑Fi oculto pode ser acessado.</string>
-    <string name="wifi_passwords_search_hint">Procurar redes</string>
-    <string name="wifi_passwords_no_match">Nenhuma rede salva.</string>
+    <string name="wifi_passwords_unsupported">A leitura das redes salvas requer Android 9 ou posterior, sendo onde o serviço de Wi‑Fi oculto pode ser acessado.</string>
+    <string name="wifi_passwords_search_hint">Redes de busca</string>
+    <string name="wifi_passwords_no_match">Nenhuma rede salva foi encontrada.</string>
     <string name="wifi_passwords_actions">Ações de rede</string>
     <string name="wifi_passwords_all_actions">Todas as redes</string>
     <string name="wifi_passwords_connected">Conectado</string>
     <string name="wifi_passwords_connect">Conectar</string>
-    <string name="wifi_passwords_wifi_off">O wi-fi está desativado, ligue ele e tente de novo.</string>
-    <string name="wifi_passwords_wifi_off_hint">O wi-fi está desativado, ligue ele pra conectar.</string>
+    <string name="wifi_passwords_wifi_off">O Wi-Fi está desativado. Ative-o e tente novamente.</string>
+    <string name="wifi_passwords_wifi_off_hint">O Wi-Fi está desativado. Ative-o para conectar.</string>
     <string name="wifi_passwords_connected_toast">Conectado a %1$s</string>
     <string name="wifi_passwords_forget">Esquecer</string>
     <string name="wifi_passwords_forget_message">%1$s Será esquecido, incluindo a senha salva. Isso não pode ser desfeito.</string>
     <string name="wifi_passwords_forgot">%1$s Esquecido</string>
     <string name="wifi_passwords_forget_all">Esquecer todas as redes</string>
-    <string name="wifi_passwords_forget_all_message">Todas as redes salvas serão esquecidas, isso não pode ser desfeito.</string>
-    <string name="wifi_passwords_forgot_all">%1$d redes esquecidas</string>
+    <string name="wifi_passwords_forget_all_message">Todas as redes salvas serão esquecidas, incluindo a rede atual. Isso não pode ser desfeito.</string>
+    <string name="wifi_passwords_forgot_all">%1$d Redes esquecidas</string>
     <string name="wifi_passwords_action_failed">A ação falhou. Consulte o log para mais detalhes.</string>
     <string name="wifi_backup_export">Exportar redes</string>
     <string name="wifi_backup_import">Importar redes</string>
     <string name="wifi_backup_export_message">Salva suas redes e senhas em um arquivo. Você pode proteger o arquivo com uma senha. Sem a senha, o arquivo não pode ser aberto.</string>
-    <string name="wifi_backup_format_plain">Texto puro</string>
-    <string name="wifi_backup_format_compressed">Comprimido</string>
+    <string name="wifi_backup_format_plain">Texto simples</string>
+    <string name="wifi_backup_format_compressed">Compactado</string>
     <string name="wifi_backup_password">Senha</string>
-    <string name="wifi_backup_password_hint">Deixe vazio pra criar um arquivo não protegido.</string>
-    <string name="wifi_backup_needs_android8">Proteção de senha necessita android 8 ou mais recente.</string>
-    <string name="wifi_backup_exported">%1$d redes exportadas</string>
-    <string name="wifi_backup_imported">%1$d de %2$d redes adicionadas</string>
-    <string name="wifi_backup_unreadable">Não pode ler o arquivo, ou a senha está incorreta, verifique os registros para detalhes.</string>
-    <string name="wifi_backup_unwritable">Não pode criar o arquivo, verifique os registros para detalhes.</string>
+    <string name="wifi_backup_password_hint">Deixe em branco para criar um arquivo desprotegido.</string>
+    <string name="wifi_backup_needs_android8">A proteção por senha requer Android 8 ou posterior.</string>
+    <string name="wifi_backup_exported">%1$d Redes gravadas</string>
+    <string name="wifi_backup_imported">%1$d De %2$d redes adicionadas</string>
+    <string name="wifi_backup_unreadable">Não foi possível ler o arquivo, ou a senha está incorreta. Consulte o log para ver detalhes.</string>
+    <string name="wifi_backup_unwritable">Não foi possível gravar o arquivo. Consulte o log. para ver detalhes.</string>
     <string name="tab_files">Arquivos</string>
     <string name="files_root_internal">Interno</string>
     <string name="files_root_app_data">Data</string>
@@ -1382,8 +1420,8 @@
     <string name="files_sort_descending">Descendente</string>
     <string name="files_show_hidden">Mostrar arquivos ocultos</string>
     <string name="files_hide_hidden">Ocultar arquivos ocultos</string>
-    <string name="files_failed">%1$s não pode ser listado. Sem acesso ao shell, ou a pasta não existe.</string>
-    <string name="files_needs_shizuku">O shizuku não está executando, então os arquivos não podem ser lidos.</string>
+    <string name="files_failed">Não foi possível listar %1$s Sem acesso ao shell, ou a pasta está ausente.</string>
+    <string name="files_needs_shizuku">O Shizuku não está em execução, portanto os arquivos não podem ser lidos.</string>
     <string name="files_preview_binary">Este não é um arquivo de texto, portanto não pode ser exibido.</string>
     <string name="files_preview_failed">Não foi possível ler este arquivo.</string>
     <string name="files_preview_truncated">Apenas o início do arquivo é exibido.</string>
@@ -1391,7 +1429,7 @@
     <string name="files_action_select_all">Selecionar todos</string>
     <string name="files_action_rename">Renomear</string>
     <string name="files_action_copy">copiar</string>
-    <string name="files_action_cut">Cortar</string>
+    <string name="files_action_cut">Recortar</string>
     <string name="files_action_paste_copy">Colar aqui</string>
     <string name="files_action_paste_move">Mover pra cá</string>
     <string name="files_action_delete">excluir</string>
@@ -1424,15 +1462,15 @@
     <string name="install_ignore_dexopt_desc">Não use o perfil do app ao otimizá-lo.</string>
     <string name="install_dexopt">Dexopt</string>
     <string name="install_dexopt_default">Padrão da plataforma</string>
-    <string name="install_dexopt_verify">verify</string>
-    <string name="install_dexopt_quicken">quicken</string>
-    <string name="install_dexopt_speed_profile">speed-profile</string>
-    <string name="install_dexopt_speed">speed</string>
+    <string name="install_dexopt_verify">Verificar</string>
+    <string name="install_dexopt_quicken">Acelerar</string>
+    <string name="install_dexopt_speed_profile">Perfil rápido</string>
+    <string name="install_dexopt_speed">velocidade</string>
     <string name="install_dexopt_everything">tudo</string>
     <string name="install_referrer">Referenciador</string>
     <string name="install_referrer_desc">A URI que informa ao aplicativo de onde veio a instalação.</string>
     <string name="install_details_reading">Lendo o pacote\u2026</string>
-    <string name="install_details_unreadable">Esse arquivo não é um pacote de app válido.</string>
+    <string name="install_details_unreadable">Esse arquivo não é um pacote de aplicativo válido.</string>
     <string name="install_details_version">Versão</string>
     <string name="install_details_target">SDK de destino</string>
     <string name="install_details_permissions">Permissões (%1$d)</string>
@@ -1450,7 +1488,7 @@
     <string name="install_downgrade">Permitir um downgrade</string>
     <string name="install_downgrade_desc">Instalar uma versão antiga sobre uma nova.</string>
     <string name="install_grant_all">Dar todas as permissões</string>
-    <string name="install_grant_all_desc">Dar todas as permissões que o app pede durante a instalação.</string>
+    <string name="install_grant_all_desc">Dar todas as permissões que o  pede durante a instalação.</string>
     <string name="install_allow_test">Permitir pacotes de teste</string>
     <string name="install_allow_test_desc">Permitir aplicativos marcados como versões de teste ou depuração.</string>
     <string name="install_keep_running">Não encerre o aplicativo</string>

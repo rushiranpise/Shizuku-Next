@@ -935,6 +935,8 @@
     <!-- Snackbar -->
     <string name="snackbar_battery_optimization_settings">この機能を使用するには、バッテリーの最適化を無効にしてください。</string>
     <string name="snackbar_action_fix">修正</string>
+    <string name="update_available_version">バージョン%1$sが利用可能です</string>
+    <string name="update_whats_new_title">%1$sの変更内容</string>
     <string name="update_notification_channel">アプリの更新</string>
     <string name="update_notification_title">Shizukuの更新が利用可能です</string>
     <string name="update_notification_text">バージョン%1$sが利用可能です。タップしてShizukuを開いてください。</string>
@@ -1113,6 +1115,8 @@
     <string name="manage_filter_system">システム</string>
     <string name="manage_filter_disabled">無効</string>
     <string name="manage_filter_hidden">非表示</string>
+    <string name="manage_filter_personal">個人用プロファイル</string>
+    <string name="manage_filter_work">仕事用プロファイル</string>
     <string name="manage_filter_empty">このフィルターに該当するアプリはありません。</string>
     <string name="manage_empty">アプリが見つかりません。</string>
     <string name="manage_status_system">システム</string>
