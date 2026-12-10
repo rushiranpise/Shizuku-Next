@@ -1440,9 +1440,8 @@ object Hiding {
      * that was running is the only thing that knows how to bring it back.
      */
     private fun vpnClientKey(): String? {
-        chosenVpnClient()?.let { return it }
-
         val candidates = vpnCandidates()
+        chosenVpnClient()?.let { return canonicalVpnClient(it, candidates) }
         if (candidates.size == 1) return candidates.first()
 
         // Deliberately not "the first known client": a known name is not the same as the client
@@ -1455,6 +1454,24 @@ object Hiding {
 
     fun chosenVpnClient(): String? =
         ShizukuSettings.getPreferences().getString(PREF_VPN_CHOSEN, null)
+
+    /**
+     * The key a stored client name refers to now.
+     *
+     * A name stored before the key carried its user is a bare package, and for a work copy that
+     * reads as the personal app: the force-stop and the start then act on the wrong copy. When
+     * exactly one installed copy has that package the name can only mean it, so that copy's key
+     * is used. With two copies the stored name cannot say which one was meant and is kept.
+     */
+    private fun canonicalVpnClient(stored: String, candidates: List<String>): String {
+        if (candidates.any { it == stored }) return stored
+        // A key that already carries a user is the answer, even if that user is gone: another
+        // user's copy is not the client that was chosen.
+        if (stored.indexOf(':') > 0) return stored
+        val packageName = FirewallKey.packageOf(stored)
+        val matches = candidates.filter { FirewallKey.packageOf(it) == packageName }
+        return if (matches.size == 1) matches.first() else stored
+    }
 
     /** Set once a choice has been made, so a second client cannot be acted on by accident. */
     fun chooseVpnClient(key: String) {
@@ -1511,7 +1528,8 @@ object Hiding {
      * is dropped either way rather than claiming a tunnel that may not be there.
      */
     private fun bringVpnBack(): Boolean {
-        val client = rememberedVpnClient() ?: return true
+        val remembered = rememberedVpnClient() ?: return true
+        val client = canonicalVpnClient(remembered, vpnCandidates())
         val packageName = FirewallKey.packageOf(client)
         val userId = FirewallKey.userIdOf(client)
 

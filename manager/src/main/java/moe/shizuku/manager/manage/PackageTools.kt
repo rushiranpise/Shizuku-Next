@@ -508,16 +508,22 @@ object PackageTools {
         val output = runShellCommand("dumpsys deviceidle whitelist") ?: return false
         val uid = uidOf(context, packageName, userId) ?: return false
         // Lines are "<list>,<package>" or, on newer platforms, "<list>,<package>,<uid>".
-        // The uid is what tells a work copy from the owner's app of the same name.
+        // The platform keeps the whitelist by app id, which every user's copy shares: a work
+        // copy of a whitelisted app is exempt too, and the uid it prints is whichever copy the
+        // platform resolved. Comparing the whole uid showed the work copy as restricted while
+        // the platform was treating it as unrestricted.
+        val appId = UserHandleCompat.getAppId(uid)
         return output.lineSequence().any { line ->
             val fields = line.trim().split(',')
             if (fields.size < 2) return@any false
+            if (fields[1].trim() != packageName) return@any false
             val listedUid = fields.getOrNull(2)?.trim()?.toIntOrNull()
             if (listedUid != null) {
-                listedUid == uid
+                UserHandleCompat.getAppId(listedUid) == appId
             } else {
-                // No uid column: the list cannot name a copy, so only the owner's app matches.
-                userId == UserHandleCompat.myUserId() && fields[1].trim() == packageName
+                // No uid column: the package name is the only identity the list carries, and
+                // an app id is shared by every copy of it.
+                true
             }
         }
     }
@@ -672,18 +678,11 @@ object PackageTools {
         unrestricted: Boolean,
         userId: Int = UserHandleCompat.myUserId()
     ): Boolean {
-        if (userId != UserHandleCompat.myUserId()) {
-            // `cmd deviceidle whitelist` takes no user: it resolves the package in the owner's
-            // user. Running it here would change the personal copy and leave this one as it was,
-            // so it is refused rather than misreported.
-            Diag.warn(
-                TAG,
-                "not changing the battery whitelist for $packageName in user $userId: " +
-                    "the command has no user argument"
-            )
-            return false
-        }
-
+        // The command has no user argument because it does not need one: the platform resolves
+        // the package across users and keeps the entry by app id, so every copy of the app is
+        // covered by the one change. Refusing a work copy left its switch doing nothing while
+        // the platform would have accepted it, and a package installed only in the work profile
+        // resolves there too.
         val sign = if (unrestricted) "+" else "-"
         // The two entry points that exist across the range we support; the second is the
         // newer one and is where the first goes missing.
