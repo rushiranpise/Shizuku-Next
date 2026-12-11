@@ -178,6 +178,9 @@
     <string name="labs_bulk_result_title">批量更新完成</string>
     <string name="labs_bulk_result_summary">操作成功：%1$d，操作失败：%2$d。</string>
     <string name="labs_bulk_failed_hint">某些应用未同意更改，其状态可能未保存。</string>
+    <string name="labs_read_failed">无法读取当前应用状态。</string>
+    <string name="labs_autostart_unsupported">自启管理需要 Android 9 或更高版本。</string>
+    <string name="labs_autostart_uid_rule">自启由 UID 规则控制，此处只能修改单个应用的规则。</string>
     <string name="labs_bulk_apply">应用</string>
     <string name="labs_bulk_done">完成</string>
     <string name="labs_pinned_note">已固定的应用将保持在顶部，且在批量修改时会被跳过。</string>

@@ -195,8 +195,11 @@
     <string name="labs_bulk_progress_title">Updating apps</string>
     <string name="labs_bulk_progress">Changing %1$d of %2$d...</string>
     <string name="labs_bulk_result_title">Bulk update finished</string>
-    <string name="labs_bulk_result_summary">Changed: %1$d, failed: %2$d.</string>
+    <string name="labs_bulk_result_summary">Succeeded: %1$d, failed: %2$d.</string>
     <string name="labs_bulk_failed_hint">Some apps did not accept the change. Their state may not have changed.</string>
+    <string name="labs_read_failed">Could not read current app states.</string>
+    <string name="labs_autostart_unsupported">Autostart requires Android 9 or newer.</string>
+    <string name="labs_autostart_uid_rule">A UID rule controls autostart. Only per-app rules can be changed here.</string>
     <string name="labs_bulk_apply">Apply</string>
     <string name="labs_bulk_done">Done</string>
     <string name="labs_pinned_note">Pinned apps stay at the top and are skipped by bulk changes.</string>

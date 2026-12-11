@@ -1,6 +1,8 @@
 package moe.shizuku.manager.manage
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,6 +15,30 @@ import org.junit.Test
  * a package, which is a name that no list can show.
  */
 class OpDeniedParseTest {
+
+    @Test
+    fun `autostart dump distinguishes a secondary user UID override from package modes and query errors`() {
+        val header = "Current AppOps Service state:\n  Settings:\n"
+        val uid = AutoStartGate.appOpsUidLabel(1_001_000)
+        assertEquals("u10s1000", uid)
+        assertEquals(
+            mapOf((uid to null) to "ignore", (uid to "android") to "allow"),
+            AutoStartGate.parseDump(header + "  Uid $uid:\n    RUN_ANY_IN_BACKGROUND: mode=ignore\n" +
+                "    Package android:\n      RUN_ANY_IN_BACKGROUND (allow):\n" +
+                "        RUN_ANY_IN_BACKGROUND=[\n          Access: cached\n        ]")
+        )
+        assertEquals(emptyMap<Pair<String, String?>, String>(), AutoStartGate.parseDump(header))
+        assertNull(AutoStartGate.parseDump(header + "  Uid $uid:\n    70: mode=deny"))
+    }
+
+    @Test
+    fun `only allow or an absent mode permits background autostart`() {
+        assertTrue(AutoStartGate.Mode("foreground", uidWide = true).blocked)
+        assertTrue(AutoStartGate.Mode("foreground", uidWide = false).blocked)
+        assertTrue(AutoStartGate.Mode("default", uidWide = false).blocked)
+        assertFalse(AutoStartGate.Mode("allow", uidWide = false).blocked)
+        assertFalse(AutoStartGate.Mode(null, uidWide = false).blocked)
+    }
 
     @Test
     fun `package names come back as themselves`() {
