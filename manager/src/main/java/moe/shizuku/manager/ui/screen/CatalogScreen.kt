@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Star
@@ -43,6 +44,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,7 +65,12 @@ import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.files.PrivilegedFiles
 import moe.shizuku.manager.install.AppInstall
@@ -88,7 +95,6 @@ enum class CatalogKind {
 
 /** Their order options, in their order, each with the comparison it means. */
 private enum class CatalogSort(val label: Int, val order: Comparator<ModuleRepo>) {
-    UPDATED(R.string.catalog_sort_updated, latestFirst { it.updatedAt }),
     STARS(R.string.catalog_sort_stars, compareByDescending { it.stars }),
     NAME(R.string.catalog_sort_name, compareBy { it.name.lowercase() }),
     RELEASED(R.string.catalog_sort_released, latestFirst { it.releasedAt }),
@@ -96,7 +102,7 @@ private enum class CatalogSort(val label: Int, val order: Comparator<ModuleRepo>
 }
 
 /**
- * How recently an app must have changed, which is their own "Updated" menu: three windows and any
+ * How recently the downloadable release was published: three windows and any
  * time at all, the last spelled as a day count of none.
  */
 private enum class UpdatedWithin(val label: Int, val days: Int) {
@@ -111,7 +117,7 @@ private fun latestFirst(date: (ModuleRepo) -> String): Comparator<ModuleRepo> =
     compareBy<ModuleRepo> { date(it).isEmpty() }.thenByDescending { date(it) }
 
 /**
- * Whether a stamp from the directory is within the last [days] days, where none means any time.
+ * Whether a publication date is within the last [days] days, where none means any time.
  *
  * The stamp is parsed by hand: the app runs on Android 7, where java.time is not available without
  * desugaring, and SimpleDateFormat is what the rest of this app reads dates with anyway.
@@ -121,7 +127,7 @@ private fun withinDays(timestamp: String, days: Int, now: Long): Boolean {
 
     val at = isoMillis(timestamp) ?: return false
 
-    return now - at <= days * 24L * 60L * 60L * 1000L
+    return now - at in 0L..days * 86_400_000L
 }
 
 /** An ISO 8601 UTC stamp in milliseconds, or null when it is empty or not one. */
@@ -212,13 +218,18 @@ fun CatalogScreen(
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val releaseChecks by ModuleCatalog.appReleases.collectAsState()
 
     var repos by remember { mutableStateOf<List<ModuleRepo>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var refreshing by remember { mutableStateOf(false) }
+    var refreshRequest by remember { mutableStateOf(0) }
+    var filterVersion by remember { mutableStateOf(0) }
+    var refreshCursor by remember { mutableStateOf(0) }
     var query by remember { mutableStateOf("") }
-    // The directory site's three controls, with its own defaults: most recently updated, every
-    // category, any age.
-    var sort by remember { mutableStateOf(CatalogSort.UPDATED) }
+    // The directory site's three controls, initially latest release, every category and any age.
+    var sort by remember { mutableStateOf(CatalogSort.RELEASED) }
     var category by remember { mutableStateOf<String?>(null) }
     var updatedWithin by remember { mutableStateOf(UpdatedWithin.ANY) }
 
@@ -226,14 +237,6 @@ fun CatalogScreen(
     var openRepo by remember { mutableStateOf<String?>(null) }
     var installing by remember { mutableStateOf<String?>(null) }
     var installOutcome by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(kind) {
-        runCatching {
-            ModuleCatalog.index()
-        }
-            .onSuccess { repos = it }
-            .onFailure { error = it.message }
-    }
 
     val all = repos ?: emptyList()
 
@@ -246,9 +249,7 @@ fun CatalogScreen(
             .sorted()
     }
 
-    val shown = remember(all, query, sort, category, updatedWithin) {
-        val now = System.currentTimeMillis()
-
+    val matches = remember(all, query, category) {
         all.filter { repo ->
             // Their search box matches what theirs does: what the app is called, what it says
             // about itself, the topics on it, its language, and who wrote it.
@@ -260,14 +261,45 @@ fun CatalogScreen(
                 repo.topics.any { it.contains(query, ignoreCase = true) }
 
             val matchesCategory = category == null || repo.category == category
-            val matchesAge = withinDays(repo.updatedAt, updatedWithin.days, now)
+            matchesQuery && matchesCategory
+        }
+    }
+    val shown = remember(matches, sort, updatedWithin, releaseChecks, refreshRequest, filterVersion) {
+        val now = System.currentTimeMillis()
+        matches.map { repo ->
+            repo.copy(release = ModuleCatalog.effectiveAppRelease(repo, releaseChecks[repo.fullName.lowercase()]))
+        }.filter { withinDays(it.releasedAt, updatedWithin.days, now) }.sortedWith(sort.order)
+    }
 
-            matchesQuery && matchesCategory && matchesAge
-        }.sortedWith(sort.order)
+    LaunchedEffect(refreshRequest) {
+        refreshing = true
+        try {
+            if (repos == null) {
+                repos = ModuleCatalog.index().distinctBy { it.fullName.lowercase() }
+                error = null
+                return@LaunchedEffect
+            }
+            val filtered = updatedWithin != UpdatedWithin.ANY
+            val onScreen = listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
+                .filter { name -> shown.any { it.fullName == name } }.take(8)
+            val preferred = listOfNotNull(openRepo?.takeIf { name -> shown.any { it.fullName == name } })
+            val visible = if (filtered) (preferred + onScreen).distinct().take(4) else preferred.ifEmpty { onScreen }
+            val names = matches.map { it.fullName } - visible.toSet()
+            val start = if (names.isEmpty()) 0 else refreshCursor % names.size
+            val slots = if (filtered || visible.isEmpty()) 8 - visible.size else 0
+            val batch = List(minOf(slots, names.size)) { names[(start + it) % names.size] }
+            refreshCursor = start + batch.size
+            for (name in visible + batch) ModuleCatalog.checkAppRelease(name, explicit = true, refresh = true)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            error = e.message
+        } finally {
+            refreshing = false
+        }
     }
 
     /**
-     * Installs the newest apk of [repo], from the release the index carries.
+     * Installs the verified APK of [repo], with the directory download as a fallback.
      *
      * The download is streamed straight into the shell's own directory, the same staging the
      * Installer screen uses for a file somebody picked. That is not a detail: `pm` is run by the
@@ -276,24 +308,29 @@ fun CatalogScreen(
      * cache comes back as "an archive that could not be read" rather than as an install. The copy
      * is removed once the install is over, whoever it ends.
      */
-    fun installApk(repo: ModuleRepo, url: String) {
+    fun installApk(repo: ModuleRepo) {
+        val release = repo.release ?: return
+        if (installing != null) return
         installing = repo.fullName
 
         scope.launch {
-            val name = url.substringAfterLast('/').ifBlank { "${repo.name}.apk" }
-            var staged: String? = null
-
-            val outcome = runCatching {
-                val path = ModuleCatalog.stream(url) { body -> AppInstall.stage(body, name) }
+            val extension = release.apkUrl.substringBefore('?').substringBefore('#').substringAfterLast('/')
+                .substringAfterLast('.', "").lowercase().takeIf { it in setOf("apk", "apks", "apkm", "xapk") }
+            val name = UUID.randomUUID().toString() + extension?.let { ".$it" }.orEmpty()
+            val outcome = try {
+                val path = ModuleCatalog.stream(release) { AppInstall.stage(it, name) }
                     ?: throw ModuleCatalogException(context.getString(R.string.catalog_install_failed))
 
-                staged = path
                 AppInstall.install(path, AppInstall.Options())
-            }.getOrElse {
-                AppInstall.Outcome.Failed(it.message ?: context.getString(R.string.catalog_install_failed))
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                AppInstall.Outcome.Failed(e.message ?: context.getString(R.string.catalog_install_failed))
+            } finally {
+                withContext(NonCancellable) {
+                    runCatching { PrivilegedFiles.delete("${AppInstall.ShellWorkspace}/$name") }
+                    installing = null
+                }
             }
-
-            staged?.let { path -> runCatching { PrivilegedFiles.delete(path) } }
 
             // What the install said, in its own words: a package the platform refused says why,
             // and that is the whole of what the person needs to know.
@@ -301,7 +338,6 @@ fun CatalogScreen(
                 is AppInstall.Outcome.Done -> context.getString(R.string.catalog_apk_installed, repo.name)
                 is AppInstall.Outcome.Failed -> outcome.message
             }
-            installing = null
         }
     }
 
@@ -335,6 +371,9 @@ fun CatalogScreen(
                 }
             },
             actions = {
+                IconButton(onClick = { if (!refreshing) refreshRequest++ }) {
+                    Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.device_refresh))
+                }
                 if (searching) {
                     IconButton(onClick = { searching = false; query = "" }) {
                         Icon(Icons.Filled.Close, contentDescription = null)
@@ -350,7 +389,7 @@ fun CatalogScreen(
             }
         )
 
-        if (repos == null && error == null) {
+        if (refreshing || (repos == null && error == null)) {
             LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
 
@@ -359,7 +398,6 @@ fun CatalogScreen(
                 .fillMaxWidth()
                 .weight(1f)
         ) {
-            val listState = rememberLazyListState()
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(16.dp),
@@ -391,11 +429,14 @@ fun CatalogScreen(
 
                     item {
                         CatalogFilter(
-                            label = stringResource(R.string.catalog_filter_updated),
+                            label = stringResource(R.string.catalog_filter_release_date),
                             text = { stringResource(it.label) },
                             options = UpdatedWithin.entries,
                             selected = updatedWithin,
-                            onSelect = { updatedWithin = it }
+                            onSelect = {
+                                updatedWithin = it
+                                filterVersion++
+                            }
                         )
                     }
                 }
@@ -411,8 +452,17 @@ fun CatalogScreen(
                 }
             }
 
-            items(shown.size) { index ->
+            items(shown.size, key = { shown[it].fullName }) { index ->
                 val repo = shown[index]
+                val expanded = openRepo == repo.fullName
+                var checked by remember(expanded) { mutableStateOf(false) }
+                val canCheck = expanded || !listState.isScrollInProgress
+                LaunchedEffect(expanded, canCheck) {
+                    if (!canCheck) return@LaunchedEffect
+                    if (!expanded) delay(300)
+                    ModuleCatalog.checkAppRelease(repo.fullName, explicit = expanded)
+                    checked = true
+                }
 
                 Card(
                     modifier = Modifier
@@ -482,16 +532,14 @@ fun CatalogScreen(
                             repo.language?.let { language ->
                                 Text(text = "  -  $language", style = MaterialTheme.typography.labelMedium)
                             }
-                            repo.updatedAt.take(10).takeIf { it.isNotEmpty() }?.let { updated ->
+                            repo.releasedAt.take(10).takeIf { it.isNotEmpty() }?.let { updated ->
                                 Text(text = "  -  $updated", style = MaterialTheme.typography.labelMedium)
                             }
                         }
 
                         if (openRepo == repo.fullName) {
-                            // The newest release comes from the index this list is, which is where
-                            // the site reads it too: no second request per card is needed to learn
-                            // what a repository's latest build is, and what it is installed from is
-                            // the apk of that release rather than a module's zip.
+                            // Prefer a compatible GitHub release. The directory still supplies the
+                            // initial card without waiting for a separate GitHub request per item.
                             val release = repo.release
                             val apkUrl = release?.apkUrl?.takeIf { it.isNotBlank() }
 
@@ -520,8 +568,8 @@ fun CatalogScreen(
                             ) {
                                 if (apkUrl != null) {
                                     PillButton(
-                                        enabled = installing != repo.fullName,
-                                        onClick = { installApk(repo, apkUrl) }
+                                        enabled = installing == null && checked,
+                                        onClick = { installApk(repo) }
                                     ) {
                                         Icon(
                                             imageVector = Icons.Filled.Download,

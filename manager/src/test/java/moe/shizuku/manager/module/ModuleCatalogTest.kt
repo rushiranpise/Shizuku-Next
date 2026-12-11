@@ -1,5 +1,6 @@
 package moe.shizuku.manager.module
 
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,6 +16,38 @@ import org.junit.Test
 class ModuleCatalogTest {
 
     private fun repo(fullName: String, stars: Int = 0) = ModuleRepo(fullName = fullName, stars = stars)
+
+    @Test
+    fun `the release date follows the compatible APK and an empty lookup keeps the directory source`() {
+        val url = "https://github.com/current/app/releases/download/v1/"
+        fun asset(name: String) = ReleaseAsset(name, url + name)
+        val incompatible = Release("v2", assets = listOf(asset("app-x86.apk")), publishedAt = "2026-01-02",
+            apiUrl = "https://api.github.com/repos/current/app/releases/2")
+        val otherRepo = ReleaseAsset("app-arm64.apk", url.replace("/current/", "/other/") + "app-arm64.apk")
+        val apks = listOf("split_config.arm64.apk", "app-universal.apk", "app-arm64-debug.apk").map(::asset) + otherRepo
+        val compatible = Release("v1", assets = apks, publishedAt = "2026-01-01",
+            apiUrl = "https://api.github.com/repos/current/app/releases/1")
+        val selected = ModuleCatalog.appRelease(listOf(incompatible, compatible), listOf("arm64-v8a"), "author/app")
+        val apkUrl = url + "app-universal.apk"
+        assertEquals(ModuleRepo.RepoRelease("v1", "", "2026-01-01", apkUrl, fromGitHub = true), selected)
+        assertEquals(listOf(apkUrl), ModuleCatalog.appDownloadUrls(checkNotNull(selected)))
+        val payload = """{"apk_url":"$apkUrl","fromGitHub":true}"""
+        val indexed = Json { ignoreUnknownKeys = true }.decodeFromString<ModuleRepo.RepoRelease>(payload)
+        assertEquals(ModuleCatalog.candidateUrls(apkUrl), ModuleCatalog.appDownloadUrls(indexed))
+        val lookup = ModuleCatalog.appRelease(listOf(incompatible), listOf("arm64-v8a"), "author/app")
+        val entry = repo("author/app")
+        for (externalUrl in listOf("https://example.com/app.apk", url.replace("/current/", "/other/") + "app.apk")) {
+            val pinned = ModuleRepo.RepoRelease(apkUrl = externalUrl)
+            assertEquals(pinned, ModuleCatalog.effectiveAppRelease(entry.copy(release = pinned), lookup, emptyList()))
+            assertEquals(pinned, ModuleCatalog.effectiveAppRelease(entry.copy(release = pinned), selected, emptyList()))
+        }
+        for (owner in listOf("author", "current")) {
+            val indexedApk = indexed.copy(apkUrl = apkUrl.replace("/current/", "/$owner/"))
+            assertEquals(selected, ModuleCatalog.effectiveAppRelease(entry.copy(release = indexedApk), selected, emptyList()))
+        }
+        val bundle = indexed.copy(apkUrl = "${url}app.apks", publishedAt = "2026-01-02")
+        assertEquals(bundle, ModuleCatalog.effectiveAppRelease(entry.copy(release = bundle), selected, emptyList()))
+    }
 
     @Test
     fun `one repository tagged for two platforms is listed once`() {

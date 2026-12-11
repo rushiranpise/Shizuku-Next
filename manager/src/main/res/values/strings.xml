@@ -565,6 +565,7 @@
     <string name="catalog_filter_sort">Sort</string>
     <string name="catalog_filter_category">Category</string>
     <string name="catalog_filter_updated">Updated</string>
+    <string name="catalog_filter_release_date">Release date</string>
     <string name="catalog_filter_all_categories">All categories</string>
     <string name="catalog_updated_any">Any time</string>
     <string name="catalog_updated_last_7">Last 7 days</string>
