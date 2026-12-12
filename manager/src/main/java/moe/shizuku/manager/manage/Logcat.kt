@@ -313,11 +313,14 @@ object Logcat {
      * taken from the capture it is in. Falls back to the capture's own start when the line has no
      * stamp, which is the best that can be said about it.
      */
-    private fun stampOf(raw: String, fallback: Long): Long {
-        val parsed = runCatching { STAMP.parse(raw.take(18)) }.getOrNull() ?: return fallback
+    private fun stampOf(raw: String, fallback: Long, fallbackYear: Int): Long {
+        if (raw.length < 18) return fallback
+        val parsed = synchronized(STAMP) {
+            runCatching { STAMP.parse(raw.substring(0, 18)) }.getOrNull()
+        } ?: return fallback
         return Calendar.getInstance().apply {
             timeInMillis = parsed.time
-            set(Calendar.YEAR, Calendar.getInstance().apply { timeInMillis = fallback }.get(Calendar.YEAR))
+            set(Calendar.YEAR, fallbackYear)
         }.timeInMillis
     }
 
@@ -458,22 +461,29 @@ object Logcat {
      * ran for an hour is a hundred thousand lines and the screen can hold a few thousand.
      */
     fun read(session: Session, limit: Int = MAX_LINES): List<Line> {
-        val lines = mutableListOf<Line>()
+        if (limit <= 0) return emptyList()
+        val tail = ArrayDeque<String>(limit.coerceAtMost(MAX_LINES) + 1)
         val at = session.startedAt
         runCatching {
             session.file.bufferedReader().use { reader ->
                 var first = true
-                var id = 0L
                 reader.forEachLine { raw ->
                     if (first) {
                         // The header, which is about the capture rather than in it.
                         first = false
                         if (raw.startsWith(MARK)) return@forEachLine
                     }
-                    lines.add(parse(raw, stampOf(raw, at)).copy(id = ++id))
-                    if (lines.size > limit) lines.removeAt(0)
+                    if (tail.size >= limit) tail.removeFirst()
+                    tail.addLast(raw)
                 }
             }
+        }
+        if (tail.isEmpty()) return emptyList()
+        val fallbackYear = Calendar.getInstance().apply { timeInMillis = at }.get(Calendar.YEAR)
+        val lines = ArrayList<Line>(tail.size)
+        var id = 0L
+        for (raw in tail) {
+            lines.add(parse(raw, stampOf(raw, at, fallbackYear)).copy(id = ++id))
         }
         return lines
     }

@@ -145,6 +145,7 @@ fun ModulesScreen(
     val scope = rememberCoroutineScope()
 
     var modules by remember { mutableStateOf<List<AdbModule>>(emptyList()) }
+    var moduleSizes by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
     var updates by remember { mutableStateOf<Map<String, ModuleUpdate>>(emptyMap()) }
     var query by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
@@ -191,7 +192,11 @@ fun ModulesScreen(
      */
     suspend fun refreshNow() {
         val listed = AdbModuleManager.list(context)
+        val sizes = withContext(Dispatchers.IO) {
+            listed.associate { it.id to it.sizeBytes }
+        }
         modules = listed
+        moduleSizes = sizes
         reads++
         running = listed.filter { AdbModuleManager.isServiceRunning(it) }.map { it.id }.toSet()
     }
@@ -228,7 +233,7 @@ fun ModulesScreen(
     }
 
     /** What the list shows, which is all of them until something is typed. */
-    val shown = remember(modules, query, sort, reads) {
+    val shown = remember(modules, moduleSizes, query, sort, reads) {
         if (query.isBlank()) {
             modules
         } else {
@@ -237,7 +242,7 @@ fun ModulesScreen(
                     module.id.contains(query, ignoreCase = true) ||
                     module.prop.description?.contains(query, ignoreCase = true) == true
             }
-        }.sortedWith(sort.order())
+        }.sortedWith(sort.order(moduleSizes))
     }
 
     // A module's page, its action console and the catalog each take the whole tab. While one of
@@ -501,6 +506,7 @@ fun ModulesScreen(
                     item {
                         ModuleCard(
                             module = module,
+                            sizeBytes = moduleSizes[module.id] ?: 0L,
                             // Passed rather than read inside the card, and that is the whole of the
                             // fix for a switch that flicked and snapped back: a module is a state
                             // read off disk, so two reads of it are equal objects, and the card
@@ -826,6 +832,7 @@ fun ModulesScreen(
 @Composable
 private fun ModuleCard(
     module: AdbModule,
+    sizeBytes: Long,
     enabled: Boolean,
     trusted: Boolean,
     trustRevealed: Boolean,
@@ -847,9 +854,11 @@ private fun ModuleCard(
     LaunchedEffect(module.banner) {
         val banner = module.banner ?: return@LaunchedEffect
 
-        bitmap = runCatching {
-            BitmapFactory.decodeFile(banner.absolutePath)?.asImageBitmap()
-        }.getOrNull()
+        bitmap = withContext(Dispatchers.IO) {
+            runCatching {
+                BitmapFactory.decodeFile(banner.absolutePath)?.asImageBitmap()
+            }.getOrNull()
+        }
     }
 
     Card(
@@ -942,7 +951,7 @@ private fun ModuleCard(
                     // row is the muted container. It is the one fact about the module itself
                     // rather than about something it can do, and it reads as the bright one.
                     ModuleChip(
-                        text = formatSize(module.sizeBytes),
+                        text = formatSize(sizeBytes),
                         container = MaterialTheme.colorScheme.primary,
                         content = MaterialTheme.colorScheme.onPrimary
                     )
@@ -1194,11 +1203,11 @@ private data class ModuleSort(
     val actionFirst: Boolean = false,
     val webUiFirst: Boolean = false,
 ) {
-    fun order(): Comparator<AdbModule> {
+    fun order(sizes: Map<String, Long> = emptyMap()): Comparator<AdbModule> {
         val byDirection = when {
             zToA -> compareByDescending<AdbModule> { it.name.lowercase() }
-            sizeLowToHigh -> compareBy { it.sizeBytes }
-            sizeHighToLow -> compareByDescending { it.sizeBytes }
+            sizeLowToHigh -> compareBy { sizes[it.id] ?: 0L }
+            sizeHighToLow -> compareByDescending { sizes[it.id] ?: 0L }
             else -> compareBy { it.name.lowercase() }
         }
 

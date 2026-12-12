@@ -542,6 +542,10 @@ private fun SavedTab(bottomPadding: Dp) {
 
     val open = viewing
     if (open != null) {
+        var loaded by remember(open) { mutableStateOf<List<Logcat.Line>?>(null) }
+        LaunchedEffect(open) {
+            loaded = withContext(Dispatchers.IO) { Logcat.read(open) }
+        }
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
@@ -556,11 +560,18 @@ private fun SavedTab(bottomPadding: Dp) {
                     Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.log_session_share))
                 }
             }
-            LogLineList(
-                lines = Logcat.read(open),
-                query = "",
-                bottomPadding = bottomPadding
-            )
+            val lines = loaded
+            if (lines == null) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.LoadingIndicator()
+                }
+            } else {
+                LogLineList(
+                    lines = lines,
+                    query = "",
+                    bottomPadding = bottomPadding
+                )
+            }
         }
         return
     }

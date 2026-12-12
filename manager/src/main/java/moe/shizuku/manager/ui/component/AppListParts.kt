@@ -3,6 +3,7 @@ package moe.shizuku.manager.ui.component
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.util.LruCache
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -512,13 +513,22 @@ fun CenteredMessage(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+private val iconCache = LruCache<String, ImageBitmap>(128)
+
 @Composable
 fun AppIcon(pi: PackageInfo) {
     val context = LocalContext.current
-    val icon = remember(pi.packageName) {
-        runCatching { pi.applicationInfo!!.loadIcon(context.packageManager) }.getOrNull()
+    val cacheKey = "${pi.packageName}:${pi.lastUpdateTime}"
+    val bitmap by produceState<ImageBitmap?>(iconCache.get(cacheKey), cacheKey) {
+        value = iconCache.get(cacheKey) ?: withContext(Dispatchers.IO) {
+            runCatching {
+                pi.applicationInfo?.loadIcon(context.packageManager)
+                    ?.toBitmap(96, 96)
+                    ?.asImageBitmap()
+            }.getOrNull()?.also { iconCache.put(cacheKey, it) }
+        }
     }
-    AppIcon(icon)
+    AppIconBitmap(bitmap)
 }
 
 /**
@@ -528,21 +538,22 @@ fun AppIcon(pi: PackageInfo) {
 @Composable
 fun AppIcon(packageName: String) {
     val context = LocalContext.current
-    val icon = remember(packageName) {
-        runCatching { context.packageManager.getApplicationIcon(packageName) }.getOrNull()
+    val bitmap by produceState<ImageBitmap?>(iconCache.get(packageName), packageName) {
+        value = iconCache.get(packageName) ?: withContext(Dispatchers.IO) {
+            runCatching {
+                context.packageManager.getApplicationIcon(packageName)
+                    .toBitmap(96, 96)
+                    .asImageBitmap()
+            }.getOrNull()?.also { iconCache.put(packageName, it) }
+        }
     }
-    AppIcon(icon)
+    AppIconBitmap(bitmap)
 }
 
 @Composable
-private fun AppIcon(drawable: android.graphics.drawable.Drawable?) {
-    val bitmap by produceState<ImageBitmap?>(null, drawable) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { drawable?.toBitmap(96, 96)?.asImageBitmap() }.getOrNull()
-        }
-    }
+private fun AppIconBitmap(bitmap: ImageBitmap?) {
     if (bitmap != null) {
-        Image(bitmap = bitmap!!, contentDescription = null, modifier = Modifier.size(40.dp))
+        Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.size(40.dp))
     } else {
         Spacer(modifier = Modifier.size(40.dp))
     }

@@ -448,18 +448,23 @@ object DeviceInfo {
     private val FIELD_VOLT = Regex("""\bvolt=(\d+)""")
     private val FIELD_CURRENT = Regex("""\bcurrent=(-?\d+)""")
 
+    private val yearFormat = ThreadLocal.withInitial { SimpleDateFormat("yyyy", Locale.US) }
+    private val fullStampFormat = ThreadLocal.withInitial { SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US) }
+    private val clockFormat = ThreadLocal.withInitial { SimpleDateFormat("HH:mm", Locale.US) }
+    private val dayFormat = ThreadLocal.withInitial { SimpleDateFormat("MMM d", Locale.US) }
+
     private fun parseStamp(text: String): Long? = runCatching {
         // The bare month and day, with the year taken from now: this is a rolling window of the
         // last few days, so the year is never in question.
-        val year = SimpleDateFormat("yyyy", Locale.US).format(Date())
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+        val year = yearFormat.get()!!.format(Date())
+        fullStampFormat.get()!!
             .parse("$year-$text")
             ?.time
     }.getOrNull()
 
     /** Formatters the screen reuses, so a timestamp reads the same everywhere. */
-    fun clock(at: Long): String = SimpleDateFormat("HH:mm", Locale.US).format(Date(at))
-    fun day(at: Long): String = SimpleDateFormat("MMM d", Locale.US).format(Date(at))
+    fun clock(at: Long): String = clockFormat.get()!!.format(Date(at))
+    fun day(at: Long): String = dayFormat.get()!!.format(Date(at))
 
     // ---- the rest of the device ---------------------------------------------------
 

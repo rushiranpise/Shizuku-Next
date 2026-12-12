@@ -341,19 +341,21 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     return@Column
                 }
 
-                val rows = current.items
-                    .filter { query.isBlank() || it.ssid.contains(query, ignoreCase = true) }
-                    // The joined network first, then by name: the order somebody reads a list in
-                    // when one row is the one they came for.
-                    .sortedWith(compareBy({ it.ssid != connected }, { it.ssid.lowercase() }))
-                    .map {
-                        WifiRow(
-                            ssid = it.ssid,
-                            password = it.password,
-                            security = it.security,
-                            id = ids[it.ssid.lowercase()]
-                        )
-                    }
+                val rows = remember(current.items, query, connected, ids) {
+                    current.items
+                        .filter { query.isBlank() || it.ssid.contains(query, ignoreCase = true) }
+                        // The joined network first, then by name: the order somebody reads a list in
+                        // when one row is the one they came for.
+                        .sortedWith(compareBy({ it.ssid != connected }, { it.ssid.lowercase() }))
+                        .map {
+                            WifiRow(
+                                ssid = it.ssid,
+                                password = it.password,
+                                security = it.security,
+                                id = ids[it.ssid.lowercase()]
+                            )
+                        }
+                }
 
                 SearchField(query = query, onQuery = { query = it })
 

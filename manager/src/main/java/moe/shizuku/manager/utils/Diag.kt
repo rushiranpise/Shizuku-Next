@@ -7,6 +7,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 
 /**
  * What this app did, kept where it can be read back without a computer.
@@ -37,6 +38,7 @@ object Diag {
 
     /** The most lines held in memory, whatever the file says. */
     private const val MAX_LINES = 4000
+    private const val MAX_FILE_BYTES = 512L * 1024L
 
     private const val FILE_NAME = "shizuku-log.txt"
 
@@ -47,6 +49,11 @@ object Diag {
     private const val SEP = '\u001F'
 
     private val lock = Any()
+    private val diskExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "shizuku-diag").apply { isDaemon = true }
+    }
+    private val exportFormat = ThreadLocal.withInitial { SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US) }
+    private val stampFormat = ThreadLocal.withInitial { SimpleDateFormat("HH:mm:ss.SSS", Locale.US) }
     private var loaded = false
     private val entries = ArrayDeque<Entry>()
 
@@ -93,18 +100,41 @@ object Diag {
         // Rewritten rather than left, so a file holding nothing but yesterday is emptied when it
         // is next opened instead of at some arbitrary point in its growth. Also what writes the
         // lines from before the unlock, which had nowhere to go.
-        if (pruned || earlier.isNotEmpty()) runCatching { rewriteLocked() }
+        if (pruned || earlier.isNotEmpty()) {
+            val snapshot = snapshotLinesLocked()
+            submitRewrite(snapshot)
+        }
     }
 
     private fun storageReady(): Boolean = ShizukuApplication.application.isUserUnlockedCompat()
 
-    private fun rewriteLocked() {
-        val f = file()
-        if (entries.isEmpty()) {
-            f.delete()
-            return
+    private fun snapshotLinesLocked(): String =
+        if (entries.isEmpty()) "" else entries.joinToString("\n") { it.serialise() } + "\n"
+
+    private fun submitAppend(line: String, snapshotOnRotate: String) {
+        diskExecutor.execute {
+            runCatching {
+                val f = file()
+                if (f.exists() && f.length() >= MAX_FILE_BYTES) {
+                    f.writeText(snapshotOnRotate)
+                } else {
+                    f.appendText("$line\n")
+                }
+            }
         }
-        f.writeText(entries.joinToString("\n") { it.serialise() } + "\n")
+    }
+
+    private fun submitRewrite(snapshot: String) {
+        diskExecutor.execute {
+            runCatching {
+                val f = file()
+                if (snapshot.isEmpty()) {
+                    f.delete()
+                } else {
+                    f.writeText(snapshot)
+                }
+            }
+        }
     }
 
     private fun Entry.serialise(): String = "$at$SEP$level$SEP$tag$SEP$message"
@@ -161,9 +191,12 @@ object Diag {
     private fun append(at: Long, level: Char, tag: String, clean: String) {
         synchronized(lock) {
             loadLocked()
-            entries.addLast(Entry(at, level, tag, clean))
+            val entry = Entry(at, level, tag, clean)
+            entries.addLast(entry)
             while (entries.size > MAX_LINES) entries.removeFirst()
-            if (loaded) runCatching { file().appendText("$at$SEP$level$SEP$tag$SEP$clean\n") }
+            if (loaded) {
+                submitAppend(entry.serialise(), snapshotLinesLocked())
+            }
         }
     }
 
@@ -193,7 +226,7 @@ object Diag {
             entries.removeFirst()
             dropped = true
         }
-        if (dropped) runCatching { rewriteLocked() }
+        if (dropped) submitRewrite(snapshotLinesLocked())
         entries.toList()
     }
 
@@ -209,8 +242,8 @@ object Diag {
         synchronized(lock) {
             loaded = true
             entries.clear()
-            runCatching { file().delete() }
         }
+        submitRewrite("")
         Log.i("ShizukuManager", "the log was cleared")
     }
 
@@ -221,7 +254,7 @@ object Diag {
      * a file manager and the share sheet can both read.
      */
     fun export(): File? {
-        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val stamp = exportFormat.get()!!.format(Date())
         val dir = ShizukuApplication.application.getExternalFilesDir(null)
             ?: ShizukuApplication.application.filesDir
         val out = File(dir, "shizuku-log-$stamp.txt")
@@ -252,6 +285,5 @@ object Diag {
         "${stamp(entry.at)} ${entry.level} ${entry.tag}: ${entry.message}"
 
     /** `HH:mm:ss.SSS`, the shape a log line wants. */
-    fun stamp(at: Long): String =
-        SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date(at))
+    fun stamp(at: Long): String = stampFormat.get()!!.format(Date(at))
 }

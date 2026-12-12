@@ -35,6 +35,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -85,15 +87,34 @@ fun ModuleActionScreen(module: AdbModule, onBack: () -> Unit) {
             output = ""
             exitCode = null
 
-            // The console fills while the script runs: each piece is appended as it is read,
-            // instead of everything appearing at once when the script is already over.
-            val result = AdbModuleManager.runAction(module, approve) { piece ->
-                output += piece
+            val buffer = StringBuilder()
+            val bufferLock = Any()
+            val flushSignal = Channel<Unit>(Channel.CONFLATED)
+            val flusher = launch {
+                while (true) {
+                    flushSignal.receiveCatching().getOrNull() ?: break
+                    val text = synchronized(bufferLock) { buffer.toString() }
+                    output = text
+                    delay(50)
+                }
             }
 
+            // The console fills while the script runs: chunks are batched onto Main thread
+            // instead of reallocating strings on every chunk from IO threads.
+            val result = try {
+                AdbModuleManager.runAction(module, approve) { piece ->
+                    synchronized(bufferLock) { buffer.append(piece) }
+                    flushSignal.trySend(Unit)
+                }
+            } finally {
+                flushSignal.close()
+                flusher.join()
+            }
+
+            val finalOutput = synchronized(bufferLock) { buffer.toString() }
             // A script that printed nothing is still a script that finished, and this is how the
             // console said so when the whole output arrived at the end.
-            if (output.isBlank()) output = result.combinedOutput
+            output = finalOutput.ifBlank { result.combinedOutput }
             exitCode = result.exitCode
             running = false
         }

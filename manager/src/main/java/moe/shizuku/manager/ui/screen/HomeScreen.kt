@@ -448,16 +448,10 @@ fun HomeScreen(bottomPadding: Dp) {
     }
 
     LaunchedEffect(Unit) {
-        refresh()
-
-        // Asked once when the screen first opens, and again on every resume: a reinstall
-        // commonly leaves the platform answering with a package that owns Shizuku's permission
-        // and is not installed any more, and this is what tells the user whose it is.
-        permissionOwner = readPermissionOwnership(context)
-
         pendingUpdate = runCatching {
             if (UpdateHelper.isCheckForUpdatesEnabled()) UpdateHelper.availableRelease() else null
-        }.getOrNull()    }
+        }.getOrNull()
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(

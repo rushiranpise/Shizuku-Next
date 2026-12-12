@@ -223,15 +223,19 @@ fun AppsScreen(
     // are two grants, and a granted personal copy says nothing about its work copy.
     var permanentGrantedKeys by remember { mutableStateOf(emptySet<String>()) }
     var launcherless by remember { mutableStateOf(emptySet<String>()) }
-    var derivedFor by remember { mutableStateOf<Pair<Boolean, Int>?>(null) }
-    LaunchedEffect(all, version, active, warmUp) {
+    var labelsByKey by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var derivedFor by remember { mutableStateOf<Triple<Boolean, Int, Int>?>(null) }
+    LaunchedEffect(all, version, active, warmUp, refreshKey) {
         if ((!active && !warmUp) || all.isEmpty()) {
             permanentGrantedKeys = emptySet()
             launcherless = emptySet()
+            labelsByKey = emptyMap()
+            derivedFor = null
             return@LaunchedEffect
         }
-        if (derivedFor == (running to version)) return@LaunchedEffect
-        val (granted, withoutLauncher) = withContext(Dispatchers.IO) {
+        val key = Triple(running, version, refreshKey)
+        if (derivedFor == key && labelsByKey.size == all.size) return@LaunchedEffect
+        val (granted, withoutLauncher, labels) = withContext(Dispatchers.IO) {
             val granted = all.filter {
                 val uid = it.applicationInfo?.uid ?: return@filter false
                 runCatching { AuthorizationManager.granted(it.packageName, uid) }.getOrDefault(false)
@@ -240,11 +244,14 @@ fun AppsScreen(
             // An app with no launcher entry is what "hidden" means: it is in the list, but
             // never in the app drawer. The leanback category counts as an entry on TV.
             val withoutLauncher = InstalledPackages.launcherless(context, all)
+            val labels = all.associate { pi -> pi.rowKey() to appLabel(pm, pi) }
 
-            granted to withoutLauncher
+            Triple(granted, withoutLauncher, labels)
         }
         permanentGrantedKeys = granted
         launcherless = withoutLauncher
+        labelsByKey = labels
+        derivedFor = key
     }
 
     // A temporary grant lives in the server's attached process, not in the saved flags. Its app
@@ -289,7 +296,7 @@ fun AppsScreen(
 
     val shown = remember(
         all, query, sort.order, filter, kind,
-        userPackages, systemPackages, disabledPackages, launcherless, grantedKeys
+        userPackages, systemPackages, disabledPackages, launcherless, grantedKeys, labelsByKey
     ) {
         val q = query.trim()
         val byKind = when (kind) {
@@ -310,13 +317,13 @@ fun AppsScreen(
             byFilter
         } else {
             byFilter.filter {
-                val label = runCatching { it.applicationInfo?.loadLabel(pm)?.toString() ?: "" }.getOrDefault("")
+                val label = labelsByKey[it.rowKey()] ?: it.packageName
                 label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true)
             }
         }
         // The two timestamps the package manager keeps: when it was installed, and when the
         // APK was last replaced. They differ for anything that has been updated.
-        filtered.sortedForDisplay(sort.order) { appLabel(pm, it) }
+        filtered.sortedForDisplay(sort.order) { labelsByKey[it.rowKey()] ?: it.packageName }
     }
 
     val selectionMode = selected.isNotEmpty()
@@ -833,9 +840,7 @@ fun AppsScreen(
             items(shown, key = { it.rowKey() }) { pi ->
                 val uid = pi.applicationInfo!!.uid
                 val rowKey = pi.rowKey()
-                val permanentGranted = remember(rowKey, version) {
-                    runCatching { AuthorizationManager.granted(pi.packageName, uid) }.getOrDefault(false)
-                }
+                val permanentGranted = rowKey in permanentGrantedKeys
                 val oneTime = rowKey in oneTimeKeys
                 // The switch is on while either kind of access is held, so turning it off
                 // revokes the temporary grant as well as the permanent one.
@@ -868,10 +873,7 @@ fun AppsScreen(
                             ),
                             leadingContent = { AppIcon(pi) },
                             headlineContent = {
-                                Text(
-                                    runCatching { pi.applicationInfo!!.loadLabel(pm).toString() }
-                                        .getOrDefault(pi.packageName)
-                                )
+                                Text(labelsByKey[rowKey] ?: pi.packageName)
                             },
                             // The name has the whole first line now, so a long one no longer wraps to
                             // make room for the chip and the switch: they moved to the line under it,
