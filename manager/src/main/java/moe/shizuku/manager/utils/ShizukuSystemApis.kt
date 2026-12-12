@@ -20,28 +20,26 @@ object ShizukuSystemApis {
 
     private val users = arrayListOf<UserInfoCompat>()
 
-    private fun getUsers(): List<UserInfoCompat> {
-        return if (!ShizukuStateMachine.isRunning()) {
-            arrayListOf(UserInfoCompat(UserHandleCompat.myUserId(), "Owner"))
-        } else try {
+    private fun fetchUsersOrNull(): List<UserInfoCompat>? {
+        if (!ShizukuStateMachine.isRunning()) return null
+        return try {
             val list = UserManagerApis.getUsers(true, true, true)
-            val users: MutableList<UserInfoCompat> = ArrayList<UserInfoCompat>()
-            for (ui in list) {
-                users.add(UserInfoCompat(ui.id, ui.name))
-            }
-            return users
+            list.map { ui -> UserInfoCompat(ui.id, ui.name) }
         } catch (tr: Throwable) {
-            arrayListOf(UserInfoCompat(UserHandleCompat.myUserId(), "Owner"))
+            null
         }
     }
 
     fun getUsers(useCache: Boolean = true): List<UserInfoCompat> {
         synchronized(users) {
             if (!useCache || users.isEmpty()) {
+                val fetched = fetchUsersOrNull() ?: return listOf(
+                    UserInfoCompat(UserHandleCompat.myUserId(), "Owner")
+                )
                 users.clear()
-                users.addAll(getUsers())
+                users.addAll(fetched)
             }
-            return users
+            return users.toList()
         }
     }
 

@@ -150,7 +150,7 @@ object ForceDark {
     private fun apply(on: Boolean) {
         val command = StringBuilder(switches(on))
 
-        if (usesSystemTheme()) {
+        if (usesSystemTheme() || (!on && hasSavedTheme())) {
             if (on) {
                 // Read before writing, and only the first time: taking the theme on again while
                 // it is already held would save "dark" as the value to go back to.

@@ -17,6 +17,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.newShellProcess
 
@@ -216,7 +217,7 @@ object AdbModuleManager {
                 module.lastServiceLog.parentFile?.mkdirs()
                 module.lastServiceLog.writeText(output.toString())
             }
-            services.remove(module.id)
+            services.remove(module.id, process)
             Diag.info(TAG, "service for ${module.id} exited")
         }
 
@@ -361,7 +362,11 @@ object AdbModuleManager {
                     // streams. The exit code is the one the format uses for this, so a module can
                     // tell the difference between a failure and running too long.
                     runCatching { process.destroy() }
-                    readers.joinAll()
+                    runCatching { process.inputStream.close() }
+                    runCatching { process.errorStream.close() }
+                    if (withTimeoutOrNull(1000) { readers.joinAll() } == null) {
+                        readers.forEach { it.cancel() }
+                    }
                     ModuleActionResult(ModuleRunLimits.TIMEOUT_EXIT_CODE, stdout.toString(), stderr.toString())
                 } else {
                     readers.joinAll()
@@ -371,7 +376,7 @@ object AdbModuleManager {
         } finally {
             // A run that has ended is not something to stop, so the entry goes as soon as it does -
             // whether it ended on its own, on the clock, or on the stop button.
-            if (moduleId != null) actions.remove(moduleId)
+            if (moduleId != null) actions.remove(moduleId, process)
         }
     }
 

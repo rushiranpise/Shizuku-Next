@@ -420,43 +420,55 @@ object ForcedWirelessDebugging {
         var answered = false
         var threw = false
         var retryable = true
-        val started = withTimeoutOrNull(HOTSPOT_TIMEOUT_MS) {
-            withContext(Dispatchers.Main) {
-                suspendCancellableCoroutine { cont ->
-                    try {
-                        wifi.startLocalOnlyHotspot(
-                            object : WifiManager.LocalOnlyHotspotCallback() {
-                                override fun onStarted(res: WifiManager.LocalOnlyHotspotReservation) {
-                                    answered = true
-                                    if (cont.isActive) cont.resume(res)
-                                }
+        var timedOutOrCancelled = false
+        val started = try {
+            withTimeoutOrNull(HOTSPOT_TIMEOUT_MS) {
+                withContext(Dispatchers.Main) {
+                    suspendCancellableCoroutine { cont ->
+                        try {
+                            wifi.startLocalOnlyHotspot(
+                                object : WifiManager.LocalOnlyHotspotCallback() {
+                                    override fun onStarted(res: WifiManager.LocalOnlyHotspotReservation) {
+                                        answered = true
+                                        if (timedOutOrCancelled || !cont.isActive) {
+                                            runCatching { res.close() }
+                                        } else {
+                                            cont.resume(res)
+                                        }
+                                    }
 
-                                override fun onStopped() {
-                                    answered = true
-                                    if (cont.isActive) cont.resume(null)
-                                }
+                                    override fun onStopped() {
+                                        answered = true
+                                        if (cont.isActive) cont.resume(null)
+                                    }
 
-                                override fun onFailed(failure: Int) {
-                                    reason = failure
-                                    answered = true
-                                    if (cont.isActive) cont.resume(null)
-                                }
-                            },
-                            Handler(Looper.getMainLooper())
-                        )
-                    } catch (e: Throwable) {
-                        // SecurityException when the Wi-Fi permission is not granted, and
-                        // anything else the platform throws at this: the start carries on
-                        // without the interface. A permission refusal will not change by
-                        // asking again, so it is the one that ends the attempts.
-                        threw = true
-                        retryable = e !is SecurityException
-                        Diag.warn(AppConstants.TAG, "Could not start a local-only hotspot", e)
-                        lastRefusal = "${e.javaClass.simpleName}: ${e.message}"
-                        if (cont.isActive) cont.resume(null)
+                                    override fun onFailed(failure: Int) {
+                                        reason = failure
+                                        answered = true
+                                        if (cont.isActive) cont.resume(null)
+                                    }
+                                },
+                                Handler(Looper.getMainLooper())
+                            )
+                        } catch (e: Throwable) {
+                            // SecurityException when the Wi-Fi permission is not granted, and
+                            // anything else the platform throws at this: the start carries on
+                            // without the interface. A permission refusal will not change by
+                            // asking again, so it is the one that ends the attempts.
+                            threw = true
+                            retryable = e !is SecurityException
+                            Diag.warn(AppConstants.TAG, "Could not start a local-only hotspot", e)
+                            lastRefusal = "${e.javaClass.simpleName}: ${e.message}"
+                            if (cont.isActive) cont.resume(null)
+                        }
                     }
                 }
+            }.also {
+                if (it == null) timedOutOrCancelled = true
             }
+        } catch (t: Throwable) {
+            timedOutOrCancelled = true
+            throw t
         }
 
         when {

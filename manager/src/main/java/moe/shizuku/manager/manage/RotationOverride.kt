@@ -153,9 +153,14 @@ object RotationOverride {
 
         // The compat change is a package-wide platform flag: `am compat` has no user argument,
         // so Auto cannot be set for one copy alone. The saved mode still can, and the forced
-        // modes act on the copy that is actually in front.
+        // modes act on the copy that is actually in front. Clear compat if leaving Auto so the
+        // override does not leak.
+        val previous = modeFor(userId, packageName)
         if (mode == RotationMode.AUTO && !setCompat(packageName, true)) return false
-        if (mode == RotationMode.OFF && !setCompat(packageName, false)) return false
+        if ((mode == RotationMode.OFF || previous == RotationMode.AUTO) &&
+            mode != RotationMode.AUTO &&
+            !setCompat(packageName, false)
+        ) return false
 
         val key = FirewallKey.of(userId, packageName)
         val entries = prefs().getStringSet(PREF_MODES, emptySet()).orEmpty().toMutableSet()

@@ -125,20 +125,23 @@ class AdbMdns(
     }
 
     private fun onServiceResolved(resolvedService: NsdServiceInfo) {
-        val host = resolvedService.host?.hostAddress ?: return
-        if (running && NetworkInterface.getNetworkInterfaces()
-                .asSequence()
-                .any { networkInterface ->
-                    networkInterface.inetAddresses
-                        .asSequence()
-                        .any { host == it.hostAddress }
-                }
-            && isPortAvailable(host, resolvedService.port)
-        ) {
-            serviceName = resolvedService.serviceName
-            observer.onChanged(host to resolvedService.port)
+        try {
+            val host = resolvedService.host?.hostAddress ?: return
+            if (running && NetworkInterface.getNetworkInterfaces()
+                    .asSequence()
+                    .any { networkInterface ->
+                        networkInterface.inetAddresses
+                            .asSequence()
+                            .any { host == it.hostAddress }
+                    }
+                && isPortAvailable(host, resolvedService.port)
+            ) {
+                serviceName = resolvedService.serviceName
+                observer.onChanged(host to resolvedService.port)
+            }
+        } finally {
+            drainResolveQueue()
         }
-        drainResolveQueue()
     }
 
     private fun isPortAvailable(host: String, port: Int) = try {

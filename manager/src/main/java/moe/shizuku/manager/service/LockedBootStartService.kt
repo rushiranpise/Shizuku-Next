@@ -100,6 +100,7 @@ class LockedBootStartService : Service() {
         try {
             val outcome = AdbStartRun(applicationContext, host, lockedStart = true)
                 .execute(method, reserved = true)
+            synchronized(lock) { job = null }
             if (outcome != AdbStartRun.Outcome.SUCCESS) afterFailure()
         } catch (e: CancellationException) {
             Diag.info(AppConstants.TAG, "Start before the unlock was cancelled")
@@ -107,6 +108,7 @@ class LockedBootStartService : Service() {
         } catch (e: Throwable) {
             Diag.error(AppConstants.TAG, "Start before the unlock failed unexpectedly", e)
         } finally {
+            synchronized(lock) { job = null }
             // After the follow-up, not before: the service is what keeps the process in the
             // foreground until the start that takes over has been handed to WorkManager.
             stopSelf()

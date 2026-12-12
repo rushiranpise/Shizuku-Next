@@ -78,7 +78,8 @@ class WirelessPortHunt(
     private data class State(
         val port: Int = 0,
         val discovering: Boolean = false,
-        val failure: Throwable? = null
+        val failure: Throwable? = null,
+        val closed: Boolean = false
     )
 
     private val appContext = context.applicationContext
@@ -117,20 +118,27 @@ class WirelessPortHunt(
     suspend fun fresh(exclude: Set<Int>, timeoutMs: Long): Int? {
         if (closed) return null
         ensureStarted()
-        while (true) {
+        while (!closed) {
             // Not under the timeout: the clock starts when a search is running (for the experiment,
             // after the hotspot attempt, which can take longer than the whole window would).
             // Unbounded, as the discovery deadline always was while the network waited to be
             // authorized: that wait can be as long as it takes somebody to unlock the phone. A
             // hotspot that goes wrong ends it through [failure], not through running out of time.
-            state.first { it.discovering || it.failure != null || usable(it.port, exclude) }
+            val current = state.first {
+                it.closed || it.discovering || it.failure != null || usable(it.port, exclude)
+            }
+            if (current.closed) return null
             val reached = withTimeoutOrNull(timeoutMs) {
-                state.first { it.failure != null || !it.discovering || usable(it.port, exclude) }
+                state.first {
+                    it.closed || it.failure != null || !it.discovering || usable(it.port, exclude)
+                }
             } ?: return null
+            if (reached.closed) return null
             reached.failure?.let { throw it }
             if (usable(reached.port, exclude)) return reached.port
             // Paused for authorization; wait for the search to run again.
         }
+        return null
     }
 
     private fun usable(port: Int, exclude: Set<Int>) = port > 0 && port !in exclude
@@ -351,6 +359,7 @@ class WirelessPortHunt(
             toUnobserve = observer
             toUnregister = unlockReceiver
             unlockReceiver = null
+            state.update { it.copy(closed = true, discovering = false) }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) runCatching { toStop?.stop() }
         toUnobserve?.let { runCatching { cr.unregisterContentObserver(it) } }

@@ -353,7 +353,9 @@ object Activities {
      * is in a `finally`. The only way this leaves the phone as it found it is if every step is
      * unconditional.
      */
-    private fun elevate(component: ComponentName): Boolean {
+    private val elevateLock = Any()
+
+    private fun elevate(component: ComponentName): Boolean = synchronized(elevateLock) {
         val resolver = ShizukuApplication.application.contentResolver
         val assistant = Settings.Secure.getString(resolver, KEY_ASSISTANT)
         val voice = Settings.Secure.getString(resolver, KEY_VOICE_INTERACTION)

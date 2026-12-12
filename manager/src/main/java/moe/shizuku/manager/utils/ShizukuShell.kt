@@ -15,8 +15,17 @@ private const val TAG = "ShizukuShell"
 fun runShellCommand(cmd: String): String? {
     val process = newShellProcess(cmd) ?: return null
 
+    val errDrain = Thread({
+        runCatching { process.errorStream.bufferedReader().use { it.readText() } }
+    }, "shizuku-shell-err").apply {
+        isDaemon = true
+        start()
+    }
     return try {
-        process.inputStream.bufferedReader().use { it.readText() }.trim().ifEmpty { null }
+        val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
+        runCatching { process.waitFor() }
+        runCatching { errDrain.join(1000) }
+        output.ifEmpty { null }
     } catch (e: Throwable) {
         Log.w(TAG, "Shell command via Shizuku failed: $cmd", e)
         null

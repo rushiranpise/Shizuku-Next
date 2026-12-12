@@ -137,13 +137,17 @@ private fun ApkModule.buildAndSign(
 ): File {
     Log.i(TAG, "Building new APK")
     val unsignedApk = File(workDir, "unsigned.apk")
-    writeApk(unsignedApk)
+    try {
+        writeApk(unsignedApk)
 
-    Log.i(TAG, "Signing APK")
-    val key = ApkSigner.getSigningKey(maybeCreateSigningKey)
-    ApkSigner.sign(unsignedApk, outFile, key)
+        Log.i(TAG, "Signing APK")
+        val key = ApkSigner.getSigningKey(maybeCreateSigningKey)
+        ApkSigner.sign(unsignedApk, outFile, key)
 
-    return outFile
+        return outFile
+    } finally {
+        unsignedApk.delete()
+    }
 }
 
 fun getAppLabel(): String =
@@ -181,19 +185,17 @@ fun Context.installPackage(
     // by creating it again in the shape that asks, the second by the receiver opening the dialog.
     val sessionId = runCatching { installer.createSession(silentSessionParams(apk)) }
         .getOrElse { installer.createSession(plainSessionParams(apk)) }
-    val session = installer.openSession(sessionId)
-
-    apk.inputStream().use { input ->
-        session.openWrite("base.apk", 0, apk.length()).use { output ->
-            input.copyTo(output)
-            session.fsync(output)
+    installer.openSession(sessionId).use { session ->
+        apk.inputStream().use { input ->
+            session.openWrite("base.apk", 0, apk.length()).use { output ->
+                input.copyTo(output)
+                session.fsync(output)
+            }
         }
+
+        val pendingIntent = createInstallerPendingIntent(sessionId, cb)
+        session.commit(pendingIntent.intentSender)
     }
-
-    val pendingIntent = createInstallerPendingIntent(sessionId, cb)
-
-    session.commit(pendingIntent.intentSender)
-    session.close()
 }
 
 /**
@@ -273,8 +275,10 @@ val installerReceiver =
 
                 else -> {
                     val isSuccess = (status == PackageInstaller.STATUS_SUCCESS)
-                    callback?.invoke(isSuccess, msg)
-                    context.unregisterReceiver(this)
+                    val cb = callback
+                    callback = null
+                    runCatching { context.unregisterReceiver(this) }
+                    cb?.invoke(isSuccess, msg)
                 }
             }
         }
