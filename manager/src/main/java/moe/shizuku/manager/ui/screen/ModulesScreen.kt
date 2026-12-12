@@ -569,8 +569,9 @@ fun ModulesScreen(
                                     busy = true
                                     runCatching {
                                         AdbModuleManager.install(
-                                            context,
-                                            ModuleCatalog.download(manifest.zipUrl)
+                                            context = context,
+                                            bytes = ModuleCatalog.download(manifest.zipUrl),
+                                            expectedId = module.id,
                                         )
                                     }.onFailure { errorRes = R.string.modules_error_install_failed }
                                     busy = false

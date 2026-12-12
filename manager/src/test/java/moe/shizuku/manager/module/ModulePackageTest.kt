@@ -179,4 +179,26 @@ class ModulePackageTest {
             installedModules(root).map { it.id }.sorted()
         )
     }
+
+    @Test
+    fun `an update whose module id does not match the target module is refused`() {
+        val root = root()
+        installIn(moduleZip("trusted.txt" to "keep".toByteArray()), root)
+
+        try {
+            ModulePackage.install(
+                root = root,
+                zip = ByteArrayInputStream(
+                    zip(ModuleProp.FILE_NAME to "id=other-module\nname=Hijack\n".toByteArray())
+                ),
+                expectedId = "my-module"
+            )
+            fail("mismatched expectedId should have been refused")
+        } catch (e: ModuleInstallException) {
+            assertEquals(ModuleInstallProblem.NOT_A_MODULE, e.problem)
+        }
+
+        assertTrue(File(root, "my-module/trusted.txt").exists())
+        assertFalse(File(root, "other-module").exists())
+    }
 }

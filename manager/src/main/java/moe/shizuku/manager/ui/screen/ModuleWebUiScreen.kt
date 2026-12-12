@@ -1,11 +1,13 @@
 package moe.shizuku.manager.ui.screen
 
 import android.os.Build
+import android.webkit.MimeTypeMap
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
@@ -16,15 +18,21 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FileInputStream
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.module.AdbModule
 import moe.shizuku.manager.module.AdbModuleManager
 import moe.shizuku.manager.module.ModuleCommandRequest
@@ -56,15 +64,44 @@ fun ModuleWebUiScreen(
     var approval by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var canGoBack by remember { mutableStateOf(false) }
+    var disposed by remember { mutableStateOf(false) }
+    val approvalMutex = remember { Mutex() }
+
+    DisposableEffect(module.id) {
+        onDispose {
+            disposed = true
+            pendingCommand = null
+            approval?.complete(false)
+            approval = null
+            webView?.run {
+                removeJavascriptInterface("Shizuku")
+                stopLoading()
+                destroy()
+            }
+            webView = null
+        }
+    }
 
     val approve: suspend (ModuleCommandRequest) -> Boolean = { request ->
         if (ModuleSettings.isTrusted(request.module.id)) {
             true
         } else {
-            val answer = CompletableDeferred<Boolean>()
-            approval = answer
-            pendingCommand = request
-            answer.await()
+            approvalMutex.withLock {
+                if (disposed) {
+                    false
+                } else {
+                    val answer = CompletableDeferred<Boolean>()
+                    withContext(Dispatchers.Main.immediate) {
+                        if (disposed) {
+                            answer.complete(false)
+                        } else {
+                            approval = answer
+                            pendingCommand = request
+                        }
+                    }
+                    answer.await()
+                }
+            }
         }
     }
 
@@ -94,13 +131,10 @@ fun ModuleWebUiScreen(
 
                     settings.javaScriptEnabled = true
                     settings.blockNetworkLoads = true
-                    settings.allowFileAccess = true
+                    settings.allowFileAccess = false
                     settings.allowContentAccess = false
-
-                    // A page that ships its own data has to be able to read it: without this a
-                    // fetch() of a file sitting next to index.html is refused, and that looks like
-                    // the module being broken rather than like a setting of ours.
-                    settings.allowFileAccessFromFileURLs = true
+                    settings.allowFileAccessFromFileURLs = false
+                    settings.allowUniversalAccessFromFileURLs = false
 
                     // Pages that keep a little state expect to find it where they left it.
                     settings.domStorageEnabled = true
@@ -113,9 +147,32 @@ fun ModuleWebUiScreen(
                         settings.isAlgorithmicDarkeningAllowed = true
                     }
 
-                    // Where the page is in its own history, read as it goes: it is what decides
-                    // whether back steps inside the page or leaves it.
+                    val canonicalRoot = runCatching { webRoot.canonicalFile }.getOrNull()
+
+                    // Serve the module purely from an isolated virtual origin so its scripts cannot
+                    // read app-private files over file:// or navigate to another origin while holding
+                    // the Shizuku bridge.
                     webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView,
+                            request: WebResourceRequest,
+                        ): Boolean {
+                            val uri = request.url
+                            return uri.scheme != VIRTUAL_SCHEME || uri.host != VIRTUAL_HOST
+                        }
+
+                        override fun shouldInterceptRequest(
+                            view: WebView,
+                            request: WebResourceRequest,
+                        ): WebResourceResponse {
+                            val uri = request.url
+                            if (uri.scheme != VIRTUAL_SCHEME || uri.host != VIRTUAL_HOST) {
+                                return forbiddenWebResponse()
+                            }
+                            val root = canonicalRoot ?: return notFoundWebResponse()
+                            return serveModuleAsset(root, uri.path)
+                        }
+
                         override fun doUpdateVisitedHistory(
                             view: WebView,
                             url: String?,
@@ -132,7 +189,7 @@ fun ModuleWebUiScreen(
                         "Shizuku"
                     )
 
-                    loadUrl("file://${File(webRoot, ModuleProp.WEB_UI_ENTRY).absolutePath}")
+                    loadUrl("$VIRTUAL_ORIGIN/${ModuleProp.WEB_UI_ENTRY}")
                 }
             }
         )
@@ -155,3 +212,70 @@ fun ModuleWebUiScreen(
         )
     }
 }
+
+private const val VIRTUAL_SCHEME = "https"
+private const val VIRTUAL_HOST = "appassets.androidplatform.net"
+private const val VIRTUAL_ORIGIN = "$VIRTUAL_SCHEME://$VIRTUAL_HOST"
+
+private fun serveModuleAsset(canonicalRoot: File, rawPath: String?): WebResourceResponse {
+    val relative = rawPath.orEmpty().trimStart('/').ifEmpty { ModuleProp.WEB_UI_ENTRY }
+    if (relative.contains('\u0000')) return forbiddenWebResponse()
+
+    val target = runCatching { File(canonicalRoot, relative).canonicalFile }.getOrNull()
+        ?: return notFoundWebResponse()
+
+    val rootPrefix = canonicalRoot.path.trimEnd(File.separatorChar) + File.separatorChar
+    if (!target.path.startsWith(rootPrefix) || !target.isFile) {
+        return forbiddenWebResponse()
+    }
+
+    val mime = guessMimeType(target.name)
+    val encoding = if (mime.startsWith("text/") || mime == "application/javascript" || mime == "application/json" || mime == "image/svg+xml") {
+        "UTF-8"
+    } else {
+        null
+    }
+    return runCatching {
+        WebResourceResponse(mime, encoding, FileInputStream(target))
+    }.getOrElse { notFoundWebResponse() }
+}
+
+private fun guessMimeType(filename: String): String {
+    val ext = filename.substringAfterLast('.', "").lowercase()
+    return when (ext) {
+        "html", "htm" -> "text/html"
+        "js", "mjs" -> "application/javascript"
+        "css" -> "text/css"
+        "json" -> "application/json"
+        "svg" -> "image/svg+xml"
+        "png" -> "image/png"
+        "jpg", "jpeg" -> "image/jpeg"
+        "gif" -> "image/gif"
+        "webp" -> "image/webp"
+        "ico" -> "image/x-icon"
+        "woff" -> "font/woff"
+        "woff2" -> "font/woff2"
+        "ttf" -> "font/ttf"
+        "wasm" -> "application/wasm"
+        "txt" -> "text/plain"
+        else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+    }
+}
+
+private fun forbiddenWebResponse(): WebResourceResponse = WebResourceResponse(
+    "text/plain",
+    "UTF-8",
+    403,
+    "Forbidden",
+    emptyMap(),
+    ByteArrayInputStream(ByteArray(0))
+)
+
+private fun notFoundWebResponse(): WebResourceResponse = WebResourceResponse(
+    "text/plain",
+    "UTF-8",
+    404,
+    "Not Found",
+    emptyMap(),
+    ByteArrayInputStream(ByteArray(0))
+)

@@ -390,11 +390,12 @@ object PackageTools {
      * platform's own name for them.
      */
     private fun readOps(context: Context, packageName: String, userId: Int): List<AppOp> {
+        if (!SAFE_SHELL_ARG.matches(packageName)) return emptyList()
         // `cmd appops` is the modern entry point; the old `appops` binary still answers on
         // a few releases where the cmd is unavailable.
         val modes = parseOpModes(
-            runShellCommand("cmd appops get --user $userId $packageName")
-                ?: runShellCommand("appops get --user $userId $packageName")
+            runShellCommand("cmd appops get --user $userId ${quoted(packageName)}")
+                ?: runShellCommand("appops get --user $userId ${quoted(packageName)}")
         )
 
         // The curated ones are always drawn, in the order they are written: an op the platform
@@ -466,11 +467,13 @@ object PackageTools {
     }
 
     private fun readBucket(context: Context, packageName: String, userId: Int): StandbyBucket? =
-        StandbyBucket.from(runShellCommand("am get-standby-bucket --user $userId $packageName"))
+        if (!SAFE_SHELL_ARG.matches(packageName)) null
+        else StandbyBucket.from(runShellCommand("am get-standby-bucket --user $userId ${quoted(packageName)}"))
 
     /** The mode one op is in, or the default when it has never been set. */
     private fun readOp(packageName: String, op: String, userId: Int): OpMode {
-        val output = runShellCommand("cmd appops get --user $userId $packageName $op")
+        if (!SAFE_SHELL_ARG.matches(packageName) || !SAFE_SHELL_ARG.matches(op)) return OpMode.DEFAULT
+        val output = runShellCommand("cmd appops get --user $userId ${quoted(packageName)} ${quoted(op)}")
             ?: return OpMode.DEFAULT
         val line = output.lineSequence().lastOrNull { it.isNotBlank() } ?: return OpMode.DEFAULT
         val value = line.substringAfterLast(':')
@@ -569,8 +572,9 @@ object PackageTools {
         }
         if (granted(context, packageName, permission, userId) == grant) return true
 
+        if (!SAFE_SHELL_ARG.matches(packageName) || !SAFE_SHELL_ARG.matches(permission)) return false
         val verb = if (grant) "grant" else "revoke"
-        shellOk("pm $verb --user $userId $packageName $permission")
+        shellOk("pm $verb --user $userId ${quoted(packageName)} ${quoted(permission)}")
         return granted(context, packageName, permission, userId) == grant
     }
 
@@ -588,7 +592,8 @@ object PackageTools {
         mode: OpMode,
         userId: Int = UserHandleCompat.myUserId()
     ): Boolean {
-        shellOk("cmd appops set --user $userId $packageName $op ${mode.id}")
+        if (!SAFE_SHELL_ARG.matches(packageName) || !SAFE_SHELL_ARG.matches(op)) return false
+        shellOk("cmd appops set --user $userId ${quoted(packageName)} ${quoted(op)} ${mode.id}")
         return readOp(packageName, op, userId) == mode
     }
 
@@ -609,17 +614,19 @@ object PackageTools {
         bucket: StandbyBucket,
         userId: Int = UserHandleCompat.myUserId()
     ): Boolean {
-        shellOk("am set-standby-bucket --user $userId $packageName ${bucket.id}")
+        if (!SAFE_SHELL_ARG.matches(packageName)) return false
+        shellOk("am set-standby-bucket --user $userId ${quoted(packageName)} ${bucket.id}")
         return readBucket(context, packageName, userId) == bucket
     }
 
     fun setBatteryUnrestricted(context: Context, packageName: String, unrestricted: Boolean): Boolean {
+        if (!SAFE_SHELL_ARG.matches(packageName)) return false
         val sign = if (unrestricted) "+" else "-"
         // The two entry points that exist across the range we support; the second is the
         // newer one and is where the first goes missing. The whitelist is keyed by package
         // name and has no per-user form, so this is the same list for every profile.
-        val ran = shellOk("dumpsys deviceidle whitelist $sign$packageName") ||
-            shellOk("cmd deviceidle whitelist $sign$packageName")
+        val ran = shellOk("dumpsys deviceidle whitelist ${quoted("$sign$packageName")}") ||
+            shellOk("cmd deviceidle whitelist ${quoted("$sign$packageName")}")
         return ran && isBatteryUnrestricted(context, packageName) == unrestricted
     }
 
@@ -826,13 +833,14 @@ object PackageTools {
         }
 
         if (chain == FirewallApi.CHAIN && userId == UserHandleCompat.myUserId()) {
+            if (!SAFE_SHELL_ARG.matches(packageName)) return false
             val value = if (blocked) "false" else "true"
             // The command is tried first, but its exit code is not the answer: a ROM can accept
             // the verb and leave the rule where it was. What it did is read, and the same rule is
             // set through the interface behind the command when the answer is not the one asked
             // for.
             val commandWrote =
-                shellOk("cmd connectivity set-package-networking-enabled $value $packageName")
+                shellOk("cmd connectivity set-package-networking-enabled $value ${quoted(packageName)}")
             val commandRead = readNetworkBlocked(context, key)
             val applied = FirewallApi.writeApplied(commandWrote, blocked, commandRead)
             Diag.info(
@@ -876,7 +884,8 @@ object PackageTools {
      * apps instead of six hundred of them.
      */
     fun readOpDenied(op: String, userId: Int = UserHandleCompat.myUserId()): Set<String> =
-        parseOpDenied(runShellCommand("cmd appops query-op --user $userId $op deny"))
+        if (!SAFE_SHELL_ARG.matches(op)) emptySet()
+        else parseOpDenied(runShellCommand("cmd appops query-op --user $userId ${quoted(op)} deny"))
 
     /**
      * The names `cmd appops query-op` printed, and only the ones that are names.
@@ -1115,13 +1124,15 @@ object PackageTools {
         context: Context,
         packageName: String,
         userId: Int = UserHandleCompat.myUserId()
-    ): Boolean = shellOk("am force-stop --user $userId $packageName")
+    ): Boolean = SAFE_SHELL_ARG.matches(packageName) &&
+        shellOk("am force-stop --user $userId ${quoted(packageName)}")
 
     fun clearData(
         context: Context,
         packageName: String,
         userId: Int = UserHandleCompat.myUserId()
-    ): Boolean = shellOk("pm clear --user $userId $packageName")
+    ): Boolean = SAFE_SHELL_ARG.matches(packageName) &&
+        shellOk("pm clear --user $userId ${quoted(packageName)}")
 
     fun setSuspended(
         context: Context,
@@ -1129,8 +1140,9 @@ object PackageTools {
         suspended: Boolean,
         userId: Int = UserHandleCompat.myUserId()
     ): Boolean {
+        if (!SAFE_SHELL_ARG.matches(packageName)) return false
         val verb = if (suspended) "suspend" else "unsuspend"
-        return shellOk("pm $verb --user $userId $packageName")
+        return shellOk("pm $verb --user $userId ${quoted(packageName)}")
     }
 
     /**
@@ -1143,8 +1155,9 @@ object PackageTools {
         disabled: Boolean,
         userId: Int = UserHandleCompat.myUserId()
     ): Boolean {
+        if (!SAFE_SHELL_ARG.matches(packageName)) return false
         val verb = if (disabled) "disable-user" else "enable"
-        shellOk("pm $verb --user $userId $packageName")
+        shellOk("pm $verb --user $userId ${quoted(packageName)}")
         val now = InstalledPackages.one(context, packageName, 0, userId)
             ?.applicationInfo?.enabled ?: return false
         return now != disabled
@@ -1155,7 +1168,8 @@ object PackageTools {
         packageName: String,
         userId: Int = UserHandleCompat.myUserId()
     ): Boolean {
-        shellOk("pm uninstall --user $userId $packageName")
+        if (!SAFE_SHELL_ARG.matches(packageName)) return false
+        shellOk("pm uninstall --user $userId ${quoted(packageName)}")
         return InstalledPackages.one(context, packageName, 0, userId) == null
     }
 
@@ -1164,7 +1178,8 @@ object PackageTools {
         packageName: String,
         userId: Int = UserHandleCompat.myUserId()
     ): Boolean {
-        shellOk("pm install-existing --user $userId $packageName")
+        if (!SAFE_SHELL_ARG.matches(packageName)) return false
+        shellOk("pm install-existing --user $userId ${quoted(packageName)}")
         return InstalledPackages.one(context, packageName, 0, userId) != null
     }
 
@@ -1184,6 +1199,10 @@ object PackageTools {
             ?.lastOrNull { it.isNotBlank() }
             ?.trim()
             ?.toIntOrNull()
+
+    private val SAFE_SHELL_ARG = Regex("^[A-Za-z0-9._:-]+$")
+
+    private fun quoted(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
     private fun shellOk(cmd: String): Boolean {
         val code = shellExit(cmd)

@@ -229,10 +229,14 @@ object RotationOverride {
         }
 
         val commands = ArrayList<String>(4)
-        base.fixedToUser?.let { commands.add("wm fixed-to-user-rotation $it") }
+        base.fixedToUser?.takeIf { SAFE_ARG_PATTERN.matches(it) }?.let {
+            commands.add("wm fixed-to-user-rotation ${quoted(it)}")
+        }
         base.autoRotate?.let { commands.add("settings put system accelerometer_rotation $it") }
         base.userRotation?.let { commands.add("settings put system user_rotation $it") }
-        base.userRotationMode?.let { commands.add("wm user-rotation $it") }
+        base.userRotationMode?.takeIf { SAFE_ARG_PATTERN.matches(it) }?.let {
+            commands.add("wm user-rotation ${quoted(it)}")
+        }
         if (commands.isNotEmpty()) {
             // Without a shell the lock cannot be undone. Keeping the saved base is what lets
             // the next watch pass put the display back instead of forgetting what it replaced.
@@ -247,15 +251,20 @@ object RotationOverride {
     // ---- compat ------------------------------------------------------------------
 
     private fun setCompat(packageName: String, enabled: Boolean): Boolean {
+        if (!SAFE_ARG_PATTERN.matches(packageName)) return false
         if (!ShizukuStateMachine.isRunning()) return false
 
         val current = isEnabled(packageName) ?: return false
         if (current == enabled) return true
 
         val verb = if (enabled) "enable" else "disable"
-        runShellCommand("am compat $verb $CHANGE $packageName")
+        runShellCommand("am compat $verb $CHANGE ${quoted(packageName)}")
         return isEnabled(packageName) == enabled
     }
+
+    private val SAFE_ARG_PATTERN = Regex("^[A-Za-z0-9._:-]+$")
+
+    private fun quoted(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
     /** Whether [packageName] holds the override, or null when there is no shell to ask. */
     fun isEnabled(packageName: String): Boolean? {

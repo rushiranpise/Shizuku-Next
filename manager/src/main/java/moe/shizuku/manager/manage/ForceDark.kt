@@ -206,8 +206,10 @@ object ForceDark {
      * without anything visible happening.
      */
     fun restart(packageName: String) {
-        if (packageName.isBlank()) return
-        runShellCommand("am force-stop $packageName")
+        if (!PACKAGE_NAME_PATTERN.matches(packageName)) return
+        runShellCommand("am force-stop '${packageName.replace("'", "'\\''")}'")
         Diag.info(TAG, "restarted $packageName so it picks the switches up")
     }
+
+    private val PACKAGE_NAME_PATTERN = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
 }

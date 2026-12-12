@@ -71,11 +71,12 @@ object AdbModuleManager {
      * Throws [ModuleInstallException] for a zip that is not a module or is not one this app will
      * unpack - see [ModulePackage] - and the caller is expected to say which.
      */
-    suspend fun install(context: Context, uri: Uri): AdbModule = withContext(Dispatchers.IO) {
+    suspend fun install(context: Context, uri: Uri, expectedId: String? = null): AdbModule = withContext(Dispatchers.IO) {
         val stream: InputStream = context.contentResolver.openInputStream(uri)
             ?: throw ModuleInstallException(ModuleInstallProblem.NOT_A_MODULE)
 
-        stream.use { ModulePackage.install(modulesRoot(context), it) }
+        stream.use { ModulePackage.install(modulesRoot(context), it, expectedId) }
+            .also { module -> ModuleSettings.setTrusted(module.id, false) }
     }
 
     /**
@@ -84,12 +85,20 @@ object AdbModuleManager {
      * The catalog hands bytes rather than a file because what it has is an http response: there is
      * no reason to write a module to disk twice on the way in.
      */
-    suspend fun install(context: Context, bytes: ByteArray, source: String? = null): AdbModule =
+    suspend fun install(
+        context: Context,
+        bytes: ByteArray,
+        source: String? = null,
+        expectedId: String? = null,
+    ): AdbModule =
         withContext(Dispatchers.IO) {
-            ByteArrayInputStream(bytes).use { ModulePackage.install(modulesRoot(context), it) }
+            ByteArrayInputStream(bytes).use { ModulePackage.install(modulesRoot(context), it, expectedId) }
                 // Where it came from, when the caller knows: the catalogue is the caller that does,
                 // and this is what lets it show a repository as already installed afterwards.
-                .also { module -> source?.let { ModuleSettings.setSource(module.id, it) } }
+                .also { module ->
+                    ModuleSettings.setTrusted(module.id, false)
+                    source?.let { ModuleSettings.setSource(module.id, it) }
+                }
         }
 
     /**
@@ -103,7 +112,7 @@ object AdbModuleManager {
         File(module.directory, UPDATE_MANIFEST)
             .takeIf { it.isFile }
             .let { file -> file?.let { runCatching { it.readText().trim() }.getOrNull() } }
-            ?.takeIf { it.startsWith("http") }
+            ?.takeIf { it.startsWith("https://", ignoreCase = true) }
 
     /**
      * What a newer version of [module] would be, or null when there is none.

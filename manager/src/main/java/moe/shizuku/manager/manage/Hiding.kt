@@ -1323,8 +1323,9 @@ object Hiding {
             return false
         }
 
-        rememberVpnClient(client)
-        runShellCommand("am force-stop $client")
+        val validClient = client.takeIf { PACKAGE_ARG_PATTERN.matches(it) } ?: return false
+        rememberVpnClient(validClient)
+        runShellCommand("am force-stop ${quoted(validClient)}")
         // Asked, not assumed: the tunnel is gone when the platform says there is no VPN network.
         return !vpnUp()
     }
@@ -1348,13 +1349,23 @@ object Hiding {
 
         if (!shellAvailable()) return false
 
-        val command = VPN_START[client]
-            ?: "monkey -p $client -c android.intent.category.LAUNCHER 1"
+        val validClient = client.takeIf { PACKAGE_ARG_PATTERN.matches(it) }
+        if (validClient == null) {
+            forgetVpnClient()
+            return false
+        }
+
+        val command = VPN_START[validClient]
+            ?: "monkey -p ${quoted(validClient)} -c android.intent.category.LAUNCHER 1"
         Diag.info(TAG, "asking $client for the tunnel back")
         runShellCommand(command)
         forgetVpnClient()
         return true
     }
+
+    private val PACKAGE_ARG_PATTERN = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
+
+    private fun quoted(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
     private val VPN_START = mapOf(
         "com.github.metacubex.clash.meta" to

@@ -53,6 +53,7 @@ object SettingsBackup {
      * restoring an old observation would make the app act on something that is no longer true.
      */
     private val EXCLUDED_KEYS = setOf(
+        "activities_assistant_backup",
         "adbkey",
         // The software fallback is the other half of "adbkey": exporting it alone would put the
         // AES key in a plain file, and restoring it alone would point the app at a key that
@@ -63,8 +64,10 @@ object SettingsBackup {
         "boot_count",
         "force_dark_applied",
         "force_dark_saved_night_mode",
+        "hiding_hidden_keys",
         "hiding_paused",
         "hiding_since",
+        "hiding_vpn_chosen",
         "hiding_vpn_client",
         "hotspot_displaces_wifi_build",
         "last_notified_update",
@@ -75,6 +78,9 @@ object SettingsBackup {
         "mode",
         "persist_adb_port_auto",
         "persist_adb_port_refused_build",
+        "rotation_applied",
+        "rotation_base",
+        "rotation_modes",
         "running_start_method",
         "ringer_lock_mode",
         "server_ran_since_boot",
@@ -285,11 +291,13 @@ object SettingsBackup {
 
     private fun shellAvailable(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
 
+    private val PACKAGE_NAME_PATTERN = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
+
     private fun decodePackages(array: JSONArray): Set<String>? {
         val packages = mutableSetOf<String>()
         for (index in 0 until array.length()) {
             val packageName = array.opt(index) as? String ?: return null
-            if (packageName.isNotBlank()) packages.add(packageName)
+            if (PACKAGE_NAME_PATTERN.matches(packageName)) packages.add(packageName)
         }
         return packages
     }

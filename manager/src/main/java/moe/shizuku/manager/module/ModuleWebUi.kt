@@ -83,9 +83,17 @@ object ModuleWebUi {
 
         val element = runCatching { Json.parseToJsonElement(json) }.getOrNull()
             ?: return Options.Refused("The options are not a JSON object this bridge can read.")
+        val obj = element as? JsonObject
+            ?: return Options.Refused("The options are not a JSON object this bridge can read.")
+
+        // Refuse any option key other than timeoutSeconds (including Unicode-escaped or unknown keys).
+        val unsupported = obj.keys.firstOrNull { it != "timeoutSeconds" }
+        if (unsupported != null) {
+            return Options.Refused("This bridge does not support the $unsupported option.")
+        }
 
         // A page that sent options but no timeout is asking for nothing in particular.
-        val requested = (element as? JsonObject)?.get("timeoutSeconds")
+        val requested = obj["timeoutSeconds"]
         if (requested == null || requested is JsonNull) {
             return Options.Supported(ModuleRunLimits.SCRIPT_TIMEOUT_SECONDS)
         }

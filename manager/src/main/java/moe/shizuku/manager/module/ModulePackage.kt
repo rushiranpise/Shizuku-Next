@@ -2,6 +2,7 @@ package moe.shizuku.manager.module
 
 import java.io.File
 import java.io.InputStream
+import java.util.UUID
 import java.util.zip.ZipInputStream
 
 /** Why a module zip was refused, in the words the screen shows. */
@@ -76,22 +77,38 @@ object ModulePackage {
      * choose where it lands. A module with that id already installed is replaced, which is what
      * installing a newer zip over an older one means.
      */
-    fun install(root: File, zip: InputStream): AdbModule {
+    fun install(root: File, zip: InputStream, expectedId: String? = null): AdbModule {
         root.mkdirs()
 
-        val staging = File(root, STAGING)
+        val staging = File(root, "$STAGING-${UUID.randomUUID()}")
         staging.deleteRecursively()
         staging.mkdirs()
 
         try {
             val prop = extract(zip, staging)
-
-            val installed = File(root, prop.id)
-            installed.deleteRecursively()
-
-            if (!staging.renameTo(installed)) {
+            if (expectedId != null && prop.id != expectedId) {
                 throw ModuleInstallException(ModuleInstallProblem.NOT_A_MODULE)
             }
+
+            val installed = File(root, prop.id)
+            val backup = if (installed.exists()) {
+                File(root, ".backup-${prop.id}-${UUID.randomUUID()}").also { candidate ->
+                    candidate.deleteRecursively()
+                    if (!installed.renameTo(candidate)) {
+                        installed.deleteRecursively()
+                    }
+                }
+            } else {
+                null
+            }
+
+            if (!staging.renameTo(installed)) {
+                if (backup != null && backup.exists()) {
+                    backup.renameTo(installed)
+                }
+                throw ModuleInstallException(ModuleInstallProblem.NOT_A_MODULE)
+            }
+            backup?.deleteRecursively()
 
             return AdbModule(prop, installed)
         } catch (e: Throwable) {

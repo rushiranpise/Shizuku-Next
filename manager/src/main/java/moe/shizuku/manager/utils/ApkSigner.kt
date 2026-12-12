@@ -65,17 +65,28 @@ object ApkSigner {
         }
 
     private fun getSelfSigningKey(): PrivateKeyEntry {
-        appContext.assets.open(KEYSTORE_NAME).use { input ->
-            keystoreFile.outputStream().use { output ->
-                input.copyTo(output)
+        val tempFile = File(appContext.filesDir, "$KEYSTORE_NAME.tmp")
+        try {
+            appContext.assets.open(KEYSTORE_NAME).use { input ->
+                tempFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
             }
-        }
 
-        val key = loadKey()
-        if (!key.matchesAppCert()) {
-            throw IllegalStateException("Signing key does not match app certificate")
+            val key = loadKey(tempFile)
+            if (!key.matchesAppCert()) {
+                tempFile.delete()
+                throw IllegalStateException("Signing key does not match app certificate")
+            }
+            if (!tempFile.renameTo(keystoreFile)) {
+                tempFile.copyTo(keystoreFile, overwrite = true)
+                tempFile.delete()
+            }
+            return key
+        } catch (t: Throwable) {
+            tempFile.delete()
+            throw t
         }
-        return key
     }
 
     private fun createSigningKey(): PrivateKeyEntry {
@@ -97,9 +108,10 @@ object ApkSigner {
         val validUntil = Date(now.time + 3650L * 24 * 60 * 60 * 1000)
 
         val name = X500Name("CN=Shizuku")
+        val serial = BigInteger(63, SecureRandom()).add(BigInteger.ONE)
         val certHolder = X509v3CertificateBuilder(
             name,
-            BigInteger.valueOf(SecureRandom().nextLong()),
+            serial,
             now,
             validUntil,
             Locale.ENGLISH,
@@ -131,9 +143,11 @@ object ApkSigner {
         }
     }
 
-    private fun loadKey(): PrivateKeyEntry {
+    private fun loadKey(file: File = keystoreFile): PrivateKeyEntry {
         val ks = KeyStore.getInstance("BKS", BouncyCastleProvider.PROVIDER_NAME).apply {
-            load(keystoreFile.inputStream(), KEYSTORE_PASS.toCharArray())
+            file.inputStream().use { input ->
+                load(input, KEYSTORE_PASS.toCharArray())
+            }
         }
 
         return ks.getEntry(KEY_ALIAS, KeyStore.PasswordProtection(KEY_PASS.toCharArray()))

@@ -4,6 +4,8 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 
 /** Where a command a module's page asked for came from. */
 enum class ModuleCommandSource {
@@ -99,6 +101,12 @@ class ModuleJsBridge(
  */
 internal fun unsupportedOption(optionsJson: String?): String? {
     val json = optionsJson?.takeIf { it.isNotBlank() } ?: return null
+
+    // Decode JSON first so Unicode escapes (e.g. \u0063wd) cannot bypass key inspection.
+    val parsed = runCatching { Json.parseToJsonElement(json) as? JsonObject }.getOrNull()
+    if (parsed != null) {
+        return parsed.keys.firstOrNull { it != "timeoutSeconds" }
+    }
 
     return listOf("stdin", "cwd", "env", "envVars", "workingDirectory")
         .firstOrNull { name -> Regex("\"\\s*$name\\s*\"").containsMatchIn(json) }

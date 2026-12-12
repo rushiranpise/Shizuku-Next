@@ -292,7 +292,7 @@ object ModuleCatalog {
             throw failure ?: ModuleCatalogException("The download could not be reached.")
         }
 
-    /** The bytes of an asset. A module is a few hundred kilobytes at most, so it is held whole. */
+    /** The bytes of an asset, capped to [ModulePackage.MAX_TOTAL_BYTES]. */
     suspend fun download(url: String): ByteArray =
         withContext(Dispatchers.IO) {
             var failure: Exception? = null
@@ -300,8 +300,27 @@ object ModuleCatalog {
             for (candidate in candidateUrls(url)) {
                 try {
                     return@withContext open(candidate).use { response ->
-                        response.body?.bytes()
+                        val body = response.body
                             ?: throw ModuleCatalogException("The download came back empty.")
+                        val contentLength = body.contentLength()
+                        if (contentLength > ModulePackage.MAX_TOTAL_BYTES) {
+                            throw ModuleCatalogException("The download is too large.")
+                        }
+                        body.byteStream().use { stream ->
+                            val out = java.io.ByteArrayOutputStream()
+                            val buffer = ByteArray(64 * 1024)
+                            var total = 0L
+                            while (true) {
+                                val read = stream.read(buffer)
+                                if (read <= 0) break
+                                total += read
+                                if (total > ModulePackage.MAX_TOTAL_BYTES) {
+                                    throw ModuleCatalogException("The download is too large.")
+                                }
+                                out.write(buffer, 0, read)
+                            }
+                            out.toByteArray()
+                        }
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -337,6 +356,10 @@ object ModuleCatalog {
         }
 
     private fun open(url: String): Response {
+        val scheme = runCatching { URI(url).scheme?.lowercase() }.getOrNull()
+        if (scheme != "https") {
+            throw ModuleCatalogException("Only HTTPS URLs are allowed.")
+        }
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
         val response = client.newCall(request).execute()
 

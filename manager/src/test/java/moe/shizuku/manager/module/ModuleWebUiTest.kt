@@ -184,7 +184,9 @@ class ModuleWebUiTest {
 
         assertEquals("stdin", unsupportedOption("""{"stdin":"hello\n"}"""))
         assertEquals("cwd", unsupportedOption("""{"cwd":"webui"}"""))
+        assertEquals("cwd", unsupportedOption("""{"\u0063wd":"webui"}"""))
         assertEquals("env", unsupportedOption("""{"env":{"FOO":"bar"}}"""))
+        assertEquals("customFlag", unsupportedOption("""{"customFlag":true}"""))
     }
 
     @Test
@@ -241,6 +243,13 @@ class ModuleWebUiTest {
         assertEquals(
             "This bridge does not support the stdin option.",
             (refused as ModuleWebUi.Options.Refused).reason
+        )
+
+        val unicodeEscaped = ModuleWebUi.optionsFrom("""{"\u0063wd":"/data/local/tmp"}""")
+        assertTrue(unicodeEscaped is ModuleWebUi.Options.Refused)
+        assertEquals(
+            "This bridge does not support the cwd option.",
+            (unicodeEscaped as ModuleWebUi.Options.Refused).reason
         )
     }
 
