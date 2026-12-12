@@ -2,7 +2,9 @@ package moe.shizuku.manager.utils
 
 import android.content.Context
 import android.widget.Toast
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -12,6 +14,7 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.utils.ApkUtils.*
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -23,7 +26,8 @@ object UpdateHelper {
     private val app = ShizukuApplication.application
     private val appContext = ShizukuApplication.appContext
 
-    private val client = OkHttpClient()
+    // A redirect from https to http is followed unless told otherwise.
+    private val client = OkHttpClient.Builder().followSslRedirects(false).build()
     private val json = Json { ignoreUnknownKeys = true }
 
     data class Version(
@@ -188,65 +192,79 @@ object UpdateHelper {
             return
         }
 
-        val apk = try {
-            withContext(Dispatchers.IO) {
-                val pm = appContext.packageManager
-                val apkPackageName = pm.getPackageArchiveInfo(
-                    downloaded.path, 0
-                )?.packageName
-                if (app.packageName != apkPackageName) {
-                    android.util.Log.d("UpdateHelper", "Changing package name from $apkPackageName to ${app.packageName}")
-                    val verifier = com.android.apksig.ApkVerifier.Builder(downloaded).build()
-                    val verification = verifier.verify()
-                    if (!verification.isVerified || verification.signerCertificates.isEmpty()) {
-                        throw SecurityException("Downloaded APK signature failed verification")
-                    }
+        var prepared: File? = null
+        try {
+            val apk = withContext(Dispatchers.IO) { downloaded.prepare() }.also { prepared = it }
 
-                    // The name this copy is listed under goes with it: rebuilding the copy
-                    // rebuilds the label too, and an update that quietly put this app's name
-                    // back would undo what the user chose when they hid.
-                    downloaded.changePackageName(
-                        app.packageName,
-                        displayName = displayNameToKeep(
-                            currentLabel = app.applicationInfo.loadLabel(pm).toString(),
-                            appName = appContext.getString(R.string.app_name)
-                        )
-                    )
-                } else {
-                    downloaded
+            // The server first: it installs the same file with no confirmation, because it runs as
+            // shell. The session installer below is what a phone without a running server gets, and
+            // for an app that cannot hold INSTALL_PACKAGES that one always stops at the system's
+            // dialog - there is no version of it that does not.
+            if (installWithShizuku(apk)) {
+                Diag.info("UpdateHelper", "the update was installed through the server, with no prompt")
+                UpdateNotifier.cancel(appContext)
+                Toast.makeText(appContext, appContext.getString(R.string.update_success), Toast.LENGTH_SHORT).show()
+                return
+            }
+
+            withContext(Dispatchers.IO) {
+                appContext.installPackage(apk) { isSuccess, _ ->
+                    val toastMsg =
+                        if (isSuccess) appContext.getString(R.string.update_success)
+                        else appContext.getString(R.string.update_failed)
+                    Toast.makeText(appContext, toastMsg, Toast.LENGTH_SHORT).show()
+                    if (isSuccess) UpdateNotifier.cancel(appContext)
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Diag.warn("UpdateHelper", "the update package could not be prepared", e)
-            Toast
-                .makeText(
-                    appContext,
-                    appContext.getString(R.string.update_failed),
-                    Toast.LENGTH_SHORT,
-                ).show()
-            return
-        }
-
-        // The server first: it installs the same file with no confirmation, because it runs as
-        // shell. The session installer below is what a phone without a running server gets, and
-        // for an app that cannot hold INSTALL_PACKAGES that one always stops at the system's
-        // dialog - there is no version of it that does not.
-        if (installWithShizuku(apk)) {
-            Diag.info("UpdateHelper", "the update was installed through the server, with no prompt")
-            UpdateNotifier.cancel(appContext)
-            Toast.makeText(appContext, appContext.getString(R.string.update_success), Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        withContext(Dispatchers.IO) {
-            appContext.installPackage(apk) { isSuccess, _ ->
-                val toastMsg =
-                    if (isSuccess) appContext.getString(R.string.update_success)
-                    else appContext.getString(R.string.update_failed)
-                Toast.makeText(appContext, toastMsg, Toast.LENGTH_SHORT).show()
-                if (isSuccess) UpdateNotifier.cancel(appContext)
+            val message = (e as? CannotUpdateCopyException)?.message
+                ?: appContext.getString(R.string.update_failed)
+            Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
+        } finally {
+            // Both installers have taken their own copy by now, whatever comes of it, and two of
+            // these are most of what the cache would ever hold.
+            withContext(NonCancellable + Dispatchers.IO) {
+                downloaded.delete()
+                prepared?.delete()
             }
         }
+    }
+
+    /** A hidden copy that has no safe way to update itself, said in words for whoever holds it. */
+    private class CannotUpdateCopyException :
+        Exception(appContext.getString(R.string.stealth_update_not_possible))
+
+    /**
+     * The downloaded package as this app can install it: itself, or, for a hidden copy, the same
+     * package under the copy's name and signed with the copy's key.
+     *
+     * Signing it is vouching for it, so it has to be shown to come from whoever signed the app this
+     * copy was made from first - GitHub's own digest only says that it is what is on GitHub.
+     */
+    private fun File.prepare(): File {
+        val pm = appContext.packageManager
+        val apkPackageName = pm.getPackageArchiveInfo(path, 0)?.packageName
+        if (app.packageName == apkPackageName) return this
+
+        val signer = UpdateSigner.expected() ?: throw CannotUpdateCopyException()
+        if (apkPackageName != ORIGINAL_PACKAGE_NAME || !UpdateSigner.signed(this, signer)) {
+            throw SecurityException("The update is not signed by whoever signed this app")
+        }
+        if (!ApkSigner.hasOwnKey() && !StealthKey.claim()) throw CannotUpdateCopyException()
+
+        // The name this copy is listed under goes with it: rebuilding the copy rebuilds the label
+        // too, and an update that quietly put this app's name back would undo what the user chose
+        // when they hid.
+        return changePackageName(
+            app.packageName,
+            displayName = displayNameToKeep(
+                currentLabel = app.applicationInfo.loadLabel(pm).toString(),
+                appName = appContext.getString(R.string.app_name)
+            )
+        )
     }
 
     /**
@@ -397,21 +415,34 @@ object UpdateHelper {
                 .replace(Regex("[^A-Za-z0-9._-]"), "_")
                 .trimStart('.')
                 .ifBlank { "update.apk" }
-            val cacheRoot = appContext.cacheDir.canonicalFile
+            // Emptied first: a download cut off by the process ending has nobody else to remove it.
+            val cacheRoot = File(appContext.cacheDir, UPDATES_DIRECTORY).canonicalFile
+            cacheRoot.deleteRecursively()
+            if (!cacheRoot.mkdirs()) throw IOException("Cannot create ${cacheRoot.name}")
             val apkFile = File(cacheRoot, safeName).canonicalFile
             if (apkFile.parentFile != cacheRoot) {
                 throw SecurityException("Invalid update filename")
             }
 
             val request = Request.Builder().url(url).build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw IOException("HTTP ${response.code}")
+            if (!isDownloadHost(request.url)) throw SecurityException("Not a GitHub download")
+            try {
+                client.newCall(request).execute().use { response ->
+                    // Where it was sent on to, which is where the bytes actually come from.
+                    if (!isDownloadHost(response.request.url)) {
+                        throw SecurityException("The download was redirected away from GitHub")
+                    }
+                    if (!response.isSuccessful) {
+                        throw IOException("HTTP ${response.code}")
+                    }
+                    val body = response.body ?: throw IOException("Empty update response")
+                    apkFile.outputStream().use { out ->
+                        body.byteStream().copyTo(out)
+                    }
                 }
-                val body = response.body ?: throw IOException("Empty update response")
-                apkFile.outputStream().use { out ->
-                    body.byteStream().copyTo(out)
-                }
+            } catch (e: Throwable) {
+                apkFile.delete()
+                throw e
             }
 
             val downloadedDigest = "sha256:" + apkFile.sha256()
@@ -422,6 +453,17 @@ object UpdateHelper {
 
             apkFile
         }
+
+    private const val UPDATES_DIRECTORY = "updates"
+
+    /** Where GitHub serves a release's files from: its own address, then where it redirects to. */
+    private val DOWNLOAD_HOSTS = setOf(
+        "github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com"
+    )
+
+    internal fun isDownloadHost(url: HttpUrl): Boolean = url.isHttps && url.host in DOWNLOAD_HOSTS
 
     fun File.sha256(): String {
         val messageDigest = MessageDigest.getInstance("SHA-256")

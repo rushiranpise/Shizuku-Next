@@ -99,6 +99,7 @@ fun StealthScreen(onBack: () -> Unit) {
     var outDir by remember { mutableStateOf<Uri?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var pendingUninstall by remember { mutableStateOf(false) }
+    var keyHandedOver by remember { mutableStateOf(true) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         if (tree != null) {
@@ -124,7 +125,10 @@ fun StealthScreen(onBack: () -> Unit) {
                                 Diag.error("Stealth", "Could not save the repackaged APK", it)
                                 error = it.message ?: it.javaClass.simpleName
                             }
-                            .onSuccess { pendingUninstall = true }
+                            .onSuccess {
+                                keyHandedOver = s.keyHandedOver
+                                pendingUninstall = true
+                            }
                     }
                     vm.refresh()
                 }
@@ -368,7 +372,11 @@ fun StealthScreen(onBack: () -> Unit) {
         AppAlertDialog(
             onDismissRequest = { pendingUninstall = false },
             title = { Text(stringResource(R.string.stealth_uninstall_required)) },
-            text = { Text(stringResource(R.string.stealth_uninstall_message)) },
+            text = {
+                val message = stringResource(R.string.stealth_uninstall_message)
+                val warning = stringResource(R.string.stealth_key_not_handed_over)
+                Text(if (keyHandedOver) message else "$message\n\n$warning")
+            },
             confirmButton = {
                 PillButton(onClick = {
                     pendingUninstall = false

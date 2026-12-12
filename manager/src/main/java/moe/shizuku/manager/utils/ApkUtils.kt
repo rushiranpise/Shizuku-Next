@@ -9,7 +9,7 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import android.util.Log
 import com.reandroid.apk.ApkModule
-import com.reandroid.archive.FileInputSource
+import com.reandroid.archive.ByteInputSource
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ktx.registerNotExportedReceiver
@@ -18,6 +18,7 @@ import moe.shizuku.manager.utils.renameHiddenCopy
 import moe.shizuku.manager.utils.renamePackage
 import moe.shizuku.manager.utils.stubApkModule
 import moe.shizuku.manager.utils.ApkSigner
+import moe.shizuku.manager.utils.UpdateSigner
 import java.io.File
 
 private const val TAG = "ApkUtils"
@@ -80,14 +81,17 @@ fun File.changePackageName(
         Log.i(TAG, "The copy is called $displayName in the launcher")
     }
 
-    Log.i(TAG, "Inserting signing key")
-    val key = ApkSigner.getSigningKey(maybeCreateSigningKey)
-    val keystore = ApkSigner.keystoreFile
-    val keyInputSource = FileInputSource(keystore, "assets/${keystore.name}")
-    module.add(keyInputSource)
+    // The key the copy is signed with does not go into it: an APK is readable by every app on the
+    // phone. StealthKey is how the copy gets it. What does go in is whose updates to accept, and a
+    // copy this app was itself made from may still hold a key from when it did travel this way.
+    module.removeInputSource("assets/${ApkSigner.keystoreFile.name}")
+    module.removeInputSource(UpdateSigner.ENTRY)
+    UpdateSigner.expected()?.let { signer ->
+        module.add(ByteInputSource(signer.toByteArray(Charsets.US_ASCII), UpdateSigner.ENTRY))
+    }
 
     val outFile = File(workDir, "signed.apk")
-    return module.buildAndSign(outFile)
+    return module.buildAndSign(outFile, maybeCreateSigningKey)
 }
 
 /**

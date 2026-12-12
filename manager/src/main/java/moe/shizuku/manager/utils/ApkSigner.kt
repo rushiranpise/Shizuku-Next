@@ -4,7 +4,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import com.android.apksig.ApkSigner
 import java.io.File
-import java.io.IOException
 import java.math.BigInteger
 import java.security.*
 import java.security.KeyStore.PrivateKeyEntry
@@ -54,38 +53,39 @@ object ApkSigner {
             .sign()
     }
 
-    fun getSigningKey(createIfNeeded: Boolean = false): PrivateKeyEntry =
-        if (keystoreFile.exists()) {
-            loadKey()
-        } else try {
-            getSelfSigningKey()
-        } catch (e: IOException) {
-            if (createIfNeeded) createSigningKey()
-            else throw IllegalStateException("Signing key does not exist")
+    fun getSigningKey(createIfNeeded: Boolean = false): PrivateKeyEntry {
+        if (!keystoreFile.exists()) {
+            check(createIfNeeded) { "Signing key does not exist" }
+            return createSigningKey()
         }
+        val key = loadKey()
+        return if (createIfNeeded && keyIsPublic && key.matchesAppCert()) createSigningKey() else key
+    }
 
-    private fun getSelfSigningKey(): PrivateKeyEntry {
+    /**
+     * Whether this app's own APK carries the key it was signed with, as copies made by older
+     * versions do. Any app can read an APK, so a key found there is no longer a secret and is not
+     * used for anything new.
+     */
+    private val keyIsPublic by lazy {
+        runCatching { appContext.assets.open(KEYSTORE_NAME).close() }.isSuccess
+    }
+
+    /** Whether the stored key is the one this app is signed with, so an update can be too. */
+    fun hasOwnKey(): Boolean =
+        keystoreFile.exists() && runCatching { loadKey().matchesAppCert() }.getOrDefault(false)
+
+    /** Stores the keystore in [bytes] when the key in it is this app's own. */
+    fun importOwnKey(bytes: ByteArray): Boolean {
         val tempFile = File(appContext.filesDir, "$KEYSTORE_NAME.tmp")
-        try {
-            appContext.assets.open(KEYSTORE_NAME).use { input ->
-                tempFile.outputStream().use { output ->
-                    input.copyTo(output)
-                }
-            }
-
-            val key = loadKey(tempFile)
-            if (!key.matchesAppCert()) {
-                tempFile.delete()
-                throw IllegalStateException("Signing key does not match app certificate")
-            }
-            if (!tempFile.renameTo(keystoreFile)) {
-                tempFile.copyTo(keystoreFile, overwrite = true)
-                tempFile.delete()
-            }
-            return key
-        } catch (t: Throwable) {
+        return try {
+            tempFile.writeBytes(bytes)
+            loadKey(tempFile).matchesAppCert() && tempFile.renameTo(keystoreFile)
+        } catch (e: Exception) {
+            Diag.warn("ApkSigner", "not a signing key this app can use", e)
+            false
+        } finally {
             tempFile.delete()
-            throw t
         }
     }
 
@@ -160,7 +160,7 @@ object ApkSigner {
     )
 
     @Suppress("DEPRECATION")
-    private fun getAppCertificate(): X509Certificate {
+    internal fun getAppCertificate(): X509Certificate {
         // `signingInfo` and GET_SIGNING_CERTIFICATES both arrived with Android 9 (API 28);
         // reading the field on an older platform is a NoSuchFieldError, not a null. The
         // deprecated `signatures` is the same certificate the newer field reports - this app

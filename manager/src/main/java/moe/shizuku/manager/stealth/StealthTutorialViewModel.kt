@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
 import moe.shizuku.manager.utils.ApkUtils.*
 import moe.shizuku.manager.utils.Diag
+import moe.shizuku.manager.utils.StealthKey
 import java.io.File
 
 sealed class UiState {
@@ -22,7 +23,9 @@ sealed class UiState {
 
     data class Pending(
         val apk: File,
-        val apkType: ApkType
+        val apkType: ApkType,
+        /** Whether the copy will have the key it needs to update itself; see StealthKey. */
+        val keyHandedOver: Boolean = true
     ) : UiState()
 
     data class Error(
@@ -100,7 +103,8 @@ class StealthTutorialViewModel(
                             createStubApk(ORIGINAL_PACKAGE_NAME, app.packageName)
                     }
 
-                _uiState.postValue(UiState.Pending(apk, apkType))
+                val keyHandedOver = apkType != ApkType.CLONE || StealthKey.handOver()
+                _uiState.postValue(UiState.Pending(apk, apkType, keyHandedOver))
             } catch (e: Exception) {
                 _uiState.postValue(UiState.Error(e))
                 Log.e("StealthTutorialViewModel", "Error creating APK", e)
