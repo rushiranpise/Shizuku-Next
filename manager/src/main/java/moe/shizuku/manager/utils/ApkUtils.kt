@@ -1,18 +1,21 @@
 package moe.shizuku.manager.utils.ApkUtils
 
 import android.app.PendingIntent
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.IntentSender
 import android.content.pm.PackageInstaller
+import android.net.Uri
 import android.os.Build
 import android.util.Log
 import com.reandroid.apk.ApkModule
 import com.reandroid.archive.FileInputSource
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuApplication
+import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ktx.registerNotExportedReceiver
 import moe.shizuku.manager.utils.STUB_DEX_ASSET
 import moe.shizuku.manager.utils.renameHiddenCopy
@@ -249,6 +252,23 @@ fun wakeStub(context: Context, stubPackage: String) {
     runCatching {
         context.sendOrderedBroadcast(intent, null, null, null, 0, null, null)
     }
+}
+
+/** ACTION_DELETE has no reliable result. Only the platform fallback calls [onFallbackFinished]. */
+internal fun Context.requestPackageUninstall(pkgName: String, onFallbackFinished: () -> Unit) {
+    if (ShizukuSettings.getUseDefaultPackageHandler()) {
+        // Let Android resolve the preferred handler without a package visibility query.
+        val intent = Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkgName, null))
+        try {
+            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        } catch (_: ActivityNotFoundException) {
+            // A device may expose the platform uninstall flow through a different intent action.
+        } catch (_: SecurityException) {
+            // The resolved activity may require a permission to launch.
+        }
+    }
+    uninstallPackage(pkgName) { _, _ -> onFallbackFinished() }
 }
 
 fun Context.uninstallPackage(
