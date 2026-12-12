@@ -455,7 +455,7 @@ fun ShizukuApp(
                             )
 
                             Detail.INSTALL -> InstallerScreen(
-                                path = null,
+                                initial = null,
                                 bottomPadding = 0.dp,
                                 onBack = { detail = null }
                             )

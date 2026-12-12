@@ -128,6 +128,12 @@ public class ShizukuSettings {
         /** Whether the start and stop intents have to carry the auth token. */
         public static final String KEY_REQUIRE_INTENT_TOKEN = "require_intent_token";
 
+        /** Whether single-APK installs and uninstalls hand off directly to Android's default handlers. */
+        public static final String KEY_USE_DEFAULT_PACKAGE_HANDLER = "use_default_package_handler";
+
+        /** Whether split bundles (.apks/.apkm/.xapk) also open in the default installer when enabled. */
+        public static final String KEY_USE_DEFAULT_HANDLER_FOR_SPLITS = "use_default_handler_for_splits";
+
         /** Whether the guided first-run setup has been completed or skipped. */
         public static final String KEY_SETUP_DONE = "setup_done";
     }
@@ -795,6 +801,22 @@ public class ShizukuSettings {
 
     public static void setRequireGrantAuthentication(boolean enable) {
         getPreferences().edit().putBoolean(Keys.KEY_REQUIRE_GRANT_AUTHENTICATION, enable).apply();
+    }
+
+    public static boolean getUseDefaultPackageHandler() {
+        return getPreferences().getBoolean(Keys.KEY_USE_DEFAULT_PACKAGE_HANDLER, false);
+    }
+
+    public static void setUseDefaultPackageHandler(boolean enable) {
+        getPreferences().edit().putBoolean(Keys.KEY_USE_DEFAULT_PACKAGE_HANDLER, enable).apply();
+    }
+
+    public static boolean getUseDefaultHandlerForSplits() {
+        return getPreferences().getBoolean(Keys.KEY_USE_DEFAULT_HANDLER_FOR_SPLITS, false);
+    }
+
+    public static void setUseDefaultHandlerForSplits(boolean enable) {
+        getPreferences().edit().putBoolean(Keys.KEY_USE_DEFAULT_HANDLER_FOR_SPLITS, enable).apply();
     }
 
     /**

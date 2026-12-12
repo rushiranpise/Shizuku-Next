@@ -92,6 +92,11 @@ object SettingsBackup {
     /** The values remembered to put a hidden setting back, which are not settings themselves. */
     private val EXCLUDED_PREFIXES = listOf("hiding_originals_")
 
+    private val PACKAGE_HANDLER_KEYS = setOf(
+        ShizukuSettings.Keys.KEY_USE_DEFAULT_PACKAGE_HANDLER,
+        ShizukuSettings.Keys.KEY_USE_DEFAULT_HANDLER_FOR_SPLITS
+    )
+
     data class Backup(
         val settings: Map<String, Value>,
         val accessibility: Map<String, Value>,
@@ -195,7 +200,15 @@ object SettingsBackup {
             if (root.optString(KEY_FORMAT) != FORMAT) return@runCatching null
             if (root.optInt(KEY_VERSION, -1) != VERSION) return@runCatching null
 
-            val settings = decode(root.getJSONObject(KEY_SETTINGS)) ?: return@runCatching null
+            val entries = root.getJSONObject(KEY_SETTINGS)
+            val settings = decode(entries) ?: return@runCatching null
+            // optBoolean also accepts strings. Only an explicit boolean may enable external handoff.
+            for (key in PACKAGE_HANDLER_KEYS) {
+                val value = settings[key] ?: continue
+                if (value !is Value.Bool || entries.getJSONObject(key).opt(KEY_VALUE) !is Boolean) {
+                    return@runCatching null
+                }
+            }
             val accessibility = root.optJSONObject(KEY_ACCESSIBILITY)?.let(::decode) ?: emptyMap()
             val bookmarks = if (root.has(KEY_BOOKMARKS)) {
                 decode(root.getJSONObject(KEY_BOOKMARKS)) ?: return@runCatching null

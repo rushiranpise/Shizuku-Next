@@ -65,17 +65,12 @@ import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
-import java.util.UUID
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
-import moe.shizuku.manager.files.PrivilegedFiles
 import moe.shizuku.manager.install.AppInstall
 import moe.shizuku.manager.module.ModuleCatalog
-import moe.shizuku.manager.module.ModuleCatalogException
 import moe.shizuku.manager.module.ModuleRepo
 import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.component.PillButton
@@ -83,6 +78,7 @@ import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.cardOutline
 import moe.shizuku.manager.utils.CustomTabsHelper
+import moe.shizuku.manager.utils.ExternalApkInstaller
 
 /** What a catalog lists. */
 enum class CatalogKind {
@@ -301,7 +297,7 @@ fun CatalogScreen(
     /**
      * Installs the verified APK of [repo], with the directory download as a fallback.
      *
-     * The download is streamed straight into the shell's own directory, the same staging the
+     * By default the download streams straight into the shell's own directory, the same staging the
      * Installer screen uses for a file somebody picked. That is not a detail: `pm` is run by the
      * shell, so a package sitting in this app's own storage is one the shell cannot open - and the
      * installer checks a package by walking its archive before installing it, so the app's own
@@ -312,24 +308,20 @@ fun CatalogScreen(
         val release = repo.release ?: return
         if (installing != null) return
         installing = repo.fullName
+        installOutcome = null
 
         scope.launch {
-            val extension = release.apkUrl.substringBefore('?').substringBefore('#').substringAfterLast('/')
-                .substringAfterLast('.', "").lowercase().takeIf { it in setOf("apk", "apks", "apkm", "xapk") }
-            val name = UUID.randomUUID().toString() + extension?.let { ".$it" }.orEmpty()
+            val source = ExternalApkInstaller.catalogSource(release.apkUrl)
             val outcome = try {
-                val path = ModuleCatalog.stream(release) { AppInstall.stage(it, name) }
-                    ?: throw ModuleCatalogException(context.getString(R.string.catalog_install_failed))
-
-                AppInstall.install(path, AppInstall.Options())
+                source.prepare(context) { consume -> ModuleCatalog.stream(release, consume) }
+                if (source.dispatch()) return@launch
+                source.install(AppInstall.Options())
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 AppInstall.Outcome.Failed(e.message ?: context.getString(R.string.catalog_install_failed))
             } finally {
-                withContext(NonCancellable) {
-                    runCatching { PrivilegedFiles.delete("${AppInstall.ShellWorkspace}/$name") }
-                    installing = null
-                }
+                source.release()
+                installing = null
             }
 
             // What the install said, in its own words: a package the platform refused says why,

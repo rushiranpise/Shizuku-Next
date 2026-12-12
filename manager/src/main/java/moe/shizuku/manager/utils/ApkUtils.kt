@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.IntentSender
 import android.content.pm.PackageInstaller
 import android.os.Build
 import android.util.Log
@@ -19,6 +20,7 @@ import moe.shizuku.manager.utils.renamePackage
 import moe.shizuku.manager.utils.stubApkModule
 import moe.shizuku.manager.utils.ApkSigner
 import java.io.File
+import java.util.UUID
 
 private const val TAG = "ApkUtils"
 
@@ -44,8 +46,11 @@ val workDir by lazy {
     }
 }
 
+// Builds share the signing key, but each caller owns its files until it finishes reading them.
+@Synchronized
 fun File.changePackageName(
     newPkgName: String,
+    outputDir: File,
     maybeCreateSigningKey: Boolean = false,
     displayName: String? = null,
 ): File {
@@ -86,8 +91,7 @@ fun File.changePackageName(
     val keyInputSource = FileInputSource(keystore, "assets/${keystore.name}")
     module.add(keyInputSource)
 
-    val outFile = File(workDir, "signed.apk")
-    return module.buildAndSign(outFile)
+    return module.buildAndSign(File(outputDir, "signed.apk"))
 }
 
 /**
@@ -101,9 +105,10 @@ fun File.changePackageName(
  * file to write live on the device and the manifest does not: see that function for what the stub
  * declares and why it declares so little.
  */
-fun createStubApk(pkgName: String, targetPackage: String): File {
+@Synchronized
+fun createStubApk(pkgName: String, targetPackage: String, outputDir: File): File {
     Log.i(TAG, "Assembling the stub APK for $targetPackage")
-    val outFile = File(appContext.filesDir, "stub.apk")
+    val outFile = File(outputDir, "stub.apk")
 
     val dex = appContext.assets.open(STUB_DEX_ASSET).use { it.readBytes() }
 
@@ -136,7 +141,9 @@ private fun ApkModule.buildAndSign(
     maybeCreateSigningKey: Boolean = false
 ): File {
     Log.i(TAG, "Building new APK")
-    val unsignedApk = File(workDir, "unsigned.apk")
+    val outputDir = requireNotNull(outFile.parentFile)
+    outputDir.mkdirs()
+    val unsignedApk = File(outputDir, "unsigned.apk")
     writeApk(unsignedApk)
 
     Log.i(TAG, "Signing APK")
@@ -181,19 +188,20 @@ fun Context.installPackage(
     // by creating it again in the shape that asks, the second by the receiver opening the dialog.
     val sessionId = runCatching { installer.createSession(silentSessionParams(apk)) }
         .getOrElse { installer.createSession(plainSessionParams(apk)) }
-    val session = installer.openSession(sessionId)
-
-    apk.inputStream().use { input ->
-        session.openWrite("base.apk", 0, apk.length()).use { output ->
-            input.copyTo(output)
-            session.fsync(output)
+    try {
+        installer.openSession(sessionId).use { session ->
+            apk.inputStream().use { input ->
+                session.openWrite("base.apk", 0, apk.length()).use { output ->
+                    input.copyTo(output)
+                    session.fsync(output)
+                }
+            }
+            submitPackageRequest(cb, session::commit)
         }
+    } catch (e: Exception) {
+        runCatching { installer.abandonSession(sessionId) }
+        throw e
     }
-
-    val pendingIntent = createInstallerPendingIntent(sessionId, cb)
-
-    session.commit(pendingIntent.intentSender)
-    session.close()
 }
 
 /**
@@ -248,71 +256,47 @@ fun Context.uninstallPackage(
     cb: ((Boolean, String?) -> Unit)? = null,
 ) {
     val installer = appContext.packageManager.packageInstaller
-    val pendingIntent = createInstallerPendingIntent(0, cb)
-    installer.uninstall(pkgName, pendingIntent.intentSender)
+    submitPackageRequest(cb) { installer.uninstall(pkgName, it) }
 }
 
-private var callback: ((Boolean, String?) -> Unit)? = null
-
-val installerReceiver =
-    object : BroadcastReceiver() {
-        override fun onReceive(
-            context: Context,
-            intent: Intent
-        ) {
+private fun submitPackageRequest(
+    callback: ((Boolean, String?) -> Unit)?,
+    submit: (IntentSender) -> Unit
+) {
+    // Updates can overlap a manual install or removal. A request code separates PendingIntents
+    // but the broadcast filter only sees the action, so each request needs its own action too.
+    val action = "${app.packageName}.INSTALLER_RESULT.${UUID.randomUUID()}"
+    val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
             val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
             val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-
-            when (status) {
-                PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                    val confirmationIntent = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-                    if (confirmationIntent != null) {
-                        context.startActivity(confirmationIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                val confirmation = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                if (confirmation != null) {
+                    try {
+                        context.startActivity(confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        return
+                    } catch (e: RuntimeException) {
+                        Log.w(TAG, "Could not open the package confirmation", e)
                     }
                 }
-
-                else -> {
-                    val isSuccess = (status == PackageInstaller.STATUS_SUCCESS)
-                    callback?.invoke(isSuccess, msg)
-                    context.unregisterReceiver(this)
-                }
             }
+            appContext.unregisterReceiver(this)
+            callback?.invoke(status == PackageInstaller.STATUS_SUCCESS, msg)
         }
     }
-
-private fun Context.createInstallerPendingIntent(
-    sessionId: Int,
-    cb: ((Boolean, String?) -> Unit)? = null
-): PendingIntent {
-    callback = cb
-
-    val installerAction = "${app.packageName}.INSTALLER_RESULT"
-    val filter =
-        IntentFilter().apply {
-            addAction(installerAction)
-        }
-    registerNotExportedReceiver(
-        installerReceiver,
-        filter,
-        broadcastPermission = "moe.shizuku.manager.permission.MANAGER",
-    )
-
-    val callbackIntent =
-        Intent(installerAction).apply {
-            setPackage(app.packageName)
-        }
-
-    val flags =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        } else {
-            PendingIntent.FLAG_UPDATE_CURRENT
-        }
-
-    return PendingIntent.getBroadcast(
-        this,
-        sessionId,
-        callbackIntent,
-        flags,
-    )
+    val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+    val result = PendingIntent.getBroadcast(appContext, 0, Intent(action).setPackage(app.packageName), flags)
+    try {
+        appContext.registerNotExportedReceiver(
+            receiver,
+            IntentFilter(action),
+            broadcastPermission = "moe.shizuku.manager.permission.MANAGER",
+        )
+        submit(result.intentSender)
+    } catch (e: Exception) {
+        result.cancel()
+        runCatching { appContext.unregisterReceiver(receiver) }
+        throw e
+    }
 }

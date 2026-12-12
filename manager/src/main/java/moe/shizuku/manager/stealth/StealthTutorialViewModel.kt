@@ -7,11 +7,14 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
 import moe.shizuku.manager.utils.ApkUtils.*
 import moe.shizuku.manager.utils.Diag
 import java.io.File
+import java.util.UUID
 
 sealed class UiState {
     data class Idle(
@@ -46,6 +49,7 @@ class StealthTutorialViewModel(
 ) : AndroidViewModel(application) {
     private val app: Application = getApplication()
     private val appContext = app.applicationContext
+    private val patchDir = lazy { File(workDir, UUID.randomUUID().toString()) }
 
     private val _uiState = MutableLiveData<UiState>(UiState.Idle(Action.HIDE))
     val uiState: LiveData<UiState> = _uiState
@@ -59,6 +63,12 @@ class StealthTutorialViewModel(
         }.isFailure
 
     init {
+        // Synchronous signing can outlive cancellation. Clean up after the last builder returns.
+        viewModelScope.coroutineContext.job.invokeOnCompletion {
+            if (patchDir.isInitialized()) {
+                Dispatchers.IO.asExecutor().execute { patchDir.value.deleteRecursively() }
+            }
+        }
         refresh()
     }
 
@@ -90,6 +100,7 @@ class StealthTutorialViewModel(
                             File(app.applicationInfo.sourceDir)
                                 .changePackageName(
                                     _packageName!!,
+                                    patchDir.value,
                                     maybeCreateSigningKey = true,
                                     displayName = _displayName
                                 )
@@ -97,7 +108,7 @@ class StealthTutorialViewModel(
                         ApkType.STUB ->
                             // The stub holds the name clients still ask for and passes what it
                             // receives to this app, which is the copy that is installed.
-                            createStubApk(ORIGINAL_PACKAGE_NAME, app.packageName)
+                            createStubApk(ORIGINAL_PACKAGE_NAME, app.packageName, patchDir.value)
                     }
 
                 _uiState.postValue(UiState.Pending(apk, apkType))
@@ -109,11 +120,6 @@ class StealthTutorialViewModel(
                 Diag.error("Stealth", "Could not prepare the repackaged APK", e)
             }
         }
-    }
-
-    override fun onCleared() {
-        super.onCleared()
-        workDir.deleteRecursively()
     }
 }
 
