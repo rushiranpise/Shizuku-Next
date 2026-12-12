@@ -163,9 +163,8 @@ object AdbStarter {
 
             log?.invoke("Connecting on port $activePort...")
 
-            AdbClient("127.0.0.1", activePort, key).use { client ->
-                // connectWithRetry reports a rejected handshake as pairing-required.
-                connectWithRetry(client, connectAttempts)
+            // connectWithRetry reports a rejected handshake as pairing-required.
+            connectWithRetry("127.0.0.1", activePort, key, connectAttempts).use { client ->
                 log?.invoke("Successfully connected on port $activePort...\n")
                 // A start replaced while it connected must not go on to run its starter: the
                 // replacement runs one of its own, and the second one kills the first's server.
@@ -347,8 +346,7 @@ object AdbStarter {
 
         val outcome = runCatching {
             val key = AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), "shizuku")
-            AdbClient("127.0.0.1", port, key).use { client ->
-                connectWithRetry(client)
+            connectWithRetry("127.0.0.1", port, key).use { client ->
                 client.command("usb:")
             }
         }.fold(
@@ -643,14 +641,21 @@ object AdbStarter {
 
     private const val CONNECT_ATTEMPTS = 5
 
-    private suspend fun connectWithRetry(client: AdbClient, maxAttempts: Int = CONNECT_ATTEMPTS) {
+    private suspend fun connectWithRetry(
+        host: String,
+        port: Int,
+        key: AdbKey,
+        maxAttempts: Int = CONNECT_ATTEMPTS
+    ): AdbClient {
         var delayTime = 0L
         for (attempt in 1..maxAttempts) {
+            delay(delayTime)
+            val client = AdbClient(host, port, key)
             try {
-                delay(delayTime)
                 client.connectForPairing()
-                break
+                return client
             } catch (e: Exception) {
+                runCatching { client.close() }
                 if (
                     attempt == maxAttempts ||
                     e is CancellationException ||
@@ -662,5 +667,6 @@ object AdbStarter {
                 delayTime += 1000
             }
         }
+        error("Unreachable")
     }
 }

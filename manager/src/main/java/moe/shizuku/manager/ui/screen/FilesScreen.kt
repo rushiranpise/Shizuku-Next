@@ -118,7 +118,7 @@ private sealed interface Ask {
         override val title = R.string.files_action_new_folder
     }
 
-    data class Archive(override val initial: String) : Ask {
+    data class Archive(override val initial: String, val sources: List<String>) : Ask {
         override val title = R.string.files_dialog_compress
     }
 }
@@ -325,19 +325,19 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                 val only = selectedPaths()
                                 if (only.size == 1 && only.first().endsWith(".zip", ignoreCase = true)) {
                                     val archive = only.first()
+                                    val folderName = archive.substringAfterLast('/').let { name ->
+                                        if (name.endsWith(".zip", ignoreCase = true)) name.dropLast(4) else name
+                                    }
                                     start(FileOperations.Stage.EXTRACTING) { report, cancelled ->
                                         FileOperations.extract(
                                             archive,
-                                            join(
-                                                path,
-                                                archive.substringAfterLast('/').removeSuffix(".zip")
-                                            ),
+                                            join(path, folderName),
                                             report,
                                             cancelled
                                         )
                                     }
                                 } else if (only.isNotEmpty()) {
-                                    ask = Ask.Archive(defaultArchiveName(only))
+                                    ask = Ask.Archive(defaultArchiveName(only), only)
                                 }
                                 selected = emptySet()
                             }
@@ -631,7 +631,7 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
                     is Ask.Archive -> {
                         val target = join(path, ensureZipSuffix(trimmed))
-                        val sources = selectedPaths()
+                        val sources = question.sources
                         start(FileOperations.Stage.COMPRESSING) { report, cancelled ->
                             FileOperations.compress(sources, target, report, cancelled)
                         }

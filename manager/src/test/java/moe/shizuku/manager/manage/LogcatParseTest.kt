@@ -140,4 +140,26 @@ class LogcatParseTest {
         assertFalse(Logcat.isCrash("\tat com.example.Main.onCreate(Main.kt:42)"))
         assertFalse(Logcat.isCrash("Caused by: java.lang.NullPointerException"))
     }
+
+    @Test
+    fun `header round-trips app labels with spaces and sanitizes newlines`() {
+        val scope = Logcat.Scope.App(
+            packageName = "com.example.app",
+            label = "My App\nInjected",
+            uid = 10123
+        )
+        val header = Logcat.header(scope, 1_700_000_000_000L).trimEnd('\n')
+        val (parsedScope, parsedPackage, parsedStarted) = Logcat.parseHeader(header, 42L)
+
+        assertEquals("My App Injected", parsedScope)
+        assertEquals("com.example.app", parsedPackage)
+        assertEquals(1_700_000_000_000L, parsedStarted)
+    }
+
+    @Test
+    fun `safeFilePart strips path traversal and unsafe characters`() {
+        assertEquals("etc_passwd", Logcat.safeFilePart("../../etc/passwd"))
+        assertEquals("capture", Logcat.safeFilePart("..."))
+        assertEquals("com.example.app", Logcat.safeFilePart("com.example.app"))
+    }
 }

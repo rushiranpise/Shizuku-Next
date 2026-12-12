@@ -3,6 +3,7 @@ package moe.shizuku.manager.authorization
 import android.app.Dialog
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.text.method.LinkMovementMethod
 import android.widget.TextView
@@ -11,9 +12,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import moe.shizuku.manager.Helps
 import moe.shizuku.manager.R
 import moe.shizuku.manager.app.AppActivity
@@ -29,9 +28,16 @@ import rikka.shizuku.ShizukuApiConstants.REQUEST_PERMISSION_REPLY_IS_ONETIME
 
 class RequestPermissionActivity : AppActivity() {
 
-    private lateinit var dialog: Dialog
+    private var dialog: Dialog? = null
+    private var requestUid: Int = -1
+    private var requestPid: Int = -1
+    private var requestCode: Int = -1
+    private var replied = false
+    private var authenticating = false
 
     private fun setResult(requestUid: Int, requestPid: Int, requestCode: Int, allowed: Boolean, onetime: Boolean) {
+        if (replied) return
+        replied = true
         val data = Bundle()
         data.putBoolean(REQUEST_PERMISSION_REPLY_ALLOWED, allowed)
         data.putBoolean(REQUEST_PERMISSION_REPLY_IS_ONETIME, onetime)
@@ -69,81 +75,117 @@ class RequestPermissionActivity : AppActivity() {
         return false
     }
 
-    private fun waitForBinder(): Boolean {
-        return runBlocking {
-            try { 
-                withTimeout(5000) {
-                    ShizukuStateMachine.asFlow().first { it == ShizukuStateMachine.State.RUNNING }
-                }
-                true
-            } catch (e: TimeoutCancellationException) {
-                LOGGER.e(e, "Binder not received in 5s")
-                false
-            }
+    private suspend fun waitForBinder(): Boolean {
+        val state = withTimeoutOrNull(5000) {
+            ShizukuStateMachine.asFlow().first { it == ShizukuStateMachine.State.RUNNING }
         }
+        if (state == null) {
+            LOGGER.e("Binder not received in 5s")
+            return false
+        }
+        return true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        if (!waitForBinder()) {
-            finish()
-            return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            window.setHideOverlayWindows(true)
         }
 
         val uid = intent.getIntExtra("uid", -1)
         val pid = intent.getIntExtra("pid", -1)
-        val requestCode = intent.getIntExtra("requestCode", -1)
+        val code = intent.getIntExtra("requestCode", -1)
         val ai = intent.getParcelableExtra<ApplicationInfo>("applicationInfo")
         if (uid == -1 || pid == -1 || ai == null) {
             finish()
             return
         }
-        if (!checkSelfPermission()) {
-            setResult(uid, pid, requestCode, allowed = false, onetime = true)
-            return
-        }
+        requestUid = uid
+        requestPid = pid
+        requestCode = code
 
-        val label = try {
-            ai.loadLabel(packageManager)
-        } catch (e: Exception) {
-            ai.packageName
-        }
+        lifecycleScope.launch {
+            if (!waitForBinder()) {
+                finish()
+                return@launch
+            }
+            if (isFinishing || isDestroyed) return@launch
 
-        val binding = ConfirmationDialogBinding.inflate(layoutInflater).apply {
-            button1.setOnClickListener {
-                lifecycleScope.launch {
-                    if (GrantAuthenticator.authenticate(this@RequestPermissionActivity)) {
-                        setResult(uid, pid, requestCode, allowed = true, onetime = false)
-                        dialog.dismiss()
+            if (!checkSelfPermission()) {
+                setResult(uid, pid, code, allowed = false, onetime = true)
+                return@launch
+            }
+
+            val label = try {
+                ai.loadLabel(packageManager)
+            } catch (e: Exception) {
+                ai.packageName
+            }
+
+            lateinit var shownDialog: Dialog
+            val binding = ConfirmationDialogBinding.inflate(layoutInflater).apply {
+                root.filterTouchesWhenObscured = true
+                button1.filterTouchesWhenObscured = true
+                button2.filterTouchesWhenObscured = true
+
+                fun confirmAndReply(onetime: Boolean) {
+                    if (authenticating || replied) return
+                    authenticating = true
+                    button1.isEnabled = false
+                    button2.isEnabled = false
+                    lifecycleScope.launch {
+                        try {
+                            if (GrantAuthenticator.authenticate(this@RequestPermissionActivity)) {
+                                setResult(uid, pid, code, allowed = true, onetime = onetime)
+                                shownDialog.dismiss()
+                            }
+                        } finally {
+                            authenticating = false
+                            button1.isEnabled = true
+                            button2.isEnabled = true
+                        }
                     }
                 }
-            }
-            button2.setOnClickListener {
-                // This grant lasts only as long as the requesting process, but it still lets
-                // another app borrow the shell, so it asks for the same confirmation as a
-                // permanent grant. A failed prompt leaves the dialog open to try again.
-                lifecycleScope.launch {
-                    if (GrantAuthenticator.authenticate(this@RequestPermissionActivity)) {
-                        setResult(uid, pid, requestCode, allowed = true, onetime = true)
-                        dialog.dismiss()
-                    }
-                }
-            }
-            button3.setOnClickListener {
-                setResult(uid, pid, requestCode, allowed = false, onetime = true)
-                dialog.dismiss()
-            }
-            title.text = HtmlCompat.fromHtml(getString(R.string.permission_warning_template,
-                    label, getString(R.string.permission_group_description)))
-        }
 
-        dialog = MaterialAlertDialogBuilder(this)
-                .setView(binding.root)
-                .setCancelable(false)
-                .setOnDismissListener { finish() }
-                .create()
-        dialog.setCanceledOnTouchOutside(false)
-        dialog.show()
+                button1.setOnClickListener { confirmAndReply(onetime = false) }
+                button2.setOnClickListener {
+                    // This grant lasts only as long as the requesting process, but it still lets
+                    // another app borrow the shell, so it asks for the same confirmation as a
+                    // permanent grant. A failed prompt leaves the dialog open to try again.
+                    confirmAndReply(onetime = true)
+                }
+                button3.setOnClickListener {
+                    setResult(uid, pid, code, allowed = false, onetime = true)
+                    shownDialog.dismiss()
+                }
+                title.text = HtmlCompat.fromHtml(getString(R.string.permission_warning_template,
+                        label, getString(R.string.permission_group_description)))
+            }
+
+            shownDialog = MaterialAlertDialogBuilder(this@RequestPermissionActivity)
+                    .setView(binding.root)
+                    .setCancelable(false)
+                    .setOnDismissListener { finish() }
+                    .create()
+            dialog = shownDialog
+            shownDialog.setCanceledOnTouchOutside(false)
+            shownDialog.show()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                shownDialog.window?.setHideOverlayWindows(true)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        dialog?.let {
+            it.setOnDismissListener(null)
+            runCatching { it.dismiss() }
+            dialog = null
+        }
+        if (!replied && requestUid != -1 && requestPid != -1 && Shizuku.pingBinder()) {
+            setResult(requestUid, requestPid, requestCode, allowed = false, onetime = true)
+        }
+        super.onDestroy()
     }
 }

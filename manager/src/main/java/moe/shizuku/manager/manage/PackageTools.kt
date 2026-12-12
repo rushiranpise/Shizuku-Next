@@ -1093,7 +1093,7 @@ object PackageTools {
         // as blocked, because blocking it again would fail for the same reason.
         val canRead = FirewallChain.canReadRule()
         val gone = toReapply(recorded, installedFirewallKeys(context)) { key ->
-            !canRead || readNetworkBlocked(context, key) != false
+            canRead && readNetworkBlocked(context, key) != false
         }
         return gone.count { setNetworkBlocked(context, it, true) }
     }

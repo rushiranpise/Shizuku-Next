@@ -26,33 +26,40 @@ import java.net.InetSocketAddress
 import javax.net.ssl.SSLSocket
 
 private const val TAG = "AdbClient"
+private const val SOCKET_TIMEOUT_MS = 15_000
+private const val MAX_PACKET_DATA = 1024 * 1024
 
 class AdbClient(private val host: String, private val port: Int, private val key: AdbKey) : Closeable {
 
-    private lateinit var socket: Socket
-    private lateinit var plainInputStream: DataInputStream
-    private lateinit var plainOutputStream: DataOutputStream
+    private var socket: Socket? = null
+    private var plainInputStream: DataInputStream? = null
+    private var plainOutputStream: DataOutputStream? = null
 
     private var useTls = false
 
     /** Whether this connection upgraded to TLS, which is what the wireless port asks for. */
     internal val usesTls: Boolean get() = useTls
 
-    private lateinit var tlsSocket: SSLSocket
-    private lateinit var tlsInputStream: DataInputStream
-    private lateinit var tlsOutputStream: DataOutputStream
+    private var tlsSocket: SSLSocket? = null
+    private var tlsInputStream: DataInputStream? = null
+    private var tlsOutputStream: DataOutputStream? = null
 
-    private val inputStream get() = if (useTls) tlsInputStream else plainInputStream
-    private val outputStream get() = if (useTls) tlsOutputStream else plainOutputStream
+    private val inputStream get() = checkNotNull(if (useTls) tlsInputStream else plainInputStream) { "Not connected" }
+    private val outputStream get() = checkNotNull(if (useTls) tlsOutputStream else plainOutputStream) { "Not connected" }
 
     fun connect() {
-        val socket = Socket()
-        val address = InetSocketAddress(host, port)
-        socket.connect(address, 5000)
+        close()
+        useTls = false
 
-        socket.tcpNoDelay = true
-        plainInputStream = DataInputStream(socket.getInputStream())
-        plainOutputStream = DataOutputStream(socket.getOutputStream())
+        val newSocket = Socket()
+        socket = newSocket
+        val address = InetSocketAddress(host, port)
+        newSocket.connect(address, 5000)
+        newSocket.soTimeout = SOCKET_TIMEOUT_MS
+
+        newSocket.tcpNoDelay = true
+        plainInputStream = DataInputStream(newSocket.getInputStream())
+        plainOutputStream = DataOutputStream(newSocket.getOutputStream())
 
         write(A_CNXN, A_VERSION, A_MAXDATA, "host::")
 
@@ -64,12 +71,14 @@ class AdbClient(private val host: String, private val port: Int, private val key
             write(A_STLS, A_STLS_VERSION, 0)
 
             val sslContext = key.sslContext
-            tlsSocket = sslContext.socketFactory.createSocket(socket, host, port, true) as SSLSocket
-            tlsSocket.startHandshake()
+            val sslSocket = sslContext.socketFactory.createSocket(newSocket, host, port, true) as SSLSocket
+            sslSocket.soTimeout = SOCKET_TIMEOUT_MS
+            sslSocket.startHandshake()
             Log.d(TAG, "Handshake succeeded.")
 
-            tlsInputStream = DataInputStream(tlsSocket.inputStream)
-            tlsOutputStream = DataOutputStream(tlsSocket.outputStream)
+            tlsSocket = sslSocket
+            tlsInputStream = DataInputStream(sslSocket.inputStream)
+            tlsOutputStream = DataOutputStream(sslSocket.outputStream)
             useTls = true
 
             message = read()
@@ -146,12 +155,15 @@ class AdbClient(private val host: String, private val port: Int, private val key
         val dataLength = buffer.int
         val checksum = buffer.int
         val magic = buffer.int
-        val data: ByteArray?
-        if (dataLength >= 0) {
-            data = ByteArray(dataLength)
+        require(command == (magic xor -0x1)) {
+            "bad message header: cmd=$command magic=$magic"
+        }
+        require(dataLength in 0..MAX_PACKET_DATA) {
+            "invalid adb payload length: $dataLength"
+        }
+        val data = ByteArray(dataLength)
+        if (dataLength > 0) {
             inputStream.readFully(data, 0, dataLength)
-        } else {
-            data = null
         }
         val message = AdbMessage(command, arg0, arg1, dataLength, checksum, magic, data)
         message.validateOrThrow()
@@ -160,32 +172,19 @@ class AdbClient(private val host: String, private val port: Int, private val key
     }
 
     override fun close() {
-        try {
-            plainInputStream.close()
-        } catch (e: Throwable) {
-        }
-        try {
-            plainOutputStream.close()
-        } catch (e: Throwable) {
-        }
-        try {
-            socket.close()
-        } catch (e: Exception) {
-        }
+        runCatching { plainInputStream?.close() }
+        plainInputStream = null
+        runCatching { plainOutputStream?.close() }
+        plainOutputStream = null
+        runCatching { socket?.close() }
+        socket = null
 
-        if (useTls) {
-            try {
-                tlsInputStream.close()
-            } catch (e: Throwable) {
-            }
-            try {
-                tlsOutputStream.close()
-            } catch (e: Throwable) {
-            }
-            try {
-                tlsSocket.close()
-            } catch (e: Exception) {
-            }
-        }
+        runCatching { tlsInputStream?.close() }
+        tlsInputStream = null
+        runCatching { tlsOutputStream?.close() }
+        tlsOutputStream = null
+        runCatching { tlsSocket?.close() }
+        tlsSocket = null
+        useTls = false
     }
 }

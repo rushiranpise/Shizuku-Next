@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.newShellProcess
 import java.io.File
+import java.io.FileOutputStream
 import java.io.Writer
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -147,7 +148,16 @@ object Logcat {
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
-    fun isRunning(): Boolean = job != null
+    private val lock = Any()
+
+    fun isRunning(): Boolean = synchronized(lock) { job != null }
+
+    internal fun safeFilePart(raw: String): String =
+        raw.replace(Regex("[^A-Za-z0-9._-]+"), "_")
+            .replace(Regex("\\.{2,}"), "_")
+            .trim('.', '_')
+            .ifEmpty { "capture" }
+            .take(64)
 
     /**
      * Starts reading [scope] into a new file, or says no.
@@ -157,7 +167,9 @@ object Logcat {
      * that looks like a quiet device.
      */
     fun start(context: Context, scope: Scope): Boolean {
-        if (job != null) return false
+        synchronized(lock) {
+            if (job != null) return false
+        }
 
         val app = context.applicationContext
         val process = newShellProcess(command(scope)) ?: return false
@@ -165,7 +177,15 @@ object Logcat {
         val dir = File(app.getExternalFilesDir(null) ?: app.filesDir, DIRECTORY)
         runCatching { dir.mkdirs() }
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        val file = File(dir, "$stamp-${scope.label}.log")
+        val safeLabel = safeFilePart((scope as? Scope.App)?.packageName ?: scope.label)
+        val file = File(dir, "$stamp-$safeLabel.log")
+        val insideDir = runCatching {
+            file.canonicalFile.parentFile == dir.canonicalFile
+        }.getOrDefault(false)
+        if (!insideDir) {
+            runCatching { process.destroy() }
+            return false
+        }
         val started = System.currentTimeMillis()
 
         if (!runCatching { file.writeText(header(scope, started)) }.isSuccess) {
@@ -173,38 +193,45 @@ object Logcat {
             return false
         }
 
-        this.process = process
-        this.outFile = file
-        startedAt = started
-        written = 0
-        crashes = 0
-        lastPublish = 0
-        ring.clear()
-        _state.value = State(running = true, scopeLabel = scope.label, file = file)
+        synchronized(lock) {
+            if (job != null) {
+                runCatching { process.destroy() }
+                return false
+            }
+            this.process = process
+            this.outFile = file
+            startedAt = started
+            written = 0
+            crashes = 0
+            lastPublish = 0
+            ring.clear()
+            _state.value = State(running = true, scopeLabel = scope.label, file = file)
 
-        Diag.info(TAG, "started a capture of ${scope.label}")
+            Diag.info(TAG, "started a capture of ${scope.label}")
 
-        job = work.launch {
-            var writer: Writer? = null
-            try {
-                writer = file.bufferedWriter()
-                process.inputStream.bufferedReader().forEachLine { raw ->
-                    val line = parse(raw, System.currentTimeMillis()).copy(id = nextId())
-                    append(line, writer)
+            job = work.launch {
+                var writer: Writer? = null
+                try {
+                    writer = FileOutputStream(file, true).bufferedWriter(Charsets.UTF_8)
+                    process.inputStream.bufferedReader().forEachLine { raw ->
+                        val line = parse(raw, System.currentTimeMillis()).copy(id = nextId())
+                        append(line, writer)
 
-                    if (written >= MAX_BYTES) {
-                        stop(StopReason.SIZE)
-                    } else if (System.currentTimeMillis() - startedAt >= MAX_MILLIS) {
-                        stop(StopReason.TIME)
+                        if (written >= MAX_BYTES) {
+                            stop(StopReason.SIZE)
+                        } else if (System.currentTimeMillis() - startedAt >= MAX_MILLIS) {
+                            stop(StopReason.TIME)
+                        }
                     }
+                    // The stream ended on its own, which happens when the shell goes away under it.
+                    if (isRunning()) stop(StopReason.ENDED)
+                } catch (tr: Throwable) {
+                    Diag.warn(TAG, "the capture stopped reading", tr)
+                    if (isRunning()) stop(StopReason.ENDED)
+                } finally {
+                    runCatching { writer?.flush() }
+                    runCatching { writer?.close() }
                 }
-                // The stream ended on its own, which happens when the shell goes away under it.
-                if (job != null) stop(StopReason.ENDED)
-            } catch (tr: Throwable) {
-                Diag.warn(TAG, "the capture stopped reading", tr)
-                if (job != null) stop(StopReason.ENDED)
-            } finally {
-                runCatching { writer?.close() }
             }
         }
 
@@ -213,11 +240,16 @@ object Logcat {
 
     /** Ends the capture, and says why if it was not the user. */
     fun stop(reason: StopReason? = null) {
-        val stopped = job ?: return
-        job = null
+        val stopped: Job
+        val stoppedProcess: Process?
+        synchronized(lock) {
+            stopped = job ?: return
+            job = null
+            stoppedProcess = process
+            process = null
+        }
 
-        runCatching { process?.destroy() }
-        process = null
+        runCatching { stoppedProcess?.destroy() }
 
         _state.value = _state.value.copy(
             running = false,
@@ -327,9 +359,28 @@ object Logcat {
     }
 
     /** The first line of the file, so a capture read back says what it was of. */
-    private fun header(scope: Scope, startedAt: Long): String {
-        val packageName = (scope as? Scope.App)?.packageName.orEmpty()
-        return "$MARK scope=${scope.label} package=$packageName started=$startedAt\n"
+    internal fun header(scope: Scope, startedAt: Long): String {
+        val safeScope = scope.label.replace(Regex("[\\r\\n]+"), " ").trim()
+        val packageName = (scope as? Scope.App)?.packageName.orEmpty().replace(Regex("\\s+"), "")
+        return "$MARK scope=$safeScope package=$packageName started=$startedAt\n"
+    }
+
+    internal fun parseHeader(head: String?, fallbackStarted: Long): Triple<String, String, Long> {
+        val isMarked = head?.startsWith(MARK) == true
+        val started = if (isMarked) {
+            head!!.substringAfterLast(" started=", "")
+                .substringBefore(' ')
+                .trim()
+                .toLongOrNull() ?: fallbackStarted
+        } else {
+            fallbackStarted
+        }
+        val beforeStarted = if (isMarked) head!!.substringBeforeLast(" started=") else ""
+        val packageName = beforeStarted.substringAfterLast(" package=", "").trim()
+        val scope = beforeStarted.substringBeforeLast(" package=")
+            .substringAfter("scope=", "")
+            .trim()
+        return Triple(scope.ifEmpty { "device" }, packageName, started)
     }
 
     private const val MARK = "#shizuku-logcat"
@@ -349,11 +400,13 @@ object Logcat {
         written += text.length
         runCatching {
             writer?.write(text)
-            writer?.flush()
         }
 
         val now = System.currentTimeMillis()
-        if (now - lastPublish >= PUBLISH_MILLIS) publish(now)
+        if (now - lastPublish >= PUBLISH_MILLIS) {
+            runCatching { writer?.flush() }
+            publish(now)
+        }
     }
 
     private fun publish(now: Long) {
@@ -382,13 +435,10 @@ object Logcat {
             .sortedByDescending { it.name }
             .map { file ->
                 val head = runCatching { file.bufferedReader().use { it.readLine() } }.getOrNull()
-                val scope = head?.substringAfter("scope=", "")?.substringBefore(' ') ?: ""
-                val packageName = head?.substringAfter("package=", "")?.substringBefore(' ') ?: ""
-                val started = head?.substringAfter("started=", "")?.substringBefore(' ')?.toLongOrNull()
-                    ?: file.lastModified()
+                val (scope, packageName, started) = parseHeader(head, file.lastModified())
                 Session(
                     file = file,
-                    scope = scope.ifEmpty { "device" },
+                    scope = scope,
                     packageName = packageName,
                     startedAt = started,
                     bytes = file.length()

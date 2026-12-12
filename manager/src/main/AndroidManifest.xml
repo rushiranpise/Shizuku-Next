@@ -71,6 +71,7 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <!-- Normal permission, and the one that decides whether the platform's session installer can
          skip its confirmation: with it, an update of this app (or of an app this one installed)
          committed with USER_ACTION_NOT_REQUIRED installs without a dialog. Everything the platform
