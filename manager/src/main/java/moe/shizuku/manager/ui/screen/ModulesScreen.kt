@@ -101,7 +101,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.module.AdbModule
 import moe.shizuku.manager.module.AdbModuleManager
@@ -205,7 +207,7 @@ fun ModulesScreen(
      * for the dialog, which is the only place a command is ever approved.
      */
     val approve: suspend (ModuleCommandRequest) -> Boolean = { request ->
-        if (ModuleSettings.isTrusted(request.module.id)) {
+        if (withContext(Dispatchers.IO) { ModuleSettings.verifyTrusted(request.module) }) {
             true
         } else {
             val answer = CompletableDeferred<Boolean>()
@@ -715,7 +717,7 @@ fun ModulesScreen(
         CommandReviewDialog(
             request = request,
             onApprove = { trust ->
-                if (trust) ModuleSettings.setTrusted(request.module.id, true)
+                if (trust) ModuleSettings.setTrusted(request.module, true)
                 pendingCommand = null
                 approval?.complete(true)
                 approval = null
@@ -765,7 +767,7 @@ fun ModulesScreen(
             confirmButton = {
                 PillButton(onClick = {
                     pendingTrust = null
-                    ModuleSettings.setTrusted(module.id, true)
+                    ModuleSettings.setTrusted(module, true)
                     reload()
                 }) { Text(stringResource(R.string.modules_trust)) }
             },

@@ -56,7 +56,7 @@ object AdbRoot {
         if (port <= 0) return@withContext false
 
         val key = runCatching {
-            AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), "shizuku")
+            AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getSecretsPreferences()), "shizuku")
         }.getOrElse {
             Diag.warn(TAG, "The ADB key is not available", it)
             return@withContext false

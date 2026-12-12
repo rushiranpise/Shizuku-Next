@@ -549,7 +549,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
             val (host, port) = endpoint
 
             val key = try {
-                AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), "shizuku")
+                AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getSecretsPreferences()), "shizuku")
             } catch (e: Throwable) {
                 Diag.warn(TAG, "Failed to load adb key", e)
                 finish(getString(R.string.adb_error_key_store))

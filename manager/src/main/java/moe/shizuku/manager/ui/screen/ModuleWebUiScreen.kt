@@ -83,7 +83,7 @@ fun ModuleWebUiScreen(
     }
 
     val approve: suspend (ModuleCommandRequest) -> Boolean = { request ->
-        if (ModuleSettings.isTrusted(request.module.id)) {
+        if (withContext(Dispatchers.IO) { ModuleSettings.verifyTrusted(request.module) }) {
             true
         } else {
             approvalMutex.withLock {
@@ -199,7 +199,7 @@ fun ModuleWebUiScreen(
         CommandReviewDialog(
             request = request,
             onApprove = { trust ->
-                if (trust) ModuleSettings.setTrusted(request.module.id, true)
+                if (trust) ModuleSettings.setTrusted(request.module, true)
                 pendingCommand = null
                 approval?.complete(true)
                 approval = null

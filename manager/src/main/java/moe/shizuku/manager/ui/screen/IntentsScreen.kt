@@ -182,21 +182,21 @@ fun IntentsScreen(onBack: () -> Unit) {
                     item {
                         CopyRow(
                             label = stringResource(R.string.intents_watchdog_on),
-                            value = broadcast("$PACKAGE.WATCHDOG_ON", null),
+                            value = broadcast("$PACKAGE.WATCHDOG_ON", token.takeIf { requireToken }),
                             onCopy = { copy("Copied", it) }
                         )
                     }
                     item {
                         CopyRow(
                             label = stringResource(R.string.intents_watchdog_off),
-                            value = broadcast("$PACKAGE.WATCHDOG_OFF", null),
+                            value = broadcast("$PACKAGE.WATCHDOG_OFF", token.takeIf { requireToken }),
                             onCopy = { copy("Copied", it) }
                         )
                     }
                     item {
                         CopyRow(
                             label = stringResource(R.string.intents_watchdog_toggle),
-                            value = broadcast("$PACKAGE.WATCHDOG_TOGGLE", null),
+                            value = broadcast("$PACKAGE.WATCHDOG_TOGGLE", token.takeIf { requireToken }),
                             onCopy = { copy("Copied", it) }
                         )
                     }

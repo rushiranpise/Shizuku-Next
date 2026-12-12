@@ -23,7 +23,8 @@ class BinderRequestReceiver : BroadcastReceiver() {
                 BootTimeline.suffix()
         )
 
-        ShellBinderRequestHandler.handleRequest(context, intent)
+        val handled = ShellBinderRequestHandler.handleRequest(context, intent)
+        if (!handled) return
 
         // Auto wake-up: an app asked for the binder while the server is down.
         // Start it in the background, but only when the user enabled start on

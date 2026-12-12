@@ -166,7 +166,7 @@ class AdbPairingService : Service() {
     private fun onInput(code: String, host: String, port: Int): Notification {
         GlobalScope.launch(Dispatchers.IO) {
             val key = try {
-                AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), "shizuku")
+                AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getSecretsPreferences()), "shizuku")
             } catch (e: Throwable) {
                 e.printStackTrace()
                 handleResult(false, e)

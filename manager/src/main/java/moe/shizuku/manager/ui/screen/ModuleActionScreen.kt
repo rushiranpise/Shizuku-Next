@@ -34,8 +34,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.module.AdbModule
 import moe.shizuku.manager.module.AdbModuleManager
@@ -67,7 +69,7 @@ fun ModuleActionScreen(module: AdbModule, onBack: () -> Unit) {
     val consoleScroll = rememberScrollState()
 
     val approve: suspend (ModuleCommandRequest) -> Boolean = { request ->
-        if (ModuleSettings.isTrusted(module.id)) {
+        if (withContext(Dispatchers.IO) { ModuleSettings.verifyTrusted(module) }) {
             true
         } else {
             val answer = CompletableDeferred<Boolean>()

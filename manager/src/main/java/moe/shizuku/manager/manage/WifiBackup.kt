@@ -272,11 +272,20 @@ object WifiBackup {
 
     @RequiresApi(Build.VERSION_CODES.O)
     private fun key(password: String, salt: ByteArray): SecretKeySpec {
-        val spec = PBEKeySpec(password.toCharArray(), salt, ITERATIONS, KEY_BITS)
-        val stretched = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-            .generateSecret(spec)
-            .encoded
-
-        return SecretKeySpec(stretched, ALGORITHM)
+        val chars = password.toCharArray()
+        val spec = PBEKeySpec(chars, salt, ITERATIONS, KEY_BITS)
+        try {
+            val stretched = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                .generateSecret(spec)
+                .encoded
+            try {
+                return SecretKeySpec(stretched, ALGORITHM)
+            } finally {
+                stretched.fill(0)
+            }
+        } finally {
+            spec.clearPassword()
+            chars.fill('\u0000')
+        }
     }
 }

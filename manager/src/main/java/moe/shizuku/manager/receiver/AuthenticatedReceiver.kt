@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
+import java.security.MessageDigest
 import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
@@ -28,7 +29,7 @@ abstract class AuthenticatedReceiver : BroadcastReceiver() {
             return
         }
 
-        val authToken = intent.getStringExtra("auth")
+        val authToken = runCatching { intent.getStringExtra("auth") }.getOrNull()
         val expectedToken = ShizukuSettings.getAuthToken()
 
         if (authToken.isNullOrEmpty()) {
@@ -36,7 +37,11 @@ abstract class AuthenticatedReceiver : BroadcastReceiver() {
                 R.string.notification_auth_missing_title,
                 R.string.notification_auth_missing_message
             )
-        } else if (authToken != expectedToken) {
+        } else if (!MessageDigest.isEqual(
+                authToken.toByteArray(Charsets.UTF_8),
+                expectedToken.toByteArray(Charsets.UTF_8)
+            )
+        ) {
             context.notify(
                 R.string.notification_auth_invalid_title,
                 R.string.notification_auth_invalid_message

@@ -1,12 +1,11 @@
 package moe.shizuku.manager.receiver
 
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import moe.shizuku.manager.ShizukuSettings
 
-class WatchdogToggleReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
+class WatchdogToggleReceiver : AuthenticatedReceiver() {
+    override fun onAuthenticated(context: Context, intent: Intent) {
         // The runtime package: a hidden copy answers to its own name, not the build-time one.
         val id = context.packageName
         val enable = when (intent.action) {

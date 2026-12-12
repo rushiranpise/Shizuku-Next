@@ -46,49 +46,86 @@ object SettingsBackup {
     private const val KEY_VALUE = "value"
 
     /**
-     * Keys that describe what the app is doing right now, or that must not travel in a plain file.
+     * Explicit allowlist of user-configurable preference keys safe to export and restore.
      *
-     * The ADB private key and the intent auth token are per-install credentials. The rest are
-     * observations - boot count, the last port, whether a hiding operation is in progress - and
-     * restoring an old observation would make the app act on something that is no longer true.
+     * Credentials (`auth_token`, `adbkey*`), module trust flags/digests, and runtime observations
+     * (boot counts, last ports, active hiding originals) are excluded by omission so unknown or
+     * newly added internal state can never be leaked or injected via a backup file.
      */
-    private val EXCLUDED_KEYS = setOf(
-        "activities_assistant_backup",
-        "adbkey",
-        // The software fallback is the other half of "adbkey": exporting it alone would put the
-        // AES key in a plain file, and restoring it alone would point the app at a key that
-        // cannot open the ciphertext this install holds.
-        "adbkey_encryption_mode",
-        "adbkey_software_key",
-        "auth_token",
-        "boot_count",
-        "force_dark_applied",
-        "force_dark_saved_night_mode",
-        "hiding_hidden_keys",
+    private val ALLOWED_KEYS = setOf(
+        // Core Shizuku settings
+        "start_on_boot",
+        "adb_without_developer_options",
+        "adb_without_developer_options_after_start",
+        "watchdog",
+        "tcp_mode",
+        "tcp_port",
+        "auto_disable_usb_debugging",
+        "auto_disable_usb_debugging_after_start",
+        "auto_disable_wireless_debugging",
+        "auto_disable_wireless_debugging_after_start",
+        "ringer_lock",
+        "language",
+        "light_theme",
+        "night_mode",
+        "black_night_theme",
+        "amoled_background_only",
+        "accent_color",
+        "palette_style",
+        "high_contrast",
+        "use_system_color",
+        "always_show_navigation_bar",
+        "show_scroll_to_top",
+        "secure_quick_tiles",
+        "require_grant_authentication",
+        "update_mode",
+        "legacy_pairing",
+        "start_method",
+        "wait_for_wifi",
+        "adb_fallback",
+        "force_wireless_debugging",
+        "persist_adb_port",
+        "persist_adb_port_declined",
+        "system_start_method",
+        "require_intent_token",
+        // Labs & feature toggles/lists
+        "activities_saved",
+        "labs_pinned_apps",
+        "firewall_blocked_packages",
+        "firewall_mobile_only_packages",
         "hiding_paused",
-        "hiding_since",
-        "hiding_vpn_chosen",
-        "hiding_vpn_client",
-        "hotspot_displaces_wifi_build",
-        "last_notified_update",
-        "last_adb_port",
-        "last_adb_port_boot",
-        "last_adb_transport",
-        "manually_stopped",
-        "mode",
-        "persist_adb_port_auto",
-        "persist_adb_port_refused_build",
-        "rotation_applied",
-        "rotation_base",
+        "hiding_disabled_signals",
+        "hiding_restart_on_open",
+        "force_dark_enabled",
+        "force_dark_apps",
+        "force_dark_system_theme",
+        "rotation_enabled",
         "rotation_modes",
-        "running_start_method",
-        "ringer_lock_mode",
-        "server_ran_since_boot",
-        "setup_done"
+        // Non-privileged module settings (never trust flags/digests)
+        "module_access_mode",
+        "module_allow_background",
+        "module_sort_a_to_z",
+        "module_sort_z_to_a",
+        "module_sort_size_low_to_high",
+        "module_sort_size_high_to_low",
+        "module_sort_enabled_first",
+        "module_sort_action_first",
+        "module_sort_webui_first",
+        "module_repo_sort_a_to_z",
+        "module_repo_sort_z_to_a",
+        "module_repo_sort_stars_low_to_high",
+        "module_repo_sort_stars_high_to_low"
     )
 
-    /** The values remembered to put a hidden setting back, which are not settings themselves. */
-    private val EXCLUDED_PREFIXES = listOf("hiding_originals_")
+    private val ALLOWED_PREFIXES = listOf(
+        "firewall_app_mode_",
+        "labs_gate_",
+        "labs_kept_",
+        "labs_sort_order_",
+        "labs_sort_keep_place_",
+        "hiding_apps_",
+        "module_source_"
+    )
 
     data class Backup(
         val settings: Map<String, Value>,
@@ -287,7 +324,7 @@ object SettingsBackup {
         )
 
     private fun isEligible(key: String): Boolean =
-        key !in EXCLUDED_KEYS && EXCLUDED_PREFIXES.none { key.startsWith(it) }
+        key in ALLOWED_KEYS || ALLOWED_PREFIXES.any { key.startsWith(it) }
 
     private fun shellAvailable(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
 

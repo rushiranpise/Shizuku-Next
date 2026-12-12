@@ -1,5 +1,9 @@
 package moe.shizuku.manager.module
 
+import android.system.Os
+import android.system.OsConstants
+import java.io.File
+import java.security.MessageDigest
 import moe.shizuku.manager.ShizukuSettings
 
 /**
@@ -13,6 +17,7 @@ object ModuleSettings {
     private const val KEY_ACCESS_MODE = "module_access_mode"
     private const val KEY_BACKGROUND = "module_allow_background"
     private const val KEY_TRUSTED_PREFIX = "module_trusted_"
+    private const val KEY_DIGEST_PREFIX = "module_digest_"
     private const val KEY_SOURCE_PREFIX = "module_source_"
 
     fun getAccessMode(): ModuleAccessMode =
@@ -36,7 +41,84 @@ object ModuleSettings {
         ShizukuSettings.getPreferences().edit()
             .putBoolean(KEY_TRUSTED_PREFIX + moduleId, trusted)
             .apply()
+        if (!trusted) {
+            ShizukuSettings.getSecretsPreferences().edit()
+                .remove(KEY_DIGEST_PREFIX + moduleId)
+                .apply()
+        }
     }
+
+    /** Marks [module] trusted alongside an integrity digest of its files on external storage. */
+    fun setTrusted(module: AdbModule, trusted: Boolean) {
+        if (!trusted) {
+            setTrusted(module.id, false)
+            return
+        }
+        val digest = computeDirectoryDigest(module.directory)
+        if (digest != null) {
+            ShizukuSettings.getSecretsPreferences().edit()
+                .putString(KEY_DIGEST_PREFIX + module.id, digest)
+                .apply()
+        }
+        setTrusted(module.id, true)
+    }
+
+    /**
+     * Checks whether [module] is trusted and its files match the digest recorded when trust was
+     * granted. Because modules live on shared external storage, mismatching files revoke trust.
+     */
+    fun verifyTrusted(module: AdbModule): Boolean {
+        if (!isTrusted(module.id)) return false
+        val expected = ShizukuSettings.getSecretsPreferences()
+            .getString(KEY_DIGEST_PREFIX + module.id, null)
+        val actual = computeDirectoryDigest(module.directory)
+        if (expected == null || actual == null || !MessageDigest.isEqual(
+                expected.toByteArray(Charsets.UTF_8),
+                actual.toByteArray(Charsets.UTF_8)
+            )
+        ) {
+            setTrusted(module.id, false)
+            return false
+        }
+        return true
+    }
+
+    private fun isSymlink(file: File): Boolean = runCatching {
+        OsConstants.S_ISLNK(Os.lstat(file.path).st_mode)
+    }.getOrDefault(true)
+
+    private fun computeDirectoryDigest(directory: File): String? = runCatching {
+        if (!directory.isDirectory || isSymlink(directory)) return@runCatching null
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(16 * 1024)
+        val files = directory.walkTopDown()
+            .onEnter { dir ->
+                val rel = runCatching { dir.relativeTo(directory).invariantSeparatorsPath }.getOrNull()
+                rel != AdbModule.LOGS_DIR && !isSymlink(dir)
+            }
+            .filter { file ->
+                if (!file.isFile || isSymlink(file)) return@filter false
+                val rel = file.relativeTo(directory).invariantSeparatorsPath
+                rel != AdbModule.DISABLE_MARKER
+            }
+            .sortedBy { it.relativeTo(directory).invariantSeparatorsPath }
+            .toList()
+        files.forEach { file ->
+            val rel = file.relativeTo(directory).invariantSeparatorsPath
+            digest.update(rel.toByteArray(Charsets.UTF_8))
+            digest.update(0)
+            digest.update(file.length().toString().toByteArray(Charsets.UTF_8))
+            digest.update(0)
+            file.inputStream().use { input ->
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n <= 0) break
+                    digest.update(buffer, 0, n)
+                }
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    }.getOrNull()
 
     /**
      * Where a module came from, when this app installed it from the catalogue.

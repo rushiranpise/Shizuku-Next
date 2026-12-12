@@ -63,7 +63,9 @@ object AdbModuleManager {
         File(context.getExternalFilesDir(null) ?: context.filesDir, ROOT_DIR)
 
     suspend fun list(context: Context): List<AdbModule> =
-        withContext(Dispatchers.IO) { installedModules(modulesRoot(context)) }
+        withContext(Dispatchers.IO) {
+            installedModules(modulesRoot(context)).onEach { ModuleSettings.verifyTrusted(it) }
+        }
 
     /**
      * Installs the module in [uri].
@@ -195,7 +197,8 @@ object AdbModuleManager {
             return ModuleActionResult(-1, "", "The module is switched off.")
         }
 
-        val command = moduleScriptCommand(module, script, mode, ModuleSettings.isTrusted(module.id), true)
+        val trusted = ModuleSettings.verifyTrusted(module)
+        val command = moduleScriptCommand(module, script, mode, trusted, true)
         if (!approve(ModuleCommandRequest(module, ModuleCommandSource.SERVICE, command))) {
             return ModuleActionResult(-1, "", "The command was not approved.")
         }
@@ -262,16 +265,17 @@ object AdbModuleManager {
         approve: suspend (ModuleCommandRequest) -> Boolean,
         timeoutSeconds: Int = ModuleRunLimits.SCRIPT_TIMEOUT_SECONDS,
     ): ModuleActionResult {
+        val trusted = withContext(Dispatchers.IO) { ModuleSettings.verifyTrusted(module) }
         if (!ModuleWebUi.canUseShellBridge(
                 module,
                 ModuleSettings.getAccessMode(),
-                ModuleSettings.isTrusted(module.id)
+                trusted
             )
         ) {
             return ModuleActionResult(-1, "", "This module has no shell bridge.")
         }
 
-        if (!ModuleSettings.isTrusted(module.id) &&
+        if (!trusted &&
             !approve(ModuleCommandRequest(module, ModuleCommandSource.WEB_UI, command))
         ) {
             return ModuleActionResult(-1, "", "The command was not approved.")
@@ -293,11 +297,12 @@ object AdbModuleManager {
         if (!module.enabled) return ModuleActionResult(-1, "", "The module is switched off.")
 
         val mode = ModuleSettings.getAccessMode()
+        val trusted = withContext(Dispatchers.IO) { ModuleSettings.verifyTrusted(module) }
         val command = moduleScriptCommand(
             module = module,
             script = script,
             mode = mode,
-            trusted = ModuleSettings.isTrusted(module.id),
+            trusted = trusted,
             background = background
         )
 

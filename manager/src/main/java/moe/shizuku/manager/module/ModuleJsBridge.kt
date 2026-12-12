@@ -43,7 +43,7 @@ class ModuleJsBridge(
         ModuleWebUi.moduleInfoJson(
             module = module,
             mode = ModuleSettings.getAccessMode(),
-            trusted = ModuleSettings.isTrusted(module.id),
+            trusted = ModuleSettings.verifyTrusted(module),
             backgroundAllowed = ModuleSettings.allowsBackground()
         )
 
@@ -83,7 +83,7 @@ class ModuleJsBridge(
 
     private fun runCommandJson(command: String, timeoutSeconds: Int): String {
         val mode = ModuleSettings.getAccessMode()
-        if (!ModuleWebUi.canUseShellBridge(module, mode, ModuleSettings.isTrusted(module.id))) {
+        if (!ModuleWebUi.canUseShellBridge(module, mode, ModuleSettings.verifyTrusted(module))) {
             return ModuleWebUi.refusedJson("This module has no shell bridge.")
         }
 

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -53,6 +54,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -635,6 +638,11 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         onValueChange = { exportPassword = it },
                         singleLine = true,
                         enabled = WifiBackup.canEncrypt(),
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            autoCorrectEnabled = false
+                        ),
                         label = { Text(stringResource(R.string.wifi_backup_password)) },
                         supportingText = {
                             Text(
@@ -677,6 +685,11 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     value = importPassword,
                     onValueChange = { importPassword = it },
                     singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        autoCorrectEnabled = false
+                    ),
                     label = { Text(stringResource(R.string.wifi_backup_password)) },
                     modifier = Modifier.fillMaxWidth()
                 )
