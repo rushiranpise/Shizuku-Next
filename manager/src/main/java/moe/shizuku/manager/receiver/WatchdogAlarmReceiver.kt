@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.R
@@ -31,29 +32,39 @@ import moe.shizuku.manager.utils.createChannelCompat
  * the watchdog can stay dead, which nothing inside the app could have bounded.
  *
  * This is a backstop, not a second recovery loop: it asks only whether the watchdog is alive, and
- * a running watchdog already polls the server every thirty seconds on its own. It says nothing
+ * a running watchdog looks after the server on its own. It says nothing
  * about the server, deliberately - that is the watchdog's job, and duplicating it here would give
  * two loops that can disagree.
  *
  * Deliberately a mitigation. The gap it cannot close is the interval itself: a watchdog killed
  * just after an alarm fired stays dead until the next one. Fifteen minutes is the trade - tight
  * enough to be worth having, loose enough not to be a battery complaint on its own.
+ *
+ * It does not wake the phone. The check waits for something else to, which on a phone lying on a
+ * table all night is the platform's own maintenance window or somebody picking it up, and a
+ * watchdog that is back by then is back in time: nobody was using the server before that.
  */
 class WatchdogAlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         // Doze batches alarms and a restart can redeliver one, so two firings close together are
         // one event; acting twice would start the service twice for no reason and re-arm twice.
-        val now = System.currentTimeMillis()
-        synchronized(FIRED_LOCK) {
-            if (now - lastFiredAt < DEBOUNCE_MS) {
-                Diag.debug(TAG, "Re-arm fired again within ${DEBOUNCE_MS / 1000}s, ignored")
-                return
-            }
-            lastFiredAt = now
+        //
+        // Measured on the clock that only goes forward. On the wall clock a correction backwards
+        // made every firing look like a repeat of one in the future.
+        val app = context.applicationContext
+        val now = SystemClock.elapsedRealtime()
+        val repeated = synchronized(FIRED_LOCK) {
+            (now - lastFiredAt < DEBOUNCE_MS).also { if (!it) lastFiredAt = now }
+        }
+        if (repeated) {
+            Diag.debug(TAG, "Re-arm fired again within ${DEBOUNCE_MS / 1000}s, ignored")
+            // Armed all the same: an alarm is spent once it has fired, whatever is made of it, and
+            // a firing that arms nothing is the last one. Does nothing when the watchdog is off.
+            schedule(app)
+            return
         }
 
-        val app = context.applicationContext
         if (!ShizukuSettings.getWatchdog()) {
             // Switched off since it was armed, so there is nothing to bring back and nothing to
             // re-arm. Not an error: the switch was turned off and the alarm had not been spent.
@@ -125,8 +136,7 @@ class WatchdogAlarmReceiver : BroadcastReceiver() {
         /**
          * The gap between the watchdog dying and this noticing, and the reason it is not smaller.
          *
-         * An inexact alarm in Doze is delivered at the platform's convenience, so a fifteen-minute
-         * ask already costs battery in a way a five-minute one would make worse for no real gain:
+         * A five-minute ask would have the process started three times as often for no real gain:
          * a server that is down is already being retried by the watchdog whenever it *is* alive,
          * and this only covers the case where nothing is alive to retry anything. Fifteen minutes
          * is also the tightest interval WorkManager will accept for periodic work, so it is the
@@ -143,7 +153,7 @@ class WatchdogAlarmReceiver : BroadcastReceiver() {
         private val FIRED_LOCK = Any()
 
         @Volatile
-        private var lastFiredAt = 0L
+        private var lastFiredAt = -DEBOUNCE_MS
 
         private fun pendingIntent(context: Context): PendingIntent =
             PendingIntent.getBroadcast(
@@ -165,7 +175,7 @@ class WatchdogAlarmReceiver : BroadcastReceiver() {
         fun schedule(context: Context) {
             if (!ShizukuSettings.getWatchdog()) return
             val manager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-            val at = System.currentTimeMillis() + INTERVAL_MS
+            val at = SystemClock.elapsedRealtime() + INTERVAL_MS
             val pending = pendingIntent(context)
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !manager.canScheduleExactAlarms()) {
@@ -175,9 +185,11 @@ class WatchdogAlarmReceiver : BroadcastReceiver() {
                     // re-arm fifteen minutes out has no need to be to the millisecond. Inexact
                     // still survives a dead process, which is the entire point; it is only the
                     // delivery time the platform gets to batch.
-                    manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+                    manager.set(AlarmManager.ELAPSED_REALTIME, at, pending)
                 } else {
-                    manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+                    // Exact where it may be, and still not a wake-up: it is an exact alarm that
+                    // the platform lets start a foreground service from the background.
+                    manager.setExact(AlarmManager.ELAPSED_REALTIME, at, pending)
                 }
                 Diag.debug(TAG, "Watchdog backstop armed for ${INTERVAL_MS / 60_000} minutes' time")
             } catch (e: Exception) {

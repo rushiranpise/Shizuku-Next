@@ -78,9 +78,12 @@ object SmartForegroundFirewall {
         return ForegroundApp(userId, packageName)
     }
 
-    private fun unlockedScreen(context: Context): Boolean {
+    internal fun screenOn(context: Context): Boolean =
+        context.getSystemService(PowerManager::class.java)?.isInteractive == true
+
+    internal fun unlockedScreen(context: Context): Boolean {
         val keyguard = context.getSystemService(KeyguardManager::class.java) ?: return false
-        return context.getSystemService(PowerManager::class.java)?.isInteractive == true &&
+        return screenOn(context) &&
             !keyguard.isKeyguardLocked && !keyguard.isDeviceLocked
     }
 
@@ -204,7 +207,18 @@ object SmartForegroundFirewall {
     private fun journal(context: Context) =
         AtomicFile(File(context.noBackupFilesDir, "smart_foreground_firewall"))
 
-    private fun read(journal: AtomicFile): Set<ExceptionRule> {
+    /**
+     * What the recovery record says, as it was last read or written here.
+     *
+     * A pass runs every second and this process is the only one that writes the file, so the file
+     * itself is read once. Guarded by the firewall lock, like the file.
+     */
+    private var cachedRules: Set<ExceptionRule>? = null
+
+    private fun read(journal: AtomicFile): Set<ExceptionRule> =
+        cachedRules ?: readFile(journal).also { cachedRules = it }
+
+    private fun readFile(journal: AtomicFile): Set<ExceptionRule> {
         val fields = try {
             journal.openRead().bufferedReader().use { it.readLines() }
         } catch (_: FileNotFoundException) {
@@ -229,6 +243,8 @@ object SmartForegroundFirewall {
     }
 
     private fun write(journal: AtomicFile, rules: Set<ExceptionRule>): Boolean {
+        // Unknown until it has been read back: the record is what a block is restored from.
+        cachedRules = null
         if (rules.isEmpty()) {
             journal.delete()
             return read(journal).isEmpty()

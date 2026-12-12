@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
@@ -40,8 +41,9 @@ import moe.shizuku.manager.utils.createChannelCompat
  *
  * Three triggers rather than a poll alone. The content observer catches a change as it happens,
  * the screen-on broadcast catches the moment a service is most likely to have been killed in the
- * background, and the minute heartbeat catches changes that produce neither. The check itself is
- * one preference read and one secure-settings read, and writes only when something is missing.
+ * background, and the minute heartbeat catches changes that produce neither while the screen is
+ * on. The check itself is one preference read and one secure-settings read, and writes only when
+ * something is missing.
  */
 class AccessibilityKeepAliveService : Service() {
 
@@ -51,6 +53,9 @@ class AccessibilityKeepAliveService : Service() {
         private const val NOTIFICATION_ID = 1457
         private const val CHECK_MS = 60_000L
         private const val MIN_GAP_MS = 3_000L
+
+        /** The longest gap between checks, for a service that something keeps taking out again. */
+        private const val MAX_GAP_MS = 10 * 60_000L
 
         /** Starts the daemon when there is something to keep on, and stops it when there is not. */
         fun refresh(context: Context) {
@@ -73,14 +78,23 @@ class AccessibilityKeepAliveService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var heartbeat: Job? = null
     private var observer: ContentObserver? = null
-    private var lastCheck = 0L
 
-    private val screenOn = object : BroadcastReceiver() {
+    /** Guards the three below: checks are asked for from several threads. */
+    private val checkLock = Any()
+    private var lastCheck = -MAX_GAP_MS
+    private var gapMs = MIN_GAP_MS
+    private var postponed = false
+
+    private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_ON ||
-                intent.action == Intent.ACTION_USER_PRESENT
-            ) {
-                schedule(1_500L)
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> heartbeat?.cancel()
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                    // Somebody is here, so a service that was given up on for a while is tried.
+                    synchronized(checkLock) { gapMs = MIN_GAP_MS }
+                    schedule(1_500L)
+                    startHeartbeat()
+                }
             }
         }
     }
@@ -102,14 +116,22 @@ class AccessibilityKeepAliveService : Service() {
         )
 
         registerNotExportedReceiver(
-            screenOn,
+            screen,
             IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_USER_PRESENT)
             }
         )
 
         schedule(0L)
+        startHeartbeat()
+    }
+
+    /** Runs while the screen is on; a change made while it is off still reaches the observer. */
+    private fun startHeartbeat() {
+        if (heartbeat?.isActive == true) return
+        if (getSystemService(PowerManager::class.java)?.isInteractive == false) return
         heartbeat = scope.launch {
             while (isActive) {
                 delay(CHECK_MS)
@@ -121,21 +143,17 @@ class AccessibilityKeepAliveService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Every startForegroundService has to be answered, not only the one that created this.
         startAsForeground()
-        if (heartbeat?.isActive != true) {
-            heartbeat = scope.launch {
-                while (isActive) {
-                    delay(CHECK_MS)
-                    check()
-                }
-            }
-        }
+        startHeartbeat()
+        // The list of pinned services may be what changed.
+        synchronized(checkLock) { gapMs = MIN_GAP_MS }
+        schedule(0L)
         return START_STICKY
     }
 
     override fun onDestroy() {
         observer?.let { contentResolver.unregisterContentObserver(it) }
         observer = null
-        runCatching { unregisterReceiver(screenOn) }
+        runCatching { unregisterReceiver(screen) }
         heartbeat?.cancel()
         scope.cancel()
         super.onDestroy()
@@ -151,11 +169,25 @@ class AccessibilityKeepAliveService : Service() {
     }
 
     private fun check() {
-        // A restore writes the list, which notifies the observer, which would check again. Two
-        // seconds apart is enough for that second look to see the list already repaired.
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastCheck < MIN_GAP_MS) return
-        lastCheck = now
+        // A restore writes the list, which notifies the observer, which would check again. A few
+        // seconds apart is enough for that second look to see the list already repaired. A look
+        // asked for too early is made when the gap is over, not dropped: it can be the change.
+        synchronized(checkLock) {
+            val now = SystemClock.elapsedRealtime()
+            val wait = lastCheck + gapMs - now
+            if (wait > 0) {
+                if (!postponed) {
+                    postponed = true
+                    scope.launch {
+                        delay(wait)
+                        synchronized(checkLock) { postponed = false }
+                        check()
+                    }
+                }
+                return
+            }
+            lastCheck = now
+        }
 
         if (!AccessibilityKeepAlive.isEnabled(this) ||
             AccessibilityKeepAlive.pinned(this).isEmpty()
@@ -167,6 +199,11 @@ class AccessibilityKeepAliveService : Service() {
         val restored = runCatching { AccessibilitySettings.restoreMissing(this) }
             .onFailure { Log.w(TAG, "Accessibility check failed", it) }
             .getOrDefault(false)
+        // Taken out again as soon as it is put back, something on the device does not want it
+        // there, and writing it every few seconds changes nothing but the battery.
+        synchronized(checkLock) {
+            gapMs = if (restored) (gapMs * 2).coerceAtMost(MAX_GAP_MS) else MIN_GAP_MS
+        }
         if (restored) Log.i(TAG, "Restored a pinned accessibility service")
     }
 

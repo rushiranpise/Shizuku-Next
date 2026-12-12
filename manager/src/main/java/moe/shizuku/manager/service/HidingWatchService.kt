@@ -78,8 +78,14 @@ class HidingWatchService : Service() {
 
         private const val POLL_MS = 1200L
 
-        /** How often the state is looked at while hiding is paused and there is nothing to do. */
+        /** How often the state is looked at while hiding is paused and the other two are not. */
         private const val IDLE_MS = 1500L
+
+        /**
+         * The same when there is nothing else to do either. Resuming hiding, and every change to a
+         * list, wakes the watch by itself, so this is only for a change that did not.
+         */
+        private const val PAUSED_MS = 60_000L
 
         /**
          * How often a dead server is asked for, at most.
@@ -198,6 +204,7 @@ class HidingWatchService : Service() {
         val rotationWaiting: Boolean
     )
 
+    @Volatile
     private var lastNotificationKey: NotificationKey? = null
 
     private val screenReceiver = object : BroadcastReceiver() {
@@ -372,7 +379,12 @@ class HidingWatchService : Service() {
             // Rotation and force dark are rules of their own, and keep to them whether or not
             // hiding is paused. Both need the same answer about the app in front, so it is asked
             // once here rather than twice.
-            val foreground = runCatching { Hiding.foregroundPackage() }
+            //
+            // Not asked at all while hiding is paused and neither of them has work: the question
+            // costs a shell command, and nobody is left to use the answer.
+            val idle = Hiding.isPaused() &&
+                !RotationOverride.hasForceWork() && !ForceDark.hasWorkToDo()
+            val foreground = if (idle) null else runCatching { Hiding.foregroundPackage() }
                 .onFailure { Diag.warn(TAG, "the foreground read failed", it) }
                 .getOrNull()
 
@@ -398,7 +410,7 @@ class HidingWatchService : Service() {
                     notifyIfChanged(hidingFor = null, paused = true)
                     paused = true
                 }
-                withTimeoutOrNull(IDLE_MS) { wake.receive() }
+                withTimeoutOrNull(if (idle) PAUSED_MS else IDLE_MS) { wake.receive() }
                 continue
             }
 

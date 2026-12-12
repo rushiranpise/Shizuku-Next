@@ -33,6 +33,7 @@ import moe.shizuku.manager.ktx.registerNotExportedReceiver
 import moe.shizuku.manager.manage.RingerLock
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.createChannelCompat
+import rikka.shizuku.Shizuku
 
 /**
  * Holds the ringer mode while the keyguard is up.
@@ -95,7 +96,11 @@ class RingerLockService : Service() {
     private var pendingLockRecheck = false
 
     /** The mode the notification currently describes, so it is not posted on every pass. */
+    @Volatile
     private var shownMode = RingerLock.NO_MODE
+
+    /** The server being back is the moment a mode that could not be set can be. */
+    private val binderReceived = Shizuku.OnBinderReceivedListener { wake.trySend(Unit) }
 
     private val eventReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -124,6 +129,7 @@ class RingerLockService : Service() {
         )
 
         ensureForeground()
+        Shizuku.addBinderReceivedListener(binderReceived)
 
         watching = scope.launch { watch() }
     }
@@ -131,7 +137,9 @@ class RingerLockService : Service() {
     private fun ensureForeground() {
         // Posted before the first pass: a foreground service without its notification is one the
         // platform is free to kill.
-        val notification = notification(RingerLock.NO_MODE)
+        // The mode already shown, if there is one: this also runs for every later start, and the
+        // watch only posts a mode that differs from the one it believes is up.
+        val notification = notification(shownMode)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID,
@@ -159,6 +167,7 @@ class RingerLockService : Service() {
     override fun onDestroy() {
         running.set(false)
         runCatching { unregisterReceiver(eventReceiver) }
+        Shizuku.removeBinderReceivedListener(binderReceived)
         scope.cancel()
         super.onDestroy()
     }
@@ -212,6 +221,11 @@ class RingerLockService : Service() {
                             "putting it back to ${RingerLock.modeName(held)}"
                     )
                     if (RingerLock.setMode(held)) {
+                        retryDelayMs = RETRY_BASE_MS
+                    } else if (!Shizuku.pingBinder()) {
+                        // Nothing can set it without the server, and asking again does not bring
+                        // one: the listener says when there is one.
+                        Diag.warn(TAG, "could not put the ringer mode back: Shizuku is not running")
                         retryDelayMs = RETRY_BASE_MS
                     } else {
                         Diag.warn(TAG, "could not put the ringer mode back; backing off ${retryDelayMs}ms")

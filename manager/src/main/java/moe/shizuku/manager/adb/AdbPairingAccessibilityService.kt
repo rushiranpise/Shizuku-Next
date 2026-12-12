@@ -8,12 +8,15 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -62,10 +65,19 @@ class AdbPairingAccessibilityService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
 
+    /** For what outlives a callback, and ends with the service: a search, a pairing. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** This and [paired] are read on the main thread and written by the pairing's. */
+    @Volatile
     private var pairing = false
 
     /** True once a pair succeeded: the dialog can stay open, but it must not be read again. */
+    @Volatile
     private var paired = false
+
+    /** When the windows were last read for the dialog, so a scrolling list is not read per frame. */
+    private var lastReadAt = 0L
 
     /** Last code we attempted, so dialog refreshes don't retry the code we failed on. */
     private var lastAttempt: String? = null
@@ -138,9 +150,34 @@ class AdbPairingAccessibilityService : AccessibilityService() {
             return
         }
 
+        armTimeout()
+
         // On a phone the app has just opened Developer options with the Wireless debugging
         // row highlighted. Take the two taps from there; the reader below handles the dialog.
         handler.postDelayed(driveAgain, DRIVE_INITIAL_DELAY_MS)
+    }
+
+    /**
+     * Switches the service off when no pairing came of it.
+     *
+     * Left on, it is handed every change in Settings for as long as the phone is used, and reads
+     * the window each time. The app switches it on again for the next pairing.
+     */
+    private val timeout = object : Runnable {
+        override fun run() {
+            if (pairing) {
+                handler.postDelayed(this, TIMEOUT_BUSY_MS)
+                return
+            }
+            Diag.info(TAG, "No pairing within ${TIMEOUT_MS / 60_000} minutes, switching off")
+            disableSelf()
+        }
+    }
+
+    private fun armTimeout() {
+        if (isTelevision) return
+        handler.removeCallbacks(timeout)
+        handler.postDelayed(timeout, TIMEOUT_MS)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -166,13 +203,18 @@ class AdbPairingAccessibilityService : AccessibilityService() {
 
         handler.removeCallbacks(readAgain)
         readsLeft = READ_ATTEMPTS
-        readAgain.run()
+        // A scrolling list sends an event for every frame, and a read walks the whole window. The
+        // time is counted from the last read, not from this event, so a window that never stops
+        // changing is still read.
+        val wait = lastReadAt + READ_MIN_GAP_MS - SystemClock.uptimeMillis()
+        if (wait > 0) handler.postDelayed(readAgain, wait) else readAgain.run()
     }
 
     private val readAgain = object : Runnable {
         override fun run() {
             if (pairing || paired) return
 
+            lastReadAt = SystemClock.uptimeMillis()
             val dialog = readPairingDialog()
             if (dialog != null) {
                 val signature = listOfNotNull(dialog.code, dialog.host, dialog.port?.toString())
@@ -526,7 +568,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
         }
         pairing = true
 
-        GlobalScope.launch(Dispatchers.IO) {
+        scope.launch(Dispatchers.IO) {
             // The dialog's own address when it has one, and the port the device advertises when
             // it does not: the pairing service is on `_adb-tls-pairing._tcp` either way, which
             // is how the notification flow finds it. On Android 17 this is the only way to
@@ -617,8 +659,10 @@ class AdbPairingAccessibilityService : AccessibilityService() {
     }
 
     private fun toast(message: String) {
-        GlobalScope.launch(Dispatchers.Main) {
-            Toast.makeText(this@AdbPairingAccessibilityService, message, Toast.LENGTH_LONG).show()
+        // Not in [scope]: the message that a pairing worked is shown as the service goes away.
+        val app = applicationContext
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(app, message, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -634,7 +678,14 @@ class AdbPairingAccessibilityService : AccessibilityService() {
         Diag.info(TAG, "Unbound, paired: $paired")
         if (instance === this) instance = null
         handler.removeCallbacksAndMessages(null)
+        scope.cancel()
         return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        scope.cancel()
+        super.onDestroy()
     }
 
     companion object {
@@ -642,6 +693,13 @@ class AdbPairingAccessibilityService : AccessibilityService() {
 
         /** How long a TV user has to reach the pairing dialog before the service gives up. */
         private const val TV_TIMEOUT_MS = 3 * 60_000L
+
+        /**
+         * The same on a phone or a watch, counted from the last time pairing was asked for. Longer,
+         * because the user may be turning on developer options first.
+         */
+        private const val TIMEOUT_MS = 10 * 60_000L
+        private const val TIMEOUT_BUSY_MS = 60_000L
 
         /**
          * True when the app enabled the service itself and its first connection should leave
@@ -670,6 +728,9 @@ class AdbPairingAccessibilityService : AccessibilityService() {
         /** How many times a touch on Settings is followed up, and how far apart. */
         private const val READ_ATTEMPTS = 15
         private const val READ_INTERVAL_MS = 400L
+
+        /** The least time between two reads of the window, however many events arrive. */
+        private const val READ_MIN_GAP_MS = 250L
 
         /** The two rows between Developer options and the dialog, and how often to look. */
         private const val WIRELESS_TEXT = "Wireless debugging"
@@ -713,6 +774,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
             service.driveDone = false
             service.wirelessOpened = false
             service.driveAttempts = 0
+            service.armTimeout()
             service.handler.removeCallbacks(service.driveAgain)
             service.handler.postDelayed(service.driveAgain, DRIVE_INITIAL_DELAY_MS)
         }

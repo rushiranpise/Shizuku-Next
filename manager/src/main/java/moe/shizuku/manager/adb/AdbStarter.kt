@@ -41,7 +41,14 @@ private const val TAG = "AdbStarter"
 
 /** The ADB TLS handshake was rejected: the device is not paired with us. */
 class AdbPairingRequiredException(message: String?, cause: Throwable?) :
-    Exception(message, cause)
+    Exception(message, cause) {
+
+    /**
+     * Whether the device said that it does not trust this app's key. The handshake can also fail
+     * for a reason that passes, such as adbd restarting under it, and only this one does not.
+     */
+    val keyRejected: Boolean = cause?.isCertificateUnknown() == true
+}
 
 private fun Throwable.isCertificateUnknown(): Boolean {
     val text = message ?: return false

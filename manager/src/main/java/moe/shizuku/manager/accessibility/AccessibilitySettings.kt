@@ -54,6 +54,27 @@ object AccessibilitySettings {
     private const val SERVICES = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
     private const val ENABLED = Settings.Secure.ACCESSIBILITY_ENABLED
 
+    /**
+     * The services among [ids] that Android can run: installed, and neither they nor their app
+     * disabled.
+     */
+    private fun available(context: Context, ids: Set<String>): Set<String> {
+        val pm = context.packageManager
+        val intent = Intent(AccessibilityService.SERVICE_INTERFACE)
+        val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.queryIntentServices(intent, PackageManager.ResolveInfoFlags.of(0L))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.queryIntentServices(intent, 0)
+        }
+        val known = resolved.mapNotNullTo(mutableSetOf()) { info ->
+            info.serviceInfo?.let {
+                canonicalAccessibilityId(ComponentName(it.packageName, it.name).flattenToString())
+            }
+        }
+        return ids.filterTo(mutableSetOf()) { it in known }
+    }
+
     /** Every installed accessibility service, enabled or not, sorted by the name on the row. */
     fun installed(context: Context): List<AccessibilityServiceEntry> {
         val pm = context.packageManager
@@ -118,7 +139,12 @@ object AccessibilitySettings {
         if (pinned.isEmpty()) return false
 
         val current = enabled(context)
-        val missing = pinned - current
+        if (current.containsAll(pinned)) return false
+        // Only what can be switched on. Android takes a service that is not there out of the list
+        // as soon as it is written, which is a change this is told about and answers with the same
+        // write, for as long as the pin is there. The pin itself stays: the app may be in the
+        // middle of an update.
+        val missing = available(context, pinned - current)
         if (missing.isEmpty()) return false
 
         return write(context, current + missing)
@@ -160,6 +186,9 @@ object AccessibilitySettings {
         } catch (e: Throwable) {
             Log.w(TAG, "Accessibility list could not be written through the shell", e)
             false
+        } finally {
+            // Its three pipes stay open until then.
+            runCatching { process.destroy() }
         }
     }
 }

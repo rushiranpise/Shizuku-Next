@@ -46,6 +46,9 @@ class SmartForegroundFirewallService : Service() {
         private const val MODE = "firewall_mode"
         private const val POLL_MS = 1000L
 
+        /** While the screen is on and locked: the unlock is announced, this is for one that is not. */
+        private const val LOCKED_POLL_MS = 5000L
+
         private val mutableStatus = MutableStateFlow(Status.OFF)
         val status = mutableStatus.asStateFlow()
         private val mutableMode = MutableStateFlow(FirewallMode.DEFAULT)
@@ -75,6 +78,9 @@ class SmartForegroundFirewallService : Service() {
         wake.trySend(Unit)
     }
 
+    /** A block that could not be put back without the server can be put back once it is there. */
+    private val binderReceived = Shizuku.OnBinderReceivedListener { wake.trySend(Unit) }
+
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             wake.trySend(Unit)
@@ -92,10 +98,12 @@ class SmartForegroundFirewallService : Service() {
         )
         startAsForeground()
         Shizuku.addBinderDeadListener(binderDead)
+        Shizuku.addBinderReceivedListener(binderReceived)
         registerNotExportedReceiver(
             screen,
             IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_USER_PRESENT)
             }
         )
@@ -128,6 +136,7 @@ class SmartForegroundFirewallService : Service() {
         requestedMode = FirewallMode.DEFAULT
         scope.cancel()
         Shizuku.removeBinderDeadListener(binderDead)
+        Shizuku.removeBinderReceivedListener(binderReceived)
         runCatching { unregisterReceiver(screen) }
         mutableMode.value = FirewallMode.DEFAULT
         mutableStatus.value = Status.OFF
@@ -169,7 +178,18 @@ class SmartForegroundFirewallService : Service() {
                     NOTIFICATION_ID, notification(status, requestedMode)
                 )
             }
-            withTimeoutOrNull(POLL_MS) { wake.receive() }
+            // No app is in front while the screen is off, and the pass above has put its block
+            // back, so there is nothing to look at until the screen comes on. Not while a block
+            // could not be put back: that is tried again until it is, as long as there is a
+            // server to do it.
+            val interval = when {
+                status == Status.RESTORING -> if (Shizuku.pingBinder()) POLL_MS else null
+                !SmartForegroundFirewall.screenOn(this) -> null
+                !SmartForegroundFirewall.unlockedScreen(this) -> LOCKED_POLL_MS
+                else -> POLL_MS
+            }
+            if (interval == null) wake.receive()
+            else withTimeoutOrNull(interval) { wake.receive() }
         }
     }
 

@@ -14,6 +14,7 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -111,6 +112,9 @@ object ForcedWirelessDebugging {
     private const val DISPLACEMENT_WATCH_MS = 5_000L
     private const val DISPLACEMENT_CONFIRM_MS = 1_000L
     private const val DISPLACEMENT_POLL_MS = 250L
+
+    /** Guards every change of [reservation], so that one is never replaced without being closed. */
+    private val reservationLock = Any()
 
     @Volatile
     private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
@@ -330,9 +334,14 @@ object ForcedWirelessDebugging {
         // The reservation's own class does not exist below Android 8, which is also the only
         // platform where there is never a reservation to release.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        runCatching { reservation?.close() }
+        val held = synchronized(reservationLock) { reservation.also { reservation = null } }
+        close(held)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun close(held: WifiManager.LocalOnlyHotspotReservation?) {
+        runCatching { held?.close() }
             .onFailure { Diag.warn(AppConstants.TAG, "Could not close the local-only hotspot", it) }
-        reservation = null
     }
 
     fun isHotspotRunning(): Boolean = reservation != null
@@ -394,7 +403,20 @@ object ForcedWirelessDebugging {
         repeat(attempts) { attempt ->
             val result = attemptHotspot(wifi, attempt, attempts)
             if (result.reservation != null) {
-                reservation = result.reservation
+                val previous = synchronized(reservationLock) {
+                    reservation.also { reservation = result.reservation }
+                }
+                close(previous)
+                // The attempt this is for may have been cancelled, and its [releaseHotspot] have
+                // run, between the platform's answer and this line. Looked at after the write: a
+                // cancellation that comes later is followed by a release that finds it.
+                if (!currentCoroutineContext().isActive) {
+                    val own = synchronized(reservationLock) {
+                        result.reservation.takeIf { it === reservation }?.also { reservation = null }
+                    }
+                    close(own)
+                    currentCoroutineContext().ensureActive()
+                }
                 log("local-only hotspot is up")
                 return true
             }
@@ -420,32 +442,35 @@ object ForcedWirelessDebugging {
         var answered = false
         var threw = false
         var retryable = true
-        var timedOutOrCancelled = false
-        val started = try {
+        val delivery = HotspotDelivery()
+        val answer = try {
             withTimeoutOrNull(HOTSPOT_TIMEOUT_MS) {
                 withContext(Dispatchers.Main) {
-                    suspendCancellableCoroutine { cont ->
+                    suspendCancellableCoroutine<Boolean> { cont ->
                         try {
                             wifi.startLocalOnlyHotspot(
                                 object : WifiManager.LocalOnlyHotspotCallback() {
                                     override fun onStarted(res: WifiManager.LocalOnlyHotspotReservation) {
                                         answered = true
-                                        if (timedOutOrCancelled || !cont.isActive) {
-                                            runCatching { res.close() }
+                                        // Kept outside the coroutine: a result that is resumed
+                                        // into one that is cancelled before it gets to run is
+                                        // dropped, and the hotspot with it would stay up.
+                                        if (delivery.offer(res)) {
+                                            if (cont.isActive) cont.resume(true)
                                         } else {
-                                            cont.resume(res)
+                                            close(res)
                                         }
                                     }
 
                                     override fun onStopped() {
                                         answered = true
-                                        if (cont.isActive) cont.resume(null)
+                                        if (cont.isActive) cont.resume(false)
                                     }
 
                                     override fun onFailed(failure: Int) {
                                         reason = failure
                                         answered = true
-                                        if (cont.isActive) cont.resume(null)
+                                        if (cont.isActive) cont.resume(false)
                                     }
                                 },
                                 Handler(Looper.getMainLooper())
@@ -459,17 +484,17 @@ object ForcedWirelessDebugging {
                             retryable = e !is SecurityException
                             Diag.warn(AppConstants.TAG, "Could not start a local-only hotspot", e)
                             lastRefusal = "${e.javaClass.simpleName}: ${e.message}"
-                            if (cont.isActive) cont.resume(null)
+                            if (cont.isActive) cont.resume(false)
                         }
                     }
                 }
-            }.also {
-                if (it == null) timedOutOrCancelled = true
             }
         } catch (t: Throwable) {
-            timedOutOrCancelled = true
+            close(delivery.finish())
             throw t
         }
+        // Whatever arrived, also when the time ran out as it did; anything later is refused above.
+        val started = delivery.finish()
 
         when {
             reason != null -> Diag.warn(
@@ -480,13 +505,33 @@ object ForcedWirelessDebugging {
             // Silence would look the same as a refusal in the log, and the difference
             // matters: a call that never answers means the Wi-Fi stack was not ready yet.
             // Only a timeout gets this line; an immediate exception has its own reason.
-            started == null && !answered && !threw -> Diag.warn(
+            answer == null && started == null && !answered && !threw -> Diag.warn(
                 AppConstants.TAG,
                 "Local-only hotspot did not answer within ${HOTSPOT_TIMEOUT_MS / 1000}s " +
                     "(attempt ${attempt + 1} of $attempts)"
             ).also { lastRefusal = "no answer within ${HOTSPOT_TIMEOUT_MS / 1000}s" }
         }
         return HotspotAttempt(started, retryable)
+    }
+
+    /** Where a hotspot that came up is left for the request, until the request is over. */
+    private class HotspotDelivery {
+        private var held: WifiManager.LocalOnlyHotspotReservation? = null
+        private var finished = false
+
+        /** False when nobody is waiting any more, and the caller has to close it. */
+        @Synchronized
+        fun offer(reservation: WifiManager.LocalOnlyHotspotReservation): Boolean {
+            if (finished) return false
+            held = reservation
+            return true
+        }
+
+        @Synchronized
+        fun finish(): WifiManager.LocalOnlyHotspotReservation? {
+            finished = true
+            return held.also { held = null }
+        }
     }
 
     private class HotspotAttempt(
