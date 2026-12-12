@@ -494,7 +494,32 @@ class WatchdogService : Service() {
         startRecoveryLoop()
     }
 
+    private fun ensureForeground() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                NOTIFICATION_ID_WATCHDOG,
+                buildNotification(),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(
+                NOTIFICATION_ID_WATCHDOG,
+                buildNotification()
+            )
+        }
+    }
+
+    private fun servicePendingIntent(requestCode: Int, intent: Intent): PendingIntent {
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            PendingIntent.getForegroundService(this, requestCode, intent, flags)
+        } else {
+            PendingIntent.getService(this, requestCode, intent, flags)
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        ensureForeground()
         if (intent?.action == ACTION_START_NOW) {
             // The breaker exists to stop the app retrying on its own, not to refuse the user.
             // A start from here goes through the same path as the home screen's button, so the
@@ -523,18 +548,6 @@ class WatchdogService : Service() {
             WatchdogAlarmReceiver.cancel(applicationContext)
             stopSelf()
             return START_NOT_STICKY
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                NOTIFICATION_ID_WATCHDOG,
-                buildNotification(),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            )
-        } else {
-            startForeground(
-                NOTIFICATION_ID_WATCHDOG,
-                buildNotification()
-            )
         }
         checkServerAndRestartIfDead()
         return START_STICKY
@@ -587,9 +600,7 @@ class WatchdogService : Service() {
         val stopIntent = Intent(this, WatchdogService::class.java).apply {
             action = "ACTION_STOP_SERVICE"
         }
-        val stopPendingIntent = PendingIntent.getService(
-            this, 1, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val stopPendingIntent = servicePendingIntent(1, stopIntent)
 
         // Say how Shizuku is running, like every other status notification does.
         val runningMethod = runningMethodLabel()
@@ -706,11 +717,9 @@ class WatchdogService : Service() {
             .addAction(
                 0,
                 getString(R.string.watchdog_given_up_action_start),
-                PendingIntent.getService(
-                    this,
+                servicePendingIntent(
                     2,
-                    Intent(this, WatchdogService::class.java).setAction(ACTION_START_NOW),
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                    Intent(this, WatchdogService::class.java).setAction(ACTION_START_NOW)
                 )
             )
             .build()

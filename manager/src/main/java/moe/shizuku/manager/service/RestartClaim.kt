@@ -31,6 +31,7 @@ class RestartClaim(private val staleAfterMs: Long) {
     }
 
     /** Takes the claim for [now] (an elapsed-realtime stamp), or says why it could not. */
+    @Synchronized
     fun take(now: Long): Outcome {
         if (taken.compareAndSet(false, true)) {
             takenAt.set(now)
@@ -44,6 +45,7 @@ class RestartClaim(private val staleAfterMs: Long) {
     }
 
     /** Gives it back, whatever became of the restart. */
+    @Synchronized
     fun release() {
         taken.set(false)
     }

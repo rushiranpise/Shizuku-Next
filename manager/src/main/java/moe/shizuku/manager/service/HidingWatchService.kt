@@ -4,11 +4,14 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -18,9 +21,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
@@ -29,6 +34,7 @@ import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ktx.isUserUnlockedCompat
+import moe.shizuku.manager.ktx.registerNotExportedReceiver
 import moe.shizuku.manager.manage.ForceDark
 import moe.shizuku.manager.manage.Hiding
 import moe.shizuku.manager.manage.HidingGrants
@@ -68,6 +74,7 @@ class HidingWatchService : Service() {
 
         private const val CHANNEL_ID = "hiding"
         private const val NOTIFICATION_ID = 1452
+        private const val UNAVAILABLE_NOTIFICATION_ID = 1456
 
         private const val POLL_MS = 1200L
 
@@ -176,6 +183,34 @@ class HidingWatchService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var watching: Job? = null
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+
+    @Volatile
+    private var screenInteractive = true
+
+    private data class NotificationKey(
+        val hidingFor: String?,
+        val paused: Boolean,
+        val unavailable: Boolean,
+        val forcingDark: Boolean,
+        val hidingActive: Boolean,
+        val rotatingPkg: String?,
+        val rotationWaiting: Boolean
+    )
+
+    private var lastNotificationKey: NotificationKey? = null
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> screenInteractive = false
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                    screenInteractive = true
+                    wake.trySend(Unit)
+                }
+            }
+        }
+    }
 
     /** When a start was last asked for, so a server that cannot come back is not nagged. */
     private var lastStartAttempt = 0L
@@ -209,18 +244,48 @@ class HidingWatchService : Service() {
         super.onCreate()
         running.set(true)
         channel()
+        runCatching {
+            getSystemService(NotificationManager::class.java)?.cancel(UNAVAILABLE_NOTIFICATION_ID)
+        }
+        screenInteractive = getSystemService(PowerManager::class.java)?.isInteractive ?: true
+        registerNotExportedReceiver(
+            screenReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }
+        )
 
         // Asked for once, quietly, the first time the watch runs. Both are shell commands, so
         // there is no dialog to show and nothing for the user to decide: a list was switched on,
         // and without these two it cannot see the foreground without the shell.
         scope.launch { HidingGrants.ensureQuietly() }
 
+        ensureForeground()
+
+        watching = scope.launch { watch() }
+    }
+
+    private fun ensureForeground() {
         // Posted before the first pass, because a foreground service that has not posted its
         // notification yet is one the platform will kill.
+        val hidingFor = holding.get()
+        val paused = Hiding.isPaused()
+        val forcingDark = ForceDark.isApplied()
+        lastNotificationKey = NotificationKey(
+            hidingFor = hidingFor,
+            paused = paused,
+            unavailable = false,
+            forcingDark = forcingDark,
+            hidingActive = Hiding.isActive(),
+            rotatingPkg = RotationOverride.applied()?.packageName,
+            rotationWaiting = RotationOverride.hasForceWork()
+        )
         val notification = notification(
-            hidingFor = null,
-            paused = Hiding.isPaused(),
-            forcingDark = ForceDark.isApplied()
+            hidingFor = hidingFor,
+            paused = paused,
+            forcingDark = forcingDark
         )
         // The type argument arrived with Android 10 (API 29); below it the two-argument call
         // is the only one there is, and it is also the only one that is legal there.
@@ -233,8 +298,6 @@ class HidingWatchService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
-
-        watching = scope.launch { watch() }
     }
 
     /**
@@ -244,14 +307,25 @@ class HidingWatchService : Service() {
      * that did not come back would leave it that way until somebody opened this app. Sticky is
      * the platform asking for it to be started again, which is exactly what is wanted here.
      */
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        ensureForeground()
+        if (watching?.isActive != true) {
+            watching = scope.launch { watch() }
+        }
+        wake.trySend(Unit)
+        return START_STICKY
+    }
 
     override fun onDestroy() {
         running.set(false)
         holding.set(null)
+        runCatching { unregisterReceiver(screenReceiver) }
         // The display lock is device-wide, so a watch that goes away must put it back. If the
         // shell is already gone, restore keeps its saved base and the next watch tries again.
-        runCatching { RotationOverride.restore() }
+        // Run off the main thread because RotationOverride.restore() runs a shell command.
+        thread(name = "hiding-watch-restore") {
+            runCatching { RotationOverride.restore() }
+        }
         scope.cancel()
         super.onDestroy()
     }
@@ -265,9 +339,14 @@ class HidingWatchService : Service() {
                 Hiding.restoreAll()
                 ForceDark.restore()
                 RotationOverride.restore()
-                notify(notification(hidingFor = null, paused = false))
+                notifyIfChanged(hidingFor = null, paused = false)
                 stopSelf()
                 return
+            }
+
+            if (!screenInteractive) {
+                wake.receive()
+                continue
             }
 
             // Nothing can see the foreground, so nothing can know the app that made this
@@ -280,7 +359,12 @@ class HidingWatchService : Service() {
             if (!Hiding.canWatch()) {
                 Hiding.restoreAll()
                 RotationOverride.restore()
-                notify(notification(hidingFor = null, paused = false, unavailable = true))
+                // Post on a separate notification ID so stopSelf() removing the foreground
+                // notification does not erase the notice that hiding stopped.
+                notify(
+                    notification(hidingFor = null, paused = false, unavailable = true),
+                    UNAVAILABLE_NOTIFICATION_ID
+                )
                 stopSelf()
                 return
             }
@@ -311,10 +395,10 @@ class HidingWatchService : Service() {
                 if (!paused) {
                     holding.set(null)
                     Hiding.restoreAll()
-                    notify(notification(hidingFor = null, paused = true))
+                    notifyIfChanged(hidingFor = null, paused = true)
                     paused = true
                 }
-                delay(IDLE_MS)
+                withTimeoutOrNull(IDLE_MS) { wake.receive() }
                 continue
             }
 
@@ -351,7 +435,7 @@ class HidingWatchService : Service() {
                 if (runCatching { Hiding.restartForLaunch(restartTarget) }.getOrDefault(false)) {
                     Diag.info(TAG, "restarted $restartTarget so it reads the hidden settings")
                 }
-                delay(POLL_MS)
+                withTimeoutOrNull(POLL_MS) { wake.receive() }
                 continue
             }
 
@@ -368,10 +452,10 @@ class HidingWatchService : Service() {
                 if (restartedFor == closed.first) restartedFor = null
             }
 
-            notify(notification(hidingFor, paused = false, forcingDark = ForceDark.isApplied()))
+            notifyIfChanged(hidingFor, paused = false, forcingDark = ForceDark.isApplied())
             logState(hidingFor)
             askForTheServerBack(hidingFor)
-            delay(POLL_MS)
+            withTimeoutOrNull(POLL_MS) { wake.receive() }
         }
     }
 
@@ -425,9 +509,29 @@ class HidingWatchService : Service() {
             .onFailure { Diag.warn(TAG, "asking for a start failed", it) }
     }
 
-    private fun notify(notification: Notification) {
+    private fun notifyIfChanged(
+        hidingFor: String?,
+        paused: Boolean,
+        unavailable: Boolean = false,
+        forcingDark: Boolean = false
+    ) {
+        val key = NotificationKey(
+            hidingFor = hidingFor,
+            paused = paused,
+            unavailable = unavailable,
+            forcingDark = forcingDark,
+            hidingActive = Hiding.isActive(),
+            rotatingPkg = RotationOverride.applied()?.packageName,
+            rotationWaiting = RotationOverride.hasForceWork()
+        )
+        if (key == lastNotificationKey) return
+        lastNotificationKey = key
+        notify(notification(hidingFor, paused, unavailable, forcingDark))
+    }
+
+    private fun notify(notification: Notification, id: Int = NOTIFICATION_ID) {
         runCatching {
-            getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification)
+            getSystemService(NotificationManager::class.java)?.notify(id, notification)
         }
     }
 

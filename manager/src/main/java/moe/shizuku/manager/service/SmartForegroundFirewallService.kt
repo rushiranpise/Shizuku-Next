@@ -119,7 +119,7 @@ class SmartForegroundFirewallService : Service() {
         requestedMode = FirewallMode.DEFAULT
         scope.cancel()
         Shizuku.removeBinderDeadListener(binderDead)
-        unregisterReceiver(screen)
+        runCatching { unregisterReceiver(screen) }
         mutableMode.value = FirewallMode.DEFAULT
         mutableStatus.value = Status.OFF
         super.onDestroy()
@@ -150,8 +150,8 @@ class SmartForegroundFirewallService : Service() {
             }
             if (startId != lastStartId) continue
             if (status == Status.OFF) {
-                stopSelfResult(startId)
-                return
+                if (stopSelfResult(startId)) return
+                continue
             }
             if (status != mutableStatus.value || requestedMode != mutableMode.value) {
                 mutableStatus.value = status
@@ -168,11 +168,17 @@ class SmartForegroundFirewallService : Service() {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
-        val stop = PendingIntent.getService(
-            this, 0, Intent(this, SmartForegroundFirewallService::class.java)
-                .putExtra(MODE, FirewallMode.DEFAULT.name),
-            PendingIntent.FLAG_IMMUTABLE
-        )
+        val stopIntent = Intent(this, SmartForegroundFirewallService::class.java)
+            .putExtra(MODE, FirewallMode.DEFAULT.name)
+        val stop = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            PendingIntent.getForegroundService(
+                this, 0, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        } else {
+            PendingIntent.getService(
+                this, 0, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
         val message = when (status) {
             Status.RESTORING -> R.string.firewall_smart_restoring
             Status.UNAVAILABLE -> R.string.firewall_smart_unavailable

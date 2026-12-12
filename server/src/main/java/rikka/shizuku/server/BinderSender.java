@@ -14,8 +14,11 @@ import android.text.TextUtils;
 
 import androidx.annotation.RequiresApi;
 
-import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import kotlin.collections.ArraysKt;
 import rikka.hidden.compat.ActivityManagerApis;
@@ -33,23 +36,27 @@ public class BinderSender {
     private static final String PERMISSION = "moe.shizuku.manager.permission.API_V23";
 
     private static ShizukuService sShizukuService;
+    private static final ExecutorService BINDER_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "shizuku-binder-sender");
+        t.setDaemon(true);
+        return t;
+    });
 
     private static class ProcessObserver extends ProcessObserverAdapter {
 
-        private static final List<Integer> PID_LIST = new ArrayList<>();
+        private static final Set<Integer> PID_LIST = new HashSet<>();
 
         @Override
         public void onForegroundActivitiesChanged(int pid, int uid, boolean foregroundActivities) throws RemoteException {
             LOGGER.d("onForegroundActivitiesChanged: pid=%d, uid=%d, foregroundActivities=%s", pid, uid, foregroundActivities ? "true" : "false");
 
             synchronized (PID_LIST) {
-                if (PID_LIST.contains(pid) || !foregroundActivities) {
+                if (!foregroundActivities || !PID_LIST.add(pid)) {
                     return;
                 }
-                PID_LIST.add(pid);
             }
 
-            sendBinder(uid, pid);
+            enqueueSendBinder(uid, pid);
         }
 
         @Override
@@ -57,10 +64,7 @@ public class BinderSender {
             LOGGER.d("onProcessDied: pid=%d, uid=%d", pid, uid);
 
             synchronized (PID_LIST) {
-                int index = PID_LIST.indexOf(pid);
-                if (index != -1) {
-                    PID_LIST.remove(index);
-                }
+                PID_LIST.remove(pid);
             }
         }
 
@@ -69,20 +73,19 @@ public class BinderSender {
             LOGGER.d("onProcessStateChanged: pid=%d, uid=%d, procState=%d", pid, uid, procState);
 
             synchronized (PID_LIST) {
-                if (PID_LIST.contains(pid)) {
+                if (!PID_LIST.add(pid)) {
                     return;
                 }
-                PID_LIST.add(pid);
             }
 
-            sendBinder(uid, pid);
+            enqueueSendBinder(uid, pid);
         }
     }
 
     @RequiresApi(api = Build.VERSION_CODES.N)
     private static class UidObserver extends UidObserverAdapter {
 
-        private static final List<Integer> UID_LIST = new ArrayList<>();
+        private static final Set<Integer> UID_LIST = new HashSet<>();
 
         @Override
         public void onUidActive(int uid) throws RemoteException {
@@ -116,26 +119,33 @@ public class BinderSender {
 
         private void uidStarts(int uid) throws RemoteException {
             synchronized (UID_LIST) {
-                if (UID_LIST.contains(uid)) {
+                if (!UID_LIST.add(uid)) {
                     LOGGER.v("Uid %d already starts", uid);
                     return;
                 }
-                UID_LIST.add(uid);
                 LOGGER.v("Uid %d starts", uid);
             }
 
-            sendBinder(uid, -1);
+            enqueueSendBinder(uid, -1);
         }
 
         private void uidGone(int uid) {
             synchronized (UID_LIST) {
-                int index = UID_LIST.indexOf(uid);
-                if (index != -1) {
-                    UID_LIST.remove(index);
+                if (UID_LIST.remove(uid)) {
                     LOGGER.v("Uid %d dead", uid);
                 }
             }
         }
+    }
+
+    private static void enqueueSendBinder(int uid, int pid) {
+        BINDER_EXECUTOR.execute(() -> {
+            try {
+                sendBinder(uid, pid);
+            } catch (Throwable tr) {
+                LOGGER.w(tr, "sendBinder failed for uid=%d pid=%d", uid, pid);
+            }
+        });
     }
 
     private static void sendBinder(int uid, int pid) throws RemoteException {
@@ -143,8 +153,7 @@ public class BinderSender {
         if (packages.isEmpty())
             return;
 
-        LOGGER.d("sendBinder to uid %d: packages=%s", uid, TextUtils.join(", ", packages));
-        ServerLog.mark("sendBinder to uid " + uid + ", pid " + pid);
+        LOGGER.d("sendBinder to uid %d (pid %d): packages=%s", uid, pid, TextUtils.join(", ", packages));
 
         int userId = uid / 100000;
         for (String packageName : packages) {
