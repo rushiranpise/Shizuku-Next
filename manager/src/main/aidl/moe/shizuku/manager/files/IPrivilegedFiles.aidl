@@ -38,6 +38,9 @@ interface IPrivilegedFiles {
     /** Removes [path], and everything under it when [recursive] is set. */
     boolean delete(String path, boolean recursive);
 
+    /** Whether [child] resolves strictly inside [parent] (or equals [parent] if [allowEqual]) without symlink escape. */
+    boolean isInside(String parent, String child, boolean allowEqual);
+
     /**
      * One record per entry of the directory [path], separated by newlines.
      *

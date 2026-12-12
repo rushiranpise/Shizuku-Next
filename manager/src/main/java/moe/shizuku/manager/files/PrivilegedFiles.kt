@@ -54,7 +54,8 @@ object PrivilegedFiles {
         val name: String,
         val directory: Boolean,
         val size: Long,
-        val modified: Long
+        val modified: Long,
+        val symlink: Boolean = false,
     ) {
         val path: String get() = name
     }
@@ -165,6 +166,11 @@ object PrivilegedFiles {
         if (!call { it.delete(path, recursive) }) throw IOException("cannot remove $path")
     }
 
+    /** Whether [child] resolves inside [parent] in the privileged filesystem view without symlink escape. */
+    @Throws(IOException::class)
+    fun isInside(parent: String, child: String, allowEqual: Boolean = false): Boolean =
+        call { it.isInside(parent, child, allowEqual) }
+
     /** Writes a file, making its parent directory if that is what is missing. */
     @Throws(IOException::class)
     fun openWrite(path: String): ParcelFileDescriptor {
@@ -198,14 +204,24 @@ object PrivilegedFiles {
      * would leave a process running that nothing is going to use.
      */
     fun close() {
-        val current = synchronized(lock) {
-            val held = service
+        val current: IPrivilegedFiles?
+        val held: IBinder?
+        val recipient: IBinder.DeathRecipient?
+        val latch: CountDownLatch?
+        synchronized(lock) {
+            current = service
+            held = binder
+            recipient = deathRecipient
+            latch = binding
             service = null
             binder = null
             deathRecipient = null
             binding = null
-            held
         }
+        if (held != null && recipient != null) {
+            runCatching { held.unlinkToDeath(recipient, 0) }
+        }
+        latch?.countDown()
 
         runCatching { current?.destroy() }
         runCatching { Shizuku.unbindUserService(args, connection, false) }
@@ -313,7 +329,8 @@ object PrivilegedFiles {
                 name = unescape(fields[0]),
                 directory = fields[1] == "d",
                 size = size,
-                modified = modified
+                modified = modified,
+                symlink = fields[1] == "l",
             )
         }
         .toList()
@@ -336,6 +353,7 @@ object PrivilegedFiles {
                 '\\' -> out.append('\\')
                 't' -> out.append('\t')
                 'n' -> out.append('\n')
+                'r' -> out.append('\r')
                 else -> out.append(escaped)
             }
             index += 2

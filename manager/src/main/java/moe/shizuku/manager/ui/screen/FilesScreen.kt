@@ -839,9 +839,11 @@ private fun openWith(context: Context, path: String, name: String): Boolean {
     val intent = Intent(Intent.ACTION_VIEW)
         .setDataAndType(uri, mimeOf(name))
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+    val chooser = Intent.createChooser(intent, name)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-    return runCatching { context.startActivity(intent) }.isSuccess
+    return runCatching { context.startActivity(chooser) }.isSuccess
 }
 
 /**

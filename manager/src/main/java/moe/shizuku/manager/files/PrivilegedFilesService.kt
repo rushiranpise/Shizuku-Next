@@ -1,9 +1,15 @@
 package moe.shizuku.manager.files
 
 import android.content.Context
+import android.os.Binder
+import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.system.Os
+import android.system.OsConstants
 import androidx.annotation.Keep
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 /**
  * The other side of [IPrivilegedFiles], running in a process Shizuku started for this app.
@@ -25,12 +31,27 @@ import java.io.File
 @Keep
 class PrivilegedFilesService() : IPrivilegedFiles.Stub() {
 
-    /** Shizuku may construct a user service either way, so both are accepted. */
-    @Suppress("UNUSED_PARAMETER")
-    constructor(context: Context) : this()
+    private var expectedCallerUid: Int? = null
 
-    override fun open(path: String, mode: Int): ParcelFileDescriptor =
-        ParcelFileDescriptor.open(File(path), mode)
+    /** Shizuku may construct a user service either way, so both are accepted. */
+    constructor(context: Context) : this() {
+        expectedCallerUid = context.applicationInfo?.uid
+    }
+
+    private fun enforceCaller() {
+        val expected = expectedCallerUid ?: return
+        if (Binder.getCallingUid() != expected) {
+            throw SecurityException("Caller UID ${Binder.getCallingUid()} is not authorized")
+        }
+    }
+
+    private fun isSymlink(path: String): Boolean =
+        runCatching { OsConstants.S_ISLNK(Os.lstat(path).st_mode) }.getOrDefault(false)
+
+    override fun open(path: String, mode: Int): ParcelFileDescriptor {
+        enforceCaller()
+        return ParcelFileDescriptor.open(File(path), mode)
+    }
 
     /**
      * `sh -c`, with the two streams merged.
@@ -41,12 +62,39 @@ class PrivilegedFilesService() : IPrivilegedFiles.Stub() {
      * own output as the message, so the app does not show a failure as an empty success.
      */
     override fun exec(command: String): String {
+        enforceCaller()
         val process = ProcessBuilder("sh", "-c", command)
             .redirectErrorStream(true)
             .start()
 
-        val output = process.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-        val code = process.waitFor()
+        val outputBuffer = ByteArrayOutputStream()
+        var truncated = false
+        process.inputStream.use { stream ->
+            val buf = ByteArray(8192)
+            while (true) {
+                val read = stream.read(buf)
+                if (read <= 0) break
+                val remaining = MAX_EXEC_OUTPUT - outputBuffer.size()
+                if (remaining > 0) {
+                    outputBuffer.write(buf, 0, minOf(read, remaining))
+                } else {
+                    truncated = true
+                }
+            }
+        }
+        val finished = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            process.waitFor(EXEC_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        } else {
+            process.waitFor()
+            true
+        }
+        if (!finished) {
+            process.destroy()
+            throw IllegalStateException("the command timed out after ${EXEC_TIMEOUT_SECONDS}s")
+        }
+        val output = outputBuffer.toString(Charsets.UTF_8.name()) +
+            if (truncated) "\n...[truncated]" else ""
+        val code = process.exitValue()
         if (code != 0) {
             throw IllegalStateException(
                 output.trim().ifEmpty { "the command exited with $code" }.take(MAX_MESSAGE)
@@ -64,47 +112,104 @@ class PrivilegedFilesService() : IPrivilegedFiles.Stub() {
      * record of its own.
      */
     override fun list(path: String): String {
+        enforceCaller()
         val entries = File(path).listFiles() ?: return ""
+
+        val classified = entries.map { entry ->
+            val symlink = isSymlink(entry.path)
+            val isDir = !symlink && entry.isDirectory
+            Triple(entry, symlink, isDir)
+        }
 
         // Directories first, then by name, so the screen and the service agree on the order and
         // the app is not sorting several hundred records it just paid a binder call for.
-        val sorted = entries.sortedWith(
-            compareByDescending<File> { it.isDirectory }
-                .thenBy { it.name.lowercase() }
+        val sorted = classified.sortedWith(
+            compareByDescending<Triple<File, Boolean, Boolean>> { it.third }
+                .thenBy { it.first.name.lowercase() }
         )
 
-        return sorted.joinToString("\n") { entry ->
-            val size = if (entry.isDirectory) 0L else runCatching { entry.length() }.getOrDefault(0L)
+        return sorted.joinToString("\n") { (entry, symlink, isDir) ->
+            val size = if (isDir || symlink) 0L else runCatching { entry.length() }.getOrDefault(0L)
+            val kind = when {
+                symlink -> 'l'
+                isDir -> 'd'
+                else -> 'f'
+            }
             escape(entry.name) + '\t' +
-                (if (entry.isDirectory) 'd' else 'f') + '\t' +
+                kind + '\t' +
                 size + '\t' +
                 entry.lastModified()
         }
     }
 
-    override fun exists(path: String): Boolean = File(path).exists()
-
-    override fun mkdir(path: String): Boolean {
-        val file = File(path)
-        return file.isDirectory || file.mkdirs()
+    override fun exists(path: String): Boolean {
+        enforceCaller()
+        return File(path).exists()
     }
 
-    override fun rename(from: String, to: String): Boolean = File(from).renameTo(File(to))
+    override fun mkdir(path: String): Boolean {
+        enforceCaller()
+        val file = File(path)
+        return (!isSymlink(path) && file.isDirectory) || file.mkdirs()
+    }
+
+    override fun rename(from: String, to: String): Boolean {
+        enforceCaller()
+        return File(from).renameTo(File(to))
+    }
+
+    override fun isInside(parent: String, child: String, allowEqual: Boolean): Boolean {
+        enforceCaller()
+        val parentCanonical = runCatching { File(parent).canonicalFile }.getOrNull() ?: return false
+        val childCanonical = runCatching { File(child).canonicalFile }.getOrNull() ?: return false
+
+        val parentPath = parentCanonical.path
+        val childPath = childCanonical.path
+        val prefix = if (parentPath == "/") "/" else "$parentPath/"
+
+        val contained = if (allowEqual) {
+            childPath == parentPath || childPath.startsWith(prefix)
+        } else {
+            childPath.startsWith(prefix)
+        }
+        if (!contained) return false
+
+        // Reject if any existing intermediate component between parent and child is a symlink.
+        var cursor: File? = childCanonical
+        while (cursor != null && cursor != parentCanonical) {
+            if (isSymlink(cursor.path)) return false
+            cursor = cursor.parentFile
+        }
+        return true
+    }
 
     /**
-     * Deletes, deepest first.
+     * Deletes, deepest first, without following symlinks.
      *
      * A directory only goes when it is empty, so the children have to be taken before it - and
      * each one's own answer matters, because a tree that could not be finished has to say so
      * rather than report success over the part that went.
      */
     override fun delete(path: String, recursive: Boolean): Boolean {
+        enforceCaller()
+        return deleteInternal(path, recursive)
+    }
+
+    private fun deleteInternal(path: String, recursive: Boolean): Boolean {
         val file = File(path)
-        if (!file.exists()) return false
-        if (file.isDirectory) {
+        val stat = runCatching { Os.lstat(path) }.getOrNull()
+        if (stat == null && !file.exists()) return false
+
+        val isSymlink = stat != null && OsConstants.S_ISLNK(stat.st_mode)
+        if (isSymlink) {
+            return file.delete()
+        }
+
+        val isDir = if (stat != null) OsConstants.S_ISDIR(stat.st_mode) else file.isDirectory
+        if (isDir) {
             if (!recursive) return file.delete()
             file.listFiles()?.forEach { child ->
-                if (!delete(child.path, true)) return false
+                if (!deleteInternal(child.path, true)) return false
             }
         }
         return file.delete()
@@ -117,12 +222,15 @@ class PrivilegedFilesService() : IPrivilegedFiles.Stub() {
      * is told to stop, which is what this is for.
      */
     override fun destroy() {
+        enforceCaller()
         System.exit(0)
     }
 
     private companion object {
         /** Well under the binder's reply limit, so a long error cannot fail the call itself. */
         const val MAX_MESSAGE = 16 * 1024
+        const val MAX_EXEC_OUTPUT = 512 * 1024
+        const val EXEC_TIMEOUT_SECONDS = 60L
 
         /**
          * Backslash first, or the escapes added for tab and newline would be escaped again.
@@ -131,5 +239,6 @@ class PrivilegedFilesService() : IPrivilegedFiles.Stub() {
             .replace("\\", "\\\\")
             .replace("\t", "\\t")
             .replace("\n", "\\n")
+            .replace("\r", "\\r")
     }
 }

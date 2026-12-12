@@ -26,6 +26,8 @@ object FileOperations {
 
     /** How much is moved between the two descriptors at a time. */
     private const val Chunk = 64 * 1024
+    private const val MAX_EXTRACT_ENTRIES = 10_000
+    private const val MAX_EXTRACT_BYTES = 1024L * 1024 * 1024
 
     enum class Stage { COPYING, MOVING, DELETING, COMPRESSING, EXTRACTING }
 
@@ -78,22 +80,22 @@ object FileOperations {
         onProgress: (Progress) -> Unit,
         cancelled: () -> Boolean
     ): Outcome = run("move") {
-        val jobs = plan(paths, into)
-        val scale = jobs.fold(Scale(0, 0)) { acc, (from, _) -> acc + weigh(from, cancelled) }
+        val jobs = plan(paths, into).map { (from, to) -> Triple(from, to, weigh(from, cancelled)) }
+        val totalBytes = jobs.sumOf { it.third.bytes }
         var moved = 0L
 
-        for ((from, to) in jobs) {
+        for ((from, to, jobScale) in jobs) {
             if (cancelled()) return@run Outcome.Cancelled
             val renamed = runCatching { PrivilegedFiles.rename(from, to) }.getOrDefault(false)
             if (renamed) {
-                moved += weigh(from, cancelled).bytes
-                onProgress(Progress(Stage.MOVING, name(to), moved, scale.bytes))
+                moved += jobScale.bytes
+                onProgress(Progress(Stage.MOVING, name(to), moved, totalBytes))
                 continue
             }
             // Another filesystem, or a rename the platform refused: same work as a copy, with the
             // source taken away afterwards - and only afterwards, so a failed move leaves the
             // file where it was.
-            val copied = transfer(from, to, moved, scale.bytes, Stage.MOVING, onProgress, cancelled)
+            val copied = transfer(from, to, moved, totalBytes, Stage.MOVING, onProgress, cancelled)
                 ?: return@run Outcome.Cancelled
             moved += copied
             if (!runCatching { PrivilegedFiles.delete(from) }.isSuccess) {
@@ -180,16 +182,22 @@ object FileOperations {
             ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
                 ZipInputStream(input).use { zip ->
                     var done = 0L
+                    var entryCount = 0
                     while (true) {
                         if (cancelled()) return@run Outcome.Cancelled
                         val entry = zip.nextEntry ?: break
+                        if (++entryCount > MAX_EXTRACT_ENTRIES) {
+                            return@run Outcome.Failed("archive has too many entries")
+                        }
                         val entryName = entry.name
+                        if (!isSafeRelativeEntry(entryName)) {
+                            return@run Outcome.Failed("$entryName points outside ${name(into)}")
+                        }
 
-                        // Zip-slip: an archive may name `../../etc/passwd`, and following that
-                        // name is how extracting a harmless-looking zip writes outside the folder
-                        // it was pointed at.
+                        // Zip-slip: canonicalize inside the privileged service so symlinks inside
+                        // shell-only directories cannot escape the extraction root.
                         val target = join(into, entryName)
-                        if (!isInside(into, target)) {
+                        if (!PrivilegedFiles.isInside(into, target, allowEqual = entry.isDirectory)) {
                             return@run Outcome.Failed("$entryName points outside ${name(into)}")
                         }
 
@@ -198,7 +206,10 @@ object FileOperations {
                         } else {
                             ParcelFileDescriptor.AutoCloseOutputStream(
                                 PrivilegedFiles.openWrite(target)
-                            ).use { out -> done += pump(zip, out, cancelled) ?: return@run Outcome.Cancelled }
+                            ).use { out ->
+                                done += pump(zip, out, cancelled, maxBytes = MAX_EXTRACT_BYTES - done)
+                                    ?: return@run Outcome.Cancelled
+                            }
                         }
                         zip.closeEntry()
                         onProgress(Progress(Stage.EXTRACTING, name(entryName), done, entry.size.coerceAtLeast(0)))
@@ -244,6 +255,7 @@ object FileOperations {
     ): Long? {
         val entry = entryOf(from)
         if (entry == null) return if (cancelled()) null else fail(from)
+        if (entry.symlink) return 0L
 
         if (!entry.directory) {
             PrivilegedFiles.openRead(from).use { source ->
@@ -266,6 +278,7 @@ object FileOperations {
         var moved = 0L
         for (child in PrivilegedFiles.list(from)) {
             if (cancelled()) return null
+            if (child.symlink) continue
             val childFrom = join(from, child.name)
             val childTo = join(to, child.name)
             val childMoved = transfer(
@@ -294,13 +307,16 @@ object FileOperations {
     private fun weigh(path: String, cancelled: () -> Boolean): Scale {
         if (cancelled()) return Scale(0, 0)
         val entry = entryOf(path) ?: return Scale(0, 0)
+        if (entry.symlink) return Scale(0, 0)
         if (!entry.directory) return Scale(entry.size, 1)
 
         var scale = Scale(0, 0)
         runCatching {
             PrivilegedFiles.list(path).forEach { child ->
                 if (cancelled()) return@forEach
-                scale += weigh(join(path, child.name), cancelled)
+                if (!child.symlink) {
+                    scale += weigh(join(path, child.name), cancelled)
+                }
             }
         }
         return scale
@@ -310,13 +326,16 @@ object FileOperations {
     private fun collect(path: String, cancelled: () -> Boolean, onEach: (String, Boolean, Long) -> Unit) {
         if (cancelled()) return
         val entry = entryOf(path) ?: return
+        if (entry.symlink) return
         onEach(path, entry.directory, entry.size)
         if (!entry.directory) return
 
         runCatching {
             PrivilegedFiles.list(path).forEach { child ->
                 if (cancelled()) return@forEach
-                collect(join(path, child.name), cancelled, onEach)
+                if (!child.symlink) {
+                    collect(join(path, child.name), cancelled, onEach)
+                }
             }
         }
     }
@@ -330,15 +349,21 @@ object FileOperations {
     }
 
     /** Moves bytes until the input ends, reporting how many, or null when it was cancelled. */
-    private fun pump(input: InputStream, output: OutputStream, cancelled: () -> Boolean): Long? {
+    private fun pump(
+        input: InputStream,
+        output: OutputStream,
+        cancelled: () -> Boolean,
+        maxBytes: Long = Long.MAX_VALUE,
+    ): Long? {
         val buffer = ByteArray(Chunk)
         var moved = 0L
         while (true) {
             if (cancelled()) return null
             val read = input.read(buffer)
             if (read <= 0) break
-            output.write(buffer, 0, read)
             moved += read
+            if (moved > maxBytes) throw IOException("archive exceeds maximum uncompressed size")
+            output.write(buffer, 0, read)
         }
         // Flushed rather than left to close: a zip is finished by its own close, and a stream that
         // is still holding the tail is how the last chunk goes missing.
@@ -346,13 +371,13 @@ object FileOperations {
         return moved
     }
 
-    private fun isInside(into: String, target: String): Boolean {
-        val parent = File(into).canonicalPathOrNull() ?: return false
-        val child = File(target).canonicalPathOrNull() ?: return false
-        return child == parent || child.startsWith("$parent/")
+    private fun isSafeRelativeEntry(name: String): Boolean {
+        if (name.isEmpty() || name.startsWith("/") || name.startsWith("\\") || name.contains('\u0000')) {
+            return false
+        }
+        if (name.length >= 2 && name[1] == ':') return false
+        return name.split('/', '\\').none { it == ".." }
     }
-
-    private fun File.canonicalPathOrNull(): String? = runCatching { canonicalPath }.getOrNull()
 
     private operator fun Scale.plus(other: Scale) = Scale(bytes + other.bytes, files + other.files)
 

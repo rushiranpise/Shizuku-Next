@@ -35,8 +35,11 @@ class PrivilegedFileProvider : ContentProvider() {
         // this app offers needs it yet.
         if (mode != "r") throw FileNotFoundException("this provider only reads")
 
-        val path = uri.path?.removePrefix("/")?.takeIf { it.isNotEmpty() }
-            ?: throw FileNotFoundException("no path in $uri")
+        val rawPath = uri.path ?: throw FileNotFoundException("no path in $uri")
+        val path = if (rawPath.startsWith("/")) rawPath else "/$rawPath"
+        if (path == "/" || path.contains('\u0000') || path.split('/').any { it == ".." }) {
+            throw FileNotFoundException("invalid path in $uri")
+        }
 
         return try {
             PrivilegedFiles.openRead(path)

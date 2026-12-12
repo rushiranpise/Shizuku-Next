@@ -237,12 +237,16 @@ object AppDataArchive {
             }
 
             val expected = (manifest.sections + MANIFEST).toSet()
-            val top = PrivilegedFiles.list(work).map { it.name }.toSet()
-            if (top != expected) {
+            val topEntries = PrivilegedFiles.list(work).associateBy { it.name }
+            if (topEntries.keys != expected) {
                 return@withContext Outcome.Failed("the archive does not match its manifest")
             }
+            if (topEntries[MANIFEST]?.directory != false || topEntries[MANIFEST]?.symlink == true) {
+                return@withContext Outcome.Failed("the archive manifest is invalid")
+            }
             for (section in manifest.sections) {
-                if (!PrivilegedFiles.exists("$work/$section")) {
+                val sectionEntry = topEntries[section]
+                if (sectionEntry == null || !sectionEntry.directory || sectionEntry.symlink) {
                     return@withContext Outcome.Failed("the archive is missing $section")
                 }
             }
@@ -396,25 +400,31 @@ object AppDataArchive {
     ) {
         if (cancelled()) return
         val entry = entryOf(path) ?: throw IOException("$path is no longer there")
+        if (entry.symlink) return
         onEach(path, entry.directory, entry.size)
         if (!entry.directory) return
 
         for (child in PrivilegedFiles.list(path)) {
             if (cancelled()) return
-            collect(join(path, child.name), cancelled, onEach)
+            if (!child.symlink) {
+                collect(join(path, child.name), cancelled, onEach)
+            }
         }
     }
 
     private fun weigh(path: String, cancelled: () -> Boolean): Scale {
         if (cancelled()) return Scale(0, 0)
         val entry = entryOf(path) ?: throw IOException("$path is no longer there")
+        if (entry.symlink) return Scale(0, 0)
         if (!entry.directory) return Scale(entry.size, 1)
 
         var scale = Scale(0, 0)
         for (child in PrivilegedFiles.list(path)) {
             if (cancelled()) return scale
-            val childScale = weigh(join(path, child.name), cancelled)
-            scale = Scale(scale.bytes + childScale.bytes, scale.files + childScale.files)
+            if (!child.symlink) {
+                val childScale = weigh(join(path, child.name), cancelled)
+                scale = Scale(scale.bytes + childScale.bytes, scale.files + childScale.files)
+            }
         }
         return scale
     }
