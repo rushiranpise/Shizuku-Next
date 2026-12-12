@@ -65,6 +65,7 @@ import moe.shizuku.manager.accessibility.AccessibilityKeepAlive
 import moe.shizuku.manager.manage.FirewallChain
 import moe.shizuku.manager.manage.ForceDark
 import moe.shizuku.manager.manage.Hiding
+import moe.shizuku.manager.manage.AutoStartGate
 import moe.shizuku.manager.manage.PackageTools
 import moe.shizuku.manager.manage.RingerLock
 import moe.shizuku.manager.manage.RotationOverride
@@ -303,7 +304,7 @@ private fun activeFeatures(context: Context): Set<Detail> = buildSet {
                 else 0
 
             feature == AppToggleFeature.AUTOSTART ->
-                PackageTools.readOpDeniedInstalledKeys(context, feature.op).size
+                AutoStartGate.restrictions()?.blocked?.size ?: 0
             else -> PackageTools.readFirewallBlockedInstalled(context).size
         }
 

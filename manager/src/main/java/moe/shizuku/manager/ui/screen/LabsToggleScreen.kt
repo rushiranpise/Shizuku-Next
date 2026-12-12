@@ -91,7 +91,7 @@ import moe.shizuku.manager.manage.AutoStartGate
 import moe.shizuku.manager.manage.BlockedGates
 import moe.shizuku.manager.manage.FirewallChain
 import moe.shizuku.manager.manage.FirewallAppMode
-import moe.shizuku.manager.manage.FirewallKey
+import moe.shizuku.manager.manage.LabSwitch
 import moe.shizuku.manager.manage.FirewallMode
 import moe.shizuku.manager.manage.Hiding
 import moe.shizuku.manager.manage.HidingGrants
@@ -258,9 +258,16 @@ fun LabsToggleScreen(
 ) {
     val context = LocalContext.current
     val pm = context.packageManager
+    val autostart = feature == AppToggleFeature.AUTOSTART
+    val supported = !autostart || AutoStartGate.supported
+    val revision by AutoStartGate.revision.collectAsState()
+    val server by remember { ShizukuStateMachine.asFlow() }.collectAsState(ShizukuStateMachine.get())
+    var busy by remember { mutableStateOf(false) }
+    var readFailed by remember { mutableStateOf(false) }
 
     var apps by remember { mutableStateOf<List<PackageInfo>>(emptyList()) }
     var blocked by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var uidWide by remember { mutableStateOf<Set<String>>(emptySet()) }
     var mobileOnly by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
@@ -277,12 +284,15 @@ fun LabsToggleScreen(
     val firewallMode by SmartForegroundFirewallService.mode.collectAsState()
     var changedAppModes by remember { mutableStateOf<Map<String, FirewallAppMode>>(emptyMap()) }
     var vpnClient by remember { mutableStateOf(Hiding.chosenVpnClient()) }
-    var gateOn by remember {
+    var applyingRestrictions by remember {
         mutableStateOf(
             feature.signal?.let { Hiding.isSignalEnabled(it) }
                 ?: BlockedGates.isEnabled(feature.name)
         )
     }
+    val gateOn = if (autostart) supported else applyingRestrictions
+    val canChangeAutostart = supported && running && !busy && !loading
+    val canEditAutostartApps = canChangeAutostart && applyingRestrictions
     // The name rather than the package, with the package as the fallback: what a person chose is
     // PairVPN, and "com.pairvpn" is the answer to a different question.
     val vpnClientLabel = vpnClient
@@ -303,33 +313,31 @@ fun LabsToggleScreen(
         else -> pi.packageName
     }
 
+    fun canBulkEdit(pi: PackageInfo) = pi.packageName !in pinned && slotKey(pi) !in uidWide
+
     /** What putting one app on or off this list writes, whichever kind of list it is. */
     suspend fun writeBlocked(packageName: String, shouldBlock: Boolean): Boolean = when {
         feature.signal != null -> Hiding.setOnList(feature.signal, packageName, shouldBlock)
-        feature == AppToggleFeature.AUTOSTART ->
-            PackageTools.setOpBlocked(
-                context,
-                FirewallKey.packageOf(packageName),
-                feature.op,
-                shouldBlock,
-                FirewallKey.userIdOf(packageName)
-            )
+        autostart -> AutoStartGate.setExplicitChanges(listOf(packageName), shouldBlock) == 0
 
         else -> PackageTools.setNetworkBlocked(context, packageName, shouldBlock)
     }
 
-    LaunchedEffect(version) {
+    LaunchedEffect(version, if (autostart) revision to server else null, busy) {
+        if (busy) return@LaunchedEffect
+        val readRevision = revision
         loading = true
         Log.d(AppConstants.TAG, "${feature.name}: reading the apps and their state")
 
-        apps = withContext(Dispatchers.IO) {
+        val installed = withContext(Dispatchers.IO) {
             if (feature == AppToggleFeature.FIREWALL) {
                 InstalledPackages.allUsers(context, 0)
             } else {
                 InstalledPackages.all(context, 0)
             }
         }
-        blocked = withContext(Dispatchers.IO) { readBlocked(feature, context) }
+        val restrictions = if (autostart) withContext(Dispatchers.IO) { AutoStartGate.restrictions() } else null
+        val actual = if (autostart) restrictions?.blocked else withContext(Dispatchers.IO) { readBlocked(feature, context) }
         mobileOnly = withContext(Dispatchers.IO) {
             if (feature == AppToggleFeature.FIREWALL) {
                 PackageTools.readFirewallMobileOnly(context)
@@ -354,8 +362,13 @@ fun LabsToggleScreen(
         // Read back the same way it is first read, and for both kinds of list: the two that are about
         // an app op keep their gate in this app's settings, and reading "on" for them here would put
         // the switch back wherever it was before the tap that changed it.
-        gateOn = feature.signal?.let { Hiding.isSignalEnabled(it) }
-            ?: BlockedGates.isEnabled(feature.name)
+        if (autostart && (busy || readRevision != AutoStartGate.revision.value)) return@LaunchedEffect
+        readFailed = actual == null
+        apps = if (readFailed) emptyList() else installed
+        if (actual != null) blocked = actual
+        uidWide = restrictions?.uidWide.orEmpty()
+        applyingRestrictions = if (autostart) AutoStartGate.isOn() else
+            feature.signal?.let { Hiding.isSignalEnabled(it) } ?: BlockedGates.isEnabled(feature.name)
         loading = false
     }
 
@@ -366,14 +379,22 @@ fun LabsToggleScreen(
      * refuses leaves the row where it was rather than showing something that did not happen,
      * which is the same trade the app-ops dialog makes.
      */
-    fun toggle(packageName: String, shouldBlock: Boolean) {
+    fun launchChange(action: suspend () -> Unit) {
+        if (busy) return
+        busy = autostart
         scope.launch {
+            try { action() } finally { busy = false }
+        }
+    }
+
+    fun toggle(packageName: String, shouldBlock: Boolean) =
+        launchChange {
             val applied = withContext(Dispatchers.IO) {
                 when {
                     // A hiding list is a rule about an app and not a state: what it writes down
                     // is that this app objects, and whether anything is hidden right now is a
                     // question for the watch, which is told to look again.
-                    feature.signal != null -> writeBlocked(packageName, shouldBlock)
+                    feature.signal != null || autostart -> writeBlocked(packageName, shouldBlock)
 
                     // While the gate is off the rows edit what is being kept rather than the
                     // platform: nothing is applied until it is switched back on, which is the whole
@@ -397,9 +418,8 @@ fun LabsToggleScreen(
             if (feature.signal != null) {
                 withContext(Dispatchers.IO) { HidingWatchService.refresh(context) }
             }
-            blocked = withContext(Dispatchers.IO) { readBlocked(feature, context) }
+            if (!autostart) blocked = withContext(Dispatchers.IO) { readBlocked(feature, context).orEmpty() }
         }
-    }
 
     // The one list that cannot be applied: the setting hides, and takes the shell that hid it
     // with it, so nothing is left to notice the app is gone. Saying so beats a switch that
@@ -521,8 +541,8 @@ fun LabsToggleScreen(
     // the header: the setting, what the list applies, the screen's own state and telling the watch
     // to look again are four things that must not drift apart.
     fun setGate(checked: Boolean) {
-        gateOn = checked
-        scope.launch {
+        if (!autostart) applyingRestrictions = checked
+        launchChange {
             // Whether the platform refused to put something back, which is the one outcome the
             // switch is not allowed to hide.
             var refused = false
@@ -530,11 +550,13 @@ fun LabsToggleScreen(
                 val signal = feature.signal
                 if (signal != null) {
                     Hiding.setSignalEnabled(signal, checked)
-                } else if (feature == AppToggleFeature.AUTOSTART) {
+                } else if (autostart) {
                     // The one gate that also exists outside this screen, on a tile and a widget: the
                     // same code answers both, so a list disarmed from one place is disarmed in all
                     // of them and a refusal reads the same wherever it was asked for.
-                    refused = !AutoStartGate.setOn(context, checked)
+                    refused = !AutoStartGate.setOn(!checked)
+                    LabSwitch.notifyChanged(context, LabSwitch.AUTOSTART)
+                    return@withContext emptySet<String>()
                 } else {
                     // The firewall's list is about an app op and has no rule of its own - what it
                     // acts on is what the platform reports - so the gate keeps the list itself: off
@@ -566,11 +588,16 @@ fun LabsToggleScreen(
                 HidingWatchService.refresh(context)
                 readBlocked(feature, context)
             }
-            blocked = now
+            if (!autostart) blocked = now.orEmpty()
             if (refused) {
-                Toast.makeText(context, R.string.labs_gate_stays_on, Toast.LENGTH_SHORT).show()
+                val message = when {
+                    autostart && checked && uidWide.any { it in blocked } -> R.string.labs_autostart_uid_rule
+                    autostart && !checked -> R.string.labs_bulk_failed_hint
+                    else -> R.string.labs_gate_stays_on
+                }
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             }
-            version++
+            if (!autostart) version++
         }
     }
 
@@ -578,7 +605,7 @@ fun LabsToggleScreen(
     // a subset. Pinned apps are deliberately left out: a pin is the answer to "do not change
     // this one when I change everything else".
     fun beginBulk(block: Boolean) {
-        val packages = shown.map { slotKey(it) }.filterNot { it in pinned }
+        val packages = shown.filter(::canBulkEdit).map { slotKey(it) }
         if (packages.isEmpty()) return
         bulkMenu = false
         bulkToggle = BulkToggleState.Confirm(
@@ -591,12 +618,19 @@ fun LabsToggleScreen(
     }
 
     fun applyBulk(request: BulkToggleRequest) {
+        if (busy) return
         bulkToggle = BulkToggleState.Running(request, 0, 0)
-        scope.launch {
+        launchChange {
             var failed = 0
             // A list whose gate is off is being kept rather than applied. The whole kept set can
             // be written once, so a bulk edit there is as cheap as one row's switch.
-            if (feature.signal == null && !BlockedGates.isEnabled(feature.name)) {
+            if (autostart) {
+                failed = withContext(Dispatchers.IO) {
+                    AutoStartGate.setExplicitChanges(request.packages, request.block) { done ->
+                        launch(Dispatchers.Main) { bulkToggle = BulkToggleState.Running(request, done, 0) }
+                    }
+                }
+            } else if (feature.signal == null && !BlockedGates.isEnabled(feature.name)) {
                 val kept = BlockedGates.kept(feature.name)
                 BlockedGates.setKept(
                     feature.name,
@@ -619,7 +653,7 @@ fun LabsToggleScreen(
                     withContext(Dispatchers.IO) { HidingWatchService.refresh(context) }
                 }
             }
-            blocked = withContext(Dispatchers.IO) { readBlocked(feature, context) }
+            if (!autostart) blocked = withContext(Dispatchers.IO) { readBlocked(feature, context).orEmpty() }
             bulkToggle = BulkToggleState.Finished(request, failed)
         }
     }
@@ -641,9 +675,9 @@ fun LabsToggleScreen(
                 expanded = bulkMenu,
                 onDismissRequest = { bulkMenu = false }
             ) {
-                val canBulk = gateOn && !carriesSession &&
+                val canBulk = gateOn && !carriesSession && (!autostart || canEditAutostartApps) &&
                     (!feature.needsShell || running) &&
-                    shown.any { it.packageName !in pinned }
+                    shown.any(::canBulkEdit)
                 DropdownMenuItem(
                     text = {
                         Text(
@@ -705,8 +739,9 @@ fun LabsToggleScreen(
                         // Off shows what is being kept rather than repeating the word below it,
                         // which is the one question this screen still answers with the list out
                         // of sight.
-                        text = if (!gateOn) {
-                            stringResource(R.string.hiding_gate_kept, blocked.size)
+                        text = if (readFailed) "" else if (!applyingRestrictions) {
+                            val count = if (autostart) BlockedGates.kept(feature.name).size else blocked.size
+                            stringResource(R.string.hiding_gate_kept, count)
                         } else {
                             stringResource(feature.countRes, blocked.size)
                         },
@@ -728,7 +763,8 @@ fun LabsToggleScreen(
                 // Every list here has a gate: the hiding ones had it already, and the two that are
                 // about an app op have one now, which keeps the list itself.
                 ExpressiveSwitch(
-                    checked = gateOn,
+                    checked = if (autostart) supported && !applyingRestrictions else gateOn,
+                    enabled = !autostart || canChangeAutostart,
                     onCheckedChange = { checked -> setGate(checked) },
                     // Inset the way the title is, rather than hard against the edge: the bar has no
                     // padding of its own, so a switch put in it lands on the glass.
@@ -978,6 +1014,9 @@ fun LabsToggleScreen(
                             headlineContent = {
                                 Column {
                                     Text(appLabel(pm, pi))
+                                    if (slot in uidWide) {
+                                        Text(stringResource(R.string.labs_autostart_uid_rule), style = MaterialTheme.typography.bodySmall)
+                                    }
                                     if (feature == AppToggleFeature.FIREWALL && isBlocked &&
                                         firewallMode == FirewallMode.HYBRID
                                     ) {
@@ -1069,7 +1108,7 @@ fun LabsToggleScreen(
                                                         PackageTools.readFirewallMobileOnly(context)
                                                     }
                                                     blocked = withContext(Dispatchers.IO) {
-                                                        readBlocked(feature, context)
+                                                        readBlocked(feature, context).orEmpty()
                                                     }
                                                 }
                                             }
@@ -1117,15 +1156,16 @@ fun LabsToggleScreen(
                                         }
                                     }
                                     ExpressiveSwitch(
-                                        checked = isBlocked,
+                                        checked = if (autostart) !isBlocked else isBlocked,
                                         // The gate off means the list is not being applied, and a
                                         // switch that changes nothing is a switch to stop offering:
                                         // it is dimmed with the rest of the list.
                                         enabled = (!feature.needsShell || running) &&
-                                            !carriesSession && gateOn,
+                                            !carriesSession && slot !in uidWide &&
+                                            (if (autostart) canEditAutostartApps else gateOn),
                                         onCheckedChange = { checked ->
-                                            blocked = if (checked) blocked + slot else blocked - slot
-                                            toggle(slot, checked)
+                                            if (!autostart) blocked = if (checked) blocked + slot else blocked - slot
+                                            toggle(slot, if (autostart) !checked else checked)
                                         }
                                     )
                                 }
@@ -1142,6 +1182,10 @@ fun LabsToggleScreen(
                 } else {
                     CenteredMessage {
                         when {
+                            !supported || (running && readFailed) -> Text(
+                                stringResource(if (!supported) R.string.labs_autostart_unsupported else R.string.labs_read_failed)
+                            )
+
                             !running && feature.needsShell -> Text(
                                 text = stringResource(R.string.apps_needs_shizuku),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -1289,14 +1333,14 @@ private fun BulkResultDialog(
     state: BulkToggleState.Finished,
     onDismiss: () -> Unit
 ) {
-    val changed = state.request.packages.size - state.failed
+    val succeeded = state.request.packages.size - state.failed
     AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.labs_bulk_result_title)) },
         text = {
             Column {
                 Text(
-                    stringResource(R.string.labs_bulk_result_summary, changed, state.failed),
+                    stringResource(R.string.labs_bulk_result_summary, succeeded, state.failed),
                     style = MaterialTheme.typography.titleSmall
                 )
                 Spacer(modifier = Modifier.height(4.dp))
@@ -1340,7 +1384,7 @@ private fun BulkResultDialog(
 private suspend fun readBlocked(
     feature: AppToggleFeature,
     context: android.content.Context
-): Set<String> = when {
+): Set<String>? = when {
     // This app's own record, one list per setting: the platform can be asked about a setting
     // but not about which apps asked for it to be hidden.
     feature.signal != null -> Hiding.appsFor(feature.signal)
@@ -1348,10 +1392,6 @@ private suspend fun readBlocked(
     // A gate that is off is keeping a list rather than applying it, so what the rows show is what
     // will be put back when it is switched on again.
     !BlockedGates.isEnabled(feature.name) -> BlockedGates.kept(feature.name)
-
-    // One command for every app in the mode.
-    feature == AppToggleFeature.AUTOSTART ->
-        PackageTools.readOpDeniedInstalledKeys(context, feature.op)
 
     // This app's own record; the platform cannot be asked for the list.
     else -> PackageTools.readFirewallBlockedInstalled(context)
