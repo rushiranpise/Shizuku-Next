@@ -10,6 +10,8 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
+import rikka.shizuku.server.ktx.HandlerKt;
+
 /**
  * Appends this server's own account of starting up to the file the manager reads.
  *
@@ -108,6 +110,16 @@ public class ServerLog {
                 }
             }
         }
+    }
+
+    /**
+     * [mark], written by the worker thread.
+     *
+     * For a caller that somebody waits for: the file is on shared storage, and opening it takes as
+     * long as that takes. Not for what is said on the way out, which would go with the process.
+     */
+    public static void markLater(String message) {
+        HandlerKt.getWorkerHandler().post(() -> mark(message));
     }
 
     /**

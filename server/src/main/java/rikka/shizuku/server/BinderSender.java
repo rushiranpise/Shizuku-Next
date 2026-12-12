@@ -10,13 +10,16 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.RemoteException;
+import android.os.SystemClock;
 import android.text.TextUtils;
 
 import androidx.annotation.RequiresApi;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -130,6 +133,7 @@ public class BinderSender {
         }
 
         private void uidGone(int uid) {
+            UNINTERESTED.remove(uid);
             synchronized (UID_LIST) {
                 if (UID_LIST.remove(uid)) {
                     LOGGER.v("Uid %d dead", uid);
@@ -138,7 +142,32 @@ public class BinderSender {
         }
     }
 
+    /**
+     * The UIDs that were looked at and have no use for the binder, with when that was.
+     *
+     * Both observers report every app on the device, and each report was a question to the package
+     * manager for each package of the UID, twice for one launch. Kept for as long as the UID runs
+     * and for a minute at most: an update that adds the permission stops the app first.
+     */
+    private static final Map<Integer, Long> UNINTERESTED = new ConcurrentHashMap<>();
+    private static final long UNINTERESTED_MS = 60 * 1000;
+
+    private static boolean isUninterested(int uid) {
+        Long since = UNINTERESTED.get(uid);
+        if (since == null) {
+            return false;
+        }
+        if (SystemClock.elapsedRealtime() - since < UNINTERESTED_MS) {
+            return true;
+        }
+        UNINTERESTED.remove(uid, since);
+        return false;
+    }
+
     private static void enqueueSendBinder(int uid, int pid) {
+        if (isUninterested(uid)) {
+            return;
+        }
         BINDER_EXECUTOR.execute(() -> {
             try {
                 sendBinder(uid, pid);
@@ -149,19 +178,31 @@ public class BinderSender {
     }
 
     private static void sendBinder(int uid, int pid) throws RemoteException {
+        // Asked again here: the two observers' reports of one launch are both queued by now.
+        if (isUninterested(uid))
+            return;
+
         List<String> packages = PackageManagerApis.getPackagesForUidNoThrow(uid);
         if (packages.isEmpty())
             return;
+
+        boolean interested = false;
 
         LOGGER.d("sendBinder to uid %d (pid %d): packages=%s", uid, pid, TextUtils.join(", ", packages));
 
         int userId = uid / 100000;
         for (String packageName : packages) {
             PackageInfo pi = Android17Compat.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS, userId);
-            if (pi == null || pi.requestedPermissions == null)
+            if (pi == null) {
+                // Not an answer about the app, so not one to remember.
+                interested = true;
+                continue;
+            }
+            if (pi.requestedPermissions == null)
                 continue;
 
             if (ArraysKt.contains(pi.requestedPermissions, PERMISSION_MANAGER)) {
+                interested = true;
                 boolean granted;
                 if (pid == -1)
                     granted = Android17Compat.checkPermission(PERMISSION_MANAGER, uid) == PackageManager.PERMISSION_GRANTED;
@@ -176,6 +217,10 @@ public class BinderSender {
                 ShizukuService.sendBinderToUserApp(sShizukuService, packageName, userId);
                 return;
             }
+        }
+
+        if (!interested) {
+            UNINTERESTED.put(uid, SystemClock.elapsedRealtime());
         }
     }
 

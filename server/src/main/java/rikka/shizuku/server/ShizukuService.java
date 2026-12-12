@@ -244,11 +244,15 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         ServerLog.mark("user 0 had not unlocked at start-up: the clients get the binder again when it does");
         final long giveUpAt = SystemClock.uptimeMillis() + UNLOCK_SWEEP_GIVE_UP_MS;
         mainHandler.postDelayed(new Runnable() {
+            /** Often at first, when the PIN is being typed, and less so the longer nobody does. */
+            private long interval = UNLOCK_SWEEP_INTERVAL_MS;
+
             @Override
             public void run() {
                 if (Boolean.FALSE.equals(UsersCompat.isUserUnlocked(0))) {
                     if (SystemClock.uptimeMillis() < giveUpAt) {
-                        mainHandler.postDelayed(this, UNLOCK_SWEEP_INTERVAL_MS);
+                        mainHandler.postDelayed(this, interval);
+                        interval = Math.min(interval + interval / 10, UNLOCK_SWEEP_MAX_INTERVAL_MS);
                     } else {
                         ServerLog.mark("user 0 has not unlocked; no longer waiting to hand out binders");
                     }
@@ -267,6 +271,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     }
 
     private static final long UNLOCK_SWEEP_INTERVAL_MS = 1000;
+    private static final long UNLOCK_SWEEP_MAX_INTERVAL_MS = 10 * 1000;
 
     /** A phone that is not unlocked within this is not going to be, as far as a boot start is concerned. */
     private static final long UNLOCK_SWEEP_GIVE_UP_MS = 30 * 60 * 1000;
@@ -534,7 +539,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             return;
         }
 
-        ServerLog.mark("attachApplication from " + requestPackageName);
+        ServerLog.markLater("attachApplication from " + requestPackageName);
         int apiVersion = args.getInt(ATTACH_APPLICATION_API_VERSION, -1);
 
         int callingPid = Binder.getCallingPid();

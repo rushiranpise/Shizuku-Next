@@ -50,6 +50,7 @@ public final class UsersCompat {
 
     private static volatile Object sUserManager;
     private static volatile List<Method> sGetUsersMethods;
+    private static volatile Method sIsUserUnlockedMethod;
 
     private UsersCompat() {
     }
@@ -135,16 +136,22 @@ public final class UsersCompat {
             // with an access error, which the catch below would report as "cannot tell". The
             // interface the proxy implements is public, so the method is looked up there when
             // the platform has it, and the proxy class remains the fallback.
-            Class<?> owner = um.getClass();
-            try {
-                Class<?> iface = Class.forName("android.os.IUserManager");
-                if (iface.isInstance(um)) {
-                    owner = iface;
+            //
+            // Looked up once: the server asks again and again while it waits for the unlock.
+            Method method = sIsUserUnlockedMethod;
+            if (method == null) {
+                Class<?> owner = um.getClass();
+                try {
+                    Class<?> iface = Class.forName("android.os.IUserManager");
+                    if (iface.isInstance(um)) {
+                        owner = iface;
+                    }
+                } catch (Throwable ignored) {
+                    // No such interface on this platform: nothing to prefer over the proxy class.
                 }
-            } catch (Throwable ignored) {
-                // No such interface on this platform: nothing to prefer over the proxy class.
+                method = owner.getMethod("isUserUnlocked", int.class);
+                sIsUserUnlockedMethod = method;
             }
-            Method method = owner.getMethod("isUserUnlocked", int.class);
             Object result = method.invoke(um, userId);
             return result instanceof Boolean ? (Boolean) result : null;
         } catch (Throwable tr) {
