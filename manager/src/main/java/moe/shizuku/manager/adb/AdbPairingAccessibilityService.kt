@@ -535,10 +535,10 @@ class AdbPairingAccessibilityService : AccessibilityService() {
                 TAG,
                 "Pairing dialog read: host=${dialog.host}, port=${dialog.port}"
             )
-            val endpoint = if (dialog.host != null && dialog.port != null) {
+            val endpoint = if (dialog.host != null && dialog.port != null && isLocalAddress(dialog.host)) {
                 dialog.host to dialog.port
             } else {
-                Diag.info(TAG, "Dialog had no address, asking the device where pairing is listening")
+                Diag.info(TAG, "Dialog had no local address, asking the device where pairing is listening")
                 discoverPairingEndpoint()
             }
             if (endpoint == null) {
@@ -556,8 +556,9 @@ class AdbPairingAccessibilityService : AccessibilityService() {
                 return@launch
             }
 
-            AdbPairingClient(host, port, dialog.code, key)
-                .runCatching { start() }
+            runCatching {
+                AdbPairingClient(host, port, dialog.code, key).use { it.start() }
+            }
                 .onFailure { e ->
                     Diag.warn(TAG, "Pair failed", e)
                     finish(
@@ -728,10 +729,24 @@ class AdbPairingAccessibilityService : AccessibilityService() {
          * configuration declares the two known ones, and has to be kept in step - a package it
          * does not name never reaches this method at all.
          */
-        private const val SETTINGS = "settings"
+        private val ALLOWED_SETTINGS_PACKAGES = setOf(
+            "com.android.settings",
+            "com.android.tv.settings",
+            "com.google.android.apps.wearable.settings",
+        )
 
         private fun hostsPairingDialog(packageName: String?): Boolean =
-            packageName?.contains(SETTINGS, ignoreCase = true) == true
+            packageName in ALLOWED_SETTINGS_PACKAGES
+
+        private fun isLocalAddress(host: String): Boolean {
+            if (host == "127.0.0.1" || host == "::1" || host == "localhost") return true
+            return runCatching {
+                java.net.NetworkInterface.getNetworkInterfaces()
+                    ?.asSequence()
+                    ?.flatMap { it.inetAddresses.asSequence() }
+                    ?.any { it.hostAddress?.substringBefore('%') == host } == true
+            }.getOrDefault(false)
+        }
 
         private val CODE_REGEX = Regex("""(?<!\d)\d{6}(?!\d)""")
         private val SPACED_CODE_REGEX = Regex("""(?<!\d)(\d{3})[ -]?(\d{3})(?!\d)""")

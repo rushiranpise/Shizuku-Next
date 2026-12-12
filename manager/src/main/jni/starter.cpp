@@ -12,6 +12,7 @@
 #include <cerrno>
 #include <cstdarg>
 #include <string>
+#include <vector>
 #include <termios.h>
 #include "android.h"
 #include "misc.h"
@@ -35,23 +36,49 @@
 static FILE *s_manager_log = nullptr;
 
 /** Writes one already formatted message to the manager's copy of this log, if it has one. */
-static void log_to_manager(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
-
-static void log_to_manager(const char *fmt, ...) {
+static void log_to_manager_v(const char *fmt, va_list args) {
     if (s_manager_log == nullptr) return;
-
-    va_list args;
-    va_start(args, fmt);
     vfprintf(s_manager_log, fmt, args);
-    va_end(args);
     fflush(s_manager_log);
 }
 
-// Every message goes to stdout, stderr and logcat as before, and a copy is written where
-// the manager can read it. It is a copy, not a redirection: the adb and root starts show
-// their progress through this process's stdout, and that has to keep working.
-#define perrorf(...) do { fprintf(stderr, __VA_ARGS__); LOGE(__VA_ARGS__); log_to_manager(__VA_ARGS__); } while (0)
-#define info(...) do { printf(__VA_ARGS__); LOGI(__VA_ARGS__); fflush(stdout); log_to_manager(__VA_ARGS__); } while (0)
+static void perrorf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+static void info(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+
+static void perrorf(const char *fmt, ...) {
+    int saved_errno = errno;
+    char buf[1024];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(buf, sizeof(buf), fmt, args);
+    va_end(args);
+
+    fputs(buf, stderr);
+    __android_log_write(ANDROID_LOG_ERROR, LOG_TAG, buf);
+    if (s_manager_log != nullptr) {
+        fputs(buf, s_manager_log);
+        fflush(s_manager_log);
+    }
+    errno = saved_errno;
+}
+
+static void info(const char *fmt, ...) {
+    int saved_errno = errno;
+    char buf[1024];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(buf, sizeof(buf), fmt, args);
+    va_end(args);
+
+    fputs(buf, stdout);
+    fflush(stdout);
+    __android_log_write(ANDROID_LOG_INFO, LOG_TAG, buf);
+    if (s_manager_log != nullptr) {
+        fputs(buf, s_manager_log);
+        fflush(s_manager_log);
+    }
+    errno = saved_errno;
+}
 
 #define EXIT_FATAL_SET_CLASSPATH 3
 #define EXIT_FATAL_FORK 4
@@ -164,33 +191,58 @@ v_current = (uintptr_t) v + v_size - sizeof(char *); \
 #define ARG_PUSH_DEBUG_ONLY(v, arg)
 #endif
 
+    std::string dex_copy(dex_path);
+    const char *dir = dirname(dex_copy.data());
     char lib_path[PATH_MAX]{0};
-    snprintf(lib_path, PATH_MAX, "%s/lib/%s", dirname(dex_path), ABI);
+    snprintf(lib_path, PATH_MAX, "%s/lib/%s", dir ? dir : ".", ABI);
     clear_preload();
 
-    ARG(argv)
-    ARG_PUSH(argv, "/system/bin/app_process")
-    ARG_PUSH_FMT(argv, "-Djava.class.path=%s", dex_path)
-    ARG_PUSH_FMT(argv, "-Dshizuku.library.path=%s", lib_path)
-    ARG_PUSH_DEBUGGABLE_PARAMS(argv)
+    std::vector<std::string> storage;
+    storage.reserve(14);
+    auto push_arg = [&storage](const std::string &arg) {
+        storage.push_back(arg);
+    };
+    auto push_fmt = [&storage](const char *fmt, ...) {
+        char buf[PATH_MAX];
+        va_list args;
+        va_start(args, fmt);
+        vsnprintf(buf, sizeof(buf), fmt, args);
+        va_end(args);
+        storage.emplace_back(buf);
+    };
+
+    push_arg("/system/bin/app_process");
+    push_fmt("-Djava.class.path=%s", dex_path);
+    push_fmt("-Dshizuku.library.path=%s", lib_path);
+    push_arg("-Xcompiler-option");
+    push_arg("--debuggable");
+    push_arg("-Xcompiler-option");
+    push_arg("--compiler-filter=speed");
     if (android_get_device_api_level() >= 28) {
-        ARG_PUSH(argv, "-XjdwpProvider:none")
+        push_arg("-XjdwpProvider:none");
     }
-    ARG_PUSH(argv, "/system/bin")
-    ARG_PUSH_FMT(argv, "--nice-name=%s", process_name)
-    ARG_PUSH(argv, main_class)
-    ARG_PUSH_DEBUG_ONLY(argv, "--debug")
-    ARG_END(argv)
+    push_arg("/system/bin");
+    push_fmt("--nice-name=%s", process_name);
+    push_arg(main_class);
+#ifdef JAVA_DEBUGGABLE
+    push_arg("--debug");
+#endif
+
+    std::vector<char *> argv;
+    argv.reserve(storage.size() + 1);
+    for (auto &s : storage) {
+        argv.push_back(const_cast<char *>(s.c_str()));
+    }
+    argv.push_back(nullptr);
 
     LOGD("exec app_process");
 
-    if (execvp((const char *) argv[0], argv)) {
+    if (execvp(argv[0], argv.data())) {
         // Returns instead of exiting, so the caller can try again: the first exec in the
         // context a device exploit gives this process can fail where the next succeeds, and
         // both forks that are known to start reliably from an exploit (pascua28, wr3cckl3ss)
         // retry here while every other fork exits silently and leaves nothing to go on.
-        perrorf("warn: can't exec %s (%d: %s)\n", (const char *) argv[0], errno,
-                strerror(errno));
+        perrorf("warn: can't exec %s (%d: %s)\n", argv[0], errno, strerror(errno));
     }
 }
 
@@ -421,13 +473,24 @@ static std::string package_from_path(const char *path) {
  */
 /** Opens one candidate log for appending, starting it over when it has grown too large. */
 static bool open_log(const char *path, bool append) {
-    struct stat st;
-    if (stat(path, &st) == 0 && st.st_size > MANAGER_LOG_MAX_SIZE) {
-        append = false;
+    int flags = O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC | O_APPEND;
+    int fd = open(path, flags, 0664);
+    if (fd < 0) return false;
+
+    struct stat st{};
+    if (fstat(fd, &st) == 0 && (!append || st.st_size > MANAGER_LOG_MAX_SIZE)) {
+        if (ftruncate(fd, 0) != 0) {
+            close(fd);
+            return false;
+        }
     }
 
-    s_manager_log = fopen(path, append ? "a" : "w");
-    return s_manager_log != nullptr;
+    s_manager_log = fdopen(fd, "a");
+    if (s_manager_log == nullptr) {
+        close(fd);
+        return false;
+    }
+    return true;
 }
 
 static void open_manager_log(const char *manager_path) {
@@ -529,6 +592,7 @@ int main(int argc, char *argv[]) {
             if (res != 0) {
                 perrorf("fatal: the su you are using does not allow app (u:r:untrusted_app:s0) to connect to su (%s) with binder.\n",
                         context);
+                se::freecon(context);
                 exit(EXIT_FATAL_BINDER_BLOCKED_BY_SELINUX);
             }
             se::freecon(context);
@@ -543,7 +607,7 @@ int main(int argc, char *argv[]) {
 
     s_killed_count = 0;
     foreach_proc([](pid_t pid) {
-        if (pid == getpid()) return;
+        if (pid == getpid() || pid == getppid()) return;
 
         if (!is_shizuku_server(pid, SERVER_NAME))
             return;
