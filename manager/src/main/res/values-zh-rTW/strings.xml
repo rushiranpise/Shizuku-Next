@@ -935,6 +935,8 @@
     <!-- Snackbar -->
     <string name="snackbar_battery_optimization_settings">請先關閉電池最佳化，再使用此功能。</string>
     <string name="snackbar_action_fix">修正</string>
+    <string name="update_available_version">版本 %1$s 已經推出</string>
+    <string name="update_whats_new_title">%1$s 中的新功能</string>
     <string name="update_notification_channel">應用程式更新</string>
     <string name="update_notification_title">Shizuku 有可用更新</string>
     <string name="update_notification_text">版本 %1$s 已推出。點選以開啟 Shizuku。</string>
@@ -1113,6 +1115,8 @@
     <string name="manage_filter_system">系統</string>
     <string name="manage_filter_disabled">已停用</string>
     <string name="manage_filter_hidden">已隱藏</string>
+    <string name="manage_filter_personal">個人簡介</string>
+    <string name="manage_filter_work">工作資料夾</string>
     <string name="manage_filter_empty">沒有符合篩選條件的應用程式。</string>
     <string name="manage_empty">未找到應用程式。</string>
     <string name="manage_status_system">系統</string>

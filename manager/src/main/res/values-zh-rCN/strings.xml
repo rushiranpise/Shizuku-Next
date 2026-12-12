@@ -65,6 +65,7 @@
     <!-- The in-app dialog's steps differ from the notification flow's, so they get their own key:
          a translation of dialog_adb_pairing_message would still tell the user to type the code
          into a notification that this flow never shows. Untranslated locales fall back here. -->
+    <string name="dialog_adb_pairing_message_manual">请根据以下步骤进行配对：\n- 前往 \"开发者选项\"\n- 启动 \"USB调试\" 与 \"无线调试\"\n- 点击 \"无线调试\" 的左侧，以打开无线调试的菜单\n- 点击 \"使用配对码配对设备\"\n- 在下方字段中输入显示的配对码和端口号\n\n保持弹窗打开直到完成配对。如果弹窗在你切换页面后关闭了，可以使用系统的分屏/小窗功能。</string>
     <!-- Goes after dialog_adb_pairing_accessibility_enable in the same dialog: what the greyed-out
          row means, and both ways to open it. The App info menu is the only one available on a
          phone with no computer attached, the app-ops command is the same app-op written from
@@ -74,6 +75,7 @@
          App info, so there is no "Allow restricted settings" to point at; ^1 is the app-ops
          command. -->
     <string name="dialog_adb_pairing_accessibility_permission_tv">Android 会阻止在应用商店之外安装的应用使用此开关，而在电视上，应用信息中也没有“允许受限设置”选项来解除该限制。需要通过ADB将电脑连接到此电视一次：要么授予上述权限，使Shizuku 能够自行开启服务；要么使用以下命令解除开关限制：\n\n^1</string>
+    <string name="dialog_adb_pairing_accessibility_enable_watch">自动配对功能需要通过识别屏幕来获取配对码，因此Shizuku需要无障碍权限。请在下一个页面中授予权限。\n\n如果开关呈灰色或不可点击，请打开本应用的应用信息页面允许受限设置。</string>
     <string name="dialog_adb_pairing_open_app_info">应用信息</string>
     <string name="dialog_adb_pairing_accessibility_enable">自动配对要通过 Shizuku 的无障碍服务从系统对话框里读取配对码，所以需要开启它——而且只在需要的那一小会儿：找到配对码后或一分钟后，服务会自行关闭以省电。Shizuku 通常会自己开启它，这需要 WRITE_SECURE_SETTINGS 权限，而全新安装还没有这个权限。\n\n在下一屏开启它、在“手动”下自己输入配对码，或者授予一次权限：\n\nadb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS</string>
     <string name="dialog_adb_pairing_accessibility_navigate">请按照以下步骤开始配对：\n- 进入“开发者选项”\n- 启用“USB 调试”和“无线调试”\n- 点击“无线调试”左侧\n- 点击“使用配对码配对设备”。Shizuku 将自动检测配对码。</string>
@@ -84,6 +86,8 @@
     <string name="adb_pair_required">请先进行配对步骤。</string>
     <string name="enable">启用</string>
     <string name="auto_pair_instructions">免输码配对：\n\n1. 开发者选项 → 无线调试\n2. 使用配对码配对设备\n\nShizuku 会直接从那个对话框读取配对码和端口并自行启动。配对完成前请保持对话框打开。</string>
+    <string name="auto_pair_instructions_watch">Shizuku 会打开开发者选项与无线调试功能、读取配对码并启动服务。
+在此期间，保持对话框打开直到配对完成。</string>
     <string name="auto_pair_manual">手动</string>
     <string name="adb_pairing_developer_options">开发者选项</string>
     <string name="development_settings">开发者选项</string>
@@ -127,6 +131,7 @@
     <string name="apps_needs_shizuku">启动 Shizuku 后才能查看应用</string>
     <string name="apps_empty">没有要显示的应用</string>
     <string name="apps_filter_empty">没有符合筛选条件的应用</string>
+    <string name="apps_filter_title">筛选应用</string>
     <string name="apps_filter_all">全部</string>
     <string name="apps_filter_granted">已授权</string>
     <string name="apps_filter_revoked">已撤销</string>

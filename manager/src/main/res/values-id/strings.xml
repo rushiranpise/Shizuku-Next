@@ -263,7 +263,7 @@
     <string name="tab_force_dark">Paksa mode gelap</string>
     <string name="force_dark_gate">Paksa mode gelap</string>
     <string name="force_dark_gate_disabled">Mode gelap paksa dinonaktifkan</string>
-    <string name="force_dark_gate_off">Matikan</string>
+    <string name="force_dark_gate_off">Nonaktifkan</string>
     <string name="force_dark_count">Paksa %1$d</string>
     <string name="force_dark_filter_forced">Dipaksa</string>
     <string name="force_dark_filter_not">Tidak dipaksa</string>
@@ -699,6 +699,7 @@
     <string name="intents_start">Mulai</string>
     <string name="intents_stop">Berhenti</string>
     <string name="intents_watchdog_on">Watchdog menyala</string>
+    <string name="intents_watchdog_off">Anjaymabar12*do</string>
     <string name="intents_adb_command">Mulai melalui Komputer</string>
     <string name="intents_status_broadcast">Status siaran</string>
     <string name="intents_status_broadcast_extra">status ekstra: 1 = berjalan, 0 = tidak</string>
@@ -728,10 +729,12 @@
     <string name="stealth_description">Sembunyikan dari aplikasi yang menolak berjalan saat dipasang. Sebuah aplikasi ganda dengan nama paket berbeda diekspor agar Anda dapat memasangnya.</string>
     <string name="stealth_warning_compatibility">Beberapa aplikasi yang menggunakan aplikasi ini mungkin tidak berfungsi saat aplikasi ini disembunyikan karena aplikasi tersebut mencoba menemukan apakah aplikasi ini terpasang.</string>
     <string name="stealth_error_invalid_characters">Hanya huruf, angka, dan titik yang diperbolehkan.</string>
+    <string name="stealth_error_display_name_too_long">Batasi hingga %1$d karakter atau kurang.</string>
     <!-- Settings -->
     <string name="settings_start_on_boot">Mulai saat boot</string>
     <string name="settings_watchdog">Penjaga</string>
     <string name="settings_watchdog_summary">Mulai ulang Shizuku secara otomatis jika macet</string>
+    <string name="settings_auto_disable_wireless_after_start_summary">Juga matikan debugging nirkabel setelah setiap kali memulai, bukan hanya saat memulai TCP. Tidak berlaku jika opsi \"Mulai tanpa Wi-Fi\" diaktifkan.</string>
     <string name="settings_adb_fallback">Izinkan perubahan ADB</string>
     <string name="settings_adb_fallback_summary">Jika akses akar tidak tersedia, mulai melalui koneksi tanpa kabel atau debug USB. Opsi mati akan menyebabkan proses dimulai gagal dan pengaturan ADB akan dibiarkan apa adanya.</string>
     <string name="settings_start_method_root_unavailable_usb">Perangkat ini tidak memiliki akses root, sehingga pengaktifan dialihkan ke USB.</string>
@@ -782,6 +785,7 @@
     <string name="settings_language">Bahasa</string>
     <string name="settings_black_night_theme">Tema hitam gelap</string>
     <string name="settings_black_night_theme_summary">Gunakan tema hitam gelap jika mode malam diaktifkan</string>
+    <string name="settings_amoled_background_only">Hanya latar belakang hitam</string>
     <string name="permissions_action_settings">Pengaturan</string>
     <!--
       The guided first run. Each page is one decision, and the sentences say what happens rather
@@ -934,18 +938,21 @@
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="app_info_uid">UID</string>
+    <string name="app_info_target_sdk">SDK target</string>
     <string name="app_info_updated">Updated</string>
     <string name="accessibility_boot">Mulai saat boot</string>
     <string name="accessibility_filter_off">Mati</string>
     <string name="accessibility_filter_on">Nyala</string>
     <string name="accessibility_notification_channel">Layanan aksesibilitas</string>
     <string name="wifi_passwords_connect">Hubungkan</string>
+    <string name="wifi_backup_export_message">Menyimpan jaringan dan kata sandi Anda ke dalam sebuah berkas. Anda dapat melindungi berkas tersebut dengan kata sandi. Tanpa kata sandi, berkas tidak dapat dibuka.</string>
     <string name="files_root_app_data">Data</string>
     <string name="files_root_system">Sistem</string>
     <string name="files_sort">Urutan</string>
     <string name="files_selected_count">%1$d dipilih</string>
     <string name="files_action_select_all">Pilih semua</string>
     <string name="files_action_copy">Salin</string>
+    <string name="install_details_target">SDK target</string>
     <string name="install_location_auto">Otomatis</string>
     <string name="install_source_shell">Shell</string>
 </resources>
