@@ -4,11 +4,14 @@ import android.content.Context
 import android.os.Binder
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.Process
+import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
 import androidx.annotation.Keep
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -29,18 +32,16 @@ import java.util.concurrent.TimeUnit
  * opened, and the screens that offer it decide what a person can reach. Milestone one only reads.
  */
 @Keep
-class PrivilegedFilesService() : IPrivilegedFiles.Stub() {
+class PrivilegedFilesService(context: Context) : IPrivilegedFiles.Stub() {
 
-    private var expectedCallerUid: Int? = null
-
-    /** Shizuku may construct a user service either way, so both are accepted. */
-    constructor(context: Context) : this() {
-        expectedCallerUid = context.applicationInfo?.uid
-    }
+    /**
+     * The app this was started for. With no context to say which that is, there is nobody to answer:
+     * this is a shell for whoever holds the binder.
+     */
+    private val expectedCallerUid: Int? = context.applicationInfo?.uid
 
     private fun enforceCaller() {
-        val expected = expectedCallerUid ?: return
-        if (Binder.getCallingUid() != expected) {
+        if (Binder.getCallingUid() != expectedCallerUid) {
             throw SecurityException("Caller UID ${Binder.getCallingUid()} is not authorized")
         }
     }
@@ -50,7 +51,57 @@ class PrivilegedFilesService() : IPrivilegedFiles.Stub() {
 
     override fun open(path: String, mode: Int): ParcelFileDescriptor {
         enforceCaller()
-        return ParcelFileDescriptor.open(File(path), mode)
+        return answering { ParcelFileDescriptor.open(File(path), mode) }
+    }
+
+    /**
+     * Runs [block], saying why it failed in a way the caller can be told.
+     *
+     * A binder carries a few kinds of exception and drops the rest, so a refusal from the platform
+     * would arrive at the app as a service that had stopped answering.
+     */
+    private fun <T> answering(block: () -> T): T = try {
+        block()
+    } catch (e: ErrnoException) {
+        throw IllegalStateException(e.message, e)
+    } catch (e: IOException) {
+        throw IllegalStateException(e.message, e)
+    }
+
+    override fun openInside(parent: String, path: String): ParcelFileDescriptor {
+        enforceCaller()
+        return answering { createInside(parent, path) }
+    }
+
+    private fun createInside(parent: String, path: String): ParcelFileDescriptor {
+        if (!inside(parent, path, allowEqual = false)) {
+            throw IllegalStateException("$path is not inside $parent")
+        }
+
+        // The last name is not followed if it is a link, and the file is not emptied until what was
+        // opened is known to be where it should be: a directory above it can still have been
+        // swapped for a link since the check, and the descriptor is what says where that led.
+        val fd = Os.open(
+            path,
+            OsConstants.O_WRONLY or OsConstants.O_CREAT or OsConstants.O_NOFOLLOW,
+            OsConstants.S_IRWXU or OsConstants.S_IRWXG
+        )
+        return try {
+            ParcelFileDescriptor.dup(fd).also { opened ->
+                try {
+                    val actual = Os.readlink("/proc/self/fd/${opened.fd}")
+                    if (!contains(File(parent).canonicalPath, actual)) {
+                        throw IllegalStateException("$path led outside $parent")
+                    }
+                    Os.ftruncate(fd, 0)
+                } catch (e: Throwable) {
+                    opened.close()
+                    throw e
+                }
+            }
+        } finally {
+            runCatching { Os.close(fd) }
+        }
     }
 
     /**
@@ -160,25 +211,21 @@ class PrivilegedFilesService() : IPrivilegedFiles.Stub() {
 
     override fun isInside(parent: String, child: String, allowEqual: Boolean): Boolean {
         enforceCaller()
-        val parentCanonical = runCatching { File(parent).canonicalFile }.getOrNull() ?: return false
-        val childCanonical = runCatching { File(child).canonicalFile }.getOrNull() ?: return false
+        return inside(parent, child, allowEqual)
+    }
 
-        val parentPath = parentCanonical.path
-        val childPath = childCanonical.path
-        val prefix = if (parentPath == "/") "/" else "$parentPath/"
+    private fun inside(parent: String, child: String, allowEqual: Boolean): Boolean {
+        val parentPath = runCatching { File(parent).canonicalPath }.getOrNull() ?: return false
+        val childPath = runCatching { File(child).canonicalPath }.getOrNull() ?: return false
+        if (!contains(parentPath, childPath) && !(allowEqual && childPath == parentPath)) return false
 
-        val contained = if (allowEqual) {
-            childPath == parentPath || childPath.startsWith(prefix)
-        } else {
-            childPath.startsWith(prefix)
-        }
-        if (!contained) return false
-
-        // Reject if any existing intermediate component between parent and child is a symlink.
-        var cursor: File? = childCanonical
-        while (cursor != null && cursor != parentCanonical) {
+        // Where it leads is settled above; this is about how. Every name between the two is looked
+        // at as it was given, because in the resolved path the links are already gone.
+        val names = linkedNames(parent, child) ?: return false
+        var cursor = File(parent)
+        for (name in names) {
+            cursor = File(cursor, name)
             if (isSymlink(cursor.path)) return false
-            cursor = cursor.parentFile
         }
         return true
     }
@@ -222,11 +269,29 @@ class PrivilegedFilesService() : IPrivilegedFiles.Stub() {
      * is told to stop, which is what this is for.
      */
     override fun destroy() {
-        enforceCaller()
+        // The server asks for this too, when the app it was started for has gone, and the server
+        // runs as the same user this does. Refusing it would leave the process behind for good.
+        if (Binder.getCallingUid() != Process.myUid()) enforceCaller()
         System.exit(0)
     }
 
-    private companion object {
+    internal companion object {
+        /** Whether [path] is under [parent], both of them resolved already. */
+        fun contains(parent: String, path: String): Boolean =
+            path != parent && path.startsWith(if (parent == "/") "/" else "$parent/")
+
+        /**
+         * The names that lead from [parent] down to [child] as they are written, or null when
+         * [child] is not written as a path under it or steps back up on the way.
+         */
+        fun linkedNames(parent: String, child: String): List<String>? {
+            fun names(path: String) = path.split('/').filter { it.isNotEmpty() && it != "." }
+            val from = names(parent)
+            val to = names(child)
+            if (to.size < from.size || to.subList(0, from.size) != from) return null
+            return to.drop(from.size).takeIf { ".." !in it }
+        }
+
         /** Well under the binder's reply limit, so a long error cannot fail the call itself. */
         const val MAX_MESSAGE = 16 * 1024
         const val MAX_EXEC_OUTPUT = 512 * 1024

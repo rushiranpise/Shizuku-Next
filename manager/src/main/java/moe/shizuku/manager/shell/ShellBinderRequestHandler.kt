@@ -25,7 +25,12 @@ object ShellBinderRequestHandler {
         val data = Parcel.obtain()
         return try {
             data.writeStrongBinder(shizukuBinder)
-            data.writeString(context.applicationInfo.sourceDir)
+            // Read by shells exported by older versions, which load their classes from it. With no
+            // server there is nothing to load them for, and no reason to say where this app is: the
+            // path carries the package name, which is the one thing a hidden copy keeps quiet.
+            data.writeString(
+                if (shizukuBinder != null) context.applicationInfo.sourceDir else null
+            )
             binder.transact(1, data, null, IBinder.FLAG_ONEWAY)
             true
         } catch (e: Throwable) {

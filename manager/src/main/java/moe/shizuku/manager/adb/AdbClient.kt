@@ -14,7 +14,9 @@ import moe.shizuku.manager.adb.AdbProtocol.A_STLS
 import moe.shizuku.manager.adb.AdbProtocol.A_STLS_VERSION
 import moe.shizuku.manager.adb.AdbProtocol.A_VERSION
 import moe.shizuku.manager.adb.AdbProtocol.A_WRTE
+import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ktx.logd
+import moe.shizuku.manager.utils.EnvironmentUtils
 import rikka.core.util.BuildUtils
 import java.io.Closeable
 import java.io.DataInputStream
@@ -29,7 +31,34 @@ private const val TAG = "AdbClient"
 private const val SOCKET_TIMEOUT_MS = 15_000
 private const val MAX_PACKET_DATA = 1024 * 1024
 
-class AdbClient(private val host: String, private val port: Int, private val key: AdbKey) : Closeable {
+/** The size of the challenge adbd sends to be signed, which is the size of the digest it stands for. */
+private const val AUTH_TOKEN_SIZE = 20
+
+/**
+ * A connection to adbd on [port].
+ *
+ * With [requireTls] only a connection that upgrades to TLS is accepted. The older way of proving
+ * who is calling is to sign whatever the other side sends, with a key this phone's adbd trusts - so
+ * an app that got hold of a port this one expects the wireless server on could pass on adbd's own
+ * challenge and walk in with the answer. Over TLS there is nothing of use to pass on.
+ */
+class AdbClient(
+    private val host: String,
+    private val port: Int,
+    private val key: AdbKey,
+    private val requireTls: Boolean = isTlsPort(port)
+) : Closeable {
+
+    companion object {
+        /**
+         * Whether adbd speaks TLS on [port]: every port but the classic one, on a phone that has
+         * wireless debugging. The classic port is the one the system says adbd is on, or the one
+         * the setting names, which is where this app has adbd listen and what is left to go by
+         * where the property cannot be read.
+         */
+        private fun isTlsPort(port: Int): Boolean = EnvironmentUtils.isTlsSupported() &&
+            port != EnvironmentUtils.getAdbTcpPort() && port != ShizukuSettings.getTcpPort()
+    }
 
     private var socket: Socket? = null
     private var plainInputStream: DataInputStream? = null
@@ -82,6 +111,8 @@ class AdbClient(private val host: String, private val port: Int, private val key
             useTls = true
 
             message = read()
+        } else if (requireTls) {
+            error("the wireless debugging port did not ask for TLS")
         } else if (message.command == A_AUTH) {
             // Only the auth type is worth asking about, because the command was answered by the
             // branch this sits in. The guard that was here asked about both, and joined them with
@@ -89,6 +120,8 @@ class AdbClient(private val host: String, private val port: Int, private val key
             // so the whole test was dead and any A_AUTH reply was signed - including one whose
             // arg0 was not the token request at all.
             if (message.arg0 != ADB_AUTH_TOKEN) error("not A_AUTH ADB_AUTH_TOKEN")
+            // Anything else is not a challenge, and this key does not sign things it cannot name.
+            if (message.data?.size != AUTH_TOKEN_SIZE) error("not an ADB auth token")
             write(A_AUTH, ADB_AUTH_SIGNATURE, 0, key.sign(message.data))
 
             message = read()

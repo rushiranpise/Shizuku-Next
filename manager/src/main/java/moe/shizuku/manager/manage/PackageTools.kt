@@ -697,6 +697,8 @@ object PackageTools {
         if (!FirewallChain.supportsFirewall()) return null
 
         val packageName = FirewallKey.packageOf(key)
+        // The key can come out of a restored backup, so the name is not assumed to be one.
+        if (!SAFE_SHELL_ARG.matches(packageName)) return null
         val userId = FirewallKey.userIdOf(key)
         val chain = firewallChain(context, key)
 
@@ -704,7 +706,7 @@ object PackageTools {
         // uid the firewall actually holds. The metered chain is not the command's either.
         if (chain == FirewallApi.CHAIN && userId == UserHandleCompat.myUserId()) {
             val answer = runShellCommand(
-                "cmd connectivity get-package-networking-enabled $packageName"
+                "cmd connectivity get-package-networking-enabled ${quoted(packageName)}"
             )
             when {
                 answer?.endsWith(":deny") == true -> return true

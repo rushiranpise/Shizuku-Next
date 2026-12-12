@@ -1708,7 +1708,12 @@ fun SettingsScreen(
         AppAlertDialog(
             onDismissRequest = { restorePending = null },
             title = { Text(stringResource(R.string.settings_backup_restore_title)) },
-            text = { Text(stringResource(R.string.settings_backup_restore_message, backup.count)) },
+            text = {
+                Text(
+                    stringResource(R.string.settings_backup_restore_message, backup.count) +
+                        "\n\n" + stringResource(R.string.settings_backup_restore_security)
+                )
+            },
             confirmButton = {
                 PillButton(onClick = {
                     restorePending = null

@@ -4,12 +4,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.shell.ShellBinderRequestHandler
 import moe.shizuku.manager.utils.BootTimeline
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.ShizukuStateMachine
+import java.util.concurrent.atomic.AtomicLong
 
 class BinderRequestReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -33,6 +35,9 @@ class BinderRequestReceiver : BroadcastReceiver() {
             !ShizukuSettings.getManuallyStopped() &&
             ShizukuSettings.getStartOnBoot(context)
         ) {
+            // Nothing identifies the sender, and any app can be one. A start is worth a notification
+            // and up to a minute of radio, so asking again and again does not buy another each time.
+            if (!mayStart(SystemClock.elapsedRealtime())) return
             ShizukuReceiverStarter.start(context, reason = "binder-request")
         } else if (!ShizukuStateMachine.isRunning()) {
             // Nothing happens here otherwise, which is why a background start can look like
@@ -46,6 +51,19 @@ class BinderRequestReceiver : BroadcastReceiver() {
                     BootTimeline.suffix()
             )
         }
+    }
+
+    private fun mayStart(now: Long): Boolean {
+        val last = lastStart.get()
+        return (last == 0L || now - last >= START_INTERVAL_MS) && lastStart.compareAndSet(last, now)
+    }
+
+    private companion object {
+        /** Longer than a start takes, so a request never lands on the heels of one that failed. */
+        const val START_INTERVAL_MS = 2 * 60_000L
+
+        /** When a request last started the service, on the elapsed-realtime clock. */
+        val lastStart = AtomicLong(0L)
     }
 
     /**

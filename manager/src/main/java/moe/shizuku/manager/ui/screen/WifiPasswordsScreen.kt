@@ -1,11 +1,7 @@
 package moe.shizuku.manager.ui.screen
 
-import android.content.ClipData
-import android.content.ClipDescription
-import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
-import android.os.PersistableBundle
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -75,6 +71,8 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.WifiBackup
 import moe.shizuku.manager.manage.WifiControl
 import moe.shizuku.manager.utils.Diag
+import moe.shizuku.manager.utils.putSensitive
+import moe.shizuku.manager.utils.readAtMost
 import moe.shizuku.manager.manage.WifiPasswords
 import moe.shizuku.manager.ui.component.CenteredMessage
 import moe.shizuku.manager.ui.component.PillButton
@@ -452,7 +450,7 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
                                             IconButton(
                                                 onClick = {
-                                                    if (copyPassword(context, label, network.password)) {
+                                                    if (putSensitive(context, label, network.password)) {
                                                         toast(
                                                             context,
                                                             context.getString(R.string.toast_copied_to_clipboard)
@@ -846,25 +844,5 @@ private fun writeFile(context: Context, uri: Uri, bytes: ByteArray): Boolean = r
 }.getOrDefault(false)
 
 private fun readFile(context: Context, uri: Uri): ByteArray? = runCatching {
-    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+    context.contentResolver.openInputStream(uri)?.use { it.readAtMost(WifiBackup.MAX_BYTES) }
 }.getOrNull()
-
-/**
- * Puts a key on the clipboard, marked sensitive.
- *
- * Written out rather than handed to a helper because of the flag: a plain text clip is previewed
- * by the system at the top of the screen and kept in the clipboard's history, and a wifi password
- * is the last thing that should be. The sensitive flag is the platform's own way of saying that,
- * and the one the Settings app marks its own copies with.
- */
-private fun copyPassword(context: Context, label: String, value: String): Boolean = runCatching {
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        ?: return false
-
-    val clip = ClipData.newPlainText(label, value)
-    clip.description.extras = PersistableBundle().apply {
-        putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
-    }
-    clipboard.setPrimaryClip(clip)
-    true
-}.getOrDefault(false)

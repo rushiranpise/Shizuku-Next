@@ -13,6 +13,7 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
+import moe.shizuku.manager.utils.readAtMost
 
 /**
  * The saved networks as a file, and back again.
@@ -231,6 +232,14 @@ object WifiBackup {
     /** The name their files use for a label of ours. */
     internal fun securityName(label: String): String = label.trim().uppercase().ifEmpty { "OPEN" }
 
+    /**
+     * The most a file, or what it unpacks to, may be.
+     *
+     * A list of networks is kilobytes. A compressed file says nothing about what is inside it, and
+     * one made for the purpose unpacks to a thousand times its size.
+     */
+    const val MAX_BYTES = 4 * 1024 * 1024
+
     internal fun gzip(content: ByteArray): ByteArray =
         ByteArrayOutputStream().use { out ->
             GZIPOutputStream(out).use { gzip -> gzip.write(content) }
@@ -238,7 +247,7 @@ object WifiBackup {
         }
 
     internal fun gunzip(content: ByteArray): ByteArray =
-        GZIPInputStream(content.inputStream()).use { it.readBytes() }
+        GZIPInputStream(content.inputStream()).use { it.readAtMost(MAX_BYTES) }
 
     /**
      * The container: the format byte, a fresh salt, a fresh initialisation vector, then the

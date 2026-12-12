@@ -233,15 +233,12 @@ object RotationOverride {
             return
         }
 
-        val commands = ArrayList<String>(4)
-        base.fixedToUser?.takeIf { SAFE_ARG_PATTERN.matches(it) }?.let {
-            commands.add("wm fixed-to-user-rotation ${quoted(it)}")
-        }
-        base.autoRotate?.let { commands.add("settings put system accelerometer_rotation $it") }
-        base.userRotation?.let { commands.add("settings put system user_rotation $it") }
-        base.userRotationMode?.takeIf { SAFE_ARG_PATTERN.matches(it) }?.let {
-            commands.add("wm user-rotation ${quoted(it)}")
-        }
+        val commands = restoreCommands(
+            fixedToUser = base.fixedToUser,
+            autoRotate = base.autoRotate,
+            userRotation = base.userRotation,
+            userRotationMode = base.userRotationMode
+        )
         if (commands.isNotEmpty()) {
             // Without a shell the lock cannot be undone. Keeping the saved base is what lets
             // the next watch pass put the display back instead of forgetting what it replaced.
@@ -252,6 +249,34 @@ object RotationOverride {
         clearBase()
         clearApplied()
     }
+
+    /**
+     * The commands that put back what was read, in the order [restore] needs.
+     *
+     * Each value is held to the few things its own command prints, rather than to what is harmless
+     * in a shell in general: the rotation mode of a phone whose rotation was locked is two words,
+     * `lock 1`, which a rule about single words refused - leaving that phone unlocked - and which
+     * quoting would hand to `wm` as one argument it does not know.
+     */
+    internal fun restoreCommands(
+        fixedToUser: String?,
+        autoRotate: String?,
+        userRotation: String?,
+        userRotationMode: String?
+    ): List<String> = buildList {
+        fixedToUser?.takeIf { FIXED_TO_USER.matches(it) }
+            ?.let { add("wm fixed-to-user-rotation $it") }
+        autoRotate?.takeIf { it == "0" || it == "1" }
+            ?.let { add("settings put system accelerometer_rotation $it") }
+        userRotation?.takeIf { ROTATION.matches(it) }
+            ?.let { add("settings put system user_rotation $it") }
+        userRotationMode?.takeIf { USER_ROTATION_MODE.matches(it) }
+            ?.let { add("wm user-rotation $it") }
+    }
+
+    private val FIXED_TO_USER = Regex("^[a-z_]{1,40}$")
+    private val ROTATION = Regex("^[0-3]$")
+    private val USER_ROTATION_MODE = Regex("^(free|lock( [0-3])?)$")
 
     // ---- compat ------------------------------------------------------------------
 

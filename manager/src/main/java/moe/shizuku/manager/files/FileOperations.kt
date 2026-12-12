@@ -205,7 +205,7 @@ object FileOperations {
                             runCatching { PrivilegedFiles.mkdir(target) }
                         } else {
                             ParcelFileDescriptor.AutoCloseOutputStream(
-                                PrivilegedFiles.openWrite(target)
+                                PrivilegedFiles.openInside(into, target)
                             ).use { out ->
                                 done += pump(zip, out, cancelled, maxBytes = MAX_EXTRACT_BYTES - done)
                                     ?: return@run Outcome.Cancelled

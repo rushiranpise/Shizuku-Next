@@ -185,6 +185,19 @@ object PrivilegedFiles {
         )
     }
 
+    /**
+     * Writes a file that has to end up inside [parent], whatever else can write there.
+     *
+     * For a path that somebody else had a part in, such as a name out of an archive.
+     */
+    @Throws(IOException::class)
+    fun openInside(parent: String, path: String): ParcelFileDescriptor {
+        File(path).parent?.let { directory ->
+            if (!exists(directory)) runCatching { mkdir(directory) }
+        }
+        return call { it.openInside(parent, path) } ?: throw IOException("no descriptor for $path")
+    }
+
     @Throws(IOException::class)
     fun open(path: String, mode: Int): ParcelFileDescriptor = try {
         call { it.open(path, mode) } ?: throw IOException("no descriptor for $path")

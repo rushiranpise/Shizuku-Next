@@ -17,6 +17,7 @@ import moe.shizuku.manager.Helps
 import moe.shizuku.manager.R
 import moe.shizuku.manager.app.AppActivity
 import moe.shizuku.manager.databinding.ConfirmationDialogBinding
+import moe.shizuku.manager.ktx.asHtmlAppLabel
 import moe.shizuku.manager.ktx.toHtml
 import moe.shizuku.manager.utils.Logger.LOGGER
 import moe.shizuku.manager.utils.ShizukuStateMachine
@@ -167,7 +168,7 @@ class RequestPermissionActivity : AppActivity() {
                     shownDialog.dismiss()
                 }
                 title.text = HtmlCompat.fromHtml(getString(R.string.permission_warning_template,
-                        label, getString(R.string.permission_group_description)))
+                        label.asHtmlAppLabel(ai.packageName), getString(R.string.permission_group_description)))
             }
 
             shownDialog = MaterialAlertDialogBuilder(this@RequestPermissionActivity)
