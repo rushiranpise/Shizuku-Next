@@ -150,6 +150,9 @@ object Logcat {
 
     private val lock = Any()
 
+    /** Which capture the ring belongs to, so a reader that outlived its stop cannot write to it. */
+    private var generation = 0
+
     fun isRunning(): Boolean = synchronized(lock) { job != null }
 
     internal fun safeFilePart(raw: String): String =
@@ -205,6 +208,7 @@ object Logcat {
             crashes = 0
             lastPublish = 0
             ring.clear()
+            val current = ++generation
             _state.value = State(running = true, scopeLabel = scope.label, file = file)
 
             Diag.info(TAG, "started a capture of ${scope.label}")
@@ -215,7 +219,7 @@ object Logcat {
                     writer = FileOutputStream(file, true).bufferedWriter(Charsets.UTF_8)
                     process.inputStream.bufferedReader().forEachLine { raw ->
                         val line = parse(raw, System.currentTimeMillis()).copy(id = nextId())
-                        append(line, writer)
+                        if (!append(current, line, writer)) return@forEachLine
 
                         if (written >= MAX_BYTES) {
                             stop(StopReason.SIZE)
@@ -224,10 +228,10 @@ object Logcat {
                         }
                     }
                     // The stream ended on its own, which happens when the shell goes away under it.
-                    if (isRunning()) stop(StopReason.ENDED)
+                    if (isCurrent(current)) stop(StopReason.ENDED)
                 } catch (tr: Throwable) {
                     Diag.warn(TAG, "the capture stopped reading", tr)
-                    if (isRunning()) stop(StopReason.ENDED)
+                    if (isCurrent(current)) stop(StopReason.ENDED)
                 } finally {
                     runCatching { writer?.flush() }
                     runCatching { writer?.close() }
@@ -391,7 +395,13 @@ object Logcat {
     /** The shape logcat stamps a line with, without the year - which comes from the capture. */
     private val STAMP = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
 
-    private fun append(line: Line, writer: Writer?) {
+    private fun isCurrent(capture: Int): Boolean =
+        synchronized(lock) { job != null && capture == generation }
+
+    /** Adds [line], or says no because [capture] has been stopped. */
+    private fun append(capture: Int, line: Line, writer: Writer?): Boolean = synchronized(lock) {
+        if (!isCurrent(capture)) return false
+
         ring.addLast(line)
         while (ring.size > MAX_LINES) ring.removeFirst()
         if (line.crash) crashes++
@@ -410,6 +420,7 @@ object Logcat {
             runCatching { writer?.flush() }
             publish(now)
         }
+        true
     }
 
     private fun publish(now: Long) {

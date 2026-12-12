@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Wifi
+import moe.shizuku.manager.ktx.launchOrToast
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -282,7 +283,7 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             // files are json, gzip and ciphertext, and a phone that classifies a
                             // .json as nothing in particular leaves it unpickable when the picker
                             // is asked to show only the types we expect.
-                            openFile.launch(arrayOf("*/*"))
+                            openFile.launchOrToast(context, arrayOf("*/*"))
                         }
                     )
                     DropdownMenuItem(
@@ -665,7 +666,8 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 PillButton(onClick = {
                     choosingExport = false
                     val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
-                    createFile.launch(
+                    createFile.launchOrToast(
+                        context,
                         WifiBackup.fileName(exportFormat, exportPassword.isNotEmpty(), stamp)
                     )
                 }) { Text(stringResource(android.R.string.ok)) }

@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ktx.launchOrToast
 import moe.shizuku.manager.start.isDeveloperOptionsEnabled
 import moe.shizuku.manager.utils.SettingsPage
 import android.widget.Toast
@@ -51,9 +52,13 @@ object SettingsHelper {
             setData(Uri.parse("package:" + context.packageName))
         }
         if (launcher != null) {
-            launcher.launch(intent)
-        } else {
-            context.startActivity(intent)
+            launcher.launchOrToast(context, intent)
+            return
+        }
+        // Watches, televisions and stripped ROMs can ship without this dialog.
+        runCatching { context.startActivity(intent) }.onFailure {
+            Log.w(TAG, "The battery optimization dialog is not available", it)
+            Toast.makeText(context, R.string.toast_no_app_for_action, Toast.LENGTH_LONG).show()
         }
     }
 

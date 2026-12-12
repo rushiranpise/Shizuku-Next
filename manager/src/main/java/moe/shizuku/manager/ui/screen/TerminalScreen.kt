@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.Helps
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ktx.launchOrToast
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
@@ -88,7 +89,7 @@ fun TerminalScreen(onBack: () -> Unit) {
                                     )
                                 )
                             },
-                            onClick = { picker.launch(null) }
+                            onClick = { picker.launchOrToast(context, null) }
                         )
                     }
                     item {

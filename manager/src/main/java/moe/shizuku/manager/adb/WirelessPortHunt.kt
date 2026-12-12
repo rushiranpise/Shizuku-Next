@@ -315,8 +315,8 @@ class WirelessPortHunt(
         // notification again and leave another receiver behind.
         synchronized(lock) {
             if (unlockReceiver != null || closed) return
-            val km = appContext.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-            if (km.isKeyguardLocked) {
+            val km = appContext.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+            if (km?.isKeyguardLocked == true) {
                 onWaitingForUnlock()
                 val receiver = object : BroadcastReceiver() {
                     override fun onReceive(context: Context, intent: Intent) {

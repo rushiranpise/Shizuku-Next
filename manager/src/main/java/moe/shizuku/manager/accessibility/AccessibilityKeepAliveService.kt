@@ -48,7 +48,7 @@ class AccessibilityKeepAliveService : Service() {
     companion object {
         private const val TAG = "AccessibilityKeepAlive"
         private const val CHANNEL_ID = "accessibility"
-        private const val NOTIFICATION_ID = 1453
+        private const val NOTIFICATION_ID = 1457
         private const val CHECK_MS = 60_000L
         private const val MIN_GAP_MS = 3_000L
 
@@ -119,6 +119,8 @@ class AccessibilityKeepAliveService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Every startForegroundService has to be answered, not only the one that created this.
+        startAsForeground()
         if (heartbeat?.isActive != true) {
             heartbeat = scope.launch {
                 while (isActive) {

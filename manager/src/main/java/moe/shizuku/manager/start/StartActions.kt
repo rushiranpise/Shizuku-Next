@@ -6,6 +6,7 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.AdbPairingRequiredException
 import moe.shizuku.manager.adb.AdbStarter
+import moe.shizuku.manager.ktx.ensureWorkManager
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.service.LockedBootStartService
 import moe.shizuku.manager.utils.EnvironmentUtils
@@ -37,7 +38,10 @@ import rikka.shizuku.Shizuku
  */
 fun stopShizuku(context: Context): Boolean {
     ShizukuSettings.setManuallyStopped(true)
-    WorkManager.getInstance(context).cancelUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
+    // Without WorkManager - before the first unlock - there is no queued start to drop.
+    if (context.ensureWorkManager()) {
+        WorkManager.getInstance(context).cancelUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
+    }
     // And the start the foreground service began before the unlock, if it is still going.
     LockedBootStartService.cancelRun("stopped by the user") {}
 

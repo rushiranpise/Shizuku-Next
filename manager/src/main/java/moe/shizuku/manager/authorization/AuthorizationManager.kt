@@ -35,14 +35,16 @@ object AuthorizationManager {
         return try {
             data.writeInterfaceToken("moe.shizuku.server.IShizukuService")
             data.writeInt(userId)
+            val binder = Shizuku.getBinder()
+                ?: throw IllegalStateException("The Shizuku service is not running")
             try {
-                Shizuku.getBinder()!!.transact(ServerConstants.BINDER_TRANSACTION_getApplications, data, reply, 0)
+                binder.transact(ServerConstants.BINDER_TRANSACTION_getApplications, data, reply, 0)
             } catch (e: Throwable) {
                 throw RuntimeException(e)
             }
             reply.readException()
             @Suppress("UNCHECKED_CAST")
-            (ParcelableListSlice.CREATOR.createFromParcel(reply) as ParcelableListSlice<PackageInfo>).list!!
+            (ParcelableListSlice.CREATOR.createFromParcel(reply) as ParcelableListSlice<PackageInfo>).list.orEmpty()
         } finally {
             reply.recycle()
             data.recycle()
@@ -80,7 +82,8 @@ object AuthorizationManager {
      * every process the app has running, and it does not persist anything.
      */
     fun getClientProcesses(uids: IntArray): List<ClientProcessInfo> {
-        if (uids.isEmpty() || Shizuku.getBinder() == null) return emptyList()
+        if (uids.isEmpty()) return emptyList()
+        val binder = Shizuku.getBinder() ?: return emptyList()
 
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
@@ -88,7 +91,7 @@ object AuthorizationManager {
             data.writeInterfaceToken("moe.shizuku.server.IShizukuService")
             data.writeInt(uids.size)
             data.writeIntArray(uids)
-            Shizuku.getBinder()!!.transact(
+            binder.transact(
                 ServerConstants.BINDER_TRANSACTION_getClientProcesses, data, reply, 0
             )
             reply.readException()
@@ -116,7 +119,8 @@ object AuthorizationManager {
 
     /** Stops one attached client process. The app itself is not force-stopped. */
     fun stopClientProcess(uid: Int, pid: Int): Boolean {
-        if (pid <= 0 || Shizuku.getBinder() == null) return false
+        if (pid <= 0) return false
+        val binder = Shizuku.getBinder() ?: return false
 
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
@@ -124,7 +128,7 @@ object AuthorizationManager {
             data.writeInterfaceToken("moe.shizuku.server.IShizukuService")
             data.writeInt(uid)
             data.writeInt(pid)
-            Shizuku.getBinder()!!.transact(
+            binder.transact(
                 ServerConstants.BINDER_TRANSACTION_stopClientProcess, data, reply, 0
             )
             reply.readException()

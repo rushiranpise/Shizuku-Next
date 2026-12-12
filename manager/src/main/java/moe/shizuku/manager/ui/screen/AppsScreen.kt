@@ -360,8 +360,10 @@ fun AppsScreen(
      * being created. Revoking needs no proof: it only takes access away.
      */
     fun updateGrant(pi: PackageInfo, grant: Boolean) {
+        // A package the server listed without its ApplicationInfo has no uid to change.
+        val uid = pi.applicationInfo?.uid ?: return
         if (!grant) {
-            val result = runCatching { AuthorizationManager.revoke(pi.packageName, pi.applicationInfo!!.uid) }
+            val result = runCatching { AuthorizationManager.revoke(pi.packageName, uid) }
             if (result.exceptionOrNull() is SecurityException) permissionLimited = true
             version++
             return
@@ -371,7 +373,7 @@ fun AppsScreen(
         scope.launch {
             if (!GrantAuthenticator.authenticate(host)) return@launch
             val result = withContext(Dispatchers.IO) {
-                runCatching { AuthorizationManager.grant(pi.packageName, pi.applicationInfo!!.uid) }
+                runCatching { AuthorizationManager.grant(pi.packageName, uid) }
             }
             if (result.exceptionOrNull() is SecurityException) permissionLimited = true
             version++
@@ -393,9 +395,10 @@ fun AppsScreen(
             val limited = withContext(Dispatchers.IO) {
                 var limited = false
                 for (pi in apps) {
+                    val uid = pi.applicationInfo?.uid ?: continue
                     val result = runCatching {
-                        if (grant) AuthorizationManager.grant(pi.packageName, pi.applicationInfo!!.uid)
-                        else AuthorizationManager.revoke(pi.packageName, pi.applicationInfo!!.uid)
+                        if (grant) AuthorizationManager.grant(pi.packageName, uid)
+                        else AuthorizationManager.revoke(pi.packageName, uid)
                     }
                     if (result.exceptionOrNull() is SecurityException) limited = true
                 }
@@ -421,9 +424,10 @@ fun AppsScreen(
                 // Back the other way, over the same apps.
                 withContext(Dispatchers.IO) {
                     for (pi in apps) {
+                        val uid = pi.applicationInfo?.uid ?: continue
                         runCatching {
-                            if (grant) AuthorizationManager.revoke(pi.packageName, pi.applicationInfo!!.uid)
-                            else AuthorizationManager.grant(pi.packageName, pi.applicationInfo!!.uid)
+                            if (grant) AuthorizationManager.revoke(pi.packageName, uid)
+                            else AuthorizationManager.grant(pi.packageName, uid)
                         }
                     }
                 }
@@ -838,7 +842,7 @@ fun AppsScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(shown, key = { it.rowKey() }) { pi ->
-                val uid = pi.applicationInfo!!.uid
+                val uid = pi.applicationInfo?.uid ?: -1
                 val rowKey = pi.rowKey()
                 val permanentGranted = rowKey in permanentGrantedKeys
                 val oneTime = rowKey in oneTimeKeys

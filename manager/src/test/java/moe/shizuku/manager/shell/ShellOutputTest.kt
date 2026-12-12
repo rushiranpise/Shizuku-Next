@@ -47,6 +47,15 @@ class ShellOutputTest {
     }
 
     @Test
+    fun `ranges index the original text when lowercasing would change its length`() {
+        // A capital dotted I lowercases to two characters, which used to push every later range
+        // past the end of the line it was cut from.
+        val text = "\u0130\u0130 error"
+        val range = ShellOutput.matchRangesOf(text, "ERROR").single()
+        assertEquals("error", text.substring(range.first, range.last + 1))
+    }
+
+    @Test
     fun `clipboard text joins the transcript with newlines`() {
         assertEquals("one\ntwo", ShellOutput.clipboardText(listOf("one", "two")))
     }

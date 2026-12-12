@@ -27,6 +27,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ktx.registerNotExportedReceiver
 import moe.shizuku.manager.manage.FirewallChain
 import moe.shizuku.manager.manage.FirewallMode
 import moe.shizuku.manager.manage.SmartForegroundFirewall
@@ -89,20 +90,28 @@ class SmartForegroundFirewallService : Service() {
             CHANNEL_ID, getString(R.string.firewall_mode_title),
             NotificationManager.IMPORTANCE_LOW, showBadge = false
         )
-        ServiceCompat.startForeground(
-            this, NOTIFICATION_ID, notification(Status.STARTING, FirewallMode.DEFAULT),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-        )
+        startAsForeground()
         Shizuku.addBinderDeadListener(binderDead)
-        ContextCompat.registerReceiver(
-            this, screen, IntentFilter().apply {
+        registerNotExportedReceiver(
+            screen,
+            IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF)
                 addAction(Intent.ACTION_USER_PRESENT)
-            }, ContextCompat.RECEIVER_NOT_EXPORTED
+            }
+        )
+    }
+
+    private fun startAsForeground() {
+        val status = mutableStatus.value.takeIf { it != Status.OFF } ?: Status.STARTING
+        ServiceCompat.startForeground(
+            this, NOTIFICATION_ID, notification(status, mutableMode.value),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
         )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Every startForegroundService has to be answered, not only the one that created this.
+        startAsForeground()
         val firstStart = lastStartId == 0
         lastStartId = startId
         // A sticky restart restores outstanding blocks and ends the session.

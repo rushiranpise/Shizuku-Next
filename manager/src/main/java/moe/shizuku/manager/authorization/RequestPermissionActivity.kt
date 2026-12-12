@@ -52,7 +52,14 @@ class RequestPermissionActivity : AppActivity() {
         // A server that is not the adb shell is not limited the way adb is: a root or
         // system one can grant runtime permissions itself, whatever this check answers.
         val notAdbShell = runCatching { Shizuku.getUid() }.getOrDefault(2000) != 2000
-        val permission = Shizuku.checkRemotePermission("android.permission.GRANT_RUNTIME_PERMISSIONS") == PackageManager.PERMISSION_GRANTED
+        val permission = try {
+            Shizuku.checkRemotePermission("android.permission.GRANT_RUNTIME_PERMISSIONS") == PackageManager.PERMISSION_GRANTED
+        } catch (e: Throwable) {
+            // The server went away after it was waited for, so there is nobody left to answer.
+            LOGGER.w(e, "checkRemotePermission")
+            finish()
+            return false
+        }
         if (permission || notAdbShell) return true
 
         val icon = getDrawable(R.drawable.ic_system_icon)

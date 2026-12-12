@@ -19,8 +19,10 @@ class NotifAttemptReceiver : BroadcastReceiver() {
         // User-initiated ("Retry now") never wait for Wi-Fi. It replaces the start in flight, and
         // one the foreground service began before the unlock is not queued work for the enqueue
         // to replace: it is cancelled first, and the new one queued once it has really ended.
+        // The application's context, because that may be after this receiver's own has gone.
+        val app = context.applicationContext
         LockedBootStartService.cancelRun("attempt now from the notification") {
-            AdbStartWorker.enqueue(context, startMethod = startMethod, immediate = true)
+            AdbStartWorker.enqueue(app, startMethod = startMethod, immediate = true)
         }
     }
 }

@@ -77,6 +77,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
+import moe.shizuku.manager.ktx.launchOrToast
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ListItem
@@ -736,7 +737,7 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
                                 text = { Text(stringResource(R.string.shell_save_output)) },
                                 onClick = {
                                     menuOpen = false
-                                    saveOutput.launch(defaultFileName())
+                                    saveOutput.launchOrToast(context, defaultFileName())
                                 }
                             )
                             DropdownMenuItem(

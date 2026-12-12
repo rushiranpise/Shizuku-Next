@@ -89,7 +89,7 @@ class StealthTutorialViewModel(
                         ApkType.CLONE -> {
                             File(app.applicationInfo.sourceDir)
                                 .changePackageName(
-                                    _packageName!!,
+                                    _packageName ?: app.packageName.appendRandomSuffix(),
                                     maybeCreateSigningKey = true,
                                     displayName = _displayName
                                 )

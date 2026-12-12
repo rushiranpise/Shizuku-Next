@@ -237,7 +237,7 @@ private fun org.json.JSONArray?.toStringList(): List<String> {
  */
 @Composable
 internal fun contributorSummary(contributor: Contributor): String {
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     val areas = contributor.areas.map { stringResource(it.labelRes) }.joinToString(", ")
     val languages = contributor.languages
         .map { Locale.forLanguageTag(it).getDisplayName(locale) }

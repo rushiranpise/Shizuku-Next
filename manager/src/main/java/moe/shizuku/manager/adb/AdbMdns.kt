@@ -29,7 +29,7 @@ class AdbMdns(
     // search that is stopped and started again straight away has not finished with the last one.
     @Volatile
     private var listener = DiscoveryListener(this)
-    private val nsdManager: NsdManager = context.getSystemService(NsdManager::class.java)
+    private val nsdManager: NsdManager? = context.getSystemService(NsdManager::class.java)
 
     /**
      * The service being resolved, and the ones found while it was.
@@ -45,8 +45,19 @@ class AdbMdns(
     private val resolveQueue = ConcurrentLinkedQueue<NsdServiceInfo>()
     private val resolveLock = Any()
 
-    fun start() {
+    /**
+     * Held across a whole start or stop. Two callers that interleave here would otherwise replace
+     * [listener] between the registration of one search and the stop of another, and the search
+     * whose listener was lost runs for the rest of the process.
+     */
+    private val lifecycleLock = Any()
+
+    fun start(): Unit = synchronized(lifecycleLock) {
         if (running) return
+        val nsdManager = nsdManager ?: run {
+            Log.w(TAG, "No NsdManager on this device: $serviceType")
+            return
+        }
         running = true
         listener = DiscoveryListener(this)
         try {
@@ -60,7 +71,7 @@ class AdbMdns(
         }
     }
 
-    fun stop() {
+    fun stop(): Unit = synchronized(lifecycleLock) {
         if (!running) return
         running = false
         // Anything still queued belongs to a search that is over, and resolving it would hand
@@ -74,7 +85,7 @@ class AdbMdns(
         // The old check only stopped a search this class had been told had started, so a stop
         // in the moment before that callback left it running for the rest of the process.
         try {
-            nsdManager.stopServiceDiscovery(listener)
+            nsdManager?.stopServiceDiscovery(listener)
         } catch (e: Exception) {
             Log.w(TAG, "onStopDiscoveryFailed: $serviceType", e)
         }
@@ -97,11 +108,16 @@ class AdbMdns(
     private fun resolve(info: NsdServiceInfo) {
         pendingResolve = info
         try {
-            nsdManager.resolveService(info, ResolveListener(this))
+            nsdManager?.resolveService(info, ResolveListener(this))
         } catch (e: Exception) {
             Log.w(TAG, "onResolveFailed: ${info.serviceName}", e)
             drainResolveQueue()
         }
+    }
+
+    /** A search the platform refused is not running, so the next [start] may ask again. */
+    private fun onStartFailed(failed: DiscoveryListener) = synchronized(lifecycleLock) {
+        if (failed === listener) running = false
     }
 
     private fun onResolveFailed() {
@@ -128,7 +144,8 @@ class AdbMdns(
         try {
             val host = resolvedService.host?.hostAddress ?: return
             if (running && NetworkInterface.getNetworkInterfaces()
-                    .asSequence()
+                    ?.asSequence()
+                    .orEmpty()
                     .any { networkInterface ->
                         networkInterface.inetAddresses
                             .asSequence()
@@ -139,6 +156,10 @@ class AdbMdns(
                 serviceName = resolvedService.serviceName
                 observer.onChanged(host to resolvedService.port)
             }
+        } catch (e: Exception) {
+            // This runs on NsdManager's own thread, where nothing else would catch it: listing the
+            // interfaces throws while one of them is going away.
+            Log.w(TAG, "Could not use the resolved service: ${resolvedService.serviceName}", e)
         } finally {
             drainResolveQueue()
         }
@@ -159,7 +180,8 @@ class AdbMdns(
         }
 
         override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-            Log.v(TAG, "onStartDiscoveryFailed: $serviceType, $errorCode")
+            Log.w(TAG, "onStartDiscoveryFailed: $serviceType, $errorCode")
+            adbMdns.onStartFailed(this)
         }
 
         override fun onDiscoveryStopped(serviceType: String) {

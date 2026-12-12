@@ -1016,7 +1016,7 @@ fun HomeScreen(bottomPadding: Dp) {
                         text = diagnostics,
                         onCopy = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
-                                as ClipboardManager
+                                as? ClipboardManager ?: return@DiagnosticsCard
                             clipboard.setPrimaryClip(
                                 ClipData.newPlainText(
                                     context.getString(R.string.diagnostics_title),

@@ -232,7 +232,7 @@ internal fun ContributorWall(
                             val pan = event.calculatePan()
                             val pressedCount = event.changes.count { it.pressed }
                             val previousEventTimeMillis = releaseTimeMillis
-                            releaseTimeMillis = event.changes.first().uptimeMillis
+                            releaseTimeMillis = (event.changes.firstOrNull() ?: break).uptimeMillis
 
                             // Lifting one finger of a pinch: keep the speed it had, but only for
                             // the next event or two.
@@ -251,8 +251,8 @@ internal fun ContributorWall(
 
                             if (pressedCount == 1 || pressedCount == 0 && pointerCount == 1) {
                                 val pointer = event.changes.firstOrNull { it.pressed }
-                                    ?: event.changes.first { it.previousPressed }
-                                tracker.addPointerInputChange(pointer)
+                                    ?: event.changes.firstOrNull { it.previousPressed }
+                                pointer?.let { tracker.addPointerInputChange(it) }
                             } else if (pressedCount > 1) {
                                 // Two fingers: track their midpoint rather than a single finger.
                                 trackedPosition += pan

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import moe.shizuku.manager.ktx.launchOrToast
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -273,7 +274,7 @@ fun AppDetailScreen(
             if (sections.isEmpty()) {
                 snackbarHostState.showSnackbar(context.getString(R.string.app_data_none))
             } else {
-                exportLauncher.launch(AppDataArchive.fileName(packageName))
+                exportLauncher.launchOrToast(context, AppDataArchive.fileName(packageName))
             }
         }
     }
@@ -653,7 +654,8 @@ fun AppDetailScreen(
                                         note = R.string.app_data_import_note,
                                         enabled = !busy
                                     ) {
-                                        importLauncher.launch(
+                                        importLauncher.launchOrToast(
+                                            context,
                                             arrayOf(
                                                 "application/zip",
                                                 "application/x-zip-compressed",

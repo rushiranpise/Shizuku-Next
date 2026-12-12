@@ -123,33 +123,45 @@ private class PairingPacketHeader(
     }
 }
 
-private class PairingContext private constructor(initialPtr: Long) {
+/**
+ * Every use of the native context holds this object's lock: [destroy] frees it, and a call still
+ * running in it on another thread would be reading freed memory.
+ */
+private class PairingContext private constructor(private var nativePtr: Long) {
 
-    private val nativePtr = java.util.concurrent.atomic.AtomicLong(initialPtr)
     val msg: ByteArray
 
     init {
-        val ptr = nativePtr.get()
-        msg = nativeMsg(ptr) ?: throw IllegalStateException("PairingContext.msg is null")
+        val ptr = nativePtr
+        msg = nativeMsg(ptr) ?: run {
+            nativePtr = 0L
+            nativeDestroy(ptr)
+            throw IllegalStateException("PairingContext.msg is null")
+        }
     }
 
+    @Synchronized
     fun initCipher(theirMsg: ByteArray): Boolean {
-        val ptr = nativePtr.get()
+        val ptr = nativePtr
         return ptr != 0L && nativeInitCipher(ptr, theirMsg)
     }
 
+    @Synchronized
     fun encrypt(`in`: ByteArray): ByteArray? {
-        val ptr = nativePtr.get()
+        val ptr = nativePtr
         return if (ptr != 0L) nativeEncrypt(ptr, `in`) else null
     }
 
+    @Synchronized
     fun decrypt(`in`: ByteArray): ByteArray? {
-        val ptr = nativePtr.get()
+        val ptr = nativePtr
         return if (ptr != 0L) nativeDecrypt(ptr, `in`) else null
     }
 
+    @Synchronized
     fun destroy() {
-        val ptr = nativePtr.getAndSet(0L)
+        val ptr = nativePtr
+        nativePtr = 0L
         if (ptr != 0L) {
             nativeDestroy(ptr)
         }
@@ -232,6 +244,7 @@ class AdbPairingClient(private val host: String, private val port: Int, private 
 
         val pairCodeBytes = pairCode.toByteArray()
         val keyMaterial = Conscrypt.exportKeyingMaterial(sslSocket, kExportedKeyLabel, null, kExportedKeySize)
+            ?: throw IllegalStateException("The TLS session exported no keying material")
         val passwordBytes = ByteArray(pairCodeBytes.size + keyMaterial.size)
         pairCodeBytes.copyInto(passwordBytes)
         keyMaterial.copyInto(passwordBytes, pairCodeBytes.size)

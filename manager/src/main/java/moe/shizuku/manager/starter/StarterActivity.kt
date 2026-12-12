@@ -91,7 +91,7 @@ class StarterActivity : AppBarActivity() {
         val binding = StarterActivityBinding.inflate(layoutInflater, rootView, true)
 
         viewModel.output.observe(this) {
-            val output = it.data!!.trim()
+            val output = it.data.orEmpty().trim()
             if (output.endsWith(Starter.serviceStartedMessage)) {
                 window?.decorView?.postDelayed({
                     if (!isFinishing) finish()
@@ -214,10 +214,11 @@ class ViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContext = getApplication<Application>().applicationContext
 
+    /** Written from the starts' IO threads and from the main one, so only under its own lock. */
     private val sb = StringBuilder()
-    private val _output = MutableLiveData<Resource<StringBuilder>>()
+    private val _output = MutableLiveData<Resource<String>>()
 
-    val output = _output as LiveData<Resource<StringBuilder>>
+    val output = _output as LiveData<Resource<String>>
 
     /**
      * Where a start's own account of itself can be written.
@@ -507,11 +508,16 @@ class ViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun log(line: String? = null, error: Throwable? = null) {
-        line?.let { sb.appendLine(it) }
-        error?.let { sb.appendLine().appendLine(Log.getStackTraceString(it)) }
+        synchronized(sb) {
+            line?.let { sb.appendLine(it) }
+            error?.let { sb.appendLine().appendLine(Log.getStackTraceString(it)) }
 
-        if (error == null) _output.postValue(Resource.success(sb))
-        else _output.postValue(Resource.error(error, sb))
+            // A copy, because the screen reads it while the next line may be being written, and
+            // posted under the lock so an older copy cannot arrive after a newer one.
+            val text = sb.toString()
+            if (error == null) _output.postValue(Resource.success(text))
+            else _output.postValue(Resource.error(error, text))
+        }
     }
 
     private suspend fun startRoot() {

@@ -63,6 +63,7 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.WifiTethering
+import moe.shizuku.manager.ktx.launchOrToast
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import moe.shizuku.manager.ui.component.UpdateNotesDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -1194,7 +1195,7 @@ fun SettingsScreen(
                             trailingContent = {
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                             },
-                            onClick = { exportLauncher.launch(SettingsBackup.fileName()) }
+                            onClick = { exportLauncher.launchOrToast(context, SettingsBackup.fileName()) }
                         )
                     }
                     item {
@@ -1209,7 +1210,8 @@ fun SettingsScreen(
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                             },
                             onClick = {
-                                restoreLauncher.launch(
+                                restoreLauncher.launchOrToast(
+                                    context,
                                     arrayOf(
                                         "application/json",
                                         "text/plain",

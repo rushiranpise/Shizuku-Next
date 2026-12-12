@@ -51,6 +51,7 @@ import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VerifiedUser
+import moe.shizuku.manager.ktx.launchOrToast
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -630,7 +631,7 @@ fun ModulesScreen(
                         label = stringResource(R.string.modules_install_from_file)
                     ) {
                         installDialog = false
-                        picker.launch(arrayOf("*/*"))
+                        picker.launchOrToast(context, arrayOf("*/*"))
                     }
                     ModuleDialogButton(
                         icon = Icons.Filled.Cloud,

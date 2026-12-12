@@ -21,6 +21,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.runtime.saveable.rememberSaveable
+import moe.shizuku.manager.ktx.launchOrToast
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -92,8 +94,8 @@ fun StealthScreen(onBack: () -> Unit) {
     val vm: StealthTutorialViewModel = viewModel()
     val state by vm.uiState.observeAsState(UiState.Idle(Action.HIDE))
 
-    var packageName by remember { mutableStateOf("") }
-    var displayName by remember { mutableStateOf("") }
+    var packageName by rememberSaveable { mutableStateOf("") }
+    var displayName by rememberSaveable { mutableStateOf("") }
     var outDir by remember { mutableStateOf<Uri?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var pendingUninstall by remember { mutableStateOf(false) }
@@ -101,6 +103,10 @@ fun StealthScreen(onBack: () -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         if (tree != null) {
             outDir = tree
+            // Said again here: the picker is another app's screen, and a process reclaimed while
+            // it was up comes back with a view model that never heard the names.
+            vm.setPackageName(packageName.ifEmpty { null })
+            vm.setDisplayName(displayName.ifEmpty { null })
             vm.createApk(ApkType.CLONE)
         }
     }
@@ -322,7 +328,7 @@ fun StealthScreen(onBack: () -> Unit) {
                             Action.HIDE -> {
                                 vm.setPackageName(packageName.ifEmpty { null })
                                 vm.setDisplayName(displayName.ifEmpty { null })
-                                picker.launch(null)
+                                picker.launchOrToast(context, null)
                             }
 
                             Action.UNHIDE -> vm.createApk(ApkType.STUB)

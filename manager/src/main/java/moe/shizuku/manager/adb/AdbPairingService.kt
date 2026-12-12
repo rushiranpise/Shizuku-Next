@@ -10,9 +10,13 @@ import android.os.IBinder
 import android.util.Log
 import android.widget.Toast
 import androidx.lifecycle.Observer
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
@@ -69,6 +73,10 @@ class AdbPairingService : Service() {
     }
 
     private var started = false
+
+    /** Main, so the result is handled on the thread that owns the service's state. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var pairing: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -156,6 +164,7 @@ class AdbPairingService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         stopSearch()
+        scope.cancel()
     }
 
     private fun onStart(): Notification {
@@ -164,22 +173,21 @@ class AdbPairingService : Service() {
     }
 
     private fun onInput(code: String, host: String, port: Int): Notification {
-        GlobalScope.launch(Dispatchers.IO) {
-            val key = try {
-                AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getSecretsPreferences()), "shizuku")
-            } catch (e: Throwable) {
-                e.printStackTrace()
-                handleResult(false, e)
-                return@launch
-            }
+        // A code sent twice is one pairing: the second exchange would spend the code the first
+        // one is using.
+        if (pairing?.isActive == true) return workingNotification
 
-            runCatching {
-                AdbPairingClient(host, port, code, key).use { it.start() }
-            }.onFailure {
-                handleResult(false, it)
-            }.onSuccess {
-                handleResult(it, null)
+        pairing = scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val key = AdbKey(
+                        PreferenceAdbKeyStore(ShizukuSettings.getSecretsPreferences()),
+                        "shizuku"
+                    )
+                    AdbPairingClient(host, port, code, key).use { it.start() }
+                }
             }
+            handleResult(result.getOrDefault(false), result.exceptionOrNull())
         }
 
         return workingNotification
@@ -289,7 +297,9 @@ class AdbPairingService : Service() {
     }
 
     private val retryNotificationAction by unsafeLazy {
-        val pendingIntent = PendingIntent.getService(
+        // Foreground, because the service has stopped itself by the time this is tapped and an
+        // ordinary start from the background is refused from Android 8 on.
+        val pendingIntent = PendingIntent.getForegroundService(
             this,
             retryRequestId,
             startIntent(this),
