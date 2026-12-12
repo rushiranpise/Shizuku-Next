@@ -93,15 +93,18 @@ class ApkChangedObserver(private val path: String) : FileObserver(path, DELETE) 
     override fun onEvent(event: Int, path: String?) {
         Log.d("ShizukuServer", "onEvent: ${eventToString(event)} $path")
 
-        if ((event and 0x00008000 /* IN_IGNORED */) != 0 || path == null) {
+        if ((event and 0x00008000 /* IN_IGNORED */) != 0) {
+            observers.remove(this.path, this)
+            return
+        }
+        if (path == null) {
             return
         }
 
         if (path == "base.apk") {
-            stopWatching()
-            // Out of the map as well, or a later start() for the same folder would be handed
-            // this stopped observer back and the new listener would never hear anything.
+            // Remove from the map before stopWatching so a concurrent start() does not attach to a stopped observer.
             observers.remove(this.path, this)
+            stopWatching()
             ArrayList(listeners).forEach { it.onApkChanged() }
         }
     }

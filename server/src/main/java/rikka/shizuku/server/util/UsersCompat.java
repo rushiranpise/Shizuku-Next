@@ -49,22 +49,22 @@ public final class UsersCompat {
     private static final Object[] ONE_BOOLEAN = {true};
 
     private static volatile Object sUserManager;
-    private static volatile boolean sUserManagerFailed;
+    private static volatile List<Method> sGetUsersMethods;
 
     private UsersCompat() {
     }
 
     private static Object userManager() {
-        if (sUserManager == null && !sUserManagerFailed) {
+        if (sUserManager == null) {
             synchronized (UsersCompat.class) {
-                if (sUserManager == null && !sUserManagerFailed) {
+                if (sUserManager == null) {
                     try {
                         IBinder binder = ServiceManager.getService("user");
+                        if (binder == null) return null;
                         Class<?> stub = Class.forName("android.os.IUserManager$Stub");
                         sUserManager = stub.getDeclaredMethod("asInterface", IBinder.class)
                                 .invoke(null, binder);
                     } catch (Throwable tr) {
-                        sUserManagerFailed = true;
                         Log.w(TAG, "no user manager to ask", tr);
                     }
                 }
@@ -153,15 +153,33 @@ public final class UsersCompat {
         }
     }
 
-    /** Every overload of [name], whatever its parameters: the shapes are tried, not guessed. */
+    /** Every overload of [name] on android.os.IUserManager (or proxy fallback), cached. */
     private static List<Method> overloads(Object target, String name) {
+        List<Method> cached = sGetUsersMethods;
+        if (cached != null) {
+            return cached;
+        }
+        Class<?> owner = target.getClass();
+        try {
+            Class<?> iface = Class.forName("android.os.IUserManager");
+            if (iface.isInstance(target)) {
+                owner = iface;
+            }
+        } catch (Throwable ignored) {
+        }
         List<Method> found = new ArrayList<>();
-        for (Method method : target.getClass().getMethods()) {
+        for (Method method : owner.getMethods()) {
             if (name.equals(method.getName())) {
+                try {
+                    method.setAccessible(true);
+                } catch (Throwable ignored) {
+                }
                 found.add(method);
             }
         }
-        return found;
+        List<Method> result = Collections.unmodifiableList(found);
+        sGetUsersMethods = result;
+        return result;
     }
 
     /**

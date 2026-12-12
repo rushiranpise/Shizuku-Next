@@ -77,7 +77,7 @@ public class ShizukuConfigManager extends ConfigManager {
         return new ShizukuConfig();
     }
 
-    public static void write(ShizukuConfig config) {
+    public static void writeJson(String json) {
         synchronized (ATOMIC_FILE) {
             FileOutputStream stream;
             try {
@@ -88,7 +88,6 @@ public class ShizukuConfigManager extends ConfigManager {
             }
 
             try {
-                String json = GSON_OUT.toJson(config);
                 stream.write(json.getBytes());
 
                 ATOMIC_FILE.finishWrite(stream);
@@ -100,13 +99,30 @@ public class ShizukuConfigManager extends ConfigManager {
         }
     }
 
+    public static void write(ShizukuConfig config) {
+        writeJson(GSON_OUT.toJson(config));
+    }
+
     private final Runnable mWriteRunner = new Runnable() {
 
         @Override
         public void run() {
-            write(config);
+            String json;
+            synchronized (ShizukuConfigManager.this) {
+                json = GSON_OUT.toJson(config);
+            }
+            writeJson(json);
         }
     };
+
+    public void flush() {
+        String json;
+        synchronized (this) {
+            HandlerKt.getWorkerHandler().removeCallbacks(mWriteRunner);
+            json = GSON_OUT.toJson(config);
+        }
+        writeJson(json);
+    }
 
     private final ShizukuConfig config;
 
@@ -267,6 +283,15 @@ public class ShizukuConfigManager extends ConfigManager {
                     if (!Android17Compat.grantRuntimePermission(pi.packageName, PERMISSION,
                             UserHandleCompat.getUserId(uid))) {
                         LOGGER.w("could not restore %s for %s", PERMISSION, pi.packageName);
+                    }
+                    continue;
+                }
+
+                ShizukuConfig.PackageEntry recorded = find(uid);
+                if (recorded != null && recorded.isDenied()) {
+                    if (!Android17Compat.revokeRuntimePermission(pi.packageName, PERMISSION,
+                            UserHandleCompat.getUserId(uid))) {
+                        LOGGER.w("could not revoke %s from denied uid %d (%s)", PERMISSION, uid, pi.packageName);
                     }
                     continue;
                 }

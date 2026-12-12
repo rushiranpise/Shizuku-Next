@@ -3,6 +3,7 @@ package rikka.shizuku.shell;
 import android.app.ActivityManagerNative;
 import android.app.IActivityManager;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.os.Binder;
 import android.os.Build;
 import android.os.Bundle;
@@ -34,17 +35,31 @@ public class ShizukuShellLoader {
      * more than this.
      */
     private static boolean answered;
+    private static Runnable timeoutRunnable;
 
     private static final Binder receiverBinder = new Binder() {
 
         @Override
         protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
             if (code == 1) {
-                IBinder binder = data.readStrongBinder();
+                int callingUid = Binder.getCallingUid();
+                String expectedManager = managerApplicationId();
+                var packages = PackageManagerApis.getPackagesForUidNoThrow(callingUid);
+                if (!packages.contains(expectedManager)) {
+                    throw new SecurityException("Unauthorized binder sender uid " + callingUid);
+                }
 
-                String sourceDir = data.readString();
-                if (binder != null) {
-                    handler.post(() -> onBinderReceived(binder, sourceDir));
+                IBinder binder = data.readStrongBinder();
+                data.readString(); // discard untrusted IPC path; resolve locally below
+                ApplicationInfo ai = PackageManagerApis.getApplicationInfoNoThrow(
+                        expectedManager, 0, Os.getuid() / 100000);
+                if (ai == null && Os.getuid() >= 100000) {
+                    ai = PackageManagerApis.getApplicationInfoNoThrow(expectedManager, 0, 0);
+                }
+                String resolvedSourceDir = ai != null ? ai.sourceDir : null;
+
+                if (binder != null && resolvedSourceDir != null) {
+                    handler.post(() -> onBinderReceived(binder, resolvedSourceDir));
                 } else {
                     System.err.println("Server is not running");
                     System.err.flush();
@@ -124,6 +139,7 @@ public class ShizukuShellLoader {
 
             Intent activityIntent = Intent.createChooser(
                     new Intent("rikka.shizuku.intent.action.REQUEST_BINDER")
+                            .setPackage(managerApplicationId)
                             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
@@ -154,8 +170,16 @@ public class ShizukuShellLoader {
             return;
         }
         answered = true;
+        if (timeoutRunnable != null) {
+            handler.removeCallbacks(timeoutRunnable);
+            timeoutRunnable = null;
+        }
 
-        var base = sourceDir.substring(0, sourceDir.lastIndexOf('/'));
+        int slash = sourceDir.lastIndexOf('/');
+        if (slash <= 0) {
+            abort("Invalid manager APK path");
+        }
+        var base = sourceDir.substring(0, slash);
         String librarySearchPath = base + "/lib/" + VMRuntimeHidden.getRuntime().vmInstructionSet();
         String systemLibrarySearchPath = System.getProperty("java.library.path");
         if (!TextUtils.isEmpty(systemLibrarySearchPath)) {
@@ -211,14 +235,15 @@ public class ShizukuShellLoader {
             System.exit(1);
         }
 
-        handler.postDelayed(() -> abort(
+        timeoutRunnable = () -> abort(
                 String.format(
                         "Request timeout. " +
                         "If you are using stealth mode, MANAGER_APPLICATION_ID may not be correct. Please set this environment variable in rish to the package name of Shizuku.\n" +
                         "Otherwise, the connection between the current app (%1$s) and Shizuku app may be blocked by your system. " +
                         "Please disable all battery optimization features for both current app (%1$s) and Shizuku app.",
                         packageName)
-        ), 5000);
+        );
+        handler.postDelayed(timeoutRunnable, 5000);
 
         Looper.loop();
         System.exit(0);

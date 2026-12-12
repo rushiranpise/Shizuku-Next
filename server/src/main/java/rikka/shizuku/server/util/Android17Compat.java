@@ -9,7 +9,10 @@ import android.util.Log;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import rikka.hidden.compat.PackageManagerApis;
 import rikka.hidden.compat.PermissionManagerApis;
@@ -43,22 +46,20 @@ public class Android17Compat {
     private static final String CALLER = "shizuku";
 
     private static volatile Object sPackageManager;
-    private static volatile boolean sPackageManagerFailed;
-
     private static volatile Object sPermissionManager;
-    private static volatile boolean sPermissionManagerFailed;
+    private static final Map<String, List<Method>> METHOD_CACHE = new ConcurrentHashMap<>();
 
     private static Object packageManager() {
-        if (sPackageManager == null && !sPackageManagerFailed) {
+        if (sPackageManager == null) {
             synchronized (Android17Compat.class) {
-                if (sPackageManager == null && !sPackageManagerFailed) {
+                if (sPackageManager == null) {
                     try {
                         IBinder binder = ServiceManager.getService("package");
+                        if (binder == null) return null;
                         Class<?> stub = Class.forName("android.content.pm.IPackageManager$Stub");
                         sPackageManager = stub.getDeclaredMethod("asInterface", IBinder.class)
                                 .invoke(null, binder);
                     } catch (Throwable tr) {
-                        sPackageManagerFailed = true;
                         Log.w(TAG, "no package manager to fall back on", tr);
                     }
                 }
@@ -68,16 +69,16 @@ public class Android17Compat {
     }
 
     private static Object permissionManager() {
-        if (sPermissionManager == null && !sPermissionManagerFailed) {
+        if (sPermissionManager == null) {
             synchronized (Android17Compat.class) {
-                if (sPermissionManager == null && !sPermissionManagerFailed) {
+                if (sPermissionManager == null) {
                     try {
                         IBinder binder = ServiceManager.getService("permissionmgr");
+                        if (binder == null) return null;
                         Class<?> stub = Class.forName("android.permission.IPermissionManager$Stub");
                         sPermissionManager = stub.getDeclaredMethod("asInterface", IBinder.class)
                                 .invoke(null, binder);
                     } catch (Throwable tr) {
-                        sPermissionManagerFailed = true;
                         Log.w(TAG, "no permission manager to fall back on", tr);
                     }
                 }
@@ -92,7 +93,7 @@ public class Android17Compat {
         } catch (NoSuchMethodError e) {
             Object pm = packageManager();
             if (pm != null) {
-                for (Method method : overloads(pm, "getPackageInfo")) {
+                for (Method method : overloads(pm, "android.content.pm.IPackageManager", "getPackageInfo")) {
                     Invocation outcome = invokeFirst(method, pm,
                             new Object[]{packageName, flags, userId},
                             new Object[]{packageName, flags, DEVICE_ID_DEFAULT, userId});
@@ -113,7 +114,7 @@ public class Android17Compat {
         } catch (NoSuchMethodError e) {
             Object pm = packageManager();
             if (pm != null) {
-                for (Method method : overloads(pm, "getApplicationInfo")) {
+                for (Method method : overloads(pm, "android.content.pm.IPackageManager", "getApplicationInfo")) {
                     Invocation outcome = invokeFirst(method, pm,
                             new Object[]{packageName, flags, userId},
                             new Object[]{packageName, flags, DEVICE_ID_DEFAULT, userId});
@@ -142,10 +143,11 @@ public class Android17Compat {
             Object pm = permissionManager();
             if (pm == null) return android.content.pm.PackageManager.PERMISSION_DENIED;
 
-            for (Method method : overloads(pm, "checkPermission")) {
+            for (Method method : overloads(pm, "android.permission.IPermissionManager", "checkPermission")) {
                 Invocation outcome = invokeFirst(method, pm,
-                        new Object[]{permissionName, packageName, userId},
-                        new Object[]{packageName, permissionName, userId});
+                        new Object[]{permissionName, packageName, DEVICE_ID_DEFAULT, userId},
+                        new Object[]{permissionName, packageName, DEVICE_ID_DEFAULT_STRING, userId},
+                        new Object[]{permissionName, packageName, userId});
                 if (outcome.ran && outcome.result instanceof Integer) {
                     return (Integer) outcome.result;
                 }
@@ -168,7 +170,7 @@ public class Android17Compat {
             // The permission manager spells this one checkPermission(permission, deviceId, uid)
             // and the package manager spells it checkUidPermission(uid, permission); both are
             // tried because the one that exists is the one that answers.
-            for (Method method : overloads(pm, "checkPermission")) {
+            for (Method method : overloads(pm, "android.permission.IPermissionManager", "checkPermission")) {
                 Invocation outcome = invokeFirst(method, pm,
                         new Object[]{permissionName, DEVICE_ID_DEFAULT, uid},
                         new Object[]{permissionName, uid});
@@ -179,7 +181,7 @@ public class Android17Compat {
 
             Object npm = packageManager();
             if (npm != null) {
-                for (Method method : overloads(npm, "checkUidPermission")) {
+                for (Method method : overloads(npm, "android.content.pm.IPackageManager", "checkUidPermission")) {
                     Invocation outcome = invokeFirst(method, npm,
                             new Object[]{uid, permissionName},
                             new Object[]{permissionName, uid});
@@ -205,9 +207,10 @@ public class Android17Compat {
             Object pm = permissionManager();
             if (pm == null) return false;
 
-            for (Method method : overloads(pm, "grantRuntimePermission")) {
+            for (Method method : overloads(pm, "android.permission.IPermissionManager", "grantRuntimePermission")) {
                 if (invokeFirst(method, pm,
                         new Object[]{packageName, permissionName, DEVICE_ID_DEFAULT, userId},
+                        new Object[]{packageName, permissionName, DEVICE_ID_DEFAULT_STRING, userId},
                         new Object[]{packageName, permissionName, userId},
                         new Object[]{packageName, permissionName, DEVICE_ID_DEFAULT, userId, CALLER},
                         new Object[]{packageName, permissionName, DEVICE_ID_DEFAULT_STRING, userId, CALLER}
@@ -235,7 +238,7 @@ public class Android17Compat {
             Object pm = permissionManager();
             if (pm == null) return false;
 
-            for (Method method : overloads(pm, "revokeRuntimePermission")) {
+            for (Method method : overloads(pm, "android.permission.IPermissionManager", "revokeRuntimePermission")) {
                 if (invokeFirst(method, pm,
                         new Object[]{packageName, permissionName, DEVICE_ID_DEFAULT, userId, CALLER},
                         new Object[]{packageName, permissionName, DEVICE_ID_DEFAULT_STRING, userId, CALLER},
@@ -255,13 +258,34 @@ public class Android17Compat {
         }
     }
 
-    /** Every overload of [name], whatever its parameters: the shapes are tried, not guessed. */
-    private static List<Method> overloads(Object target, String name) {
-        List<Method> found = new ArrayList<>();
-        for (Method method : target.getClass().getMethods()) {
-            if (name.equals(method.getName())) found.add(method);
+    /** Every overload of [name] on the public interface (or proxy fallback), cached. */
+    private static List<Method> overloads(Object target, String interfaceName, String name) {
+        String cacheKey = interfaceName + "#" + name;
+        List<Method> cached = METHOD_CACHE.get(cacheKey);
+        if (cached != null) return cached;
+
+        Class<?> owner = target.getClass();
+        try {
+            Class<?> iface = Class.forName(interfaceName);
+            if (iface.isInstance(target)) {
+                owner = iface;
+            }
+        } catch (Throwable ignored) {
         }
-        return found;
+
+        List<Method> found = new ArrayList<>();
+        for (Method method : owner.getMethods()) {
+            if (name.equals(method.getName())) {
+                try {
+                    method.setAccessible(true);
+                } catch (Throwable ignored) {
+                }
+                found.add(method);
+            }
+        }
+        List<Method> result = Collections.unmodifiableList(found);
+        METHOD_CACHE.putIfAbsent(cacheKey, result);
+        return result;
     }
 
     /**
