@@ -593,7 +593,7 @@ private fun Avatar(url: String?) {
         if (url == null) return@LaunchedEffect
 
         bitmap = runCatching {
-            val bytes = ModuleCatalog.download(url)
+            val bytes = ModuleCatalog.picture(url)
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
         }.getOrNull()
     }

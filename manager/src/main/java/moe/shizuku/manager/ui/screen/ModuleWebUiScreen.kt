@@ -1,7 +1,11 @@
 package moe.shizuku.manager.ui.screen
 
+import android.net.Uri
 import android.os.Build
+import android.webkit.CookieManager
 import android.webkit.MimeTypeMap
+import android.webkit.ServiceWorkerClient
+import android.webkit.ServiceWorkerController
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -24,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -39,6 +44,7 @@ import moe.shizuku.manager.module.ModuleCommandRequest
 import moe.shizuku.manager.module.ModuleJsBridge
 import moe.shizuku.manager.module.ModuleProp
 import moe.shizuku.manager.module.ModuleSettings
+import moe.shizuku.manager.module.ModuleWebUi
 
 /**
  * A module's own page, running inside this app.
@@ -59,6 +65,7 @@ fun ModuleWebUiScreen(
     onOpenSettings: () -> Unit,
 ) {
     val webRoot = module.webRoot ?: return
+    val context = LocalContext.current
 
     var pendingCommand by remember { mutableStateOf<ModuleCommandRequest?>(null) }
     var approval by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
@@ -147,26 +154,29 @@ fun ModuleWebUiScreen(
                         settings.isAlgorithmicDarkeningAllowed = true
                     }
 
+                    CookieManager.getInstance().setAcceptCookie(false)
+                    refuseServiceWorkers()
+
                     val canonicalRoot = runCatching { webRoot.canonicalFile }.getOrNull()
 
-                    // Serve the module purely from an isolated virtual origin so its scripts cannot
-                    // read app-private files over file:// or navigate to another origin while holding
-                    // the Shizuku bridge.
+                    // Serve the module purely from a virtual origin of its own, so its scripts cannot
+                    // read app-private files over file://, reach what another module's page kept, or
+                    // navigate to another origin while holding the Shizuku bridge.
+                    fun isOwn(uri: Uri) =
+                        ModuleWebUi.isOwnOrigin(module.id, uri.scheme, uri.host, uri.port)
+
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(
                             view: WebView,
                             request: WebResourceRequest,
-                        ): Boolean {
-                            val uri = request.url
-                            return uri.scheme != VIRTUAL_SCHEME || uri.host != VIRTUAL_HOST
-                        }
+                        ): Boolean = !isOwn(request.url)
 
                         override fun shouldInterceptRequest(
                             view: WebView,
                             request: WebResourceRequest,
                         ): WebResourceResponse {
                             val uri = request.url
-                            if (uri.scheme != VIRTUAL_SCHEME || uri.host != VIRTUAL_HOST) {
+                            if (!isOwn(uri)) {
                                 return forbiddenWebResponse()
                             }
                             val root = canonicalRoot ?: return notFoundWebResponse()
@@ -189,7 +199,10 @@ fun ModuleWebUiScreen(
                         "Shizuku"
                     )
 
-                    loadUrl("$VIRTUAL_ORIGIN/${ModuleProp.WEB_UI_ENTRY}")
+                    loadUrl(
+                        "${ModuleWebUi.SCHEME}://${ModuleWebUi.hostFor(module.id)}/" +
+                            ModuleProp.WEB_UI_ENTRY
+                    )
                 }
             }
         )
@@ -199,7 +212,7 @@ fun ModuleWebUiScreen(
         CommandReviewDialog(
             request = request,
             onApprove = { trust ->
-                if (trust) ModuleSettings.setTrusted(request.module, true)
+                if (trust) trustOrToast(context, request.module)
                 pendingCommand = null
                 approval?.complete(true)
                 approval = null
@@ -213,9 +226,27 @@ fun ModuleWebUiScreen(
     }
 }
 
-private const val VIRTUAL_SCHEME = "https"
-private const val VIRTUAL_HOST = "appassets.androidplatform.net"
-private const val VIRTUAL_ORIGIN = "$VIRTUAL_SCHEME://$VIRTUAL_HOST"
+/**
+ * Keeps a page from installing a service worker.
+ *
+ * A worker outlives the page that registered it and answers for its origin from then on, through
+ * requests the page's own WebViewClient never sees. The controller is one for the whole app, which
+ * is what is wanted: no page here has a use for one. Refusing the script is what makes the
+ * registration fail, in the way a page without worker support already has to handle.
+ */
+private fun refuseServiceWorkers() {
+    runCatching {
+        ServiceWorkerController.getInstance().apply {
+            serviceWorkerWebSettings.blockNetworkLoads = true
+            serviceWorkerWebSettings.allowFileAccess = false
+            serviceWorkerWebSettings.allowContentAccess = false
+            setServiceWorkerClient(object : ServiceWorkerClient() {
+                override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse =
+                    forbiddenWebResponse()
+            })
+        }
+    }
+}
 
 private fun serveModuleAsset(canonicalRoot: File, rawPath: String?): WebResourceResponse {
     val relative = rawPath.orEmpty().trimStart('/').ifEmpty { ModuleProp.WEB_UI_ENTRY }

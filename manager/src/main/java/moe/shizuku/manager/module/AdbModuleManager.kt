@@ -79,7 +79,7 @@ object AdbModuleManager {
             ?: throw ModuleInstallException(ModuleInstallProblem.NOT_A_MODULE)
 
         stream.use { ModulePackage.install(modulesRoot(context), it, expectedId) }
-            .also { module -> ModuleSettings.setTrusted(module.id, false) }
+            .also { module -> ModuleSettings.revokeTrust(module.id) }
     }
 
     /**
@@ -99,7 +99,7 @@ object AdbModuleManager {
                 // Where it came from, when the caller knows: the catalogue is the caller that does,
                 // and this is what lets it show a repository as already installed afterwards.
                 .also { module ->
-                    ModuleSettings.setTrusted(module.id, false)
+                    ModuleSettings.revokeTrust(module.id)
                     source?.let { ModuleSettings.setSource(module.id, it) }
                 }
         }
@@ -198,11 +198,13 @@ object AdbModuleManager {
             return ModuleActionResult(-1, "", "The module is switched off.")
         }
 
-        val trusted = ModuleSettings.verifyTrusted(module)
+        val trusted = withContext(Dispatchers.IO) { ModuleSettings.verifyTrusted(module) }
+        val before = withContext(Dispatchers.IO) { ModuleSettings.digestOf(module) }
         val command = moduleScriptCommand(module, script, mode, trusted, true)
         if (!approve(ModuleCommandRequest(module, ModuleCommandSource.SERVICE, command))) {
             return ModuleActionResult(-1, "", "The command was not approved.")
         }
+        if (!isUnchanged(module, before)) return changedWhileReviewed
 
         val process = newShellProcess(command)
             ?: return ModuleActionResult(-1, "", "Shizuku is not running.")
@@ -285,6 +287,20 @@ object AdbModuleManager {
         return runCommand(command, timeoutSeconds = timeoutSeconds)
     }
 
+    /**
+     * Whether [module]'s files are still the ones whose digest was [before].
+     *
+     * Modules live on shared storage and a review takes as long as the person reading it, so what
+     * was approved is checked to be what is about to run.
+     */
+    private suspend fun isUnchanged(module: AdbModule, before: String?): Boolean =
+        withContext(Dispatchers.IO) { before != null && before == ModuleSettings.digestOf(module) }
+
+    private val changedWhileReviewed
+        get() = ModuleActionResult(
+            -1, "", "The module's files could not be verified, or changed while its command was reviewed."
+        )
+
     private suspend fun runScript(
         module: AdbModule,
         script: File?,
@@ -307,9 +323,11 @@ object AdbModuleManager {
             background = background
         )
 
+        val before = withContext(Dispatchers.IO) { ModuleSettings.digestOf(module) }
         if (!approve(ModuleCommandRequest(module, ModuleCommandSource.ACTION, command))) {
             return ModuleActionResult(-1, "", "The command was not approved.")
         }
+        if (!isUnchanged(module, before)) return changedWhileReviewed
 
         val result = runCommand(command, onOutput, moduleId = module.id)
 

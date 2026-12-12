@@ -2,6 +2,7 @@ package moe.shizuku.manager.module
 
 import java.io.InputStream
 import java.net.URI
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -70,6 +71,8 @@ data class ReleaseAsset(
     val name: String,
     @SerialName("browser_download_url") val url: String,
     val size: Long = 0,
+    /** GitHub's own `sha256:` digest of the file, when it has one. See [ModuleCatalog.download]. */
+    val digest: String? = null,
 )
 
 @Serializable
@@ -103,6 +106,10 @@ object ModuleCatalog {
 
     /**
      * Public GitHub proxies, tried only after a direct request fails.
+     *
+     * Whoever runs one can answer with whatever they like, so nothing is installed on a proxy's
+     * word: what one says is for reading, and a file that will be run or installed comes from GitHub
+     * itself, or matches a digest that did. See [download] and [vouched].
      *
      * gh-proxy serves the REST API as well as files; the other two refuse API requests, so they
      * are only used for raw files and release assets. No token or other credential is sent to
@@ -228,35 +235,72 @@ object ModuleCatalog {
     /** The newest release of [repoFullName], or null when it has never published one. */
     suspend fun latestRelease(repoFullName: String): Release? =
         withContext(Dispatchers.IO) {
-            runCatching { json.decodeFromString<Release>(get("https://api.github.com/repos/$repoFullName/releases/latest")) }
-                .getOrNull()
+            runCatching {
+                val answer = getAnswer("https://api.github.com/repos/$repoFullName/releases/latest")
+                json.decodeFromString<Release>(answer.text).vouched(repoFullName, answer.direct)
+            }.getOrNull()
         }
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
+        // Every address is checked to be https before it is asked, and a redirect must not undo that.
+        .followSslRedirects(false)
         .build()
 
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun index(url: String = INDEX_URL): List<ModuleRepo> =
-        withContext(Dispatchers.IO) { json.decodeFromString(get(url)) }
+        withContext(Dispatchers.IO) {
+            val answer = getAnswer(url)
+            json.decodeFromString<List<ModuleRepo>>(answer.text).map { repo ->
+                val release = repo.release
+                if (answer.direct || release == null || isReleaseFile(repo.fullName, release.apkUrl)) {
+                    repo
+                } else {
+                    repo.copy(release = release.copy(apkUrl = ""))
+                }
+            }
+        }
 
     /** The releases of [repoFullName], newest first, as GitHub lists them. */
     suspend fun releases(repoFullName: String): List<Release> =
         withContext(Dispatchers.IO) {
-            json.decodeFromString(get("https://api.github.com/repos/$repoFullName/releases"))
+            val answer = getAnswer("https://api.github.com/repos/$repoFullName/releases")
+            json.decodeFromString<List<Release>>(answer.text)
+                .map { it.vouched(repoFullName, answer.direct) }
         }
+
+    /**
+     * This release with only what may be acted on, given who said it.
+     *
+     * GitHub's own answer is taken as it is. One that came through a proxy keeps the files that are
+     * this repository's on GitHub, where they are then downloaded from, and loses the digests: a
+     * digest from the party it is meant to check proves nothing.
+     */
+    internal fun Release.vouched(repoFullName: String, direct: Boolean): Release =
+        if (direct) {
+            this
+        } else {
+            copy(assets = assets.filter { isReleaseFile(repoFullName, it.url) }
+                .map { it.copy(digest = null) })
+        }
+
+    private fun isReleaseFile(repoFullName: String, url: String): Boolean =
+        url.startsWith("https://github.com/$repoFullName/releases/download/", ignoreCase = true) &&
+            ".." !in url
 
     /**
      * The manifest a module's `update.json` points at.
      *
      * Null for anything that is not one: a module whose update URL answers with an error, or with
      * something that is not an update, simply has no update to offer.
+     *
+     * Never asked of a proxy: the answer is the address of a package to install.
      */
     suspend fun updateManifest(url: String): ModuleUpdate? =
         withContext(Dispatchers.IO) {
-            runCatching { json.decodeFromString<ModuleUpdate>(get(url)) }.getOrNull()
+            runCatching { json.decodeFromString<ModuleUpdate>(getOnce(url)) }.getOrNull()
         }
 
     /**
@@ -266,40 +310,45 @@ object ModuleCatalog {
      * is tens of megabytes, and where it has to end up is not a file this app can open - a package
      * being installed is read by the shell, so it belongs in the shell's own directory. Streaming it
      * there through [consume] is what keeps a copy of it from existing at all.
+     *
+     * From [url] and nowhere else: nothing says what the file should be, and it is installed.
      */
     suspend fun <T> stream(url: String, consume: suspend (InputStream) -> T): T =
         withContext(Dispatchers.IO) {
-            var failure: Exception? = null
-
-            for (candidate in candidateUrls(url)) {
-                val response = try {
-                    open(candidate)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    failure = e
-                    if (!canTryAnother(e)) break
-                    continue
-                }
-
-                return@withContext response.use { answer ->
-                    val body = answer.body
-                        ?: throw ModuleCatalogException("The download came back empty.")
-                    body.byteStream().use { stream -> consume(stream) }
-                }
+            open(url).use { answer ->
+                val body = answer.body
+                    ?: throw ModuleCatalogException("The download came back empty.")
+                body.byteStream().use { stream -> consume(stream) }
             }
-
-            throw failure ?: ModuleCatalogException("The download could not be reached.")
         }
 
-    /** The bytes of an asset, capped to [ModulePackage.MAX_TOTAL_BYTES]. */
-    suspend fun download(url: String): ByteArray =
+    /**
+     * The bytes of a file to install, capped to [ModulePackage.MAX_TOTAL_BYTES].
+     *
+     * With a [digest] from GitHub the file may come from a proxy, since it is then checked to be
+     * the one GitHub has. Without one it comes from [url] or not at all.
+     */
+    suspend fun download(url: String, digest: String? = null): ByteArray {
+        val expected = digest?.lowercase()?.takeIf { SHA256.matches(it) }?.substringAfter(':')
+        val bytes = fetch(if (expected == null) listOf(url) else candidateUrls(url)) { bytes ->
+            expected == null || MessageDigest.getInstance("SHA-256").digest(bytes)
+                .joinToString("") { "%02x".format(it) } == expected
+        }
+        return bytes
+    }
+
+    private val SHA256 = Regex("^sha256:[0-9a-f]{64}$")
+
+    /** The bytes of a picture, which is only ever drawn and so may come from anywhere. */
+    suspend fun picture(url: String): ByteArray = fetch(candidateUrls(url)) { true }
+
+    private suspend fun fetch(candidates: List<String>, accept: (ByteArray) -> Boolean): ByteArray =
         withContext(Dispatchers.IO) {
             var failure: Exception? = null
 
-            for (candidate in candidateUrls(url)) {
+            for (candidate in candidates) {
                 try {
-                    return@withContext open(candidate).use { response ->
+                    val bytes = open(candidate).use { response ->
                         val body = response.body
                             ?: throw ModuleCatalogException("The download came back empty.")
                         val contentLength = body.contentLength()
@@ -322,6 +371,8 @@ object ModuleCatalog {
                             out.toByteArray()
                         }
                     }
+                    if (accept(bytes)) return@withContext bytes
+                    throw ModuleCatalogException("The download is not the file that was published.")
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -333,12 +384,17 @@ object ModuleCatalog {
             throw failure ?: ModuleCatalogException("The download could not be reached.")
         }
 
-    private fun get(url: String): String {
+    private fun get(url: String): String = getAnswer(url).text
+
+    /** What an address answered, and whether it was the one asked rather than a proxy for it. */
+    private class Answer(val text: String, val direct: Boolean)
+
+    private fun getAnswer(url: String): Answer {
         var failure: Exception? = null
 
         for (candidate in candidateUrls(url)) {
             try {
-                return getOnce(candidate)
+                return Answer(getOnce(candidate), direct = candidate == url)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -157,10 +157,12 @@ The WebView is configured for an offline page:
 
 - JavaScript is on;
 - **there is no network**: `blockNetworkLoads` is set, so a page cannot reach the internet at all;
-- files next to the page can be read, including with `fetch()` (`allowFileAccess` and
-  `allowFileAccessFromFileURLs`), because a page that ships its own data has to be able to read it;
+- files next to the page can be read, including with `fetch()`, because a page that ships its own
+  data has to be able to read it. They are served from an address of the module's own, not `file://`;
 - `content://` URLs are not readable;
-- `localStorage` and `sessionStorage` work;
+- `localStorage` and `sessionStorage` work, and belong to the module: no other module's page can
+  read them;
+- cookies and service workers are off;
 - the platform is allowed to darken a light page when the app is dark.
 
 ### The bridge
@@ -239,6 +241,12 @@ bridge is there. Everything else still applies: the module is still switched off
 output is still capped, the clock still stops a run, and the bridge still needs **Full access** -
 trust replaces the module's own request for it, not the access mode. `SHIZUKU_MODULE_TRUSTED` tells a
 script which state it is in.
+
+Trust is given to the module's files as they are at that moment. When one of them changes, is added
+or is removed, the module is not trusted any more and can be trusted again; only `disable` and the
+two logs above are left out of that. So a script should keep its own data outside its module
+directory. A module with a symbolic link in it cannot be trusted, and nothing under `logs/` can be
+named in `module.prop` as an action, a banner or a WebUI.
 
 ## Switching on and off
 

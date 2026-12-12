@@ -1,6 +1,7 @@
 package moe.shizuku.manager.ui.screen
 
 import android.graphics.BitmapFactory
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -549,7 +550,7 @@ fun ModulesScreen(
                                     // it is asked about rather than done on the spot.
                                     pendingTrust = module
                                 } else {
-                                    ModuleSettings.setTrusted(module.id, false)
+                                    ModuleSettings.revokeTrust(module.id)
                                     reload()
                                 }
                             },
@@ -724,7 +725,7 @@ fun ModulesScreen(
         CommandReviewDialog(
             request = request,
             onApprove = { trust ->
-                if (trust) ModuleSettings.setTrusted(request.module, true)
+                if (trust) trustOrToast(context, request.module)
                 pendingCommand = null
                 approval?.complete(true)
                 approval = null
@@ -774,7 +775,7 @@ fun ModulesScreen(
             confirmButton = {
                 PillButton(onClick = {
                     pendingTrust = null
-                    ModuleSettings.setTrusted(module, true)
+                    trustOrToast(context, module)
                     reload()
                 }) { Text(stringResource(R.string.modules_trust)) }
             },
@@ -1251,6 +1252,12 @@ private fun SortChoice(label: Int, selected: Boolean, onClick: () -> Unit) {
         trailingIcon = { Checkbox(checked = selected, onCheckedChange = null) },
         onClick = onClick
     )
+}
+
+/** Trusts [module], or says why it was not: a module that cannot be checked is not one to trust. */
+internal fun trustOrToast(context: Context, module: AdbModule) {
+    if (ModuleSettings.setTrusted(module, true)) return
+    Toast.makeText(context, R.string.modules_trust_failed, Toast.LENGTH_LONG).show()
 }
 
 /**

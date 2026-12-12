@@ -3,6 +3,7 @@ package moe.shizuku.manager.module
 import android.system.Os
 import android.system.OsConstants
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 import moe.shizuku.manager.ShizukuSettings
 
@@ -37,30 +38,35 @@ object ModuleSettings {
     fun isTrusted(moduleId: String): Boolean =
         ShizukuSettings.getPreferences().getBoolean(KEY_TRUSTED_PREFIX + moduleId, false)
 
-    fun setTrusted(moduleId: String, trusted: Boolean) {
+    /** Takes back whatever trust [moduleId] had. Granting it needs the module's files. */
+    fun revokeTrust(moduleId: String) {
         ShizukuSettings.getPreferences().edit()
-            .putBoolean(KEY_TRUSTED_PREFIX + moduleId, trusted)
+            .putBoolean(KEY_TRUSTED_PREFIX + moduleId, false)
             .apply()
-        if (!trusted) {
-            ShizukuSettings.getSecretsPreferences().edit()
-                .remove(KEY_DIGEST_PREFIX + moduleId)
-                .apply()
-        }
+        ShizukuSettings.getSecretsPreferences().edit()
+            .remove(KEY_DIGEST_PREFIX + moduleId)
+            .apply()
     }
 
-    /** Marks [module] trusted alongside an integrity digest of its files on external storage. */
-    fun setTrusted(module: AdbModule, trusted: Boolean) {
-        if (!trusted) {
-            setTrusted(module.id, false)
-            return
+    /**
+     * Marks [module] trusted alongside an integrity digest of its files on external storage.
+     *
+     * Answers whether it did. A directory no digest can be made of - one with a link in it, or a
+     * file that could not be read - is not trusted: there would be nothing to hold it to later.
+     */
+    fun setTrusted(module: AdbModule, trusted: Boolean): Boolean {
+        val digest = if (trusted) digestOf(module) else null
+        if (digest == null) {
+            revokeTrust(module.id)
+            return !trusted
         }
-        val digest = computeDirectoryDigest(module.directory)
-        if (digest != null) {
-            ShizukuSettings.getSecretsPreferences().edit()
-                .putString(KEY_DIGEST_PREFIX + module.id, digest)
-                .apply()
-        }
-        setTrusted(module.id, true)
+        ShizukuSettings.getSecretsPreferences().edit()
+            .putString(KEY_DIGEST_PREFIX + module.id, digest)
+            .apply()
+        ShizukuSettings.getPreferences().edit()
+            .putBoolean(KEY_TRUSTED_PREFIX + module.id, true)
+            .apply()
+        return true
     }
 
     /**
@@ -71,13 +77,13 @@ object ModuleSettings {
         if (!isTrusted(module.id)) return false
         val expected = ShizukuSettings.getSecretsPreferences()
             .getString(KEY_DIGEST_PREFIX + module.id, null)
-        val actual = computeDirectoryDigest(module.directory)
+        val actual = digestOf(module)
         if (expected == null || actual == null || !MessageDigest.isEqual(
                 expected.toByteArray(Charsets.UTF_8),
                 actual.toByteArray(Charsets.UTF_8)
             )
         ) {
-            setTrusted(module.id, false)
+            revokeTrust(module.id)
             return false
         }
         return true
@@ -87,22 +93,32 @@ object ModuleSettings {
         OsConstants.S_ISLNK(Os.lstat(file.path).st_mode)
     }.getOrDefault(true)
 
-    private fun computeDirectoryDigest(directory: File): String? = runCatching {
+    /** A digest of everything in [module] a script of its could run or read, or null for none. */
+    fun digestOf(module: AdbModule): String? =
+        directoryDigest(module.directory, ::isSymlink)
+
+    /**
+     * The digest behind [digestOf], with what counts as a link passed in so it can be tested.
+     *
+     * One link anywhere is no digest at all, rather than a digest without it: leaving it out would
+     * let a module be pointed at other files after it was trusted, with the digest none the wiser.
+     */
+    internal fun directoryDigest(directory: File, isSymlink: (File) -> Boolean): String? = runCatching {
         if (!directory.isDirectory || isSymlink(directory)) return@runCatching null
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(16 * 1024)
-        val files = directory.walkTopDown()
-            .onEnter { dir ->
-                val rel = runCatching { dir.relativeTo(directory).invariantSeparatorsPath }.getOrNull()
-                rel != AdbModule.LOGS_DIR && !isSymlink(dir)
+        val files = ArrayList<File>()
+        val walk = directory.walkTopDown()
+            .onFail { _, error -> throw error }
+            .onEnter { dir -> !isSymlink(dir) || throw IOException("a link in ${directory.name}") }
+        for (file in walk) {
+            if (file.isDirectory) continue
+            if (isSymlink(file) || !file.isFile) return@runCatching null
+            if (file.relativeTo(directory).invariantSeparatorsPath !in AdbModule.OWN_FILES) {
+                files.add(file)
             }
-            .filter { file ->
-                if (!file.isFile || isSymlink(file)) return@filter false
-                val rel = file.relativeTo(directory).invariantSeparatorsPath
-                rel != AdbModule.DISABLE_MARKER
-            }
-            .sortedBy { it.relativeTo(directory).invariantSeparatorsPath }
-            .toList()
+        }
+        files.sortBy { it.relativeTo(directory).invariantSeparatorsPath }
         files.forEach { file ->
             val rel = file.relativeTo(directory).invariantSeparatorsPath
             digest.update(rel.toByteArray(Charsets.UTF_8))

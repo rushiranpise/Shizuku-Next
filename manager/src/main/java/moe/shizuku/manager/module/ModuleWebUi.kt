@@ -1,5 +1,6 @@
 package moe.shizuku.manager.module
 
+import java.security.MessageDigest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -18,6 +19,33 @@ import kotlinx.serialization.json.putJsonObject
  * turned off has no business running commands.
  */
 object ModuleWebUi {
+
+    const val SCHEME = "https"
+
+    /** Reserved by the platform for pages an app serves itself, so nothing real answers to it. */
+    private const val HOST_SUFFIX = "appassets.androidplatform.net"
+
+    /**
+     * The host a module's page is served from, which is its alone.
+     *
+     * What a page keeps - its storage, its databases - belongs to its origin, so one origin for
+     * every module would let any of them read and change what another had left there. The id is
+     * digested rather than used as it is because an id may hold what a host name may not, and two
+     * ids differing only in case would be one host.
+     */
+    fun hostFor(moduleId: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(moduleId.toByteArray(Charsets.UTF_8))
+            .take(HOST_DIGEST_BYTES)
+            .joinToString("") { "%02x".format(it) }
+        return "m$digest.$HOST_SUFFIX"
+    }
+
+    private const val HOST_DIGEST_BYTES = 16
+
+    /** Whether a request is for [moduleId]'s own page. [port] is -1 when the address names none. */
+    fun isOwnOrigin(moduleId: String, scheme: String?, host: String?, port: Int): Boolean =
+        scheme == SCHEME && port == -1 && host == hostFor(moduleId)
 
     /**
      * Whether [module] may be handed the shell bridge.

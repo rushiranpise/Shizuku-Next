@@ -98,4 +98,16 @@ class ModuleCatalogTest {
 
         assertEquals(listOf(url), ModuleCatalog.candidateUrls(url))
     }
+
+    @Test
+    fun `a proxy can list a repository's own files but not vouch for them`() {
+        val own = ReleaseAsset("m.zip", "https://github.com/a/b/releases/download/v1/m.zip", digest = "sha256:x")
+        val other = ReleaseAsset("m.zip", "https://github.com/evil/b/releases/download/v1/m.zip")
+        val release = Release(tag = "v1", assets = listOf(own, other))
+
+        with(ModuleCatalog) {
+            assertEquals(release, release.vouched("a/b", direct = true))
+            assertEquals(listOf(own.copy(digest = null)), release.vouched("a/b", direct = false).assets)
+        }
+    }
 }
