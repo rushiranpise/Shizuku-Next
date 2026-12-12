@@ -17,6 +17,7 @@ import android.system.Os;
 import android.text.TextUtils;
 
 import java.io.File;
+import java.lang.reflect.Method;
 import java.util.Objects;
 
 import dalvik.system.BaseDexClassLoader;
@@ -51,10 +52,9 @@ public class ShizukuShellLoader {
 
                 IBinder binder = data.readStrongBinder();
                 data.readString(); // discard untrusted IPC path; resolve locally below
-                ApplicationInfo ai = PackageManagerApis.getApplicationInfoNoThrow(
-                        expectedManager, 0, Os.getuid() / 100000);
+                ApplicationInfo ai = applicationInfo(expectedManager, Os.getuid() / 100000);
                 if (ai == null && Os.getuid() >= 100000) {
-                    ai = PackageManagerApis.getApplicationInfoNoThrow(expectedManager, 0, 0);
+                    ai = applicationInfo(expectedManager, 0);
                 }
                 String resolvedSourceDir = ai != null ? ai.sourceDir : null;
 
@@ -70,6 +70,37 @@ public class ShizukuShellLoader {
             return super.onTransact(code, data, reply, flags);
         }
     };
+
+    /**
+     * The application info of a package, or null when it is not there or cannot be read.
+     *
+     * Android 17 added a device id to this call on some platforms, and calling the signature that
+     * is gone is an Error, not an exception: thrown on a binder thread, it ended the shell without
+     * a word. The other spelling is tried then.
+     */
+    private static ApplicationInfo applicationInfo(String packageName, int userId) {
+        try {
+            return PackageManagerApis.getApplicationInfoNoThrow(packageName, 0, userId);
+        } catch (LinkageError e) {
+            try {
+                Object pm = Class.forName("android.content.pm.IPackageManager$Stub")
+                        .getMethod("asInterface", IBinder.class)
+                        .invoke(null, ServiceManager.getService("package"));
+                for (Method method : Class.forName("android.content.pm.IPackageManager").getMethods()) {
+                    Class<?>[] types = method.getParameterTypes();
+                    if (method.getName().equals("getApplicationInfo") && types.length == 4
+                            && types[0] == String.class && types[1] == long.class
+                            && types[2] == int.class && types[3] == int.class) {
+                        return (ApplicationInfo) method.invoke(pm, packageName, 0L, 0 /* default device */, userId);
+                    }
+                }
+            } catch (Throwable tr) {
+                tr.printStackTrace(System.err);
+                System.err.flush();
+            }
+            return null;
+        }
+    }
 
     private static void requestForBinder() throws Exception {
         Bundle data = new Bundle();

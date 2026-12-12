@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import kotlin.collections.ArraysKt;
@@ -107,21 +108,29 @@ public class ShizukuConfigManager extends ConfigManager {
 
         @Override
         public void run() {
+            writeNow();
+        }
+    };
+
+    /**
+     * Writes the config as it is now.
+     *
+     * The file's lock is taken before the config is read, so that of two writes at once the one
+     * that read the older state cannot be the one that is written last.
+     */
+    private void writeNow() {
+        synchronized (ATOMIC_FILE) {
             String json;
-            synchronized (ShizukuConfigManager.this) {
+            synchronized (this) {
                 json = GSON_OUT.toJson(config);
             }
             writeJson(json);
         }
-    };
+    }
 
     public void flush() {
-        String json;
-        synchronized (this) {
-            HandlerKt.getWorkerHandler().removeCallbacks(mWriteRunner);
-            json = GSON_OUT.toJson(config);
-        }
-        writeJson(json);
+        HandlerKt.getWorkerHandler().removeCallbacks(mWriteRunner);
+        writeNow();
     }
 
     private final ShizukuConfig config;
@@ -145,6 +154,16 @@ public class ShizukuConfigManager extends ConfigManager {
         if (config.packages == null) {
             config.packages = new ArrayList<>();
             changed = true;
+        }
+        // A file that was edited or cut short can hold an empty element, and the server must not
+        // fail to start over it.
+        if (config.packages.removeIf(Objects::isNull)) {
+            changed = true;
+        }
+        for (ShizukuConfig.PackageEntry entry : config.packages) {
+            if (entry.packages == null) {
+                entry.packages = new ArrayList<>();
+            }
         }
 
         // What this device has installed, read once, before a single record is removed: the loop
@@ -181,10 +200,6 @@ public class ShizukuConfigManager extends ConfigManager {
         Map<Integer, Boolean> believable = new LinkedHashMap<>();
 
         for (ShizukuConfig.PackageEntry entry : new ArrayList<>(config.packages)) {
-            if (entry.packages == null) {
-                entry.packages = new ArrayList<>();
-            }
-
             int entryUser = entry.uid / PER_USER_RANGE;
             Boolean believed = believable.get(entryUser);
             if (believed == null) {
@@ -288,10 +303,13 @@ public class ShizukuConfigManager extends ConfigManager {
                 }
 
                 ShizukuConfig.PackageEntry recorded = find(uid);
-                if (recorded != null && recorded.isDenied()) {
+                // Denied, or revoked in the manager, which leaves a record with neither flag: the
+                // platform still holding the permission means only that its revoke failed, and
+                // taking that for a grant gave the app back what had been taken from it.
+                if (recorded != null && !recorded.isAllowed()) {
                     if (!Android17Compat.revokeRuntimePermission(pi.packageName, PERMISSION,
                             UserHandleCompat.getUserId(uid))) {
-                        LOGGER.w("could not revoke %s from denied uid %d (%s)", PERMISSION, uid, pi.packageName);
+                        LOGGER.w("could not revoke %s from uid %d (%s), which is not allowed", PERMISSION, uid, pi.packageName);
                     }
                     continue;
                 }
@@ -381,10 +399,12 @@ public class ShizukuConfigManager extends ConfigManager {
         return null;
     }
 
+    /** A copy of what is recorded about a UID; the record itself changes under this object's lock. */
     @Nullable
     public ShizukuConfig.PackageEntry find(int uid) {
         synchronized (this) {
-            return findLocked(uid);
+            ShizukuConfig.PackageEntry entry = findLocked(uid);
+            return entry != null ? entry.copy() : null;
         }
     }
 

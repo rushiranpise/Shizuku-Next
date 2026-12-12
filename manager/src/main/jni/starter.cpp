@@ -273,7 +273,7 @@ static void start_server(const char *path, const char *main_class, const char *p
             }
             
             char ready = 1;
-            write(fds[1], &ready, 1);
+            TEMP_FAILURE_RETRY(write(fds[1], &ready, 1));
             close(fds[1]);
 
             // Run to completion on success, because the server replaces this process image;
@@ -283,12 +283,13 @@ static void start_server(const char *path, const char *main_class, const char *p
                 usleep(SERVER_ATTEMPT_INTERVAL_US);
             }
             perrorf("fatal: can't start the server after %d attempts\n", SERVER_ATTEMPTS);
-            exit(EXIT_FATAL_APP_PROCESS);
+            // _exit: the parent runs the exit handlers and flushes what was buffered before the fork.
+            _exit(EXIT_FATAL_APP_PROCESS);
         }
         default: {
             close(fds[1]);
-            char ready;
-            read(fds[0], &ready, 1);
+            char ready = 0;
+            TEMP_FAILURE_RETRY(read(fds[0], &ready, 1));
             close(fds[0]);
 
             info("info: shizuku_server pid is %d\n", pid);

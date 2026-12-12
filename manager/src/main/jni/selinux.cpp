@@ -59,11 +59,15 @@ namespace se {
     }
 
     static int __setcon(const char *ctx) {
+        if (ctx == nullptr) {
+            errno = EINVAL;
+            return -1;
+        }
         int fd = open("/proc/self/attr/current", O_WRONLY | O_CLOEXEC);
         if (fd < 0)
             return fd;
         size_t len = strlen(ctx) + 1;
-        ssize_t rc = write(fd, ctx, len);
+        ssize_t rc = TEMP_FAILURE_RETRY(write(fd, ctx, len));
         int errno_hold = errno;
         close(fd);
         errno = errno_hold;
