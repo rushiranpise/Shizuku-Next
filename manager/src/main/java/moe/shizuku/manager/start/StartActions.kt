@@ -1,17 +1,15 @@
 package moe.shizuku.manager.start
 
 import android.content.Context
-import androidx.work.WorkManager
+import kotlinx.coroutines.CancellationException
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.AdbPairingRequiredException
 import moe.shizuku.manager.adb.AdbStarter
-import moe.shizuku.manager.ktx.ensureWorkManager
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.service.LockedBootStartService
 import moe.shizuku.manager.utils.EnvironmentUtils
 import moe.shizuku.manager.utils.ShizukuStateMachine
-import moe.shizuku.manager.worker.AdbStartWorker
 import rikka.shizuku.Shizuku
 
 /**
@@ -37,15 +35,7 @@ import rikka.shizuku.Shizuku
  * @return whether the server is gone, or never was there.
  */
 fun stopShizuku(context: Context): Boolean {
-    ShizukuSettings.setManuallyStopped(true)
-    // Before the first unlock WorkManager has not been set up and asking for it throws.
-    if (context.ensureWorkManager()) {
-        WorkManager.getInstance(context).cancelUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
-    }
-    // And the start the foreground service began before the unlock, if it is still going.
-    LockedBootStartService.cancelRun("stopped by the user") {}
-
-    clearStartingStatus()
+    cancelPendingStart(context, "stopped by the user")
 
     if (!ShizukuStateMachine.isRunning()) return true
 
@@ -59,19 +49,31 @@ fun stopShizuku(context: Context): Boolean {
  * Every route that calls a start off needs this: no worker is left to report an end, and
  * while the screen still shows a start in flight, Start stays unusable.
  */
-fun clearStartingStatus() {
-    ShizukuReceiverStarter.cancelRootProbe()
+internal fun cancelPendingStart(context: Context, reason: String) {
+    ShizukuSettings.setManuallyStopped(true)
+    ShizukuReceiverStarter.cancelRequest()
+    // Before the first unlock WorkManager has not been set up and asking for it throws.
+    ShizukuReceiverStarter.cancelAdbStart(context)
+    // And the start the foreground service began before the unlock, if it is still going.
+    LockedBootStartService.cancelRun(reason) {}
     if (StartStatusReporter.status.value is StartStatus.Starting) {
         StartStatusReporter.clear()
     }
 }
 
 suspend fun openAdbPortAndStart(context: Context) {
-    StartStatusReporter.starting()
+    val generation = ShizukuReceiverStarter.beginRequest()
+    StartStatusReporter.starting(ShizukuSettings.StartMethod.USB)
 
     val result = runCatching {
         AdbStarter.openTcpPort(context, ShizukuSettings.getTcpPort())
+    }.onFailure {
+        if (it is CancellationException) {
+            if (ShizukuReceiverStarter.isCurrentRequest(generation)) StartStatusReporter.clear()
+            throw it
+        }
     }
+    if (!ShizukuReceiverStarter.isCurrentRequest(generation)) return
 
     if (result.getOrDefault(false)) {
         ShizukuReceiverStarter.start(

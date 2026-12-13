@@ -20,6 +20,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.ui.semantics.Role
+import moe.shizuku.manager.start.hasWriteSecureSettings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -84,9 +88,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,6 +110,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.work.WorkManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ShizukuSettings.StartMethod
@@ -113,6 +121,8 @@ import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.AdbRoot
 import moe.shizuku.manager.adb.AdbStarter
 import moe.shizuku.manager.home.showAccessibilityDialog
+import moe.shizuku.manager.ktx.ensureWorkManager
+import moe.shizuku.manager.worker.AdbStartWorker
 import moe.shizuku.manager.manage.Hiding
 import moe.shizuku.manager.manage.LabSwitch
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
@@ -178,13 +188,15 @@ fun HomeScreen(bottomPadding: Dp) {
     // The release the card offers, notes included: null when there is nothing newer.
     var pendingUpdate by remember { mutableStateOf<UpdateHelper.Release?>(null) }
     var showChangelog by remember { mutableStateOf(false) }
-    var rooted by remember { mutableStateOf(false) }
+    var rooted by remember { mutableStateOf<Boolean?>(null) }
     // Debuggable builds can give adbd root without a root manager. The Root card, the
     // configured Root method and Settings share this availability hint. Root stays selectable.
     val adbRootSupported = remember { AdbRoot.isSupported() }
+    var defaultMethod by remember { mutableStateOf(ShizukuSettings.getStartMethod()) }
+    var noWifi by remember { mutableStateOf(ShizukuSettings.getForceWirelessDebugging()) }
+    val classicFallback by classicPortFallbackState(context)
     var startOnBoot by remember { mutableStateOf(ShizukuSettings.getStartOnBoot(context)) }
     var batteryPrompt by rememberSaveable { mutableStateOf(false) }
-    var defaultMethod by remember { mutableStateOf(ShizukuSettings.getStartMethod()) }
     var nextMethod by rememberSaveable(defaultMethod) { mutableStateOf<Int?>(null) }
     val startMethod = nextMethod ?: defaultMethod
     // Whether the device trusts this app's ADB key. Read from the record rather than asked of
@@ -214,6 +226,15 @@ fun HomeScreen(bottomPadding: Dp) {
     var seccompRes by remember { mutableStateOf<Int?>(null) }
     var diagnostics by remember { mutableStateOf("") }
     val startStatus by StartStatusReporter.status.collectAsState()
+    // A failed attempt can still have a retry queued after its foreground notification goes away.
+    // Keep Stop available alongside the failure message, even if the manager process restarted.
+    val pendingAdbStart by produceState(false, context) {
+        if (context.ensureWorkManager()) {
+            WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(AdbStartWorker.UNIQUE_WORK_NAME)
+                .collect { work -> value = work.any { !it.state.isFinished } }
+        }
+    }
+    val starting = startStatus is StartStatus.Starting || (!running && pendingAdbStart)
 
     // A start on a device that has not paired fails at the handshake. The pairing record says
     // where that stands before the attempt, so the wireless Start becomes a Pair button on a
@@ -330,16 +351,28 @@ fun HomeScreen(bottomPadding: Dp) {
         if (action != null) dispatch(action, pendingMethod)
     }
 
-    fun request(action: HomeAction, method: Int = startMethod) {
+    fun request(action: HomeAction, method: Int = startMethod) = scope.launch {
         // Root itself needs no discovery permissions. An allowed ADB fallback can need both.
-        val transport = if (method == StartMethod.ROOT && StartMethodGuard.allowsAdbFallback() && !rooted) {
+        val canFallBack = method == StartMethod.ROOT && StartMethodGuard.allowsAdbFallback()
+        if (canFallBack && rooted == null) {
+            val generation = ShizukuReceiverStarter.beginRequest()
+            StartStatusReporter.starting(method)
+            try {
+                snapshotFlow { rooted }.first { it != null }
+                if (!ShizukuReceiverStarter.isCurrentRequest(generation)) return@launch
+            } finally {
+                if (ShizukuReceiverStarter.isCurrentRequest(generation)) StartStatusReporter.clear()
+            }
+        }
+        val transport = if (canFallBack && rooted == false) {
             if (adbRootSupported || !wirelessSupported) StartMethod.USB else StartMethod.WIRELESS
         } else method
         val missing = listOfNotNull(
             localNetworkPermission()?.takeIf {
                 transport != StartMethod.ROOT && transport != StartMethod.SYSTEM && context.needsLocalNetworkPermissionFor(transport)
             },
-            localHotspotPermission()?.takeIf { action != HomeAction.PAIR && context.needsLocalHotspotPermissionFor(transport) }
+            // Successful pairing starts the selected wireless transport without another prompt.
+            localHotspotPermission()?.takeIf { context.needsLocalHotspotPermissionFor(transport) }
         ).distinct()
         if (missing.isEmpty()) {
             dispatch(action, method)
@@ -429,7 +462,7 @@ fun HomeScreen(bottomPadding: Dp) {
                 method = defaultMethod,
                 hidingActive = hidingActive,
                 batteryIgnored = batteryIgnored,
-                rooted = rooted
+                rooted = rooted == true
             )
         }
 
@@ -452,6 +485,9 @@ fun HomeScreen(bottomPadding: Dp) {
     DisposableEffect(Unit) {
         val preferences = ShizukuSettings.getPreferences()
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == ShizukuSettings.Keys.KEY_FORCE_WIRELESS_DEBUGGING) {
+                noWifi = ShizukuSettings.getForceWirelessDebugging()
+            }
             if (key == null || key == ShizukuSettings.Keys.KEY_START_ON_BOOT) {
                 startOnBoot = ShizukuSettings.getStartOnBoot(context)
             }
@@ -799,11 +835,12 @@ fun HomeScreen(bottomPadding: Dp) {
             item {
                 // Fold the alternatives into the status card. Restart owns a running server,
                 // so choosing a one-time method is only useful while stopped.
-                val canChoose = !running && startStatus !is StartStatus.Starting
+                val canChoose = !running && !starting
                 Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
                     val toggle = Modifier.clickable(enabled = canChoose) { otherMethodsOpen = !otherMethodsOpen }
                     Box(toggle) {
-                        StatusSummaryCard(running, canChoose, otherMethodsOpen, nextMethod)
+                        StatusSummaryCard(running, canChoose, otherMethodsOpen, nextMethod,
+                            (startStatus as? StartStatus.Starting)?.method)
                     }
                     if (canChoose && otherMethodsOpen) {
                         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -832,12 +869,29 @@ fun HomeScreen(bottomPadding: Dp) {
                                                 else -> R.string.home_usb_adb_summary
                                             }).stripHtmlTags()
                                             // adbd root only counts if the user allows the ADB fallback.
-                                            StartMethod.ROOT -> if (!rooted && !(adbRootSupported && StartMethodGuard.allowsAdbFallback()))
+                                            StartMethod.ROOT -> if (rooted == false && !(adbRootSupported && StartMethodGuard.allowsAdbFallback()))
                                                 stringResource(R.string.home_root_not_detected) else null
                                             StartMethod.SYSTEM -> stringResource(R.string.home_system_summary)
                                             else -> null
                                         }
                                     )
+                                    if (selected && method == StartMethod.WIRELESS) {
+                                        val enabled = noWifi || (classicFallback != null && context.hasWriteSecureSettings())
+                                        Row(
+                                            Modifier.fillMaxWidth().toggleable(noWifi, enabled, Role.Checkbox) {
+                                                setNoWifiStart(it, classicFallback == true)
+                                            }.padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            Checkbox(noWifi, onCheckedChange = null, enabled = enabled)
+                                            Column {
+                                                Text(stringResource(R.string.settings_force_wireless_debugging))
+                                                if (!enabled) Text(stringResource(R.string.settings_needs_write_secure_settings),
+                                                    style = MaterialTheme.typography.bodySmall)
+                                            }
+                                        }
+                                    }
                                     if (selected) Row(Modifier.align(Alignment.End)) {
                                         if (method == StartMethod.WIRELESS) {
                                             TextButton(onClick = { pairWireless() }) { Text(stringResource(R.string.action_pair)) }
@@ -867,7 +921,7 @@ fun HomeScreen(bottomPadding: Dp) {
                 // same place, so the buttons don't move around as the state changes.
                 ServerActionButtons(
                     running = running,
-                    starting = startStatus is StartStatus.Starting,
+                    starting = starting,
                     pairing = needsPairing,
                     startOnBoot = startOnBoot,
                     onBoot = {
@@ -1059,7 +1113,11 @@ fun HomeScreen(bottomPadding: Dp) {
  * keep their own alignment.
  */
 @Composable
-private fun StatusSummaryCard(running: Boolean, canChoose: Boolean, expanded: Boolean, nextMethod: Int?) {
+private fun StatusSummaryCard(
+    running: Boolean, canChoose: Boolean, expanded: Boolean, nextMethod: Int?, pendingMethod: Int?
+) {
+    // A Root probe can still be waiting while the saved launch method belongs to an older run.
+    val activeMethod = pendingMethod ?: ShizukuSettings.getRunningStartMethod()
     // "Stopped" is a normal state, not an error a red container made the primary action
     // clash. Use a neutral surface instead.
     val containerColor = if (running) {
@@ -1124,7 +1182,11 @@ private fun StatusSummaryCard(running: Boolean, canChoose: Boolean, expanded: Bo
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     stringResource(
-                        if (running) R.string.status_running_short else R.string.status_stopped_short
+                        when {
+                            running -> R.string.status_running_short
+                            canChoose -> R.string.status_stopped_short
+                            else -> R.string.wadb_notification_title
+                        }
                     ),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold
@@ -1132,6 +1194,12 @@ private fun StatusSummaryCard(running: Boolean, canChoose: Boolean, expanded: Bo
                 Text(
                     when {
                         running -> stringResource(R.string.home_status_service_active)
+                        // A start with the experiment on can spend two minutes asking before it
+                        // either starts or gives up, and a card that only spins for that long
+                        // reads as stuck.
+                        !canChoose && activeMethod == StartMethod.WIRELESS_NO_NETWORK ->
+                            stringResource(R.string.home_wireless_adb_starting_without_wifi)
+                        !canChoose -> stringResource(startMethodLabelRes(activeMethod))
                         nextMethod != null -> stringResource(R.string.home_next_start_method, stringResource(startMethodLabelRes(nextMethod)))
                         else -> stringResource(R.string.home_status_service_stopped)
                     },

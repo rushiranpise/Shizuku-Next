@@ -810,7 +810,7 @@
     <string name="settings_forced_off_override">“无 Wi-Fi 启动”通常会关闭此项。你可以更改它，但该启动方式可能会失效。</string>
     <string name="settings_forced_on_override">​“无 Wi-Fi 启动”需要在此开启此项。你可以关闭它，但该启动方式将会失效。</string>
     <string name="settings_force_wireless_debugging">不使用 Wi-Fi 启动（实验性）</string>
-    <string name="settings_force_wireless_debugging_summary">尝试在没有 Wi-Fi 或 USB 调试的情况下启动 Shizuku。支持安卓 11 到 安卓 16。这也会关闭 Wi-Fi 等候和自动无线调试功能。但你可以手动重新打开。</string>
+    <string name="settings_force_wireless_debugging_summary">无 Wi-Fi 启动多次连接失败后，回退到普通无线调试。设备拒绝配对或已发送启动命令时停止重试。Android 17 使用传统 ADB 端口。开启时会停用“等待 Wi-Fi”和“自动关闭无线调试”，之后可重新开启这两项。</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the
          same thing about the permission the write needs. -->
     <string name="settings_needs_write_secure_settings">需要 WRITE_SECURE_SETTINGS 权限。先启动一次 Shizuku，它会自行取得该权限，然后再回来。</string>

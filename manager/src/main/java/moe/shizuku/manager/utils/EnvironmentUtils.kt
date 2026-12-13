@@ -64,11 +64,8 @@ object EnvironmentUtils {
     }
 
     /** Whether a start has to wait for a network before it can reach the TLS port. */
-    fun isWifiRequired(): Boolean = StartTransport.wifiRequired(
-        getAdbTcpPort(),
-        ShizukuSettings.getTcpMode(),
-        ShizukuSettings.getForceWirelessDebugging()
-    )
+    fun isWifiRequired(forceWireless: Boolean = ShizukuSettings.getForceWirelessDebugging()): Boolean =
+        StartTransport.wifiRequired(getAdbTcpPort(), ShizukuSettings.getTcpMode(), forceWireless)
 
     /** When root was last asked for, -1 before it ever was. See [isRooted]. */
     @Volatile

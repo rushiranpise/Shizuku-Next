@@ -100,7 +100,7 @@ class LockedBootStartService : Service() {
         try {
             val outcome = AdbStartRun(applicationContext, host, lockedStart = true)
                 .execute(method, reserved = true)
-            if (outcome != AdbStartRun.Outcome.SUCCESS) afterFailure()
+            if (outcome == AdbStartRun.Outcome.RETRY) afterFailure()
         } catch (e: CancellationException) {
             Diag.info(AppConstants.TAG, "Start before the unlock was cancelled")
             throw e
