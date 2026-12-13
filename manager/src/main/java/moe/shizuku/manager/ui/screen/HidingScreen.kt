@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -18,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -32,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -42,11 +45,15 @@ import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.Hiding
 import moe.shizuku.manager.manage.HidingGrants
+import moe.shizuku.manager.manage.RestoreDelay
 import moe.shizuku.manager.manage.Signal
 import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.ui.Detail
+import moe.shizuku.manager.ui.component.AppAlertDialog
 import moe.shizuku.manager.ui.component.ExpressiveSwitch
 import moe.shizuku.manager.ui.component.FeaturePlateIcon
+import moe.shizuku.manager.ui.component.PillButton
+import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedCard
 
@@ -91,6 +98,8 @@ fun HidingScreen(
 
     var rows by remember { mutableStateOf<List<ModeRow>>(emptyList()) }
     var restartOnOpen by remember { mutableStateOf(false) }
+    var delaySeconds by remember { mutableIntStateOf(Hiding.restoreDelaySeconds()) }
+    var editDelay by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
 
     // Read whenever this screen is come back to. The switches here are not the only place a mode
@@ -100,6 +109,7 @@ fun HidingScreen(
 
     LaunchedEffect(refresh) {
         restartOnOpen = Hiding.isRestartOnOpenEnabled()
+        delaySeconds = Hiding.restoreDelaySeconds()
         rows = withContext(Dispatchers.IO) {
             // The first screen most people reach hiding from, so the two grants it needs are asked
             // for here and not left to a settings page somebody has to go and find. Nothing is
@@ -136,6 +146,39 @@ fun HidingScreen(
             }
             refresh++
         }
+    }
+
+    if (editDelay) {
+        var draft by remember { mutableStateOf(delaySeconds.toString()) }
+        val seconds = draft.toIntOrNull()?.takeIf { it in RestoreDelay.SECONDS }
+        AppAlertDialog(
+            onDismissRequest = { editDelay = false },
+            title = { Text(stringResource(R.string.hiding_restore_delay)) },
+            text = {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { if (it.all(Char::isDigit)) draft = it },
+                    label = { Text(stringResource(R.string.hiding_restore_delay_range)) },
+                    singleLine = true,
+                    isError = draft.isNotEmpty() && seconds == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+            },
+            confirmButton = {
+                PillButton(enabled = seconds != null, onClick = {
+                    if (seconds != null) {
+                        Hiding.setRestoreDelaySeconds(seconds)
+                        delaySeconds = seconds
+                        editDelay = false
+                    }
+                }) { Text(stringResource(android.R.string.ok)) }
+            },
+            dismissButton = {
+                PillButtonQuiet(onClick = { editDelay = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -241,6 +284,20 @@ fun HidingScreen(
                                         }
                                     }
                                 )
+                            }
+                        )
+                    }
+                }
+                item {
+                    SegmentedCard {
+                        ListItem(
+                            modifier = Modifier.clickable { editDelay = true },
+                            headlineContent = { Text(stringResource(R.string.hiding_restore_delay)) },
+                            supportingContent = {
+                                Text(stringResource(R.string.hiding_restore_delay_summary))
+                            },
+                            trailingContent = {
+                                Text(stringResource(R.string.hiding_restore_delay_value, delaySeconds))
                             }
                         )
                     }

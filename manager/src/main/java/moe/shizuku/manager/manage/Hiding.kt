@@ -12,6 +12,7 @@ import android.net.NetworkCapabilities
 import android.app.usage.UsageStatsManager
 import android.content.ContentResolver
 import android.os.Process
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import androidx.annotation.StringRes
@@ -155,6 +156,7 @@ object Hiding {
     private const val PREF_HIDDEN_KEYS = "hiding_hidden_keys"
     private const val PREF_HIDDEN_SINCE = "hiding_since"
     private const val PREF_RESTART_ON_OPEN = "hiding_restart_on_open"
+    private const val PREF_RESTORE_DELAY = "hiding_restore_delay_seconds"
 
     const val ACTION_RESTORE_HIDING = "moe.shizuku.manager.action.RESTORE_HIDING"
     const val ACTION_RESUME_HIDING = "moe.shizuku.manager.action.RESUME_HIDING"
@@ -304,29 +306,29 @@ object Hiding {
     }
 
     /**
-     * Whether the user closed [packageName] since [sinceMillis].
+     * When the user last closed this copy of the app since [sinceMillis], or null.
      *
      * Needs DUMP, which is one of the two grants the hiding screens set up: without it the
      * platform answers only about this app, and the answer here is quietly empty rather than
      * wrong.
      */
-    private fun closedByUserSince(packageName: String, sinceMillis: Long): Boolean =
-        userCloseSince(packageName, sinceMillis) != null
-
-    /** When the user last closed [packageName] since [sinceMillis], or null. */
-    private fun userCloseSince(packageName: String, sinceMillis: Long): Long? {
+    private fun userCloseSince(key: String, sinceMillis: Long): Long? {
         if (sinceMillis == 0L) return null
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
 
         return runCatching {
             val manager = ShizukuApplication.application
                 .getSystemService(ActivityManager::class.java) ?: return null
+            val packageName = FirewallKey.packageOf(key)
             val exits = manager.getHistoricalProcessExitReasons(packageName, 0, EXIT_RECORDS)
-                .filter { info -> info.reason == ApplicationExitInfo.REASON_USER_REQUESTED }
+                .filter { info ->
+                    info.reason == ApplicationExitInfo.REASON_USER_REQUESTED &&
+                        FirewallKey.fromUid(info.packageUid, packageName) == key
+                }
                 .map { it.timestamp }
             // A force-stop is recorded as the user's request, and the one a restart makes is not
             // the user leaving - but only that one exit is ours.
-            managerStops.latestUserExit(packageName, exits, sinceMillis)
+            managerStops.latestUserExit(key, exits, sinceMillis)
         }.getOrNull()
     }
 
@@ -412,6 +414,15 @@ object Hiding {
         ShizukuSettings.getPreferences().edit().putBoolean(PREF_RESTART_ON_OPEN, enabled).apply()
     }
 
+    fun restoreDelaySeconds(): Int = RestoreDelay.seconds(
+        ShizukuSettings.getPreferences().getInt(PREF_RESTORE_DELAY, RestoreDelay.DEFAULT_SECONDS)
+    )
+
+    fun setRestoreDelaySeconds(seconds: Int) {
+        ShizukuSettings.getPreferences().edit()
+            .putInt(PREF_RESTORE_DELAY, RestoreDelay.seconds(seconds)).apply()
+    }
+
     // ---- the rule ----------------------------------------------------------------
 
     /**
@@ -461,14 +472,14 @@ object Hiding {
      * where a watch that cannot see is still better than no watch - and where the transport
      * lists are refused for exactly this reason.
      */
-    fun foregroundPackage(): String? {
+    fun foregroundPackage(onUnavailable: (String?) -> String? = { it }): String? {
         if (!hasUsageAccess()) return foregroundFromShell()
-        if (!hasOtherUser()) return foregroundFromUsage()
+        if (!hasOtherUser()) return foregroundFromUsage(onUnavailable)
 
         // Usage events are answered for this app's user only. With a work profile, an app in
         // that profile can be in front while the events name nothing, so the shell is asked:
         // its line names both the package and the user. A failed read falls back to the events.
-        return foregroundFromShell() ?: foregroundFromUsage()
+        return foregroundFromShell() ?: foregroundFromUsage(onUnavailable)
     }
 
     /** Whether another Android user, such as a work profile, holds apps. */
@@ -559,15 +570,15 @@ object Hiding {
 
     private const val EVENT_SETTLE_MILLIS = 5_000L
 
-    private fun foregroundFromUsage(): String? {
+    private fun foregroundFromUsage(onUnavailable: (String?) -> String?): String? {
         val manager = ShizukuApplication.application
-            .getSystemService(UsageStatsManager::class.java) ?: return cachedForeground
+            .getSystemService(UsageStatsManager::class.java) ?: return onUnavailable(cachedForeground)
 
         val now = System.currentTimeMillis()
         // Ten minutes back the first time, only the unsettled window after that.
         val since = if (settledUntil == 0L) now - FIRST_LOOK_BACK_MILLIS else settledUntil
         val events = runCatching { manager.queryEvents(since, now) }.getOrNull()
-            ?: return cachedForeground
+            ?: return onUnavailable(cachedForeground)
 
         val settleBefore = now - EVENT_SETTLE_MILLIS
         val event = UsageEvents.Event()
@@ -618,17 +629,18 @@ object Hiding {
     private val FOREGROUND = Regex("""\bu\d+\s+([A-Za-z0-9_.]+)/""")
     private val FOREGROUND_USER = Regex("""\bu(\d+)\s+""")
 
-    /**
-     * One pass of the rule: the app in front decides.
-     *
-     * Everything is derived from the foreground each time rather than tracked as state, which is
-     * what makes this recoverable: whatever is hidden and should not be is put back on the next
-     * pass, including after the process was killed in the middle of a hide.
-     */
-    fun reconcile(): String? {
-        val foreground = foregroundPackage()
-        val fgUser = foregroundUser()
-        val foregroundKey = foreground?.let { FirewallKey.of(fgUser, it) }
+    private val restoreDelay = RestoreDelay()
+
+    /** The receiver and the watch must not race a restore against a pass that starts a wait. */
+    @Synchronized
+    fun reconcile(
+        foregroundKey: String? = foregroundPackage { null }?.let { FirewallKey.of(foregroundUser(), it) },
+        restart: (String) -> Boolean = { false }
+    ): String? {
+        if (isPaused()) {
+            restoreAll()
+            return null
+        }
 
         // An app this app just launched counts as in front until it really is: the hiding has to be
         // in place before the app reads the settings, and the app being in front is already too late
@@ -657,40 +669,76 @@ object Hiding {
         // the app was closed - and the same stale report hid everything again for an app that was
         // not there. The close is kept until the app is opened again; see [openedAgainSinceClose].
         val closed = closedApp
-        if (closed != null && foreground == closed.first &&
+        if (closed != null && foregroundKey == closed.first &&
             openedAgainSinceClose(closed.first, closed, foregroundResumedAt)
         ) {
             closedApp = null
         }
-        val inFront = opening ?: foregroundKey?.takeIf {
-            foreground != null &&
-                !closedByUserSince(foreground, hiddenSince()) && mayActFor(foreground)
+        val previous = restoreDelay.key
+        val since = hiddenSince()
+        val closedAt = previous?.let { userCloseSince(it, since) }
+        val inFront = opening ?: foregroundKey?.takeIf { key ->
+            val exit = if (key == previous) closedAt else userCloseSince(key, since)
+            exit == null && mayActFor(key)
+        }
+        val rules = Signal.entries.filter { inFront != null && appliesTo(it, inFront) }
+        val appliedBefore = restoreDelay.applied
+        val action = restoreDelay.advance(
+            foreground = inFront,
+            listed = rules.isNotEmpty(),
+            delaySeconds = restoreDelaySeconds(),
+            now = SystemClock.elapsedRealtime()
+        ) { signal ->
+            previous != null && closedAt == null && hold == null && stillApplied(previous, signal)
+        }
+        if (action == RestoreDelay.Action.WAIT) {
+            // A partial write can leave a saved original without a working hide.
+            Signal.entries.filterNot { it in restoreDelay.applied }.forEach(::putBack)
+            return previous?.let(FirewallKey::packageOf)
         }
 
+        if (action == RestoreDelay.Action.RESTORE && previous != null) {
+            if (closedAt != null) {
+                closedApp = previous to closedAt
+                userClose = closedApp
+            }
+            Diag.info(
+                TAG,
+                "stopped hiding for $previous: foreground=${foregroundKey ?: "nothing"}, " +
+                    "opening=${opening ?: "none"}, closedByUser=${closedAt != null}"
+            )
+            // An ordinary exit still uses the per-signal putBack below. Before a new entry,
+            // release only settings that cannot carry over to the next app's rules. A return
+            // on or after the deadline starts fresh even if no poll saw the expiry earlier.
+            if (hold == null && inFront != null && rules.isNotEmpty()) {
+                val sameUser = FirewallKey.userIdOf(previous) == FirewallKey.userIdOf(inFront)
+                val keep = if (sameUser && previous != inFront) rules else emptyList()
+                restoreApplied(previous, appliedBefore - keep)
+                if (previous == inFront) {
+                    forgetHiddenSince()
+                    managerStops.clear()
+                }
+            }
+        }
+
+        // Restart needs the shell before any new writes. A short return is still the same entry.
+        if (action.allowsRestart && hold == null && inFront != null &&
+            rules.isNotEmpty() && restart(inFront)
+        ) return null
+
+        val applied = mutableSetOf<Signal>()
         Signal.entries.forEach { signal ->
-            // A mode somebody switched off is put back and left alone, list and all: turning it
-            // off is a statement about now, not about the apps named on it.
-            if (!isSignalEnabled(signal)) {
-                putBack(signal)
-                return@forEach
-            }
-
-            val apps = appsFor(signal)
-            if (apps.isEmpty()) return@forEach
-
-            // The one thing the watch will not do, whatever a list says: cut the connection it
-            // is watching through. A list that names it stays named and is simply not applied.
-            if (carriesSession(signal)) {
-                putBack(signal)
-                return@forEach
-            }
-
-            if (inFront != null && inFront in apps) {
+            if (inFront != null && signal in rules) {
                 val userId = FirewallKey.userIdOf(inFront)
                 if (!isHidden(signal, userId)) hide(signal, userId)
                 // Only a signal that is really hidden names the app, so the notification says
                 // what is true rather than what was asked for.
-                if (isHidden(signal, userId)) hidingFor = FirewallKey.packageOf(inFront)
+                if (isHidden(signal, userId)) {
+                    hidingFor = inFront
+                    // Already-off settings have no original to restore. A launch that has not
+                    // reached the foreground yet has its own, separate opening hold.
+                    if (opening == null && hasRecord(signal, userId)) applied.add(signal)
+                }
             } else {
                 // Only signals this app hid are put back; a setting that is already off with no
                 // record belongs to the user or to another setting such as "Disable Developer
@@ -699,37 +747,39 @@ object Hiding {
             }
         }
 
-        // Why a hide ended, said once. The hidden window is the one stretch nobody can watch over
-        // adb, so when an app complains that the settings came back while it was open, this line
-        // is the only account of what the watch saw at that moment.
-        val wasHidingFor = lastHidingFor
-        if (wasHidingFor != null && hidingFor == null) {
-            val closedAt = userCloseSince(wasHidingFor, hiddenSince())
-            if (closedAt != null) {
-                val close = wasHidingFor to closedAt
-                // Kept here, so the app is neither hidden for nor restarted until it is opened
-                // again, and handed to the watch once, so its restart marker goes.
-                closedApp = close
-                userClose = close
-            }
-            Diag.info(
-                TAG,
-                "stopped hiding for $wasHidingFor: foreground=${foregroundKey ?: "nothing"}, " +
-                    "opening=${opening ?: "none"}, " +
-                    "closedByUser=${closedAt != null}"
-            )
-        }
-        lastHidingFor = hidingFor
-
+        // VPN-only rules have no setting write to start the user-close interval.
+        if (Signal.VPN in applied) rememberHiddenSince()
+        restoreDelay.record(hidingFor, applied)
         if (hidingFor == null) {
             forgetHiddenSince()
             managerStops.clear()
         }
-        return hidingFor
+        return hidingFor?.let(FirewallKey::packageOf)
     }
 
-    /** The app the last pass hid for, so the pass that lets go can say why. */
-    private var lastHidingFor: String? = null
+    /** Waiting may only keep existing writes. It never applies a rule in the background. */
+    private fun stillApplied(key: String, signal: Signal): Boolean {
+        val userId = FirewallKey.userIdOf(key)
+        return appliesTo(signal, key) && hasRecord(signal, userId) && isHidden(signal, userId)
+    }
+
+    internal fun waitingToRestore(): Boolean = restoreDelay.waiting
+
+    private fun restoreApplied(key: String, signals: Set<Signal>) {
+        val userId = FirewallKey.userIdOf(key)
+        signals.forEach { signal ->
+            if (hasRecord(signal, userId)) restore(signal, userId)
+        }
+    }
+
+    @Synchronized
+    internal fun finishWatch() {
+        restoreDelay.finish(opening = openingKey() != null) { key, pending ->
+            restoreApplied(key, pending)
+            forgetHiddenSince()
+            managerStops.clear()
+        }
+    }
 
     /** An app the user closed while it was hidden for, and when; taken by the watch. */
     @Volatile
@@ -909,6 +959,7 @@ object Hiding {
      * coming: without that the watch's next pass would see nothing in front and put it straight
      * back, before the app had even drawn.
      */
+    @Synchronized
     fun openWithHiding(signal: Signal, key: String): Boolean {
         val userId = FirewallKey.userIdOf(key)
         val hidden = hide(signal, userId)
@@ -990,9 +1041,10 @@ object Hiding {
      * What decides whether an app opened from the launcher is worth restarting: an app no list
      * applies to has nothing to read again.
      */
-    fun isListed(key: String): Boolean = Signal.entries.any { signal ->
+    fun isListed(key: String): Boolean = Signal.entries.any { appliesTo(it, key) }
+
+    private fun appliesTo(signal: Signal, key: String): Boolean =
         isSignalEnabled(signal) && key in appsFor(signal) && !carriesSession(signal)
-    }
 
     /** Whether the accessibility list names [key] and is hidden for its user now. */
     fun isAccessibilityHiddenFor(key: String): Boolean =
@@ -1011,6 +1063,7 @@ object Hiding {
      * hidden until the platform names the app in front. The first half of a hide-then-open; the
      * caller does the opening.
      */
+    @Synchronized
     fun hideAllFor(key: String): Boolean {
         val userId = FirewallKey.userIdOf(key)
         var hidden = false
@@ -1065,14 +1118,14 @@ object Hiding {
         // Before the call, so the time cannot be later than the exit record: a stop that took
         // longer than the slack would otherwise have its own exit read as the user's.
         val stopAt = System.currentTimeMillis()
-        managerStops.record(packageName, stopAt)
+        managerStops.record(key, stopAt)
         // No stop, no restart: reopening an app that is still running would only bring the
         // process that already read the settings back to the front. The pass after this one
         // hides for it in the ordinary way. A stop that did not happen leaves no exit, so its
         // record goes too, or it would take the user's own close a moment later.
         if (!PackageTools.forceStop(ShizukuApplication.appContext, packageName, userId)) {
             Diag.warn(TAG, "not restarting $packageName: the force-stop did not succeed")
-            managerStops.forget(packageName, stopAt)
+            managerStops.forget(key, stopAt)
             forgetOpening()
             return false
         }
@@ -1199,10 +1252,7 @@ object Hiding {
         openingRef.set(null)
     }
 
-    fun hide(signal: Signal, userId: Int = UserHandleCompat.myUserId()): Boolean {
-        if (signal == Signal.VPN) return takeVpnDown()
-        if (isHidden(signal, userId)) return true
-
+    private fun rememberHiddenSince() {
         // When the hiding started, which is what the exit records are compared against: an app
         // closed before this was hidden is not news.
         if (hiddenSince() == 0L) {
@@ -1210,7 +1260,13 @@ object Hiding {
                 .putLong(PREF_HIDDEN_SINCE, System.currentTimeMillis())
                 .apply()
         }
+    }
 
+    fun hide(signal: Signal, userId: Int = UserHandleCompat.myUserId()): Boolean {
+        if (signal == Signal.VPN) return takeVpnDown()
+        if (isHidden(signal, userId)) return true
+
+        rememberHiddenSince()
         val saved = originals(signal, userId)
         signal.keys.forEach { key ->
             // A redacted read cannot say what the switch was, so it is not recorded at all:
@@ -1303,7 +1359,9 @@ object Hiding {
     }
 
     /** Puts everything back, for every user a record was written under. */
+    @Synchronized
     fun restoreAll(): Boolean {
+        restoreDelay.record(null)
         var all = restore(Signal.VPN)
         usersWithRecords().forEach { userId ->
             Signal.entries.forEach { signal ->

@@ -239,6 +239,10 @@
     <string name="hiding_gate_disabled">Disabled</string>
     <string name="hiding_restart_on_open">Close and reopen on launch</string>
     <string name="hiding_restart_on_open_summary">Apps on a list are closed and opened again when you start them, so they read the hidden settings. An app that was mid-edit loses what it had not saved.</string>
+    <string name="hiding_restore_delay">Restore delay</string>
+    <string name="hiding_restore_delay_summary">Wait before restoring settings when you leave an app. Return during the wait to keep your progress. Set to 0 to restore immediately.</string>
+    <string name="hiding_restore_delay_value">%1$d s</string>
+    <string name="hiding_restore_delay_range">Seconds (0–3600)</string>
     <string name="hiding_gate_kept">%1$d kept</string>
     <string name="hiding_filter_hidden">Hidden</string>
     <string name="hiding_open_with_hiding">Open with the settings hidden</string>
