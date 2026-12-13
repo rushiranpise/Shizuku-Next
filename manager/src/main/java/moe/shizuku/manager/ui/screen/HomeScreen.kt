@@ -1447,9 +1447,8 @@ private fun ButtonIconLabel(
 private val RestartBlue = Color(0xFF2563EB)
 
 /**
- * Start, Stop and Restart below the status card, all always visible. An action that
- * doesn't apply right now is disabled rather than hidden, so the row never shifts.
- * A start in flight shows as progress inside Start, where the eye already is.
+ * Start and Stop share a slot so the row never shifts. A start in flight shows its
+ * progress on Stop, where it can be cancelled. Restart stays in its own slot.
  *
  * The row is a set of equals: the pill shape and a minimum height are set here rather than
  * left to the button default, because a longer translation wraps and the default shape turns
@@ -1475,24 +1474,26 @@ private fun ServerActionButtons(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Red: stopping is the destructive one, and the theme's error role stays red
+        // whatever the seed colour is. Keep it available during a start so a hung
+        // attempt can be called off without waiting for the server to appear.
+        val canStop = running || starting
         Button(
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 56.dp),
-            enabled = !running && !starting,
-            onClick = if (pairing) onPair else onStart,
+            modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+            onClick = if (canStop) onStop else if (pairing) onPair else onStart,
             shape = CircleShape,
-            contentPadding = buttonPadding
+            contentPadding = buttonPadding,
+            colors = if (canStop) ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError
+            ) else ButtonDefaults.buttonColors()
         ) {
             if (starting) {
-                // The morphing loader rather than a ring: it is the shape Material 3
-                // gives an action that is running, and it is legible at button size.
-                LoadingIndicator(
-                    modifier = Modifier.size(22.dp),
-                    // The button is disabled while starting, so pick a colour that
-                    // still reads against the disabled container.
-                    color = MaterialTheme.colorScheme.primary
-                )
+                // Material's morphing loader stays legible at button size.
+                LoadingIndicator(modifier = Modifier.size(22.dp), color = MaterialTheme.colorScheme.onError)
+                Text(stringResource(R.string.action_stop))
+            } else if (running) {
+                ButtonIconLabel(Icons.Rounded.Stop, stringResource(R.string.action_stop))
             } else if (pairing) {
                 // Nothing can start before the device trusts this app's key, so the one
                 // action the row can offer is the pairing.
@@ -1506,28 +1507,6 @@ private fun ServerActionButtons(
                     label = stringResource(R.string.action_start)
                 )
             }
-        }
-
-        // Red: stopping is the destructive one, and the theme's error role stays red
-        // whatever the seed colour is. Enabled while a start is in flight as well: that is
-        // precisely when a start that hangs has to be called off.
-        Button(
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 56.dp),
-            enabled = running || starting,
-            onClick = onStop,
-            shape = CircleShape,
-            contentPadding = buttonPadding,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.error,
-                contentColor = MaterialTheme.colorScheme.onError
-            )
-        ) {
-            ButtonIconLabel(
-                icon = Icons.Rounded.Stop,
-                label = stringResource(R.string.action_stop)
-            )
         }
 
         // Blue on purpose: Material 3 has no blue role and the palette is seeded from
