@@ -41,6 +41,7 @@ import moe.shizuku.manager.adb.AdbPairingHelper
 import moe.shizuku.manager.adb.AdbStarter
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.app.AppBarActivity
+import moe.shizuku.manager.start.StartStatus
 import moe.shizuku.manager.start.StartStatusReporter
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.databinding.StarterActivityBinding
@@ -263,7 +264,11 @@ class ViewModel(application: Application) : AndroidViewModel(application) {
 
     private val handler = CoroutineExceptionHandler { _, throwable ->
         // The start died with an exception, and the poll no longer ends a STARTING on its own.
-        ShizukuStateMachine.markStartFailed()
+        if (ShizukuStateMachine.markStartFailed() == ShizukuStateMachine.State.STOPPED &&
+            StartStatusReporter.status.value is StartStatus.Starting
+        ) {
+            StartStatusReporter.failed(appContext.getString(R.string.start_failed))
+        }
         log(error = throwable)
     }
 
@@ -296,6 +301,15 @@ class ViewModel(application: Application) : AndroidViewModel(application) {
             }
             try {
                 if (waiting) Starter.waitForBinder({ log(it) })
+            } catch (e: CancellationException) {
+                // Leaving the custom command screen ends its wait without raising a timeout.
+                if (isSystem && systemCustom &&
+                    ShizukuSettings.getRunningStartMethod() == ShizukuSettings.StartMethod.SYSTEM &&
+                    StartStatusReporter.status.value is StartStatus.Starting
+                ) {
+                    StartStatusReporter.clear()
+                }
+                throw e
             } catch (e: TimeoutException) {
                 val starter = starterLog()
                 if (starter != null) {

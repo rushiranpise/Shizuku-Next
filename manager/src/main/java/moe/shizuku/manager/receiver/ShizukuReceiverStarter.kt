@@ -16,6 +16,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
 import moe.shizuku.manager.R
 import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.ShizukuSettings
@@ -50,6 +52,11 @@ object ShizukuReceiverStarter {
 
     /** Root starts probe a shell and may wait for adbd to come back; never on the caller's thread. */
     private val rootScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val probeGeneration = AtomicLong()
+
+    internal fun cancelRootProbe() {
+        probeGeneration.incrementAndGet()
+    }
 
     enum class WorkerState {
         AWAITING_WIFI,
@@ -160,6 +167,7 @@ object ShizukuReceiverStarter {
             StartDecision.START, StartDecision.START_LOCKED -> Unit
         }
         val lockedStart = decision == StartDecision.START_LOCKED
+        val generation = probeGeneration.incrementAndGet()
 
         // A start somebody tapped, or one following a completed pairing, gets past a start in
         // flight and replaces it by cancelling it: queued work is replaced by enqueueing over it,
@@ -207,13 +215,16 @@ object ShizukuReceiverStarter {
         if (!lockedStart && startMethod == ShizukuSettings.StartMethod.ROOT) {
             // Probing root spawns a shell, and a tap or a broadcast reaches this on the main
             // thread. Resolved where the root start itself runs.
+            StartStatusReporter.starting()
             rootScope.launch {
-                startResolved(
-                    context,
-                    StartMethodGuard.resolve(startMethod),
-                    userInitiated,
-                    lockedStart
-                )
+                val resolved = StartMethodGuard.resolve(startMethod)
+                // The shell prompt may outlive a stop or a replacement. Return to the UI
+                // thread before checking ownership and handing the result to the starter.
+                withContext(Dispatchers.Main) {
+                    if (probeGeneration.get() == generation && !ShizukuSettings.getManuallyStopped()) {
+                        startResolved(context, resolved, userInitiated, lockedStart)
+                    }
+                }
             }
             return
         }

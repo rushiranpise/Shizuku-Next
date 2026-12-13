@@ -190,6 +190,7 @@ class ViewModel(application: Application) : AndroidViewModel(application) {
                 ShizukuReceiverStarter.start(
                     appContext,
                     reason = "pairing-dialog",
+                    startMethod = ShizukuSettings.StartMethod.WIRELESS,
                     replaceInFlight = true
                 )
                 _result.postValue(null)

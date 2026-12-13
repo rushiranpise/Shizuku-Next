@@ -51,14 +51,14 @@ fun Context.usbStartNoPortMessage(): String = getString(R.string.start_failed_us
 
 /** Display name of a start method, shared by the home and settings screens. */
 @StringRes
-fun startMethodLabelRes(@ShizukuSettings.StartMethod method: Int): Int = when (method) {
+fun startMethodLabelRes(@ShizukuSettings.StartMethod method: Int, full: Boolean = false): Int = when (method) {
     ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK ->
         R.string.start_method_wireless_no_network
 
-    ShizukuSettings.StartMethod.USB -> R.string.start_method_usb
-    ShizukuSettings.StartMethod.SYSTEM -> R.string.start_method_system
+    ShizukuSettings.StartMethod.USB -> if (full) R.string.home_switch_usb else R.string.start_method_usb
+    ShizukuSettings.StartMethod.SYSTEM -> if (full) R.string.home_system_title else R.string.start_method_system
     ShizukuSettings.StartMethod.ROOT -> R.string.start_method_root
-    else -> R.string.start_method_wireless
+    else -> if (full) R.string.home_switch_wireless else R.string.start_method_wireless
 }
 
 /**
@@ -67,6 +67,7 @@ fun startMethodLabelRes(@ShizukuSettings.StartMethod method: Int): Int = when (m
  */
 @StringRes
 fun runningStartMethodLabelRes(): Int? = when (ShizukuSettings.getRunningStartMethod()) {
+    ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK -> R.string.start_method_wireless_no_network
     ShizukuSettings.StartMethod.WIRELESS -> R.string.start_method_wireless
     ShizukuSettings.StartMethod.USB -> R.string.start_method_usb
     ShizukuSettings.StartMethod.SYSTEM -> R.string.start_method_system

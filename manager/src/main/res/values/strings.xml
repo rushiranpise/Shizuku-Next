@@ -742,6 +742,11 @@
     <string name="intents_watchdog_on">Watchdog on</string>
     <string name="intents_watchdog_off">Watchdog off</string>
     <string name="intents_watchdog_toggle">Watchdog toggle</string>
+    <string name="home_choose_start_method">Choose startup method</string>
+    <string name="home_next_start_method">Next startup: %1$s</string>
+    <string name="home_root_not_detected">Root access has not been detected</string>
+    <string name="home_set_default_start_method">Set as default</string>
+    <string name="home_start_via_adb_command">Start with ADB command</string>
     <string name="intents_adb_command">Start via Computer</string>
     <string name="intents_status_broadcast">Status broadcast</string>
     <string name="intents_status_broadcast_extra">status extra: 1 = running, 0 = not</string>

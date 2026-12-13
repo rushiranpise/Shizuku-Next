@@ -706,6 +706,11 @@
     <string name="intents_watchdog_on">看门狗开启</string>
     <string name="intents_watchdog_off">看门狗关闭</string>
     <string name="intents_watchdog_toggle">切换看门狗</string>
+    <string name="home_choose_start_method">选择启动方式</string>
+    <string name="home_next_start_method">下次启动：%1$s</string>
+    <string name="home_root_not_detected">尚未检测到 Root 权限</string>
+    <string name="home_set_default_start_method">设为默认</string>
+    <string name="home_start_via_adb_command">ADB 命令启动</string>
     <string name="intents_adb_command">通过电脑启动</string>
     <string name="intents_status_broadcast">状态广播</string>
     <string name="intents_status_broadcast_extra">status extra：1 = 运行中，0 = 未运行</string>

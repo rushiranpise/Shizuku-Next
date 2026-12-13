@@ -710,7 +710,7 @@ fun SettingsScreen(
                                 // Say why the row no longer reads Root, rather than changing
                                 // the setting behind the user's back without a word.
                                 Text(
-                                    stringResource(startMethodLabelRes(startMethod)) +
+                                    stringResource(startMethodLabelRes(startMethod, full = true)) +
                                         if (rootMethodDropped) {
                                             "\n" + stringResource(
                                                 if (wirelessSupported) {
@@ -1886,10 +1886,10 @@ fun SettingsScreen(
                 // Wireless debugging starts at Android 11, so the two wireless methods are
                 // offered only where the platform has something for them to connect to.
                 if (wirelessSupported) {
-                    add(ShizukuSettings.StartMethod.WIRELESS.toString() to stringResource(R.string.start_method_wireless))
+                    add(ShizukuSettings.StartMethod.WIRELESS.toString() to stringResource(R.string.home_switch_wireless))
                 }
-                add(ShizukuSettings.StartMethod.USB.toString() to stringResource(R.string.start_method_usb))
-                add(ShizukuSettings.StartMethod.SYSTEM.toString() to stringResource(R.string.start_method_system))
+                add(ShizukuSettings.StartMethod.USB.toString() to stringResource(R.string.home_switch_usb))
+                add(ShizukuSettings.StartMethod.SYSTEM.toString() to stringResource(R.string.home_system_title))
                 // Offered only where it can work the same rule the home screen's root
                 // row follows.
                 if (rootAvailable || rootUnavailable) {

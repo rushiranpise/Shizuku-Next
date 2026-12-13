@@ -60,6 +60,7 @@ fun stopShizuku(context: Context): Boolean {
  * while the screen still shows a start in flight, Start stays unusable.
  */
 fun clearStartingStatus() {
+    ShizukuReceiverStarter.cancelRootProbe()
     if (StartStatusReporter.status.value is StartStatus.Starting) {
         StartStatusReporter.clear()
     }

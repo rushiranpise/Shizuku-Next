@@ -597,6 +597,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
         ShizukuReceiverStarter.start(
             this,
             reason = "pairing-accessibility",
+            startMethod = ShizukuSettings.StartMethod.WIRELESS,
             replaceInFlight = true
         )
 
