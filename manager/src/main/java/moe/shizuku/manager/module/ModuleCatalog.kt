@@ -1,5 +1,8 @@
 package moe.shizuku.manager.module
 
+import android.os.Build
+import android.os.SystemClock
+import java.io.IOException
 import java.io.InputStream
 import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
@@ -9,10 +12,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -49,6 +58,7 @@ data class ModuleRepo(
         @SerialName("published_at") val publishedAt: String = "",
         /** The apk of that release, when it has one: what an app is installed from. */
         @SerialName("apk_url") val apkUrl: String = "",
+        @kotlinx.serialization.Transient internal val fromGitHub: Boolean = false,
     )
 
     /** The half of a `owner/name` a list shows, the owner being the less interesting one. */
@@ -70,6 +80,7 @@ data class ReleaseAsset(
     val name: String,
     @SerialName("browser_download_url") val url: String,
     val size: Long = 0,
+    val state: String = "uploaded",
 )
 
 @Serializable
@@ -77,6 +88,10 @@ data class Release(
     @SerialName("tag_name") val tag: String = "",
     val name: String = "",
     val assets: List<ReleaseAsset> = emptyList(),
+    @SerialName("published_at") val publishedAt: String? = null,
+    val draft: Boolean = false,
+    val prerelease: Boolean = false,
+    @SerialName("url") val apiUrl: String = "",
 ) {
     /** The module zip this release offers, when it offers one. */
     val moduleZip: ReleaseAsset?
@@ -236,8 +251,18 @@ object ModuleCatalog {
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
+    private val httpsClient = client.newBuilder().followSslRedirects(false).build()
+    private val appClient = httpsClient.newBuilder().callTimeout(8, TimeUnit.SECONDS)
+        .addNetworkInterceptor { chain ->
+            val url = chain.request().url
+            if (!url.isHttps || url.host != "api.github.com" || url.port != 443) {
+                throw IOException("Release lookup left the GitHub API")
+            }
+            chain.proceed(chain.request())
+        }.build()
 
     private val json = Json { ignoreUnknownKeys = true }
+    private val appReleaseJson = Json(json) { coerceInputValues = true }
 
     suspend fun index(url: String = INDEX_URL): List<ModuleRepo> =
         withContext(Dispatchers.IO) { json.decodeFromString(get(url)) }
@@ -247,6 +272,116 @@ object ModuleCatalog {
         withContext(Dispatchers.IO) {
             json.decodeFromString(get("https://api.github.com/repos/$repoFullName/releases"))
         }
+
+    private val appChecks = Mutex()
+    private data class AppAttempt(val repo: String, val at: Long, val refresh: Boolean)
+    private val appAttempts = ArrayDeque<AppAttempt>()
+    private var limitedUntil = 0L
+    private val checkedApps = MutableStateFlow<Map<String, ModuleRepo.RepoRelease>>(emptyMap())
+    internal val appReleases = checkedApps.asStateFlow()
+    private const val APP_RELEASE_PAGE_SIZE = 20
+    private val repoName = Regex("[A-Za-z0-9-]+/(?!\\.{1,2}$)[A-Za-z0-9_.-]+")
+    private val releaseApiUrl = Regex("""https://api\.github\.com/repos/([^/]+/[^/]+)/releases/\d+""")
+
+    internal suspend fun checkAppRelease(repo: String, explicit: Boolean = false, refresh: Boolean = false) = withContext(Dispatchers.IO) {
+        if (!repoName.matches(repo)) return@withContext
+        appChecks.withLock {
+            val key = repo.lowercase()
+            val now = SystemClock.elapsedRealtime()
+            if (now < limitedUntil) return@withLock
+            appAttempts.removeAll { now - it.at >= 3_600_000 }
+            val last = appAttempts.lastOrNull { it.repo == key }
+            val cooldown = if (refresh) 60_000 else 900_000
+            if (last != null && (!refresh || last.refresh) && now - last.at < cooldown) return@withLock
+            // Leave room in the anonymous GitHub quota for deliberate checks and other screens.
+            if (appAttempts.size >= if (explicit) 45 else 20) return@withLock
+            appAttempts.addLast(AppAttempt(key, now, refresh))
+            try {
+                val releases = appReleaseJson.decodeFromString<List<Release>>(
+                    getOnce("https://api.github.com/repos/$repo/releases?per_page=$APP_RELEASE_PAGE_SIZE", appClient)
+                )
+                val selected = appRelease(releases, Build.SUPPORTED_ABIS.orEmpty().toList(), repo)
+                // Older pages may still contain the last compatible release we saw.
+                if (selected == null && releases.size >= APP_RELEASE_PAGE_SIZE) return@withLock
+                checkedApps.value = if (selected == null) checkedApps.value - key else checkedApps.value + (key to selected)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                if (e is HttpStatusException && e.code in setOf(403, 429)) {
+                    limitedUntil = SystemClock.elapsedRealtime() + 300_000
+                }
+            }
+        }
+    }
+
+    internal fun effectiveAppRelease(
+        repo: ModuleRepo,
+        selected: ModuleRepo.RepoRelease?,
+        supported: List<String> = Build.SUPPORTED_ABIS.orEmpty().toList(),
+    ): ModuleRepo.RepoRelease? {
+        val fallback = repo.release ?: return selected
+        val url = fallback.apkUrl.toHttpUrlOrNull()?.takeIf { it.isHttps } ?: return selected
+        val source = url.releaseRepo()
+        val sameRepo = source != null && (source.equals(repo.fullName, true) ||
+            source.equals(selected?.apkUrl?.toHttpUrlOrNull()?.releaseRepo(), true))
+        val filename = url.pathSegments.last()
+        if (isConfigSplit(filename) || abiRank(filename, supported) == null) return selected.takeIf { sameRepo }
+        // A release lookup says nothing about a directory download from another project.
+        if (!sameRepo || selected == null) return fallback
+        return if (filename.isSplitBundle() && fallback.publishedAt > selected.publishedAt) fallback else selected
+    }
+
+    private fun HttpUrl.releaseRepo(): String? = pathSegments.takeIf {
+        isHttps && host == "github.com" && port == 443 &&
+            it.size >= 6 && it[2] == "releases" && it[3] == "download"
+    }?.take(2)?.joinToString("/")
+
+    internal fun appRelease(releases: List<Release>, supported: List<String>, repo: String): ModuleRepo.RepoRelease? =
+        releases.filter { !it.draft && it.tag.isNotBlank() && !it.publishedAt.isNullOrBlank() }
+            .sortedWith(compareBy<Release> { it.prerelease }.thenByDescending { it.publishedAt })
+            .firstNotNullOfOrNull { release ->
+                // Renamed repositories can redirect to /repositories/{id}; release metadata has the current name.
+                val canonicalRepo = releaseApiUrl.matchEntire(release.apiUrl)?.groupValues?.get(1)
+                    ?.takeIf(repoName::matches) ?: repo
+                val asset = release.assets.asSequence()
+                    .filter { it.state == "uploaded" && it.name.endsWith(".apk", true) && !isConfigSplit(it.name) }
+                    .filter { asset ->
+                        val url = asset.url.toHttpUrlOrNull() ?: return@filter false
+                        url.pathSegments.last() == asset.name &&
+                            url.releaseRepo().equals(canonicalRepo, true)
+                    }
+                    .mapNotNull { asset -> abiRank(asset.name, supported)?.let { asset to it } }
+                    .minWithOrNull(compareBy({ it.first.name.contains("debug", true) }, { it.second }))
+                    ?.first ?: return@firstNotNullOfOrNull null
+                ModuleRepo.RepoRelease(release.tag, release.name, release.publishedAt.orEmpty(), asset.url, fromGitHub = true)
+            }
+
+    private fun String.isSplitBundle(): Boolean = substringAfterLast('.').lowercase() in setOf("apks", "apkm", "xapk")
+
+    private fun isConfigSplit(name: String): Boolean = name.contains("split_config", true)
+
+    private val abiTokens = Regex(
+        "(?<![a-z0-9])(?:arm[-_]?all|arm64(?:[-_]?v8a)?|aarch64|armeabi(?:[-_]?v7a)?|" +
+            "armv7a?|arm|x86[-_]64|x86|riscv[-_]?64|mips64|mips|loongarch64|universal)(?![a-z0-9])"
+    )
+
+    private fun abiRank(filename: String, supported: List<String>): Int? {
+        if (supported.isEmpty() || filename.isSplitBundle()) return 0
+        fun normalize(abi: String): String = when (val name = abi.replace('-', '_').lowercase()) {
+            "arm64_v8a", "arm64v8a", "aarch64" -> "arm64"
+            "armeabi_v7a", "armeabiv7a", "armeabi", "armv7", "armv7a" -> "arm"
+            "arm_all", "armall" -> "arm_all"
+            "riscv_64" -> "riscv64"
+            else -> name
+        }
+        val tags = abiTokens.findAll(filename.substringBeforeLast('.').lowercase()).map { normalize(it.value) }.toSet()
+        val device = supported.map(::normalize)
+        return device.indexOfFirst(tags::contains).takeIf { it >= 0 } ?: when {
+            "arm_all" in tags && device.any { it == "arm64" || it == "arm" } -> device.size
+            "universal" in tags -> device.size + 1
+            tags.isEmpty() -> device.size + 2
+            else -> null
+        }
+    }
 
     /**
      * The manifest a module's `update.json` points at.
@@ -260,20 +395,21 @@ object ModuleCatalog {
         }
 
     /**
-     * Hands the body of [url] to [consume] as it arrives, and answers what [consume] answered.
+     * Hands the body of [release]'s APK to [consume] as it arrives, and answers what [consume] answered.
      *
      * [download] returns a module whole, which is a few hundred kilobytes and fine; an app's release
      * is tens of megabytes, and where it has to end up is not a file this app can open - a package
      * being installed is read by the shell, so it belongs in the shell's own directory. Streaming it
      * there through [consume] is what keeps a copy of it from existing at all.
      */
-    suspend fun <T> stream(url: String, consume: suspend (InputStream) -> T): T =
+    internal suspend fun <T> stream(release: ModuleRepo.RepoRelease, consume: suspend (InputStream) -> T): T =
         withContext(Dispatchers.IO) {
             var failure: Exception? = null
+            val httpClient = if (release.fromGitHub) httpsClient else client
 
-            for (candidate in candidateUrls(url)) {
+            for (candidate in appDownloadUrls(release)) {
                 val response = try {
-                    open(candidate)
+                    open(candidate, httpClient)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -331,14 +467,14 @@ object ModuleCatalog {
         throw failure ?: ModuleCatalogException("The request could not be reached.")
     }
 
-    private fun getOnce(url: String): String =
-        open(url).use { response ->
+    private fun getOnce(url: String, httpClient: OkHttpClient = client): String =
+        open(url, httpClient).use { response ->
             response.body?.string() ?: throw ModuleCatalogException("The answer came back empty.")
         }
 
-    private fun open(url: String): Response {
+    private fun open(url: String, httpClient: OkHttpClient = client): Response {
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
-        val response = client.newCall(request).execute()
+        val response = httpClient.newCall(request).execute()
 
         if (!response.isSuccessful) {
             val code = response.code
@@ -348,6 +484,9 @@ object ModuleCatalog {
 
         return response
     }
+
+    internal fun appDownloadUrls(release: ModuleRepo.RepoRelease): List<String> =
+        if (release.fromGitHub) listOf(release.apkUrl) else candidateUrls(release.apkUrl)
 
     /**
      * The direct GitHub URL followed by its mirrors, for a public GitHub URL.
