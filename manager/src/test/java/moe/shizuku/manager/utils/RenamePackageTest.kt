@@ -68,6 +68,13 @@ class RenamePackageTest {
             .getOrCreateAndroidAttribute("name", attrName)
             .setValueAsString("$original.START")
 
+        val stopReceiver = application.newElement("receiver")
+        stopReceiver.getOrCreateAndroidAttribute("name", attrName)
+            .setValueAsString("com.example.StopReceiver")
+        stopReceiver.newElement("intent-filter").newElement("action")
+            .getOrCreateAndroidAttribute("name", attrName)
+            .setValueAsString("$original.STOP")
+
         return module
     }
 
@@ -96,14 +103,14 @@ class RenamePackageTest {
             .map { it.valueAsString }
             .toList()
 
-    private fun actions(manifest: AndroidManifestBlock): List<String> =
+    private fun actions(manifest: AndroidManifestBlock, suffix: String): List<String> =
         manifest.recursiveElements()
             .asSequence()
             .flatMap { element ->
                 element.getAttributes().asSequence().filter { it.name == "name" }
             }
             .map { it.valueAsString }
-            .filter { it.endsWith(".START") }
+            .filter { it.endsWith(suffix) }
             .toList()
 
     @Test
@@ -112,7 +119,8 @@ class RenamePackageTest {
 
         assertEquals(suffixed, manifest.packageName)
         assertEquals(listOf("$suffixed.fileprovider"), authorities(manifest))
-        assertEquals(listOf("$suffixed.START"), actions(manifest))
+        assertEquals(listOf("$suffixed.START", "$original.START"), actions(manifest, ".START"))
+        assertEquals(listOf("$suffixed.STOP", "$original.STOP"), actions(manifest, ".STOP"))
     }
 
     @Test
@@ -121,6 +129,7 @@ class RenamePackageTest {
 
         assertEquals(reprefixed, manifest.packageName)
         assertEquals(listOf("$reprefixed.fileprovider"), authorities(manifest))
-        assertEquals(listOf("$reprefixed.START"), actions(manifest))
+        assertEquals(listOf("$reprefixed.START", "$original.START"), actions(manifest, ".START"))
+        assertEquals(listOf("$reprefixed.STOP", "$original.STOP"), actions(manifest, ".STOP"))
     }
 }
