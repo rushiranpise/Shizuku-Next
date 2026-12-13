@@ -183,6 +183,9 @@
     <string name="labs_bulk_result_title">一括変更が完了しました</string>
     <string name="labs_bulk_result_summary">変更成功: %1$d件、失敗: %2$d件。</string>
     <string name="labs_bulk_failed_hint">一部のアプリが変更を受け付けませんでした。これらのアプリの状態は変更されていない可能性があります。</string>
+    <string name="labs_read_failed">アプリの現在の状態を読み取れませんでした。</string>
+    <string name="labs_autostart_unsupported">自動起動にはAndroid 9以降が必要です。</string>
+    <string name="labs_autostart_uid_rule">自動起動はUID単位のルールによって制御されています。ここではアプリ単位のルールのみ変更できます。</string>
     <string name="labs_bulk_apply">適用</string>
     <string name="labs_bulk_done">完了</string>
     <string name="labs_pinned_note">固定されたアプリは一覧の先頭に表示され、一括変更の対象から除外されます。</string>
@@ -525,6 +528,7 @@
     <string name="catalog_filter_sort">並べ替え</string>
     <string name="catalog_filter_category">カテゴリ</string>
     <string name="catalog_filter_updated">更新日時</string>
+    <string name="catalog_filter_release_date">リリース日</string>
     <string name="catalog_filter_all_categories">すべてのカテゴリ</string>
     <string name="catalog_updated_any">全期間</string>
     <string name="catalog_updated_last_7">過去 7 日間</string>
@@ -745,6 +749,8 @@
     <string name="settings_use_system_color_summary">システムパレットに従う</string>
     <string name="settings_always_show_navigation_bar">常にナビゲーションバーを表示する</string>
     <string name="settings_always_show_navigation_bar_summary">下にスクロールしたときにタブバーを表示したままにします。</string>
+    <string name="settings_compact_navigation_bar_summary">この設定がオフの場合、スクロールするとタブバーがコンパクトな表示に切り替わります。</string>
+    <string name="settings_navigation_bar_touch_exploration_summary">タッチ探索がオンの場合、タブバーは通常のサイズのまま表示されます。</string>
     <string name="settings_show_scroll_to_top">先頭に戻るボタンを表示</string>
     <string name="settings_show_scroll_to_top_summary">長い一覧の先頭に戻るためのフローティングボタンを表示します。</string>
     <string name="settings_secure_quick_tiles">クイック設定タイルを保護</string>
