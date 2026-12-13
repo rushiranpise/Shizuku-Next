@@ -79,7 +79,14 @@ class AdbStartRun(
      * is available. The caller has already chosen the USB transport, so the classic port
      * is the one that is rooted and the one the server is sent over.
      */
-    private val adbRoot: Boolean = false
+    private val adbRoot: Boolean = false,
+
+    /**
+     * Runs the start as normal Wireless debugging even while the Start without Wi-Fi experiment
+     * is on. The fallback from a failed no-network start uses this: the setting is the user's,
+     * but this attempt has to be the normal one.
+     */
+    private val forceNormal: Boolean = false
 ) {
 
     /** What the host provides; the rest of the attempt does not care which host it is. */
@@ -174,7 +181,7 @@ class AdbStartRun(
             notify(WorkerState.RUNNING)
 
             val startMethod = requestedMethod
-            val experiment = ShizukuSettings.getForceWirelessDebugging()
+            val experiment = !forceNormal && ShizukuSettings.getForceWirelessDebugging()
             // The method that says "without a network" means it whatever the experiment
             // setting has been changed to since: it is offered only while that setting is on,
             // and a start that asked to go without a network and quietly used one instead
@@ -188,6 +195,7 @@ class AdbStartRun(
             // the network happened to be missing.
             var usbMethod = startMethod == ShizukuSettings.StartMethod.USB
             var forcedWireless = !usbMethod && (experiment || withoutNetwork)
+            var noNetworkClassicPort = false
 
             // Which debugging toggle we use is the entire difference between the two
             // ADB start methods, so each one only ever touches its own:
@@ -252,10 +260,12 @@ class AdbStartRun(
                 val displaces = ClientWifi.hotspotDisplacesClient(applicationContext)
                 val selinuxNotEnforced = AdbPortPersistence.selinuxNotEnforced()
                 val classicFallback = classicPortFallback(displaces, selinuxNotEnforced)
-                if (StartTransport.needsUsbDebuggingForNoNetwork(
-                        adbWifiOverhauled = EnvironmentUtils.isAdbWifiOverhauled(),
-                        classicPortFallback = classicFallback
-                    ) &&
+                val adbWifiOverhauled = EnvironmentUtils.isAdbWifiOverhauled()
+                noNetworkClassicPort = StartTransport.classicPortRequiredForNoNetwork(
+                    adbWifiOverhauled = adbWifiOverhauled,
+                    classicPortFallback = classicFallback
+                )
+                if (noNetworkClassicPort &&
                     (!EnvironmentUtils.isAdbEnabled() || Build.VERSION.SDK_INT >= 37)
                 ) {
                     usbDebuggingOn = applicationContext.writeGlobalSetting(
@@ -284,6 +294,7 @@ class AdbStartRun(
                     "Start without Wi-Fi: hotspot displaces Wi-Fi = ${displaces ?: "unknown"}, " +
                         "SELinux enforced = ${!selinuxNotEnforced}, " +
                         "classic port fallback = $classicFallback, " +
+                        "classic port required = $noNetworkClassicPort, " +
                         "classic port property = ${EnvironmentUtils.getAdbTcpPort().takeIf { it > 0 } ?: "unset"}"
                 )
                 // There the start rests on the key adbd already trusts, over the classic port, at
@@ -305,12 +316,13 @@ class AdbStartRun(
                 Diag.info(AppConstants.TAG, "closing the port: ${AdbStarter.stopTcp(tcpPort)}")
             }
 
-            if (usbMethod && tcpPort <= 0) {
+            if ((usbMethod || noNetworkClassicPort) && tcpPort <= 0) {
                 // A reboot clears the classic ADB port (it isn't persistent) and the
                 // port can only be created by a `tcpip` request over a live connection.
                 // Borrow the wireless connection to reopen it, then carry on over the
-                // classic port so a USB start repairs itself instead of needing a
-                // computer after every reboot.
+                // classic port. A USB start repairs itself this way, and on Android 17 the
+                // no-network start has no other transport: the platform refuses the wireless
+                // server without a connected Wi-Fi network.
                 notify(WorkerState.CONNECTING)
                 if (AdbStarter.openTcpPort(applicationContext, ShizukuSettings.getTcpPort())) {
                     tcpPort = EnvironmentUtils.getAdbTcpPort()
@@ -423,7 +435,7 @@ class AdbStartRun(
                 tcpPort = tcpPort,
                 tcpMode = ShizukuSettings.getTcpMode(),
                 portListening = classicPortListening
-            )
+            ) || (noNetworkClassicPort && tcpPort > 0 && classicPortListening)
 
             // Wireless debugging only helps where a network exists for it to run on, and Android
             // 17 refuses to start its server without one. With no port listening at all, the
@@ -491,6 +503,12 @@ class AdbStartRun(
             var portSource = StartTransport.PortSource.CLASSIC_PROPERTY
             var port: Int = when {
                 usbMethod -> tcpPort
+                // The no-network start on Android 17 is a classic-port start; use the port
+                // TCP mode kept open rather than a wireless one the platform cannot start.
+                noNetworkClassicPort && classicPortListening -> {
+                    portSource = StartTransport.PortSource.CLASSIC_PROPERTY
+                    tcpPort
+                }
                 liveFound != null -> {
                     portSource = liveFound.source
                     liveFound.port

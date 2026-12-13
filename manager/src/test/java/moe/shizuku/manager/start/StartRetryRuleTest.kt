@@ -1,5 +1,6 @@
 package moe.shizuku.manager.start
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,5 +25,18 @@ class StartRetryRuleTest {
         assertTrue(StartRetryRule.shouldRetry(forced = true, attemptsMade = 2))
         assertFalse(StartRetryRule.shouldRetry(forced = true, attemptsMade = 3))
         assertFalse(StartRetryRule.shouldRetry(forced = true, attemptsMade = 4))
+    }
+
+    @Test
+    fun `the carried count wins when a retry starts from zero`() {
+        assertEquals(1, StartRetryRule.attemptsMade(runAttemptCount = 0, carriedAttempts = 0))
+        assertEquals(2, StartRetryRule.attemptsMade(runAttemptCount = 0, carriedAttempts = 1))
+        assertEquals(3, StartRetryRule.attemptsMade(runAttemptCount = 0, carriedAttempts = 2))
+    }
+
+    @Test
+    fun `WorkManager's own count is used when it is further along`() {
+        assertEquals(3, StartRetryRule.attemptsMade(runAttemptCount = 2, carriedAttempts = 0))
+        assertEquals(3, StartRetryRule.attemptsMade(runAttemptCount = 2, carriedAttempts = 1))
     }
 }

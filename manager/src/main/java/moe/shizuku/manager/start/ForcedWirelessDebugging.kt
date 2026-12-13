@@ -214,6 +214,7 @@ object ForcedWirelessDebugging {
         // off, so the read is what decides whether there is anything to ask for.
         var passes = 0
         var writes = 0
+        var bouncedAlreadyOn = false
 
         fun pass(): Boolean {
             passes++
@@ -240,6 +241,20 @@ object ForcedWirelessDebugging {
         }
 
         while (isActive && System.currentTimeMillis() < deadline && !displaced.get()) {
+            // The setting can read 1 after the framework refused to start the server. Keep the
+            // start from trusting that read: once, after a grace period, ask again with a 0 -> 1
+            // bounce so the framework checks the network it actually has.
+            if (ForcedWirelessRule.shouldBounceAlreadyOn(writes, passes, bouncedAlreadyOn)) {
+                bouncedAlreadyOn = true
+                writes++
+                log("wireless debugging read on but no port was found: asking again")
+                writeValue(cr, 0)
+                try {
+                    delay(BOUNCE_MS)
+                } finally {
+                    writeValue(cr, 1)
+                }
+            }
             pass()
             delay(INTERVAL_MS)
         }
