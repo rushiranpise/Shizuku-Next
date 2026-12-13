@@ -51,6 +51,10 @@ import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Numbers
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Usb
@@ -178,6 +182,8 @@ fun HomeScreen(bottomPadding: Dp) {
     // Debuggable builds can give adbd root without a root manager. The Root card, the
     // configured Root method and Settings share this availability hint. Root stays selectable.
     val adbRootSupported = remember { AdbRoot.isSupported() }
+    var startOnBoot by remember { mutableStateOf(ShizukuSettings.getStartOnBoot(context)) }
+    var batteryPrompt by rememberSaveable { mutableStateOf(false) }
     var defaultMethod by remember { mutableStateOf(ShizukuSettings.getStartMethod()) }
     var nextMethod by rememberSaveable(defaultMethod) { mutableStateOf<Int?>(null) }
     val startMethod = nextMethod ?: defaultMethod
@@ -446,6 +452,9 @@ fun HomeScreen(bottomPadding: Dp) {
     DisposableEffect(Unit) {
         val preferences = ShizukuSettings.getPreferences()
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == ShizukuSettings.Keys.KEY_START_ON_BOOT) {
+                startOnBoot = ShizukuSettings.getStartOnBoot(context)
+            }
             if (key == null || key == ShizukuSettings.Keys.KEY_START_METHOD) {
                 defaultMethod = ShizukuSettings.getStartMethod()
                 nextMethod = null
@@ -860,6 +869,11 @@ fun HomeScreen(bottomPadding: Dp) {
                     running = running,
                     starting = startStatus is StartStatus.Starting,
                     pairing = needsPairing,
+                    startOnBoot = startOnBoot,
+                    onBoot = {
+                        if (!startOnBoot && needsBatteryPrompt(context)) batteryPrompt = true
+                        else ShizukuSettings.setStartOnBoot(context, !startOnBoot)
+                    },
                     // Waits for wireless debugging before it opens the pairing, so a first
                     // attempt does not ask the manual/automatic question twice.
                     onPair = { pairWireless() },
@@ -998,6 +1012,13 @@ fun HomeScreen(bottomPadding: Dp) {
                 modifier = Modifier.align(Alignment.BottomEnd)
             )
         }
+    }
+
+    if (batteryPrompt) {
+        BatteryPrompt({
+            ShizukuSettings.setStartOnBoot(context, true)
+            batteryIgnored = SettingsHelper.isIgnoringBatteryOptimizations(context)
+        }) { batteryPrompt = false }
     }
 
     if (showAdbCommand) {
@@ -1328,13 +1349,13 @@ private fun DebuggingActionButtons(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        DebuggingButton(
+        SwitchButton(
             icon = Icons.Rounded.Code,
             label = stringResource(R.string.home_switch_dev_options),
             on = devOptions,
             onClick = onDevOptions
         )
-        DebuggingButton(
+        SwitchButton(
             icon = Icons.Rounded.Usb,
             label = stringResource(R.string.home_switch_usb),
             singleLineFallback = R.string.start_method_usb,
@@ -1342,7 +1363,7 @@ private fun DebuggingActionButtons(
             onClick = onUsbDebugging
         )
         if (wirelessSupported) {
-            DebuggingButton(
+            SwitchButton(
                 icon = Icons.Rounded.Wifi,
                 label = stringResource(R.string.home_switch_wireless),
                 on = wirelessDebugging,
@@ -1353,7 +1374,7 @@ private fun DebuggingActionButtons(
 }
 
 @Composable
-private fun RowScope.DebuggingButton(
+private fun RowScope.SwitchButton(
     icon: ImageVector,
     label: String,
     on: Boolean,
@@ -1365,7 +1386,8 @@ private fun RowScope.DebuggingButton(
         // of being cut off.
         modifier = Modifier
             .weight(1f)
-            .heightIn(min = 64.dp),
+            .heightIn(min = 56.dp)
+            .semantics { toggleableState = ToggleableState(on) },
         onClick = onClick,
         shape = RoundedCornerShape(24.dp),
         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
@@ -1460,6 +1482,8 @@ private fun ServerActionButtons(
     running: Boolean,
     starting: Boolean,
     pairing: Boolean,
+    startOnBoot: Boolean,
+    onBoot: () -> Unit,
     onStart: () -> Unit,
     onPair: () -> Unit,
     onStop: () -> Unit,
@@ -1508,6 +1532,13 @@ private fun ServerActionButtons(
                 )
             }
         }
+
+        SwitchButton(
+            icon = Icons.Rounded.PowerSettingsNew,
+            label = stringResource(R.string.settings_start_on_boot),
+            on = startOnBoot,
+            onClick = onBoot
+        )
 
         // Blue on purpose: Material 3 has no blue role and the palette is seeded from
         // the wallpaper or the brand colour, so a role here would come out indigo or

@@ -1,6 +1,7 @@
 package moe.shizuku.manager.ui.screen
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -86,6 +87,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
 import androidx.lifecycle.Lifecycle
@@ -93,6 +95,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -229,6 +232,14 @@ fun SettingsScreen(
     var section by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
 
     var startOnBoot by remember { mutableStateOf(ShizukuSettings.getStartOnBoot(context)) }
+    DisposableEffect(context) {
+        val preferences = ShizukuSettings.getPreferences()
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == ShizukuSettings.Keys.KEY_START_ON_BOOT) startOnBoot = ShizukuSettings.getStartOnBoot(context)
+        }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     var watchdog by remember { mutableStateOf(ShizukuSettings.getWatchdog()) }
     var autoDisableUsb by remember { mutableStateOf(ShizukuSettings.getAutoDisableUsbDebugging()) }
     var autoDisableUsbAfterStart by remember {
@@ -385,7 +396,8 @@ fun SettingsScreen(
     var closeTcpDialog by remember { mutableStateOf(false) }
     var restartAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var restartWifiNote by remember { mutableStateOf(false) }
-    var batteryPrompt by remember { mutableStateOf<(() -> Unit)?>(null) }
+    // Save the target key rather than a lambda so configuration changes keep the pending toggle.
+    var batteryPrompt by rememberSaveable { mutableStateOf<String?>(null) }
     var restorePending by remember { mutableStateOf<SettingsBackup.Backup?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -562,10 +574,7 @@ fun SettingsScreen(
                             onSwitchChange =
                                 { checked ->
                                     if (checked && needsBatteryPrompt(context)) {
-                                        batteryPrompt = {
-                                            ShizukuSettings.setStartOnBoot(context, true)
-                                            startOnBoot = ShizukuSettings.getStartOnBoot(context)
-                                        }
+                                        batteryPrompt = ShizukuSettings.Keys.KEY_START_ON_BOOT
                                         startOnBoot = false
                                     } else {
                                         ShizukuSettings.setStartOnBoot(context, checked)
@@ -584,10 +593,7 @@ fun SettingsScreen(
                             onSwitchChange =
                                 { checked ->
                                     if (checked && needsBatteryPrompt(context)) {
-                                        batteryPrompt = {
-                                            ShizukuSettings.setWatchdog(context, true)
-                                            watchdog = true
-                                        }
+                                        batteryPrompt = ShizukuSettings.Keys.KEY_WATCHDOG
                                     } else {
                                         ShizukuSettings.setWatchdog(context, checked)
                                         watchdog = checked
@@ -1629,23 +1635,18 @@ fun SettingsScreen(
         )
     }
 
-    batteryPrompt?.let { action ->
-        AppAlertDialog(
-            onDismissRequest = { batteryPrompt = null },
-            title = { Text(stringResource(R.string.tools_battery)) },
-            text = { Text(stringResource(R.string.snackbar_battery_optimization_settings)) },
-            confirmButton = {
-                PillButton(onClick = {
-                    SettingsHelper.requestIgnoreBatteryOptimizationsPrivileged(context)
-                    action()
-                    batteryPrompt = null
-                }) { Text(stringResource(R.string.snackbar_action_fix)) }
-            },
-            dismissButton = {
-                PillButtonQuiet(onClick = { batteryPrompt = null }) {
-                    Text(stringResource(android.R.string.cancel))
+    batteryPrompt?.let { target ->
+        BatteryPrompt(
+            action = {
+                if (target == ShizukuSettings.Keys.KEY_START_ON_BOOT) {
+                    ShizukuSettings.setStartOnBoot(context, true)
+                    startOnBoot = ShizukuSettings.getStartOnBoot(context)
+                } else {
+                    ShizukuSettings.setWatchdog(context, true)
+                    watchdog = true
                 }
-            }
+            },
+            dismiss = { batteryPrompt = null }
         )
     }
 
@@ -2141,8 +2142,53 @@ private fun rememberContributors(): List<Contributor> {
     return contributors
 }
 
-private fun needsBatteryPrompt(context: android.content.Context): Boolean =
+internal fun needsBatteryPrompt(context: Context): Boolean =
     !EnvironmentUtils.isTelevision() && !SettingsHelper.isIgnoringBatteryOptimizations(context)
+
+@Composable
+internal fun BatteryPrompt(action: () -> Unit, dismiss: () -> Unit) {
+    val context = LocalContext.current
+    var requesting by rememberSaveable { mutableStateOf(false) }
+    var dialogLaunched by rememberSaveable { mutableStateOf(false) }
+    val currentAction by rememberUpdatedState(action)
+    val currentDismiss by rememberUpdatedState(dismiss)
+    // Opening Android's confirmation dialog is not a grant. Check the actual exemption
+    // when it returns, since some devices do not report a useful result code.
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (SettingsHelper.isIgnoringBatteryOptimizations(context)) currentAction()
+        currentDismiss()
+    }
+    LaunchedEffect(requesting, dialogLaunched) {
+        if (!requesting || dialogLaunched) return@LaunchedEffect
+        // Run in the composition scope so configuration changes cancel the old callback
+        // and the new composition invokes its own registered launcher instead.
+        if (SettingsHelper.tryGrantBatteryExemption(context)) {
+            currentAction()
+            currentDismiss()
+        } else {
+            dialogLaunched = true
+            if (runCatching { SettingsHelper.requestIgnoreBatteryOptimizations(context, permission) }.isFailure) {
+                currentDismiss()
+            }
+        }
+    }
+    if (requesting) return
+    AppAlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(R.string.tools_battery)) },
+        text = { Text(stringResource(R.string.snackbar_battery_optimization_settings)) },
+        confirmButton = {
+            PillButton(onClick = {
+                requesting = true
+            }) { Text(stringResource(R.string.snackbar_action_fix)) }
+        },
+        dismissButton = {
+            PillButtonQuiet(onClick = dismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        }
+    )
+}
 
 @Composable
 private fun ChoiceDialog(
