@@ -184,14 +184,15 @@ fun HomeScreen(bottomPadding: Dp) {
     // has no wireless debugging toggle or TLS port to reach.
     val wirelessSupported = remember { StartMethodGuard.supportsWirelessDebugging() }
     var developerOptionsOn by remember { mutableStateOf(context.isDeveloperOptionsEnabled()) }
-    // The three platform switches, read through the same objects the tiles and widgets use.
-    // Android 17 redacts the raw read; those objects ask the shell for the real value, off the
-    // main thread. Read again on resume and after every tap, so the buttons show the phone's
-    // state rather than the last thing this screen asked for.
-    var devOptions by remember { mutableStateOf(LabSwitch.DEVELOPER_OPTIONS.isOn() ?: false) }
-    var usbDebugging by remember { mutableStateOf(LabSwitch.USB_DEBUGGING.isOn() ?: false) }
+    // The three platform switches. The real value comes from the shell in [refresh], off the main
+    // thread; these starts are what the platform itself says, so a redacted read is never drawn as
+    // off. Developer options starts from the app's own setting, which is what turns it off here.
+    var devOptions by remember { mutableStateOf(context.isDeveloperOptionsEnabled()) }
+    var usbDebugging by remember {
+        mutableStateOf(EnvironmentUtils.isUsbDebuggingEnabled())
+    }
     var wirelessDebugging by remember {
-        mutableStateOf(LabSwitch.WIRELESS_DEBUGGING.isOn() ?: false)
+        mutableStateOf(EnvironmentUtils.isWirelessDebuggingEnabled())
     }
     var hidingActive by remember { mutableStateOf(false) }
     // Saved, so the section somebody opened is still open after a rotation.
