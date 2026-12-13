@@ -369,7 +369,7 @@
     <string name="intent_flag_exclude_recents">Не показывать в недавних</string>
     <string name="intent_flag_grant_read">Доступ на чтение</string>
     <string name="intent_flag_grant_write">Доступ на запись</string>
-    <string name="tab_device_info">Об устройстве</string>
+    <string name="tab_device_info">Информация Устройства</string>
     <string name="device_refresh">Обновить</string>
     <string name="scroll_to_top">Прокрутить вверх</string>
     <string name="device_battery">Батарея</string>
@@ -761,7 +761,7 @@
     <string name="settings_watchdog_summary">Автоматически перезапускать Shizuku после сбоев</string>
     <string name="settings_auto_disable_wireless_debugging">Отключить беспроводную отладку</string>
     <string name="settings_auto_disable_wireless_debugging_summary">Отключать беспроводную отладку при остановке Shizuku.</string>
-    <string name="settings_auto_disable_wireless_after_start_summary">Выключайте беспроводную настройку после каждого запуска, не только запуска TCP. Не применяется, если включена функция \"Начать без Wi-Fi\".</string>
+    <string name="settings_auto_disable_wireless_after_start_summary">Выключайте беспроводную настройку после каждого запуска, не только запуска TCP. Не применяется, если включена функция \"Запуск без Wi-Fi\".</string>
     <string name="settings_start_method">Способ запуска по умолчанию</string>
     <string name="settings_adb_fallback">Разрешить резервный вариант ADB</string>
     <string name="settings_adb_fallback_summary">Когда Root недоступен, начните настройку заново через беспроводную сеть или USB. Отключен этот неудачный запуск, и настройки ADB остаются без изменений.</string>
@@ -787,7 +787,7 @@
     <string name="settings_wait_for_wifi">Ждать Wi-Fi</string>
     <string name="settings_wait_for_wifi_summary">Автоматические перезапуски Shizuku ожидают подключения к сети Wi-Fi без тарификации.</string>
     <string name="settings_forced_off_override">Обычно функция \"Запуск без Wi-Fi\" отключает эту функцию. Вы можете это изменить, но в этом случае запуск может перестать работать.</string>
-    <string name="settings_forced_on_override">Для начала работы без Wi-Fi требуется следующее. Вы можете его выключить, но тогда запуск перестанет работать.</string>
+    <string name="settings_forced_on_override">Запуск без Wi-Fi требуется следующее. Вы можете его выключить, но тогда запуск перестанет работать.</string>
     <string name="settings_force_wireless_debugging">Запуск без Wi-Fi (экспериментально)</string>
     <string name="settings_force_wireless_debugging_summary">Пытается запустить Shizuku без Wi-Fi и без отладки по USB. Также отключает ожидание Wi-Fi и автоматическое включение беспроводной отладки.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the
@@ -859,7 +859,7 @@
     <string name="permissions_nearby">Устройства поблизости</string>
     <string name="permissions_nearby_summary">Находит порт беспроводной отладки в вашей сети.</string>
     <string name="permissions_hotspot">Локальная точка доступа</string>
-    <string name="permissions_hotspot_summary">Позволяет Shizuku начать без Wi-Fi, создав локальную точку доступа.</string>
+    <string name="permissions_hotspot_summary">Позволяет Shizuku запуск без Wi-Fi, создав локальную точку доступа.</string>
     <string name="permissions_write_secure_settings">Запись защищённых настроек</string>
     <string name="permissions_write_secure_settings_summary">Позволяет Shizuku включать беспроводную отладку. Выдать это разрешение может только ADB.</string>
     <string name="permissions_accessibility">Служба специальных возможностей</string>
@@ -1023,7 +1023,7 @@
     <string name="shell_backend_shizuku_status_short">uid %1$d</string>
     <string name="shell_backend_root_status">Root, uid 0</string>
     <string name="shell_backend_offline">Нет активного исполнителя команд</string>
-    <string name="shell_backend_offline_short">Без</string>
+    <string name="shell_backend_offline_short">Не запущен</string>
     <string name="shell_needs_a_backend">Запустите Shizuku или выберите Root на устройстве с Root-доступом: команды выполняет одно из этих двух. Root работает и при остановленном Shizuku.</string>
     <string name="shell_intro">Команды выполняются от того uid, под которым работает Shizuku (2000 через adb, 0 с root), поэтому доступно всё, что доступно этому uid: /sdcard, /system, а с root — и данные приложений. Стартовый каталог — /sdcard, команды выполняются по одной; позади них нет tty, поэтому программы, которым нужен терминал (nano, сеанс ssh), здесь не запустятся.</string>
     <string name="shell_root_granted">Root доступен: команды выполняются от uid 0.</string>
@@ -1067,7 +1067,7 @@
     <string name="shell_quick_apps">Мои приложения</string>
     <string name="shell_quick_grant">Предоставить разрешение</string>
     <string name="shell_quick_revoke">Отозвать разрешение</string>
-    <string name="shell_quick_app_ops">Операция приложения</string>
+    <string name="shell_quick_app_ops">Разрешение приложения</string>
     <string name="shell_quick_force_stop">Остановить принудительно</string>
     <string name="shell_adb_prefix_dropped">Выполнено на устройстве: префикс adb shell — это то, что вы набирали бы на компьютере.</string>
     <string name="shell_adb_host_devices">Эта команда перечисляет устройства, подключённые к компьютеру. Здесь вы находитесь на самом устройстве, так что перечислять нечего: `pm list packages` покажет то, что на нём установлено.</string>
@@ -1117,7 +1117,7 @@
     <string name="dialog_requesting_legacy_button_open_shizuku">Открыть Shizuku</string>
     <string name="wadb_notification_attempt_now">Повторить</string>
     <!-- Manage tab -->
-    <string name="tab_manage">Разрешения</string>
+    <string name="tab_manage">Разрешения приложения</string>
     <string name="manage_search_hint">Поиск приложений</string>
     <string name="manage_filter_all">all</string>
     <string name="manage_filter_user">user</string>
@@ -1144,8 +1144,8 @@
     <string name="manage_clear_selection">Снять выбор</string>
     <string name="manage_selection_close">Закрыть выбор</string>
     <string name="manage_selected_count">Выбрано: %1$d</string>
-    <string name="manage_bulk_action">Установить права приложению</string>
-    <string name="manage_bulk_title">Права приложения</string>
+    <string name="manage_bulk_action">Установить приложению разрешение</string>
+    <string name="manage_bulk_title">Установить приложение разрешение</string>
     <string name="manage_bulk_note">Выберите один из режимов работы приложения. Вы просмотрите приложения перед подачей заявки.</string>
     <string name="manage_bulk_pinned_note">Закрепленные программы остаются сверху и пропускаются опцией \"Выбрать\" все показанные.</string>
     <string name="manage_pin_app">Закрепить приложение</string>
@@ -1172,7 +1172,7 @@
     <string name="app_open_info">О приложении</string>
     <string name="app_section_permissions">Системные разрешения</string>
     <string name="app_section_runtime">Разрешения времени выполнения</string>
-    <string name="app_section_ops">Разрешения</string>
+    <string name="app_section_ops">Разрешения приложения</string>
     <string name="app_section_rotation">Поворот</string>
     <string name="app_rotation_changed">Вращение изменено</string>
     <string name="app_section_actions">Действия</string>
@@ -1187,8 +1187,8 @@
     <string name="app_grant_confirm_message">Это даёт приложению возможности уровня ADB. Предоставляйте их только приложениям, которым доверяете.</string>
     <string name="app_grant_confirm_ok">Предоставить</string>
     <string name="app_action_failed">Android отклонил это действие. Ничего не изменилось.</string>
-    <string name="app_ops_note">Операции приложений (app ops) — это то, с чем сверяется сама платформа, и adb может изменять перечисленные ниже. Некоторые возможности реализованы как особый доступ в системных настройках, а не как операции приложений: доступ ко всем файлам, доступ к статистике использования, точные будильники и изменение системных настроек, — и ни одно приложение не может их изменять.</string>
-    <string name="app_ops_needs_shizuku">Запустите Shizuku, чтобы просматривать и изменять операции приложений.</string>
+    <string name="app_ops_note">Разрещшения приложений это то, с чем сверяется сама платформа, и adb может изменять перечисленные ниже. Некоторые возможности реализованы как особый доступ в системных настройках, а не как разрешения приложений: доступ ко всем файлам, доступ к статистике использования, точные будильники и изменение системных настроек, и ни одно приложение не может их изменять.</string>
+    <string name="app_ops_needs_shizuku">Запустите Shizuku, чтобы просматривать и изменять разрешения приложений.</string>
     <string name="app_op_background">Работа в фоне</string>
     <string name="app_op_background_note">Запрет не даёт приложению работать в фоне.</string>
     <string name="app_op_any_background">Автозапуск при загрузке</string>
@@ -1363,9 +1363,9 @@
     <string name="accessibility_filter_off">Выкл</string>
     <string name="accessibility_filter_on">Вкл</string>
     <string name="accessibility_no_match">Нет сервисов, соответствующих вашему поиску.</string>
-    <string name="accessibility_write_failed">Не удается изменить службу. Убедитесь, что Shizuku запущен.</string>
+    <string name="accessibility_write_failed">Не удается изменить сервис. Убедитесь, что Shizuku запущен.</string>
     <string name="accessibility_notification_channel">Службы специальных возможностей</string>
-    <string name="accessibility_notification_title">Услуги доступности остаются активными</string>
+    <string name="accessibility_notification_title">Сервисы доступности остаются включенными</string>
     <string name="accessibility_notification_text">Shizuku-Next снова включает заблокированные сервисы, когда Android их отключает.</string>
     <string name="wifi_passwords_show">Показать пароль</string>
     <string name="wifi_passwords_hide">Скрыть пароль</string>
