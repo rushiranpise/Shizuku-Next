@@ -12,6 +12,7 @@ import android.os.IBinder
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
@@ -37,6 +39,7 @@ import moe.shizuku.manager.manage.RotationOverride
 import moe.shizuku.manager.manage.Signal
 import moe.shizuku.manager.receiver.HidingRestoreReceiver
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
+import moe.shizuku.manager.service.HidingNotification.Change
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.createChannelCompat
 
@@ -66,9 +69,6 @@ class HidingWatchService : Service() {
 
     companion object {
         private const val TAG = AppConstants.TAG
-
-        private const val CHANNEL_ID = "hiding"
-        private const val NOTIFICATION_ID = 1452
 
         private const val POLL_MS = 1200L
 
@@ -177,6 +177,7 @@ class HidingWatchService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var watching: Job? = null
+    private var foregroundChannel: HidingChannel? = null
 
     /** When a start was last asked for, so a server that cannot come back is not nagged. */
     private var lastStartAttempt = 0L
@@ -209,7 +210,7 @@ class HidingWatchService : Service() {
     override fun onCreate() {
         super.onCreate()
         running.set(true)
-        channel()
+        createChannels()
 
         // Asked for once, quietly, the first time the watch runs. Both are shell commands, so
         // there is no dialog to show and nothing for the user to decide: a list was switched on,
@@ -218,22 +219,12 @@ class HidingWatchService : Service() {
 
         // Posted before the first pass, because a foreground service that has not posted its
         // notification yet is one the platform will kill.
-        val notification = notification(
-            hidingFor = null,
+        val initial = notification(
+            hidingFor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) holdingFor() else null,
             paused = Hiding.isPaused(),
             forcingDark = ForceDark.isApplied()
         )
-        // The type argument arrived with Android 10 (API 29); below it the two-argument call
-        // is the only one there is, and it is also the only one that is legal there.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+        show(initial)
 
         watching = scope.launch { watch() }
     }
@@ -257,6 +248,9 @@ class HidingWatchService : Service() {
         runCatching { RotationOverride.restore() }
         runCatching { ForceDark.restore() }
         scope.cancel()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && foregroundChannel != null) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        }
         super.onDestroy()
     }
 
@@ -269,7 +263,9 @@ class HidingWatchService : Service() {
                 Hiding.restoreAll()
                 ForceDark.restore()
                 RotationOverride.restore()
-                notify(notification(hidingFor = null, paused = false))
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                    notify(notification(hidingFor = null, paused = false))
+                }
                 stopSelf()
                 return
             }
@@ -441,31 +437,74 @@ class HidingWatchService : Service() {
             .onFailure { Diag.warn(TAG, "asking for a start failed", it) }
     }
 
-    private fun notify(notification: Notification) {
-        runCatching {
-            getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification)
+    // Serialize updates with onCreate and onDestroy so a cancelled pass cannot post after stop.
+    private suspend fun notify(state: HidingNotification) = withContext(Dispatchers.Main.immediate) {
+        runCatching { show(state) }
+            .onFailure { Diag.warn(TAG, "could not update the hiding notification", it) }
+    }
+
+    private fun show(state: HidingNotification) {
+        val manager = getSystemService(NotificationManager::class.java)
+        val channel = state.channel
+        val notification = buildNotification(state)
+
+        when (val change = state.changeFrom(foregroundChannel)) {
+            Change.FOREGROUND -> {
+                ServiceCompat.startForeground(
+                    this, channel.notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+                foregroundChannel = channel
+                // Also clear a previous run's Start again notice when starting idle.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    val old = if (channel == HidingChannel.IDLE) HidingChannel.HIDING else HidingChannel.IDLE
+                    manager?.cancel(old.notificationId)
+                }
+            }
+            Change.UPDATE -> manager?.notify(channel.notificationId, notification)
+            Change.DETACH, Change.REMOVE -> {
+                // The Start again action must outlive stopSelf. Detach its ID if the service
+                // already owns it, otherwise remove just the idle foreground notification.
+                stopForeground(if (change == Change.DETACH) STOP_FOREGROUND_DETACH else STOP_FOREGROUND_REMOVE)
+                foregroundChannel = null
+                manager?.notify(channel.notificationId, notification)
+            }
         }
     }
 
-    private fun channel() {
-        getSystemService(NotificationManager::class.java).createChannelCompat(
-            CHANNEL_ID,
+    private fun createChannels() {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createChannelCompat(
+            HidingChannel.HIDING.id,
             getString(R.string.hiding_notification_channel),
+            NotificationManager.IMPORTANCE_LOW,
+            showBadge = false
+        )
+        manager.createChannelCompat(
+            HidingChannel.IDLE.id,
+            getString(R.string.hiding_notification_idle_channel),
             NotificationManager.IMPORTANCE_LOW,
             showBadge = false
         )
     }
 
-    /**
-     * One notification for both states, because it is the same fact: whether the settings are
-     * hidden right now, and the one action that changes that.
-     */
     private fun notification(
         hidingFor: String?,
         paused: Boolean,
         unavailable: Boolean = false,
         forcingDark: Boolean = false
-    ): Notification {
+    ) = HidingNotification(
+        sdk = Build.VERSION.SDK_INT,
+        hidingFor = hidingFor,
+        paused = paused,
+        unavailable = unavailable,
+        hiding = Hiding.isActive(),
+        rotatingFor = RotationOverride.applied()?.packageName,
+        rotationWaiting = RotationOverride.hasForceWork(),
+        forcingDark = forcingDark,
+        darkWaiting = ForceDark.hasWorkToDo()
+    )
+
+    private fun buildNotification(state: HidingNotification): Notification {
         val open = PendingIntent.getActivity(
             this,
             0,
@@ -473,12 +512,12 @@ class HidingWatchService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, state.channel.id)
             .setSmallIcon(R.drawable.ic_system_icon)
             .setContentIntent(open)
             .setOngoing(true)
 
-        if (unavailable) {
+        if (state.unavailable) {
             builder
                 .setContentTitle(getString(R.string.hiding_notification_stopped_title))
                 .setContentText(getString(R.string.hiding_notification_stopped_text))
@@ -493,7 +532,7 @@ class HidingWatchService : Service() {
             return builder.build()
         }
 
-        if (paused) {
+        if (state.paused) {
             builder
                 .setContentTitle(getString(R.string.hiding_notification_paused_title))
                 .setContentText(getString(R.string.hiding_notification_paused_text))
@@ -508,31 +547,25 @@ class HidingWatchService : Service() {
         // Two states and two sentences, because they are not the same news: a notification that
         // says the settings are hidden while they are not would have the user looking for a
         // problem that is not there.
-        if (hidingFor == null) {
+        if (state.hidingFor == null) {
             // Three features, one notification, because it is the same fact either way: something
             // is being held for an app that is open, and this is how the user gets it back. Which
             // of the three is being said, though, and not assumed: the service is up whenever any
             // of their lists has an app on it, whether or not one of those apps is in front.
-            //
-            // None of them armed reaches here only on the way to stopping, where the notification
-            // is taken down with the service a moment later.
-            val hiding = Hiding.isActive()
-            val rotating = RotationOverride.applied()
-            val rotationWaiting = RotationOverride.hasForceWork()
             val title = when {
-                hiding -> R.string.hiding_notification_idle_title
-                rotating != null -> R.string.rotation_notification_title
-                rotationWaiting -> R.string.rotation_notification_watching_title
+                state.showHidingWatch -> R.string.hiding_notification_idle_title
+                state.rotatingFor != null -> R.string.rotation_notification_title
+                state.showRotationWatch -> R.string.rotation_notification_watching_title
                 else -> R.string.force_dark_notification_title
             }
             val text = when {
-                hiding -> getString(R.string.hiding_notification_watching)
-                rotating != null -> getString(
+                state.showHidingWatch -> getString(R.string.hiding_notification_watching)
+                state.rotatingFor != null -> getString(
                     R.string.rotation_notification_text,
-                    rotating.packageName
+                    state.rotatingFor
                 )
-                rotationWaiting -> getString(R.string.rotation_notification_watching)
-                forcingDark -> getString(R.string.force_dark_notification_text)
+                state.showRotationWatch -> getString(R.string.rotation_notification_watching)
+                state.forcingDark -> getString(R.string.force_dark_notification_text)
                 else -> getString(R.string.force_dark_notification_watching)
             }
             builder

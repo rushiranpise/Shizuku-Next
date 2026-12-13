@@ -509,6 +509,7 @@
     <string name="hiding_vpn_client_none">Not chosen: select the VPN app</string>
 
     <string name="hiding_notification_channel">Hiding</string>
+    <string name="hiding_notification_idle_channel">Waiting for listed apps</string>
     <string name="hiding_notification_title">Settings are hidden</string>
     <string name="hiding_notification_text">Tap to restore them.</string>
 
