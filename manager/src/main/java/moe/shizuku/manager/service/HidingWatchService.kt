@@ -42,7 +42,7 @@ import moe.shizuku.manager.utils.createChannelCompat
 
 /**
  * The watch: while an app on one of the hiding lists is in front, the settings it objects to are
- * hidden, and they go back the moment it leaves.
+ * hidden, and they go back after the configured delay when it leaves.
  *
  * It carries force dark as well, because the question underneath is the same one. An app that
  * cannot see in the dark is an app whose switches have to be held while it is in front, and one
@@ -249,6 +249,8 @@ class HidingWatchService : Service() {
 
     override fun onDestroy() {
         running.set(false)
+        watching?.cancel()
+        runCatching { Hiding.finishWatch() }
         holding.set(null)
         // The display lock is device-wide, so a watch that goes away must put it back. If the
         // shell is already gone, restore keeps its saved base and the next watch tries again.
@@ -291,7 +293,14 @@ class HidingWatchService : Service() {
             // Rotation and force dark are rules of their own, and keep to them whether or not
             // hiding is paused. Both need the same answer about the app in front, so it is asked
             // once here rather than twice.
-            val foreground = runCatching { Hiding.foregroundPackage() }
+            // Rotation and force dark accept the cached fallback. It cannot justify a wait.
+            var observed = true
+            val foreground = runCatching {
+                Hiding.foregroundPackage { cached ->
+                    observed = false
+                    cached
+                }
+            }
                 .onFailure { Diag.warn(TAG, "the foreground read failed", it) }
                 .getOrNull()
 
@@ -335,39 +344,39 @@ class HidingWatchService : Service() {
             // happened. The restart hides and reopens on its own (see [Hiding.restartForLaunch]),
             // so this pass stops there and the next one finds the app held.
             //
-            // Once per app session: the relaunch is the same app in front again, and restarting
-            // that too would end where it started. Not for an app already held - it was opened
-            // with the settings hidden, or is being restarted now.
-            val restartTarget = foreground?.takeIf {
-                it != restartedFor &&
-                    it != holding.get() &&
-                    Hiding.isRestartOnOpenEnabled() &&
-                    !Hiding.isOpeningKey(FirewallKey.of(Hiding.foregroundUser(), it)) &&
-                    Hiding.isListed(FirewallKey.of(Hiding.foregroundUser(), it)) &&
-                    // Not the app the user just closed, while the platform still names it.
-                    Hiding.mayActFor(it) &&
-                    Hiding.shellAvailable()
+            // Use the same observation for the delay and the restart, including the profile.
+            val foregroundKey = foreground?.takeIf { observed }?.let { FirewallKey.of(foregroundUser, it) }
+            var attempted = false
+            val hidingFor = synchronized(Hiding) {
+                // Do not start another wait or publish an old hold after onDestroy has cleared it.
+                if (watching?.isCancelled == true) return
+                runCatching {
+                    Hiding.reconcile(foregroundKey) { key ->
+                        if (key == restartedFor || !Hiding.isRestartOnOpenEnabled() ||
+                            !Hiding.shellAvailable()
+                        ) return@reconcile false
+
+                        // Remember failed attempts too, so the next poll cannot retry over an open app.
+                        restartedFor = key
+                        attempted = true
+                        if (runCatching { Hiding.restartForLaunch(key) }.getOrDefault(false)) {
+                            Diag.info(TAG, "restarted $key so it reads the hidden settings")
+                        }
+                        true
+                    }
+                }.onFailure {
+                    Diag.warn(TAG, "the hiding pass failed", it)
+                    Hiding.finishWatch()
+                }.getOrNull().also { holding.set(it) }
             }
-            if (restartTarget != null) {
-                // Taken before the attempt, not only on success: a force-stop that failed would
-                // otherwise be asked for again on the next pass, once a second, over an app the
-                // user is looking at. One attempt per launch, and the way to try again is to
-                // leave the app and come back.
-                restartedFor = restartTarget
-                val restartKey = FirewallKey.of(Hiding.foregroundUser(), restartTarget)
-                if (runCatching { Hiding.restartForLaunch(restartKey) }.getOrDefault(false)) {
-                    Diag.info(TAG, "restarted $restartTarget so it reads the hidden settings")
-                }
+            if (attempted) {
                 delay(POLL_MS)
                 continue
             }
 
-            val hidingFor = runCatching { Hiding.reconcile() }
-                .onFailure { Diag.warn(TAG, "the hiding pass failed", it) }
-                .getOrNull()
-            holding.set(hidingFor)
-
-            restartedFor = Hiding.restartMarkerAfter(restartedFor, foreground, packageName)
+            // The delay now covers a short return, even when the user switched to this manager.
+            restartedFor = if (Hiding.waitingToRestore()) null
+            else Hiding.restartMarkerAfter(restartedFor, foregroundKey, packageName)
             // A close ends the app's session even while it is still named in front, so the
             // marker goes; the close itself, kept by [Hiding.mayActFor], keeps the app from
             // being restarted until it is opened again.
