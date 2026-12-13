@@ -87,6 +87,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -1415,6 +1416,7 @@ private fun DebuggingActionButtons(
         DebuggingButton(
             icon = Icons.Rounded.Usb,
             label = stringResource(R.string.home_switch_usb),
+            singleLineFallback = R.string.start_method_usb,
             on = usbDebugging,
             onClick = onUsbDebugging
         )
@@ -1434,6 +1436,7 @@ private fun RowScope.DebuggingButton(
     icon: ImageVector,
     label: String,
     on: Boolean,
+    @StringRes singleLineFallback: Int? = null,
     onClick: () -> Unit
 ) {
     Button(
@@ -1471,21 +1474,25 @@ private fun RowScope.DebuggingButton(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(Modifier.width(6.dp))
+            // On a watch the icon can leave less than one word of usable width.
+            val compact = if (LocalConfiguration.current.screenWidthDp < 300) singleLineFallback else null
+            if (compact == null) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+            }
             AutoSizeText(
                 // The break goes after the first word rather than into the string: a
                 // translation keeps its own words, and the font shrinks only if one of
                 // those words still does not fit on its line.
-                text = label.replaceFirst(' ', '\n'),
+                text = when {
+                    compact != null -> stringResource(compact)
+                    singleLineFallback != null -> label
+                    else -> label.replaceFirst(' ', '\n')
+                },
                 // Both lines sit centred under each other, and the group is centred in the
                 // button by the row above.
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = if (singleLineFallback != null) 1 else 2,
                 fillWidth = false
             )
         }
