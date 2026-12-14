@@ -4,6 +4,7 @@ import android.app.ActivityManagerNative;
 import android.app.IActivityManager;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.os.Binder;
 import android.os.Build;
 import android.os.Bundle;
@@ -18,6 +19,7 @@ import android.text.TextUtils;
 
 import java.io.File;
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.Objects;
 
 import dalvik.system.BaseDexClassLoader;
@@ -44,18 +46,14 @@ public class ShizukuShellLoader {
         protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
             if (code == 1) {
                 int callingUid = Binder.getCallingUid();
-                String expectedManager = managerApplicationId();
-                var packages = PackageManagerApis.getPackagesForUidNoThrow(callingUid);
-                if (!packages.contains(expectedManager)) {
+                String manager = managerIn(PackageManagerApis.getPackagesForUidNoThrow(callingUid));
+                if (manager == null) {
                     throw new SecurityException("Unauthorized binder sender uid " + callingUid);
                 }
 
                 IBinder binder = data.readStrongBinder();
                 data.readString(); // discard untrusted IPC path; resolve locally below
-                ApplicationInfo ai = applicationInfo(expectedManager, Os.getuid() / 100000);
-                if (ai == null && Os.getuid() >= 100000) {
-                    ai = applicationInfo(expectedManager, 0);
-                }
+                ApplicationInfo ai = applicationInfo(manager, 0);
                 String resolvedSourceDir = ai != null ? ai.sourceDir : null;
 
                 if (binder != null && resolvedSourceDir != null) {
@@ -71,6 +69,32 @@ public class ShizukuShellLoader {
         }
     };
 
+    /** What the stub that keeps the name of a hidden manager says about where the manager is. */
+    private static final String STUB_TARGET = "moe.shizuku.stub.target";
+
+    /**
+     * Which of the packages of whoever answered is the manager, or null when none is.
+     *
+     * The one that was asked, or, when that is the stub a hidden manager leaves in its place, the
+     * one the stub passes requests on to: that one answers here itself.
+     */
+    private static String managerIn(List<String> packages) {
+        String asked = managerApplicationId();
+        if (packages.contains(asked)) {
+            return asked;
+        }
+        ApplicationInfo ai = applicationInfo(asked, PackageManager.GET_META_DATA);
+        String target = ai != null && ai.metaData != null ? ai.metaData.getString(STUB_TARGET) : null;
+        return target != null && packages.contains(target) ? target : null;
+    }
+
+    /** The application info of a package in this user, or else in the owner. */
+    private static ApplicationInfo applicationInfo(String packageName, int flags) {
+        int userId = Os.getuid() / 100000;
+        ApplicationInfo ai = applicationInfo(packageName, flags, userId);
+        return ai == null && userId != 0 ? applicationInfo(packageName, flags, 0) : ai;
+    }
+
     /**
      * The application info of a package, or null when it is not there or cannot be read.
      *
@@ -78,9 +102,9 @@ public class ShizukuShellLoader {
      * is gone is an Error, not an exception: thrown on a binder thread, it ended the shell without
      * a word. The other spelling is tried then.
      */
-    private static ApplicationInfo applicationInfo(String packageName, int userId) {
+    private static ApplicationInfo applicationInfo(String packageName, int flags, int userId) {
         try {
-            return PackageManagerApis.getApplicationInfoNoThrow(packageName, 0, userId);
+            return PackageManagerApis.getApplicationInfoNoThrow(packageName, flags, userId);
         } catch (LinkageError e) {
             try {
                 Object pm = Class.forName("android.content.pm.IPackageManager$Stub")
@@ -91,7 +115,7 @@ public class ShizukuShellLoader {
                     if (method.getName().equals("getApplicationInfo") && types.length == 4
                             && types[0] == String.class && types[1] == long.class
                             && types[2] == int.class && types[3] == int.class) {
-                        return (ApplicationInfo) method.invoke(pm, packageName, 0L, 0 /* default device */, userId);
+                        return (ApplicationInfo) method.invoke(pm, packageName, (long) flags, 0 /* default device */, userId);
                     }
                 }
             } catch (Throwable tr) {
