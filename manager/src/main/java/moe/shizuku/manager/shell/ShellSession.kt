@@ -5,6 +5,7 @@ import com.topjohnwu.superuser.CallbackList
 import com.topjohnwu.superuser.Shell
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicLong
 import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.utils.ShizukuStateMachine
@@ -201,10 +202,13 @@ class ShellSession {
 
     private fun runThroughRoot(script: String, sink: (ShellLine) -> Unit): Int {
         return try {
-            val out = object : CallbackList<String>() {
+            // Each line where it is read, not posted to the main thread: exec() does not wait for
+            // that, and the answer to a `cd` was looked at before it had come.
+            val here = Executor { it.run() }
+            val out = object : CallbackList<String>(here) {
                 override fun onAddElement(e: String) = sink(ShellLine(e, ShellLine.Kind.OUTPUT))
             }
-            val err = object : CallbackList<String>() {
+            val err = object : CallbackList<String>(here) {
                 override fun onAddElement(e: String) = sink(ShellLine(e, ShellLine.Kind.ERROR))
             }
             val result = Shell.cmd(script).to(out, err).exec()

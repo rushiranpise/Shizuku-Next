@@ -191,7 +191,8 @@ class RequestPermissionActivity : AppActivity() {
             runCatching { it.dismiss() }
             dialog = null
         }
-        if (!replied && requestUid != -1 && requestPid != -1 && Shizuku.pingBinder()) {
+        // Not when the screen is only being made again, for a rotation: the next one asks on.
+        if (!replied && !isChangingConfigurations && requestUid != -1 && requestPid != -1 && Shizuku.pingBinder()) {
             setResult(requestUid, requestPid, requestCode, allowed = false, onetime = true)
         }
         super.onDestroy()

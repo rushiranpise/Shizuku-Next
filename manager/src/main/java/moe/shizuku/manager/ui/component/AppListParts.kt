@@ -523,6 +523,9 @@ fun CenteredMessage(content: @Composable ColumnScope.() -> Unit) {
 
 private val iconCache = LruCache<String, ImageBitmap>(128)
 
+/** The icons of packages known by name only, each with when its app was last updated. */
+private val namedIconCache = LruCache<String, Pair<Long, ImageBitmap>>(64)
+
 @Composable
 fun AppIcon(pi: PackageInfo) {
     val context = LocalContext.current
@@ -546,13 +549,17 @@ fun AppIcon(pi: PackageInfo) {
 @Composable
 fun AppIcon(packageName: String) {
     val context = LocalContext.current
-    val bitmap by produceState<ImageBitmap?>(iconCache.get(packageName), packageName) {
-        value = iconCache.get(packageName) ?: withContext(Dispatchers.IO) {
+    val cached = namedIconCache.get(packageName)
+    val bitmap by produceState<ImageBitmap?>(cached?.second, packageName) {
+        // The one there is shows at once, and is replaced if the app was updated since.
+        value = withContext(Dispatchers.IO) {
             runCatching {
-                context.packageManager.getApplicationIcon(packageName)
-                    .toBitmap(96, 96)
-                    .asImageBitmap()
-            }.getOrNull()?.also { iconCache.put(packageName, it) }
+                val pm = context.packageManager
+                val updated = pm.getPackageInfo(packageName, 0).lastUpdateTime
+                if (cached?.first == updated) return@runCatching cached.second
+                pm.getApplicationIcon(packageName).toBitmap(96, 96).asImageBitmap()
+                    .also { namedIconCache.put(packageName, updated to it) }
+            }.getOrNull() ?: cached?.second
         }
     }
     AppIconBitmap(bitmap)

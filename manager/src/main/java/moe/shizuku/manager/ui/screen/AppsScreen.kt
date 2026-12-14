@@ -225,6 +225,8 @@ fun AppsScreen(
     var launcherless by remember { mutableStateOf(emptySet<String>()) }
     var labelsByKey by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var derivedFor by remember { mutableStateOf<Triple<Boolean, Int, Int>?>(null) }
+    // The very list it was worked out from: another one can have as many apps in it.
+    var derivedFrom by remember { mutableStateOf<List<PackageInfo>?>(null) }
     LaunchedEffect(all, version, active, warmUp, refreshKey) {
         if ((!active && !warmUp) || all.isEmpty()) {
             permanentGrantedKeys = emptySet()
@@ -234,20 +236,22 @@ fun AppsScreen(
             // stale. Dropped here, because the next list can be the same list: the guard below
             // would otherwise see the same running flag and version and keep the empty sets.
             derivedFor = null
+            derivedFrom = null
             return@LaunchedEffect
         }
         val key = Triple(running, version, refreshKey)
-        if (derivedFor == key && labelsByKey.size == all.size) return@LaunchedEffect
+        if (derivedFor == key && derivedFrom === all) return@LaunchedEffect
+        val source = all
         val (granted, withoutLauncher, labels) = withContext(Dispatchers.IO) {
-            val granted = all.filter {
+            val granted = source.filter {
                 val uid = it.applicationInfo?.uid ?: return@filter false
                 runCatching { AuthorizationManager.granted(it.packageName, uid) }.getOrDefault(false)
             }.map { it.rowKey() }.toSet()
 
             // An app with no launcher entry is what "hidden" means: it is in the list, but
             // never in the app drawer. The leanback category counts as an entry on TV.
-            val withoutLauncher = InstalledPackages.launcherless(context, all)
-            val labels = all.associate { pi -> pi.rowKey() to appLabel(pm, pi) }
+            val withoutLauncher = InstalledPackages.launcherless(context, source)
+            val labels = source.associate { pi -> pi.rowKey() to appLabel(pm, pi) }
 
             Triple(granted, withoutLauncher, labels)
         }
@@ -255,6 +259,7 @@ fun AppsScreen(
         launcherless = withoutLauncher
         labelsByKey = labels
         derivedFor = key
+        derivedFrom = source
     }
 
     // A temporary grant lives in the server's attached process, not in the saved flags. Its app
