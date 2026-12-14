@@ -671,6 +671,11 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 packages.add(record.packageName);
             }
             configManager.update(requestUid, packages, ConfigManager.MASK_PERMISSION, allowed ? ConfigManager.FLAG_ALLOWED : ConfigManager.FLAG_DENIED);
+            if (!allowed) {
+                // Saved now and not in a while: a server that died before would come back with the
+                // old record and give the permission back.
+                configManager.flush();
+            }
         }
 
         List<ClientRecord> records = clientManager.findClients(requestUid);
@@ -776,6 +781,9 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             // Written down before anything acts on it: a process that attaches in between reads
             // the record, and a revoked app that did so used to keep what it had.
             configManager.update(uid, packages, mask, value);
+            if (!allowed) {
+                configManager.flush();
+            }
 
             List<ClientRecord> records = clientManager.findClients(uid);
             for (ClientRecord record : records) {

@@ -22,6 +22,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import kotlin.collections.ArraysKt;
 import rikka.hidden.compat.ActivityManagerApis;
@@ -68,6 +69,10 @@ public class BinderSender {
 
             synchronized (PID_LIST) {
                 PID_LIST.remove(pid);
+            }
+            // Nothing else says that an app has stopped before Android 8.
+            if (Build.VERSION.SDK_INT < 26) {
+                forgetUninterested(uid);
             }
         }
 
@@ -133,7 +138,7 @@ public class BinderSender {
         }
 
         private void uidGone(int uid) {
-            UNINTERESTED.remove(uid);
+            forgetUninterested(uid);
             synchronized (UID_LIST) {
                 if (UID_LIST.remove(uid)) {
                     LOGGER.v("Uid %d dead", uid);
@@ -151,6 +156,14 @@ public class BinderSender {
      */
     private static final Map<Integer, Long> UNINTERESTED = new ConcurrentHashMap<>();
     private static final long UNINTERESTED_MS = 60 * 1000;
+
+    /** Counts the apps that stopped, for a look at one that was still going on when it did. */
+    private static final AtomicInteger STOPPED = new AtomicInteger();
+
+    private static void forgetUninterested(int uid) {
+        STOPPED.incrementAndGet();
+        UNINTERESTED.remove(uid);
+    }
 
     private static boolean isUninterested(int uid) {
         Long since = UNINTERESTED.get(uid);
@@ -182,6 +195,7 @@ public class BinderSender {
         if (isUninterested(uid))
             return;
 
+        int stopped = STOPPED.get();
         List<String> packages = PackageManagerApis.getPackagesForUidNoThrow(uid);
         if (packages.isEmpty())
             return;
@@ -221,6 +235,11 @@ public class BinderSender {
 
         if (!interested) {
             UNINTERESTED.put(uid, SystemClock.elapsedRealtime());
+            // Looked at before it stopped, so not true of what starts next. Checked after the put,
+            // which leaves no moment for it to stop unnoticed.
+            if (STOPPED.get() != stopped) {
+                UNINTERESTED.remove(uid);
+            }
         }
     }
 

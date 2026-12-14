@@ -102,9 +102,12 @@ class ApkChangedObserver(private val path: String) : FileObserver(path, DELETE) 
         }
 
         if (path == "base.apk") {
-            // Remove from the map before stopWatching so a concurrent start() does not attach to a stopped observer.
-            observers.remove(this.path, this)
-            stopWatching()
+            // Both or neither for a concurrent start(): it must not join a stopped observer, and a
+            // new one on the same folder would share the watch that is about to be taken away.
+            synchronized(observers) {
+                observers.remove(this.path, this)
+                stopWatching()
+            }
             ArrayList(listeners).forEach { it.onApkChanged() }
         }
     }

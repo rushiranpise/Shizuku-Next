@@ -121,8 +121,14 @@ public class ShizukuConfigManager extends ConfigManager {
     private void writeNow() {
         synchronized (ATOMIC_FILE) {
             String json;
-            synchronized (this) {
-                json = GSON_OUT.toJson(config);
+            try {
+                synchronized (this) {
+                    json = GSON_OUT.toJson(config);
+                }
+            } catch (Throwable tr) {
+                // A save that fails must not end the server, which is what throwing here would do.
+                LOGGER.w(tr, "can't serialize the config");
+                return;
             }
             writeJson(json);
         }
@@ -134,6 +140,9 @@ public class ShizukuConfigManager extends ConfigManager {
     }
 
     private final ShizukuConfig config;
+
+    /** Set once the constructor is done with the config, which it changes without the lock. */
+    private boolean ready;
 
     /**
      * What this device had installed when the config was read, handed on once to whoever lists the
@@ -319,6 +328,7 @@ public class ShizukuConfigManager extends ConfigManager {
             }
         }
 
+        ready = true;
         if (changed) {
             scheduleWriteLocked();
         }
@@ -380,6 +390,9 @@ public class ShizukuConfigManager extends ConfigManager {
     }
 
     private void scheduleWriteLocked() {
+        if (!ready) {
+            return;
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             if (HandlerKt.getWorkerHandler().hasCallbacks(mWriteRunner)) {
                 return;
