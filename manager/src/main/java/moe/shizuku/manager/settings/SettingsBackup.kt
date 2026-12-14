@@ -133,7 +133,9 @@ object SettingsBackup {
             )
             val autostart = if (shellAvailable()) {
                 // Every user, not the reader's: a work copy is its own autostart entry.
-                PackageTools.readOpDeniedInstalledKeys(context, AutoStartGate.OP)
+                // What the autostart screen shows as blocked, which is more than the denied ones.
+                AutoStartGate.restrictions()?.blocked
+                    ?: PackageTools.readOpDeniedInstalledKeys(context, AutoStartGate.OP)
             } else {
                 null
             }
@@ -211,6 +213,11 @@ object SettingsBackup {
             null
         }
 
+        // Only what is denied is ever allowed again, since an older backup lists nothing else. An
+        // app restricted in another way is left as it is, whether or not the backup names it.
+        val blockedNow = oldAutostart.orEmpty() +
+            (if (oldAutostart != null) AutoStartGate.restrictions()?.blocked else null).orEmpty()
+
         val editor = preferences.edit()
         val current = preferences.all
         current.keys.filter(SettingsBackupSchema::isSetting).forEach(editor::remove)
@@ -253,7 +260,7 @@ object SettingsBackup {
                     FirewallKey.userIdOf(key)
                 )
             }
-            (backup.autostart - oldAutostart).forEach { key ->
+            (backup.autostart - blockedNow).forEach { key ->
                 PackageTools.setOpBlocked(
                     context, FirewallKey.packageOf(key), AutoStartGate.OP, true,
                     FirewallKey.userIdOf(key)

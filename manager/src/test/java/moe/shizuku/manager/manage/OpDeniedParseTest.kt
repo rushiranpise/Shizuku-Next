@@ -32,6 +32,33 @@ class OpDeniedParseTest {
     }
 
     @Test
+    fun `the Android 17 autostart dump header is understood`() {
+        val dump = "AppOps Service state:\n  Settings:\n    top_state_settle_time=+5s0ms\n\n" +
+            "  Uid u0a123:\n    state=cch\n    Package com.example.one:\n" +
+            "      RUN_ANY_IN_BACKGROUND (ignore):"
+        assertEquals(
+            mapOf(("u0a123" to "com.example.one") to "ignore"), AutoStartGate.parseDump(dump)
+        )
+        assertNull(AutoStartGate.parseDump("Some other state:\n  Settings:\n"))
+    }
+
+    @Test
+    fun `the mode an app was restricted with is kept for arming again`() {
+        fun mode(value: String?) = AutoStartGate.Mode(value, uidWide = false)
+        assertEquals(
+            // The first was already allowed by an interrupted disarm, so only the record knows it.
+            mapOf("a.one" to "ignore", "a.two" to "foreground"),
+            AutoStartGate.modesToKeep(
+                mapOf("a.one" to "ignore", "a.three" to "ignore"),
+                mapOf(
+                    "a.one" to mode("allow"), "a.two" to mode("foreground"),
+                    "a.three" to mode("deny"), "a.four" to mode(null)
+                )
+            )
+        )
+    }
+
+    @Test
     fun `only allow or an absent mode permits background autostart`() {
         assertTrue(AutoStartGate.Mode("foreground", uidWide = true).blocked)
         assertTrue(AutoStartGate.Mode("foreground", uidWide = false).blocked)

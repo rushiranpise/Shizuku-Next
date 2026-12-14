@@ -23,18 +23,23 @@ object AutoStartGate {
 
     /** The op behind autostart: the blunter half of RUN_IN_BACKGROUND. */
     const val OP = "RUN_ANY_IN_BACKGROUND"
+    private const val ALLOW = "allow"
     /** The key the gate's own record is kept under, which is the feature's name. */
     private const val KEY = "AUTOSTART"
     // Reuse the original disarm record for interrupted writes in either direction.
     internal const val DISARMING = "labs_pending_autostart_disarm"
     internal const val PENDING = "labs_pending_autostart_changes"
+    /** The modes other than deny the apps on the kept list were found in, as "mode=key". */
+    private const val MODES = "labs_autostart_modes"
+    private const val DENY = "deny"
     private val prefs get() = ShizukuSettings.getPreferences()
     private val changes = MutableStateFlow(0L)
     internal val revision = changes.asStateFlow()
     val supported get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
 
     private data class Snapshot(
-        val on: Boolean, val kept: Set<String>, val incomplete: Boolean, val pending: Map<String, Boolean>
+        val on: Boolean, val kept: Set<String>, val incomplete: Boolean, val pending: Map<String, Boolean>,
+        val modes: Map<String, String> = emptyMap()
     ) {
         fun recover(actual: Map<String, Mode>): Snapshot {
             val applied = pending.filter { (key, block) -> actual[key]?.blocked == block }
@@ -47,7 +52,10 @@ object AutoStartGate {
         val on = BlockedGates.isEnabled(KEY)
         val interrupted = prefs.getStringSet(DISARMING, null).takeIf { on }
         return Snapshot(on, BlockedGates.kept(KEY) + interrupted.orEmpty(), interrupted != null,
-            prefs.getStringSet(PENDING, null).orEmpty().associate { it.drop(1) to it.startsWith('B') })
+            prefs.getStringSet(PENDING, null).orEmpty().associate { it.drop(1) to it.startsWith('B') },
+            prefs.getStringSet(MODES, null).orEmpty()
+                .associate { it.substringAfter('=') to it.substringBefore('=') }
+                .filterValues { it in modes })
     }
 
     // SharedPreferences updates memory before the disk commit result is known.
@@ -59,6 +67,8 @@ object AutoStartGate {
             .putStringSet(PENDING, value.pending.mapTo(mutableSetOf()) { (key, block) ->
                 (if (block) "B" else "A") + key
             }).putStringSet(DISARMING, value.kept.takeIf { value.incomplete })
+            .putStringSet(MODES, value.modes.filterKeys { it in value.kept }
+                .mapTo(mutableSetOf()) { (key, mode) -> "$mode=$key" }.takeIf { it.isNotEmpty() })
 
     private fun save(value: Snapshot): Boolean {
         val before = snapshot()
@@ -89,7 +99,7 @@ object AutoStartGate {
         val pending = recovered.pending + ready.associateWith { block }
         if (!save(recovered.copy(pending = pending))) return keys.size
         keys.forEachIndexed { index, key ->
-            if (key in ready && actual.getValue(key).blocked != block) write(key, block)
+            if (key in ready && actual.getValue(key).blocked != block) write(key, if (block) DENY else ALLOW)
             onProgress(index + 1)
         }
         val observed = readAll() ?: return keys.size
@@ -128,9 +138,14 @@ object AutoStartGate {
         }
         // Once the first write lands, global allow is no longer certain. Keep the list editable
         // and block backup restore until a readback confirms the whole operation.
-        val attempt = target.copy(on = true, kept = kept, incomplete = true)
+        // The mode each app is in goes with it, so that arming again gives back the restriction
+        // that was there rather than one of this app's own.
+        val found = if (on) target.modes else modesToKeep(target.modes, actual)
+        val attempt = target.copy(on = true, kept = kept, incomplete = true, modes = found)
         if (!save(attempt)) return false
-        for (key in kept) if (actual.getValue(key).blocked != on) write(key, on)
+        for (key in kept) if (actual.getValue(key).blocked != on) {
+            write(key, if (on) found[key] ?: DENY else ALLOW)
+        }
         val observed = readAll() ?: return false
         if (kept.any { observed[it]?.blocked != on }) {
             // Only a complete readback can distinguish a no-op from a partial write.
@@ -142,6 +157,11 @@ object AutoStartGate {
         return (on || observed.values.none { it.blocked }) && save(attempt.copy(on = on, incomplete = false))
     }
 
+    /** [known] brought up to date by what is blocked now. A deny is what arming writes anyway. */
+    internal fun modesToKeep(known: Map<String, String>, actual: Map<String, Mode>): Map<String, String> =
+        (known + actual.filterValues { it.blocked }.mapValues { (_, mode) -> mode.value ?: DENY })
+            .filterValues { it != DENY }
+
     private fun confirmedGone(key: String): Boolean = ShizukuSystemApis.queryPackageInfoAsShell(
         FirewallKey.packageOf(key), 0L, FirewallKey.userIdOf(key)
     ).fold({ it == null }, { error ->
@@ -152,10 +172,12 @@ object AutoStartGate {
 
     private val packageName = Regex("[A-Za-z][A-Za-z0-9_]*(?:[.][A-Za-z][A-Za-z0-9_]*)*")
     private val uidLabel = Regex("(?:[0-9]+|u[0-9]+(?:ai|[asi])[0-9]+)")
+    // Android 17 dropped the first word.
+    private val headers = setOf("Current AppOps Service state:", "AppOps Service state:")
     private val modes = setOf("allow", "deny", "ignore", "default", "foreground")
     private val packageMode = Regex("""\S+ \((\w+)(?: / switch [^)]+)?\):.*""")
 
-    internal class Mode(value: String?, val uidWide: Boolean) {
+    internal class Mode(val value: String?, val uidWide: Boolean) {
         // RUN_ANY_IN_BACKGROUND defaults to allow when absent. Android 9's AppStateTracker
         // treats an explicit MODE_DEFAULT like any recorded mode other than MODE_ALLOWED.
         val blocked = value != null && value != "allow"
@@ -183,7 +205,7 @@ object AutoStartGate {
     // Both AOSP checking services dump package rows under their UID. query-op alone cannot do
     // this join, and older appops get commands omit UID overrides.
     internal fun parseDump(output: String): Map<Pair<String, String?>, String>? {
-        if (output.lineSequence().first() != "Current AppOps Service state:") return null
+        if (output.lineSequence().first() !in headers) return null
         if (output.lineSequence().none { it.trim() == "Settings:" }) return null
         val entries = mutableMapOf<Pair<String, String?>, String>()
         var uid = ""
@@ -219,11 +241,10 @@ object AutoStartGate {
         return if (appId >= 10_000) "u${user}a${appId - 10_000}" else "u${user}s$appId"
     }
 
-    private fun write(key: String, block: Boolean) {
+    private fun write(key: String, mode: String) {
         val user = FirewallKey.userIdOf(key)
         val pkg = FirewallKey.packageOf(key)
         if (user < 0 || !packageName.matches(pkg)) return
-        val mode = if (block) "deny" else "allow"
         runShellCommand("cmd appops set --user $user $pkg $OP $mode")
     }
 }
