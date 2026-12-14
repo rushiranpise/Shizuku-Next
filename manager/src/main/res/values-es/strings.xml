@@ -228,7 +228,6 @@
     <string name="hiding_restore_delay">Restaurar retraso</string>
     <string name="hiding_restore_delay_summary">Espere antes de restaurar la configuración cuando salga de una aplicación. Regrese durante la espera para mantener su progreso. Establezca en 0 para restaurar inmediatamente.</string>
     <string name="hiding_restore_delay_value">%1$d s</string>
-    <string name="hiding_restore_delay_range">%1$d s Segundos (0–3600)</string>
     <string name="hiding_gate_kept">%1$d mantenidas</string>
     <string name="hiding_filter_hidden">Oculto</string>
     <string name="hiding_open_with_hiding">Abrir con la configuración oculta</string>
