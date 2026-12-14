@@ -183,6 +183,9 @@
     <string name="labs_bulk_result_title">批次更新完成</string>
     <string name="labs_bulk_result_summary">已變更：%1$d，失敗：%2$d。</string>
     <string name="labs_bulk_failed_hint">有些應用程式未接受變更。它們的狀態可能沒有改變。</string>
+    <string name="labs_read_failed">無法讀取目前的應用程式狀態。</string>
+    <string name="labs_autostart_unsupported">自動啟動需要 Android 9 或更新版本。</string>
+    <string name="labs_autostart_uid_rule">目前由 UID 規則控制自動啟動。此處僅可變更個別應用程式的規則。</string>
     <string name="labs_bulk_apply">套用</string>
     <string name="labs_bulk_done">完成</string>
     <string name="labs_pinned_note">釘選的應用程式會保持在頂端，且批次變更會略過它們。</string>
@@ -220,6 +223,10 @@
     <string name="hiding_gate_disabled">已停用</string>
     <string name="hiding_restart_on_open">啟動時關閉再開啟</string>
     <string name="hiding_restart_on_open_summary">啟動清單中的應用程式時會先將其關閉再重新開啟，使其讀取到已隱藏的設定。正在編輯但未儲存的內容會遺失。</string>
+    <string name="hiding_restore_delay">還原延遲</string>
+    <string name="hiding_restore_delay_summary">離開應用程式後，等待一段時間再還原設定。若在等待期間返回該應用程式，則會保留目前狀態。設為 0 可立即還原。</string>
+    <string name="hiding_restore_delay_value">%1$d 秒</string>
+    <string name="hiding_restore_delay_range">秒數（0–3600）</string>
     <string name="hiding_gate_kept">保留 %1$d 項</string>
     <string name="hiding_filter_hidden">已隱藏</string>
     <string name="hiding_open_with_hiding">開啟時保持設定隱藏</string>
@@ -472,6 +479,7 @@
     <string name="home_hiding_active_note">Shizuku 可能會在隱藏應用程式開啟時停止，因為隱藏可能會關閉偵錯連線。Shizuku 將在應用程式關閉時再次啟動。</string>
     <string name="hiding_vpn_client_none">未選擇：選擇 VPN 應用程式</string>
     <string name="hiding_notification_channel">隱藏</string>
+    <string name="hiding_notification_idle_channel">正在等待清單中的應用程式</string>
     <string name="hiding_notification_title">設定已隱藏</string>
     <string name="hiding_notification_text">點選以還原設定。</string>
     <string name="hiding_notification_idle_title">隱藏已開啟</string>
@@ -525,6 +533,7 @@
     <string name="catalog_filter_sort">排序</string>
     <string name="catalog_filter_category">分類</string>
     <string name="catalog_filter_updated">更新時間</string>
+    <string name="catalog_filter_release_date">發佈日期</string>
     <string name="catalog_filter_all_categories">全部分類</string>
     <string name="catalog_updated_any">不限</string>
     <string name="catalog_updated_last_7">最近 7 天</string>
@@ -745,6 +754,8 @@
     <string name="settings_use_system_color_summary">使用系統配色</string>
     <string name="settings_always_show_navigation_bar">一律顯示導覽列</string>
     <string name="settings_always_show_navigation_bar_summary">向下捲動時仍保持分頁列可見。</string>
+    <string name="settings_compact_navigation_bar_summary">關閉此選項時，捲動畫面會將分頁列縮小為精簡列。</string>
+    <string name="settings_navigation_bar_touch_exploration_summary">開啟「觸控探索」無障礙功能時，分頁列將維持完整大小。</string>
     <string name="settings_show_scroll_to_top">顯示回到頂端按鈕</string>
     <string name="settings_show_scroll_to_top_summary">顯示可讓長清單回到頂端的浮動按鈕。</string>
     <string name="settings_secure_quick_tiles">保護快速設定圖塊</string>

@@ -189,6 +189,9 @@
     <string name="labs_bulk_result_title">Массовое обновление завершено</string>
     <string name="labs_bulk_result_summary">Изменено: %1$d, не удалось: %2$d.</string>
     <string name="labs_bulk_failed_hint">Некоторые приложения не приняли изменение. Их состояние может не измениться.</string>
+    <string name="labs_read_failed">Не удалось прочесть текущие состояния приложения.</string>
+    <string name="labs_autostart_unsupported">Для авто запуска требуется версия Android 9 или более новая.</string>
+    <string name="labs_autostart_uid_rule">Правило UID управляет авто запуском. Здесь можно изменить только правила для отдельных приложений.</string>
     <string name="labs_bulk_apply">Применить</string>
     <string name="labs_bulk_done">Завершено</string>
     <string name="labs_pinned_note">Закреплённые приложения остаются наверху и пропущены массовыми изменениями.</string>
@@ -531,6 +534,7 @@
     <string name="catalog_filter_sort">Сортировка</string>
     <string name="catalog_filter_category">Категория</string>
     <string name="catalog_filter_updated">Обновлённые</string>
+    <string name="catalog_filter_release_date">Дата релиза</string>
     <string name="catalog_filter_all_categories">Все категории</string>
     <string name="catalog_updated_any">За всё время</string>
     <string name="catalog_updated_last_7">За 7 дней</string>
@@ -751,6 +755,8 @@
     <string name="settings_use_system_color_summary">Следовать системной палитре</string>
     <string name="settings_always_show_navigation_bar">Всегда показывать панель навигации приложения</string>
     <string name="settings_always_show_navigation_bar_summary">Оставляет панель навигации приложения когда вы листаете.</string>
+    <string name="settings_compact_navigation_bar_summary">При отключении прокрутки уменьшает панель вкладок до компактного вида.</string>
+    <string name="settings_navigation_bar_touch_exploration_summary">Панель вкладок остается полной, пока включено сенсорное исследование.</string>
     <string name="settings_show_scroll_to_top">Показать кнопку наверх</string>
     <string name="settings_show_scroll_to_top_summary">Показывает плавучую кнопу которая возвращает начало страницы.</string>
     <string name="settings_secure_quick_tiles">Безопасные быстрые плитки</string>
