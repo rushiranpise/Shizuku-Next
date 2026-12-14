@@ -9,6 +9,7 @@ import rikka.hidden.compat.PermissionManagerApis
 import rikka.hidden.compat.UserManagerApis
 import rikka.hidden.compat.util.SystemServiceBinder
 import rikka.shizuku.ShizukuBinderWrapper
+import rikka.shizuku.SystemServiceHelper
 import rikka.shizuku.server.util.InstalledPackagesCompat
 
 object ShizukuSystemApis {
@@ -106,20 +107,21 @@ object ShizukuSystemApis {
      * this app it is the app's own, and filtered - which is how a list of what is installed came
      * back missing 39 user apps while being able to explain none of them.
      *
-     * `PackageManagerApis` always goes through the service this object wrapped in `init`, so the
-     * answer is the shell's whichever process is asking.
+     * Asked of the service itself, wrapped to go through Shizuku, so the answer is the shell's whichever
+     * process is asking.
      */
     fun getInstalledPackagesAsShell(flags: Long, userId: Int): List<PackageInfo> {
-        if (!ShizukuStateMachine.isRunning()) return emptyList()
-        return runCatching {
-            PackageManagerApis.getInstalledPackagesNoThrow(flags, userId)
-        }.getOrElse { emptyList() }
+        return getInstalledPackagesAsShellOrNull(flags, userId).orEmpty()
     }
 
     fun getInstalledPackagesAsShellOrNull(flags: Long, userId: Int): List<PackageInfo>? {
         if (!ShizukuStateMachine.isRunning()) return null
         return runCatching {
-            PackageManagerApis.getInstalledPackages(flags, userId)?.list
+            InstalledPackagesCompat.getInstalledPackagesFromService(
+                ShizukuBinderWrapper(SystemServiceHelper.getSystemService("package")), flags, userId
+            )
+        }.onFailure {
+            Diag.warn("ShizukuSystemApis", "The shell could not list the packages of user $userId", it)
         }.getOrNull()
     }
 
