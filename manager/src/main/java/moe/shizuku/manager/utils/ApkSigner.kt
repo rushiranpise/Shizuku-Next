@@ -27,6 +27,15 @@ object ApkSigner {
     private const val KEYSTORE_NAME = "signing-key.bks"
     private const val KEYSTORE_PASS = "storepass"
 
+    /**
+     * The key the copies and the stub this app makes are signed with.
+     *
+     * Apart from [KEYSTORE_NAME], which older versions put into every copy they made: any app can
+     * read an APK, so a key from then is no secret and nothing new is signed with it. It is still
+     * the only one an installed copy can update itself with, so it is kept for that.
+     */
+    private const val COPY_KEYSTORE_NAME = "copy-signing-key.bks"
+
     init {
         if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null)
             Security.addProvider(BouncyCastleProvider())
@@ -53,22 +62,16 @@ object ApkSigner {
             .sign()
     }
 
-    fun getSigningKey(createIfNeeded: Boolean = false): PrivateKeyEntry {
-        if (!keystoreFile.exists()) {
-            check(createIfNeeded) { "Signing key does not exist" }
-            return createSigningKey()
-        }
-        val key = loadKey()
-        return if (createIfNeeded && keyIsPublic && key.matchesAppCert()) createSigningKey() else key
+    /** The key this app is itself signed with, for a copy that rebuilds its own update. */
+    fun getOwnKey(): PrivateKeyEntry {
+        check(keystoreFile.exists()) { "Signing key does not exist" }
+        return loadKey()
     }
 
-    /**
-     * Whether this app's own APK carries the key it was signed with, as copies made by older
-     * versions do. Any app can read an APK, so a key found there is no longer a secret and is not
-     * used for anything new.
-     */
-    private val keyIsPublic by lazy {
-        runCatching { appContext.assets.open(KEYSTORE_NAME).close() }.isSuccess
+    /** The key for what this app makes for others to install, made when there is none. */
+    fun getCopyKey(): PrivateKeyEntry {
+        if (!copyKeystoreFile.exists()) writeKeyStore(generatePrivateKeyAndCert())
+        return loadKey(copyKeystoreFile)
     }
 
     /** Whether the stored key is the one this app is signed with, so an update can be too. */
@@ -89,14 +92,12 @@ object ApkSigner {
         }
     }
 
-    private fun createSigningKey(): PrivateKeyEntry {
-        val keystoreParameters = generatePrivateKeyAndCert()
-        writeKeyStore(keystoreParameters)
-        return loadKey()
-    }
-
     val keystoreFile by lazy {
         File(appContext.filesDir, KEYSTORE_NAME)
+    }
+
+    val copyKeystoreFile by lazy {
+        File(appContext.filesDir, COPY_KEYSTORE_NAME)
     }
 
     private fun generatePrivateKeyAndCert(): PrivateKeyCertificatePair {
@@ -138,9 +139,12 @@ object ApkSigner {
             )
         }
 
-        keystoreFile.outputStream().use {
+        // Moved into place whole, so that a write cut short is not taken for the key later.
+        val tempFile = File(appContext.filesDir, "$COPY_KEYSTORE_NAME.tmp")
+        tempFile.outputStream().use {
             ks.store(it, KEYSTORE_PASS.toCharArray())
         }
+        check(tempFile.renameTo(copyKeystoreFile)) { "The signing key could not be saved" }
     }
 
     private fun loadKey(file: File = keystoreFile): PrivateKeyEntry {

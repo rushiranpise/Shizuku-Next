@@ -87,13 +87,13 @@ class StealthTutorialViewModel(
             try {
                 _uiState.postValue(UiState.Loading)
 
+                val copyName = _packageName ?: app.packageName.appendRandomSuffix()
                 val apk =
                     when (apkType) {
                         ApkType.CLONE -> {
                             File(app.applicationInfo.sourceDir)
                                 .changePackageName(
-                                    _packageName ?: app.packageName.appendRandomSuffix(),
-                                    maybeCreateSigningKey = true,
+                                    copyName,
                                     displayName = _displayName
                                 )
                         }
@@ -103,7 +103,7 @@ class StealthTutorialViewModel(
                             createStubApk(ORIGINAL_PACKAGE_NAME, app.packageName)
                     }
 
-                val keyHandedOver = apkType != ApkType.CLONE || StealthKey.handOver()
+                val keyHandedOver = apkType != ApkType.CLONE || StealthKey.handOver(copyName)
                 _uiState.postValue(UiState.Pending(apk, apkType, keyHandedOver))
             } catch (e: Exception) {
                 _uiState.postValue(UiState.Error(e))

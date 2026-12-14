@@ -20,6 +20,7 @@ import moe.shizuku.manager.utils.stubApkModule
 import moe.shizuku.manager.utils.ApkSigner
 import moe.shizuku.manager.utils.UpdateSigner
 import java.io.File
+import java.security.KeyStore
 
 private const val TAG = "ApkUtils"
 
@@ -47,8 +48,9 @@ val workDir by lazy {
 
 fun File.changePackageName(
     newPkgName: String,
-    maybeCreateSigningKey: Boolean = false,
+    forSelf: Boolean = false,
     displayName: String? = null,
+    directory: File = workDir,
 ): File {
     Log.i(TAG, "Loading APK")
     val module = ApkModule.loadApkFile(this)
@@ -90,8 +92,10 @@ fun File.changePackageName(
         module.add(ByteInputSource(signer.toByteArray(Charsets.US_ASCII), UpdateSigner.ENTRY))
     }
 
-    val outFile = File(workDir, "signed.apk")
-    return module.buildAndSign(outFile, maybeCreateSigningKey)
+    // An update of this app has to be signed the way it is now; a copy for somebody to install
+    // gets the key that is kept for that.
+    val key = if (forSelf) ApkSigner.getOwnKey() else ApkSigner.getCopyKey()
+    return module.buildAndSign(File(directory, "signed.apk"), key, directory)
 }
 
 /**
@@ -132,20 +136,21 @@ fun createStubApk(pkgName: String, targetPackage: String): File {
             minSdk = app.applicationInfo.minSdkVersion
         )
 
-    return module.buildAndSign(outFile, maybeCreateSigningKey = true)
+    return module.buildAndSign(outFile, ApkSigner.getCopyKey())
 }
 
 private fun ApkModule.buildAndSign(
     outFile: File,
-    maybeCreateSigningKey: Boolean = false
+    key: KeyStore.PrivateKeyEntry,
+    directory: File = workDir
 ): File {
     Log.i(TAG, "Building new APK")
-    val unsignedApk = File(workDir, "unsigned.apk")
+    directory.mkdirs()
+    val unsignedApk = File(directory, "unsigned.apk")
     try {
         writeApk(unsignedApk)
 
         Log.i(TAG, "Signing APK")
-        val key = ApkSigner.getSigningKey(maybeCreateSigningKey)
         ApkSigner.sign(unsignedApk, outFile, key)
 
         return outFile

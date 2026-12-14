@@ -5,6 +5,7 @@ import android.widget.Toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -15,6 +16,7 @@ import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.utils.ApkUtils.*
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -28,7 +30,11 @@ object UpdateHelper {
 
     // A redirect from https to http is followed unless told otherwise.
     private val client = OkHttpClient.Builder().followSslRedirects(false).build()
+    private val downloadClient = client.newBuilder().followRedirects(false).build()
     private val json = Json { ignoreUnknownKeys = true }
+
+    /** Held by the update under way: Home and Settings can both start one. */
+    private val updating = Mutex()
 
     data class Version(
         val major: Int,
@@ -170,6 +176,20 @@ object UpdateHelper {
         }
 
     suspend fun update() {
+        if (!updating.tryLock()) return
+        val workspace = File(appContext.cacheDir, UPDATES_DIRECTORY)
+        try {
+            update(workspace)
+        } finally {
+            // Both installers have taken their own copy by now, whatever comes of it, and two of
+            // these are most of what the cache would ever hold. The whole directory, because an
+            // update that was cancelled never learned what was already in it.
+            withContext(NonCancellable + Dispatchers.IO) { workspace.deleteRecursively() }
+            updating.unlock()
+        }
+    }
+
+    private suspend fun update(workspace: File) {
         if (!::latestRelease.isInitialized && !isUpdateAvailable()) return
 
         Toast
@@ -180,7 +200,9 @@ object UpdateHelper {
             ).show()
 
         val downloaded = try {
-            withContext(Dispatchers.IO) { latestRelease.download() }
+            withContext(Dispatchers.IO) { latestRelease.download(workspace) }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Diag.warn("UpdateHelper", "the update download failed", e)
             Toast
@@ -192,9 +214,8 @@ object UpdateHelper {
             return
         }
 
-        var prepared: File? = null
         try {
-            val apk = withContext(Dispatchers.IO) { downloaded.prepare() }.also { prepared = it }
+            val apk = withContext(Dispatchers.IO) { downloaded.prepare(workspace) }
 
             // The server first: it installs the same file with no confirmation, because it runs as
             // shell. The session installer below is what a phone without a running server gets, and
@@ -223,13 +244,6 @@ object UpdateHelper {
             val message = (e as? CannotUpdateCopyException)?.message
                 ?: appContext.getString(R.string.update_failed)
             Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
-        } finally {
-            // Both installers have taken their own copy by now, whatever comes of it, and two of
-            // these are most of what the cache would ever hold.
-            withContext(NonCancellable + Dispatchers.IO) {
-                downloaded.delete()
-                prepared?.delete()
-            }
         }
     }
 
@@ -244,7 +258,7 @@ object UpdateHelper {
      * Signing it is vouching for it, so it has to be shown to come from whoever signed the app this
      * copy was made from first - GitHub's own digest only says that it is what is on GitHub.
      */
-    private fun File.prepare(): File {
+    private fun File.prepare(workspace: File): File {
         val pm = appContext.packageManager
         val apkPackageName = pm.getPackageArchiveInfo(path, 0)?.packageName
         if (app.packageName == apkPackageName) return this
@@ -260,6 +274,8 @@ object UpdateHelper {
         // when they hid.
         return changePackageName(
             app.packageName,
+            forSelf = true,
+            directory = workspace,
             displayName = displayNameToKeep(
                 currentLabel = app.applicationInfo.loadLabel(pm).toString(),
                 appName = appContext.getString(R.string.app_name)
@@ -409,14 +425,14 @@ object UpdateHelper {
         return appContext.getString(R.string.update_check_rate_limited)
     }
 
-    private suspend fun Release.download(): File =
+    private suspend fun Release.download(workspace: File): File =
         withContext(Dispatchers.IO) {
             val safeName = filename.substringAfterLast('/').substringAfterLast('\\')
                 .replace(Regex("[^A-Za-z0-9._-]"), "_")
                 .trimStart('.')
                 .ifBlank { "update.apk" }
             // Emptied first: a download cut off by the process ending has nobody else to remove it.
-            val cacheRoot = File(appContext.cacheDir, UPDATES_DIRECTORY).canonicalFile
+            val cacheRoot = workspace.canonicalFile
             cacheRoot.deleteRecursively()
             if (!cacheRoot.mkdirs()) throw IOException("Cannot create ${cacheRoot.name}")
             val apkFile = File(cacheRoot, safeName).canonicalFile
@@ -424,14 +440,8 @@ object UpdateHelper {
                 throw SecurityException("Invalid update filename")
             }
 
-            val request = Request.Builder().url(url).build()
-            if (!isDownloadHost(request.url)) throw SecurityException("Not a GitHub download")
             try {
-                client.newCall(request).execute().use { response ->
-                    // Where it was sent on to, which is where the bytes actually come from.
-                    if (!isDownloadHost(response.request.url)) {
-                        throw SecurityException("The download was redirected away from GitHub")
-                    }
+                openDownload(url).use { response ->
                     if (!response.isSuccessful) {
                         throw IOException("HTTP ${response.code}")
                     }
@@ -454,6 +464,20 @@ object UpdateHelper {
             apkFile
         }
 
+    /** Follows the redirects of a download itself, so that each address is checked before it is asked. */
+    private fun openDownload(url: String): Response {
+        var next = url.toHttpUrl()
+        repeat(MAX_REDIRECTS) {
+            if (!isDownloadHost(next)) throw SecurityException("The download led away from GitHub")
+            val response = downloadClient.newCall(Request.Builder().url(next).build()).execute()
+            if (!response.isRedirect) return response
+            next = response.use { it.header("Location")?.let(next::resolve) }
+                ?: throw IOException("HTTP ${response.code} with no address")
+        }
+        throw IOException("Too many redirects")
+    }
+
+    private const val MAX_REDIRECTS = 6
     private const val UPDATES_DIRECTORY = "updates"
 
     /** Where GitHub serves a release's files from: its own address, then where it redirects to. */

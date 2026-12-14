@@ -1,6 +1,7 @@
 package moe.shizuku.manager.utils
 
 import moe.shizuku.manager.ShizukuApplication
+import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.utils.ApkUtils.ORIGINAL_PACKAGE_NAME
 
 /**
@@ -24,15 +25,24 @@ object StealthKey {
     /** A keystore with one key in it is under three kilobytes. */
     private const val MAX_BYTES = 64 * 1024
 
-    /** Leaves the signing key for the copy to find, answering whether it is there. */
-    fun handOver(): Boolean {
-        val key = runCatching { ApkSigner.keystoreFile.readBytes() }.getOrNull() ?: return false
-        // The directory is made from nothing each time, by whoever the server runs as: for one
-        // running as root the file is given to the shell, since the next server may be only that.
+    /** Set while a key that was taken may still be where it was left. */
+    private const val PREF_LEFT_BEHIND = "stealth_key_left_behind"
+
+    private val PACKAGE = Regex("[A-Za-z0-9_.]+")
+
+    /** Where the key for [packageName] waits: each copy has its own, so none takes another's. */
+    private fun fileFor(packageName: String): String? =
+        packageName.takeIf(PACKAGE::matches)?.let { "$DIRECTORY/$it.key" }
+
+    /** Leaves the signing key for the copy called [packageName], answering whether it is there. */
+    fun handOver(packageName: String): Boolean {
+        val file = fileFor(packageName) ?: return false
+        val key = runCatching { ApkSigner.copyKeystoreFile.readBytes() }.getOrNull() ?: return false
+        // Given to the shell when the server runs as root, since the next server may be only that.
         val process = newShellProcess(
-            "umask 077; rm -rf $DIRECTORY; mkdir $DIRECTORY && cat > $DIRECTORY/key && " +
+            "umask 077; mkdir -p $DIRECTORY && cat > $file && " +
                 "{ [ \"$(id -u)\" != 0 ] || chown -R 2000:2000 $DIRECTORY; } && " +
-                "[ \"$(wc -c < $DIRECTORY/key)\" -eq ${key.size} ] && echo saved"
+                "[ \"$(wc -c < $file)\" -eq ${key.size} ] && echo saved"
         ) ?: return false
         return try {
             process.outputStream.use { it.write(key) }
@@ -48,15 +58,19 @@ object StealthKey {
     /**
      * Takes the key that was left for this copy, answering whether the copy now has its own.
      *
-     * Only a key this app is itself signed with is taken, and only then is the file removed: one
-     * that is not ours was left for a copy that has not been opened yet.
+     * Only a key this app is itself signed with is taken, and only then is the file removed. The
+     * server can go away in between, so the removal is its own step and is tried again.
      */
     @Synchronized
     fun claim(): Boolean {
         if (ShizukuApplication.application.packageName == ORIGINAL_PACKAGE_NAME) return false
-        if (ApkSigner.hasOwnKey()) return true
+        val file = fileFor(ShizukuApplication.application.packageName) ?: return ApkSigner.hasOwnKey()
+        if (ApkSigner.hasOwnKey()) {
+            if (ShizukuSettings.getPreferences().getBoolean(PREF_LEFT_BEHIND, false)) remove(file)
+            return true
+        }
 
-        val process = newShellProcess("cat $DIRECTORY/key 2>/dev/null") ?: return false
+        val process = newShellProcess("cat $file 2>/dev/null") ?: return false
         val bytes = try {
             process.outputStream.close()
             process.inputStream.use { it.readAtMost(MAX_BYTES) }
@@ -66,10 +80,22 @@ object StealthKey {
         } finally {
             runCatching { process.destroy() }
         }
-        if (bytes.isEmpty() || !ApkSigner.importOwnKey(bytes)) return false
+        if (bytes.isEmpty()) return false
+        ShizukuSettings.getPreferences().edit().putBoolean(PREF_LEFT_BEHIND, true).commit()
+        if (!ApkSigner.importOwnKey(bytes)) return false
 
-        runShellCommand("rm -rf $DIRECTORY")
         Diag.info(TAG, "this copy has its signing key")
+        remove(file)
         return true
+    }
+
+    /** Removes [file], and the directory once nothing else waits in it. */
+    private fun remove(file: String) {
+        val answer = runShellCommand(
+            "rm -f $file; rmdir $DIRECTORY 2>/dev/null; [ ! -e $file ] && echo removed"
+        )
+        if (answer?.endsWith("removed") == true) {
+            ShizukuSettings.getPreferences().edit().remove(PREF_LEFT_BEHIND).apply()
+        }
     }
 }

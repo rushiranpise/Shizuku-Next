@@ -5,6 +5,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.security.MessageDigest
 import java.security.cert.X509Certificate
+import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.utils.ApkUtils.ORIGINAL_PACKAGE_NAME
 
@@ -27,7 +28,8 @@ object UpdateSigner {
     /**
      * The signer to expect, as the SHA-256 of its certificate.
      *
-     * Null in a copy made before this was recorded: such a copy cannot tell whose an update is.
+     * A copy made before this was recorded can still have updated itself to this version, and goes
+     * by who signed the build its code came from. Null when that is not known either.
      */
     fun expected(): String? {
         val context = ShizukuApplication.appContext
@@ -41,7 +43,7 @@ object UpdateSigner {
         return if (context.packageName == ORIGINAL_PACKAGE_NAME) {
             digestOf(ApkSigner.getAppCertificate())
         } else {
-            null
+            BuildConfig.SIGNER_DIGEST.takeIf { DIGEST.matches(it) }
         }
     }
 
