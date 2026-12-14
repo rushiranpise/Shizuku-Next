@@ -4,6 +4,8 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import androidx.work.*
 import java.util.concurrent.TimeUnit
@@ -209,6 +211,18 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
          */
         const val UNIQUE_WORK_NAME = "adb_start_worker"
 
+        private fun wifiRequest(): NetworkRequest = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .apply {
+                // A television is started over whatever it is connected with.
+                if (EnvironmentUtils.isTelevision()) {
+                    addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+                }
+            }
+            // Wi-Fi under a VPN is still Wi-Fi.
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
+
         /**
          * Queues one start, and says whether it was queued.
          *
@@ -244,10 +258,11 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
                     forceWireless = !forceNormal && ShizukuSettings.getForceWirelessDebugging()
                 )
             if (needsNetwork && !immediate)
-                // Local network is enough here: mDNS and the wireless port do not need an
-                // unmetered one, and requiring it skipped every start on a metered Wi-Fi or
-                // a hotspot.
-                cb.setRequiredNetworkType(NetworkType.CONNECTED)
+                // Wi-Fi itself, metered or not. Any connected network let mobile data start the
+                // work, which then failed for want of Wi-Fi and backed off for up to hours, with
+                // nothing left to run it when Wi-Fi came. Android 8.1 and older cannot name a
+                // transport, and an unmetered network is the closest they can ask for.
+                cb.setRequiredNetworkRequest(wifiRequest(), NetworkType.UNMETERED)
             val constraints = cb.build()
 
             val inputData = workDataOf(
