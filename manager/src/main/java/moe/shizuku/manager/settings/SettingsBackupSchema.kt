@@ -1,5 +1,6 @@
 package moe.shizuku.manager.settings
 
+import moe.shizuku.manager.manage.AutoStartGate
 import moe.shizuku.manager.manage.FirewallAppMode
 import moe.shizuku.manager.manage.RestoreDelay
 import moe.shizuku.manager.manage.RotationMode
@@ -134,6 +135,9 @@ internal object SettingsBackupSchema {
         put("force_dark_apps", APPS)
         put("hiding_disabled_signals", setOf { name -> Signal.entries.any { it.name == name } })
         put("rotation_modes", ROTATIONS)
+        put(AutoStartGate.MODES, setOf { entry ->
+            AutoStartGate.isMode(entry.substringBefore('=')) && isAppKey(entry.substringAfter('=', ""))
+        })
     }
 
     /** Keys that end in something: the rule for the value, and the one for what follows the prefix. */

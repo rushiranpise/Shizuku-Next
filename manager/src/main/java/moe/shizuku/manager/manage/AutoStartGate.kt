@@ -30,7 +30,7 @@ object AutoStartGate {
     internal const val DISARMING = "labs_pending_autostart_disarm"
     internal const val PENDING = "labs_pending_autostart_changes"
     /** The modes other than deny the apps on the kept list were found in, as "mode=key". */
-    private const val MODES = "labs_autostart_modes"
+    internal const val MODES = "labs_autostart_modes"
     private const val DENY = "deny"
     private val prefs get() = ShizukuSettings.getPreferences()
     private val changes = MutableStateFlow(0L)
@@ -175,6 +175,8 @@ object AutoStartGate {
     // Android 17 dropped the first word.
     private val headers = setOf("Current AppOps Service state:", "AppOps Service state:")
     private val modes = setOf("allow", "deny", "ignore", "default", "foreground")
+    /** Whether [value] is a mode an app on the list can have been found in. */
+    internal fun isMode(value: String): Boolean = value in modes && value != ALLOW
     private val packageMode = Regex("""\S+ \((\w+)(?: / switch [^)]+)?\):.*""")
 
     internal class Mode(val value: String?, val uidWide: Boolean) {

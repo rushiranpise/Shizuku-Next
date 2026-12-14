@@ -230,8 +230,12 @@ object SettingsBackup {
         // Backups made before these two were written correctly hold an empty object for each, which
         // is nothing recorded rather than a list that was empty: the ones here are left alone.
         if (backup.accessibility.isNotEmpty()) {
-            if (!restoreAccessibility(context, backup.accessibility)) return@synchronized null
-            applied += backup.accessibility.size
+            if (restoreAccessibility(context, backup.accessibility)) {
+                applied += backup.accessibility.size
+            } else {
+                // The rest of the backup is in place by now and is worth keeping.
+                Diag.warn("SettingsBackup", "The accessibility services were left as they were")
+            }
         }
 
         backup.bookmarks?.takeIf { it.isNotEmpty() }?.let { bookmarks ->
@@ -282,10 +286,14 @@ object SettingsBackup {
      * the phone choosing it, so the choice comes back - of the services that are installed here -
      * and the lock itself is theirs to switch on again, unless it was already on over these very
      * services.
+     *
+     * Answers whether it did. Not knowing what is installed changes nothing: taken for nothing
+     * being installed, it would drop every service there is.
      */
     private fun restoreAccessibility(context: Context, values: Map<String, Value>): Boolean {
         val installed = runCatching { AccessibilitySettings.installed(context) }
-            .getOrDefault(emptyList())
+            .onFailure { Diag.warn("SettingsBackup", "The accessibility services could not be read", it) }
+            .getOrElse { return false }
             .mapTo(HashSet()) { canonicalAccessibilityId(it.id) }
         val pinned = (values[SettingsBackupSchema.PINNED] as? Value.Text)?.value.orEmpty()
             .split(':')

@@ -54,6 +54,20 @@ class SettingsBackupSchemaTest {
     }
 
     @Test
+    fun `the modes autostart restores are kept, and only those`() {
+        val accepted = SettingsBackupSchema.setting(
+            "labs_autostart_modes",
+            Value.StringSetValue(
+                setOf("ignore=com.example", "foreground=10:com.example.work", "allow=com.a", "deny; x=com.a", "ignore=a;b", "ignore")
+            )
+        )
+        assertEquals(
+            Value.StringSetValue(setOf("ignore=com.example", "foreground=10:com.example.work")),
+            accepted
+        )
+    }
+
+    @Test
     fun `what follows a prefix is checked too`() {
         assertNotNull(SettingsBackupSchema.setting("firewall_app_mode_com.example", text("FOREGROUND_ONLY")))
         assertNull(SettingsBackupSchema.setting("firewall_app_mode_a;b", text("FOREGROUND_ONLY")))
