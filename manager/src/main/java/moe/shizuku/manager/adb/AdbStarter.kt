@@ -52,8 +52,8 @@ class AdbPairingRequiredException(message: String?, cause: Throwable?) :
 
 private fun Throwable.isCertificateUnknown(): Boolean {
     val text = message ?: return false
-    return text.contains("CERTIFICATE_UNKNOWN", ignoreCase = true) ||
-        text.contains("SSLV3_ALERT", ignoreCase = true)
+    // The alert by its own name: every fatal alert there is starts with SSLV3_ALERT.
+    return text.contains("CERTIFICATE_UNKNOWN", ignoreCase = true)
 }
 
 /**
@@ -459,7 +459,11 @@ object AdbStarter {
                         "which restarts adbd"
                 )
 
-                AdbClient("127.0.0.1", wirelessPort, key).use { client ->
+                AdbClient(
+                    "127.0.0.1", wirelessPort, key,
+                    // Whatever the setting says the classic port is: this one is the wireless one.
+                    requireTls = EnvironmentUtils.isTlsSupported()
+                ).use { client ->
                     client.connectForPairing()
                     // adbd restarts to listen on the new port, so the connection dying here
                     // is the expected outcome, not a failure. A TLS reset is one of the ways it

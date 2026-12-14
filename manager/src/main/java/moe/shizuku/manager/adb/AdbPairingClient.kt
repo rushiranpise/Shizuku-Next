@@ -254,8 +254,11 @@ class AdbPairingClient(private val host: String, private val port: Int, private 
         pairCodeBytes.copyInto(passwordBytes)
         keyMaterial.copyInto(passwordBytes, pairCodeBytes.size)
 
-        val pairingContext = PairingContext.create(passwordBytes)
-        passwordBytes.fill(0)
+        val pairingContext = try {
+            PairingContext.create(passwordBytes)
+        } finally {
+            passwordBytes.fill(0)
+        }
         checkNotNull(pairingContext) { "Unable to create PairingContext." }
         this.pairingContext = pairingContext
     }

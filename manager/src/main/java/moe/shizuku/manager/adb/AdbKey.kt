@@ -201,6 +201,11 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
         adbKeyStore.getString(PREF_SOFTWARE_KEY)?.let { stored ->
             val decoded = runCatching { Base64.decode(stored, Base64.NO_WRAP) }.getOrNull()
             if (decoded?.size == SOFTWARE_KEY_SIZE_IN_BYTES) return SecretKeySpec(decoded, "AES")
+            // Like the key it protects, it is only replaced once the user has unlocked: until then
+            // a value that does not read is not proof that there is nothing to read.
+            check(!adbKeyStore.exists() || ShizukuApplication.appContext.isUserUnlockedCompat()) {
+                "The software key could not be read while the user is locked"
+            }
             // Not a key any more, so what it encrypted is unreadable and a new one loses nothing.
             Diag.warn(TAG, "the stored software key is damaged; making a new one")
         }
@@ -241,9 +246,10 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
         val aad = ByteArray(16)
         "adbkey".toByteArray().copyInto(aad)
 
-        var ciphertext = adbKeyStore.get()
-        if (ciphertext != null) {
+        var ciphertext: ByteArray? = null
+        if (adbKeyStore.exists()) {
             try {
+                ciphertext = adbKeyStore.get() ?: throw IllegalStateException("not valid Base64")
                 val plaintext = decrypt(ciphertext, aad)
 
                 val keyFactory = KeyFactory.getInstance("RSA")
@@ -371,6 +377,10 @@ interface AdbKeyStore {
 
     fun put(bytes: ByteArray)
 
+    /** Whether a key is stored, readable or not. */
+    fun exists(): Boolean
+
+    /** The stored key, or null when there is none or it is not readable. */
     fun get(): ByteArray?
 
     /** A value kept with the key, for the encryption mode and the software key itself. */
@@ -386,6 +396,8 @@ class PreferenceAdbKeyStore(private val preference: SharedPreferences) : AdbKeyS
     override fun put(bytes: ByteArray) {
         preference.edit { putString(preferenceKey, String(Base64.encode(bytes, Base64.NO_WRAP))) }
     }
+
+    override fun exists(): Boolean = preference.contains(preferenceKey)
 
     override fun get(): ByteArray? {
         val stored = preference.getString(preferenceKey, null) ?: return null
