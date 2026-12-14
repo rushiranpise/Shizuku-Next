@@ -189,6 +189,9 @@
     <string name="labs_bulk_result_title">Hromadná aktualizace dokončena</string>
     <string name="labs_bulk_result_summary">Změněno: %1$d, selhalo: %2$d.</string>
     <string name="labs_bulk_failed_hint">Některé aplikace změnu nepřijaly. Jejich stav se možná nezměnil.</string>
+    <string name="labs_read_failed">Nelze načíst aktuální stavy aplikace.</string>
+    <string name="labs_autostart_unsupported">Automatické spuštění vyžaduje Android 9 nebo novější.</string>
+    <string name="labs_autostart_uid_rule">Pravidlo UID ovládá automatické spuštění. Zde lze změnit pouze pravidla pro jednotlivé aplikace.</string>
     <string name="labs_bulk_apply">Použít</string>
     <string name="labs_bulk_done">Hotovo</string>
     <string name="labs_pinned_note">Připnuté aplikace zůstávají v horní části a jsou přeskočeny hromadnými změnami.</string>
@@ -531,6 +534,7 @@
     <string name="catalog_filter_sort">Seřadit</string>
     <string name="catalog_filter_category">Kategorie</string>
     <string name="catalog_filter_updated">Aktualizované</string>
+    <string name="catalog_filter_release_date">Datum vydání</string>
     <string name="catalog_filter_all_categories">Všechny kategorie</string>
     <string name="catalog_updated_any">Kdykoliv</string>
     <string name="catalog_updated_last_7">Posledních 7 dní</string>
@@ -751,6 +755,8 @@
     <string name="settings_use_system_color_summary">Postupujte podle palety systému</string>
     <string name="settings_always_show_navigation_bar">Vždy zobrazovat navigační lištu</string>
     <string name="settings_always_show_navigation_bar_summary">Ponechat panel viditelný při posouvání dolů.</string>
+    <string name="settings_compact_navigation_bar_summary">Když je toto vypnuto, posouvání se zmenší panel na kompaktní velikost.</string>
+    <string name="settings_navigation_bar_touch_exploration_summary">Lišta záložek zůstává v plné velikosti, když je zapnut průzkum dotyku.</string>
     <string name="settings_show_scroll_to_top">Zobrazit tlačítko posunutí nahoru</string>
     <string name="settings_show_scroll_to_top_summary">Zobrazit plovoucí tlačítko, které vrací dlouhé seznamy nahoru.</string>
     <string name="settings_secure_quick_tiles">Zabezpečené dlaždice</string>

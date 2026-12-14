@@ -189,6 +189,9 @@
     <string name="labs_bulk_result_title">Масове оновлення завершено</string>
     <string name="labs_bulk_result_summary">Змінено: %1$d, не вдалося: %2$d.</string>
     <string name="labs_bulk_failed_hint">Деякі застосунки не прийняли зміни. Їхній стан міг не змінитися.</string>
+    <string name="labs_read_failed">Не вдалося прочитати поточні стани програми.</string>
+    <string name="labs_autostart_unsupported">Для автозапуску потрібна версія Android 9 або новіша.</string>
+    <string name="labs_autostart_uid_rule">Правило UID контролює автозапуск. Тут можна змінити лише правила для окремих застосунків.</string>
     <string name="labs_bulk_apply">Застосувати</string>
     <string name="labs_bulk_done">Виконано</string>
     <string name="labs_pinned_note">Закріплені застосунки залишаються вгорі, і масові зміни на них не поширюються.</string>
@@ -531,6 +534,7 @@
     <string name="catalog_filter_sort">Упорядкувати</string>
     <string name="catalog_filter_category">Категорія</string>
     <string name="catalog_filter_updated">Оновлено</string>
+    <string name="catalog_filter_release_date">Дата релізу</string>
     <string name="catalog_filter_all_categories">Усі категорії</string>
     <string name="catalog_updated_any">Будь-коли</string>
     <string name="catalog_updated_last_7">Останні 7 днів</string>
@@ -751,6 +755,8 @@
     <string name="settings_use_system_color_summary">Як у системної палітри</string>
     <string name="settings_always_show_navigation_bar">Завжди показувати панель навігації</string>
     <string name="settings_always_show_navigation_bar_summary">Залишайте панель вкладок видимою під час прокручування вниз.</string>
+    <string name="settings_compact_navigation_bar_summary">Коли це вимкнено, прокручування зменшує панель вкладок до компактного вигляду.</string>
+    <string name="settings_navigation_bar_touch_exploration_summary">Панель вкладок залишається повного розміру, поки ввімкнено сенсорне дослідження.</string>
     <string name="settings_show_scroll_to_top">Показати кнопку прокручування вгору</string>
     <string name="settings_show_scroll_to_top_summary">Показати плаваючу кнопку, яка повертає довгі списки на початок.</string>
     <string name="settings_secure_quick_tiles">Безпечні швидкі плитки</string>

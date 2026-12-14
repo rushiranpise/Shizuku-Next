@@ -18,12 +18,12 @@
     <string name="home_wireless_adb_summary">Iniciar usando depuración inalambrica.</string>
     <string name="home_usb_adb_title"><![CDATA[Iniciar mediante depuración por USB]]></string>
     <string name="home_usb_adb_summary">Iniciar usando depuración por USB.</string>
-    <string name="home_support_body">Shizuku-Next es gratis y no tiene anuncios. Invitarme a un café ayuda a cubrir el tiempo que lleva mantenerlo.</string>
+    <string name="home_support_body">Shizuku-Next es gratuito y no tiene anuncios. Un café esdestinado al tiempo que tarda en mantenerse.</string>
     <string name="diagnostics_title">Diagnóstico</string>
     <string name="diagnostics_copy">Copiar diagnóstico</string>
     <string name="diagnostics_copied">Diagnóstico copiado</string>
     <string name="diagnostics_service">Servicio</string>
-    <string name="diagnostics_server_uid">UID (Identificador único) del servidor</string>
+    <string name="diagnostics_server_uid">Uid del servidor</string>
     <string name="diagnostics_server_api">API del servidor</string>
     <string name="diagnostics_server_context">Contexto del servidor</string>
     <string name="diagnostics_wireless_debugging">Depuración inalámbrica</string>
@@ -185,6 +185,9 @@
     <string name="labs_bulk_result_title">Actualización en lote finalizada</string>
     <string name="labs_bulk_result_summary">Modificado: %1$d, fallido: %2$d.</string>
     <string name="labs_bulk_failed_hint">Algunas aplicaciones no aceptaron el cambio. Es posible que su estado no haya cambiado.</string>
+    <string name="labs_read_failed">No se pudieron leer los estados actuales de la aplicación.</string>
+    <string name="labs_autostart_unsupported">El inicio automático requiere Android 9 o posterior.</string>
+    <string name="labs_autostart_uid_rule">Una regla de UID controla el inicio automático. Aquí solo se pueden cambiar las reglas por aplicación.</string>
     <string name="labs_bulk_apply">Aplicar</string>
     <string name="labs_bulk_done">Hecho</string>
     <string name="labs_pinned_note">Las aplicaciones fijadas permanecen en la parte superior y se omiten en los cambios en lote.</string>
@@ -222,6 +225,10 @@
     <string name="hiding_gate_disabled">Desactivado</string>
     <string name="hiding_restart_on_open">Cerrar y volver a abrir al iniciar</string>
     <string name="hiding_restart_on_open_summary">Las aplicaciones de una lista se cierran y se vuelven a abrir al iniciarlas para que lean los ajustes ocultos. Si una aplicación estaba a mitad de una edición, perderá lo que no se haya guardado.</string>
+    <string name="hiding_restore_delay">Restaurar retraso</string>
+    <string name="hiding_restore_delay_summary">Espere antes de restaurar la configuración cuando salga de una aplicación. Regrese durante la espera para mantener su progreso. Establezca en 0 para restaurar inmediatamente.</string>
+    <string name="hiding_restore_delay_value">%1$d s</string>
+    <string name="hiding_restore_delay_range">%1$d s Segundos (0–3600)</string>
     <string name="hiding_gate_kept">%1$d mantenidas</string>
     <string name="hiding_filter_hidden">Oculto</string>
     <string name="hiding_open_with_hiding">Abrir con la configuración oculta</string>
@@ -394,7 +401,7 @@
     <string name="device_doze">Doze</string>
     <string name="device_usage_note">Contadores que mantiene la propia plataforma. Se reinician cada vez que la batería se carga por completo, razón por la cual un teléfono cargado hace una hora marca segundos aquí y uno que lleva desconectado del cargador todo el día marca horas.</string>
     <string name="device_drain">Qué usó la batería</string>
-    <string name="device_drain_note">Atribuido por componente, que es lo que muestra esta plataforma. Conserva las estadísticas por aplicación, como los bloqueos de activación (wake locks) y los tiempos de ejecución, en lugar de expresarlas en miliamperios-hora (mAh), por lo que aquí no se inventan cifras de consumo por aplicación.</string>
+    <string name="device_drain_note">Atribuido por componente, que es lo que muestra esta plataforma. Conserva las estadísticas por aplicación, como los bloqueos de activación wake locks y los tiempos de ejecución, en lugar de expresarlas en miliamperios-hora mAh, por lo que aquí no se inventan cifras de consumo por aplicación.</string>
     <string name="device_max_charging_current">Corriente de carga máxima</string>
     <string name="device_max_charging_voltage">Tensión de carga máxima</string>
     <string name="device_capacity_rated">Calificado</string>
@@ -474,6 +481,7 @@
     <string name="home_hiding_active_note">Shizuku puede detenerse mientras una aplicación oculta esté abierta, ya que la ocultación podría desactivar la conexión de depuración. Shizuku volverá a iniciarse cuando se cierre la aplicación.</string>
     <string name="hiding_vpn_client_none">Sin elegir: seleccione la aplicación VPN</string>
     <string name="hiding_notification_channel">Ocultación</string>
+    <string name="hiding_notification_idle_channel">Esperando la aplicación listada</string>
     <string name="hiding_notification_title">Las configuraciones están ocultas</string>
     <string name="hiding_notification_text">Toque para restaurarlas.</string>
     <string name="hiding_notification_idle_title">Ocultación activada</string>
@@ -527,6 +535,7 @@
     <string name="catalog_filter_sort">Ordenar</string>
     <string name="catalog_filter_category">Categoría</string>
     <string name="catalog_filter_updated">Actualizado</string>
+    <string name="catalog_filter_release_date">Fecha de lanzamiento</string>
     <string name="catalog_filter_all_categories">Todas las categorías</string>
     <string name="catalog_updated_any">En cualquier momento</string>
     <string name="catalog_updated_last_7">Últimos 7 días</string>
@@ -747,6 +756,8 @@
     <string name="settings_use_system_color_summary">Sigue la paleta del sistema</string>
     <string name="settings_always_show_navigation_bar">Mostrar siempre la barra de navegación</string>
     <string name="settings_always_show_navigation_bar_summary">Mantiene la barra de pestañas visible cuando se desplaza hacia abajo.</string>
+    <string name="settings_compact_navigation_bar_summary">Cuando esta opción está desactivada, al desplazarse la barra de pestañas se reduce a una barra compacta.</string>
+    <string name="settings_navigation_bar_touch_exploration_summary">La barra de pestañas mantiene su tamaño completo mientras la exploración táctil está activada.</string>
     <string name="settings_show_scroll_to_top">Mostrar botón para desplazarse al inicio</string>
     <string name="settings_show_scroll_to_top_summary">Muestra el botón flotante que devuelve las listas largas al principio.</string>
     <string name="settings_secure_quick_tiles">Ajustes rápidos seguros</string>
@@ -891,7 +902,7 @@
     <string name="settings_translate_note">Traducir la aplicación en Crowdin.</string>
     <string name="crowdin_url">https://crowdin.com/project/Shizuku-Next</string>
     <string name="settings_report_bug">Informar de un error</string>
-    <string name="settings_support_coffee">Invíteme a un café</string>
+    <string name="settings_support_coffee">Invítame Un Café</string>
     <string name="settings_support_coffee_note">Apoyar el desarrollo de Shizuku-Next</string>
     <string name="settings_contributors">Colaboradores</string>
     <string name="settings_contributors_hint">Arrastre para explorar · Pellizque para acercar · Toque para ver los detalles</string>
@@ -946,7 +957,7 @@
     <string name="snackbar_action_update">Actualizar</string>
     <!-- Updates -->
     <string name="check_for_updates">Comprobar actualizaciones</string>
-    <string name="update_latest_installed">Ya tiene la última versión</string>
+    <string name="update_latest_installed">Tienes la ultima versión</string>
     <string name="update_check_failed">No se puedieron comprobar las actualizaciones</string>
     <string name="update_check_offline">No se pudo conectar con GitHub. Compruebe su conexión y vuelva a intentarlo.</string>
     <string name="update_check_rate_limited">GitHub está limitando la frecuencia de las comprobaciones de actualizaciones. Inténtelo de nuevo más tarde.</string>

@@ -185,6 +185,9 @@
     <string name="labs_bulk_result_title">Aggiornamento multiplo completato</string>
     <string name="labs_bulk_result_summary">Modificato: %1$d, non riuscito: %2$d.</string>
     <string name="labs_bulk_failed_hint">Alcune app non hanno accettato la modifica. Il loro stato potrebbe non essere cambiato.</string>
+    <string name="labs_read_failed">Impossibile leggere gli stati attuali dell\'app.</string>
+    <string name="labs_autostart_unsupported">Avvio automatico richiede Android 9 o versioni successive.</string>
+    <string name="labs_autostart_uid_rule">Una regola UID controlla l\'avvio automatico. Qui puoi modificare solo le regole per singola app.</string>
     <string name="labs_bulk_apply">Applica</string>
     <string name="labs_bulk_done">Fatto</string>
     <string name="labs_pinned_note">Le app fissate rimangono in alto e vengono ignorate dalle modifiche multiple.</string>
@@ -527,6 +530,7 @@
     <string name="catalog_filter_sort">Ordina</string>
     <string name="catalog_filter_category">Categoria</string>
     <string name="catalog_filter_updated">Aggiornate</string>
+    <string name="catalog_filter_release_date">Data di rilascio</string>
     <string name="catalog_filter_all_categories">Tutte le categorie</string>
     <string name="catalog_updated_any">Qualsiasi momento</string>
     <string name="catalog_updated_last_7">Ultimi 7 giorni</string>
@@ -749,6 +753,8 @@
     <string name="settings_use_system_color_summary">Segui la palette di sistema</string>
     <string name="settings_always_show_navigation_bar">Mostra sempre la barra di navigazione</string>
     <string name="settings_always_show_navigation_bar_summary">Mantieni visibile la barra delle schede quando scorri verso il basso.</string>
+    <string name="settings_compact_navigation_bar_summary">Quando è disattivato, lo scorrimento riduce la barra delle schede a una barra compatta.</string>
+    <string name="settings_navigation_bar_touch_exploration_summary">La barra delle schede resta a dimensione piena quando l\'esplorazione al tocco è attiva.</string>
     <string name="settings_show_scroll_to_top">Mostra pulsante di scorrimento in alto</string>
     <string name="settings_show_scroll_to_top_summary">Mostra il pulsante flottante che riporta in cima gli elenchi lunghi.</string>
     <string name="settings_secure_quick_tiles">Proteggi i riquadri rapidi</string>
