@@ -11,6 +11,7 @@ import rikka.hidden.compat.util.SystemServiceBinder
 import rikka.shizuku.ShizukuBinderWrapper
 import rikka.shizuku.SystemServiceHelper
 import rikka.shizuku.server.util.InstalledPackagesCompat
+import rikka.shizuku.server.util.UsersCompat
 
 object ShizukuSystemApis {
 
@@ -26,11 +27,20 @@ object ShizukuSystemApis {
     /** How long the user list is trusted before the platform is asked again. */
     private const val USERS_TTL_MS = 30_000L
 
-    /** The platform's user list, or null when the shell could not answer. */
+    /**
+     * The platform's user list, or null when the shell could not answer.
+     *
+     * Not through `UserManagerApis`, which knows one form of the call and fails on Android 17,
+     * where it has another: a work profile was then missing from every list.
+     */
     private fun readUsers(): List<UserInfoCompat>? {
         if (!ShizukuStateMachine.isRunning()) return null
         return runCatching {
-            UserManagerApis.getUsers(true, true, true).map { UserInfoCompat(it.id, it.name) }
+            UsersCompat.getUsersFromService(
+                ShizukuBinderWrapper(SystemServiceHelper.getSystemService("user"))
+            ).map { UserInfoCompat(it.id, it.name) }.also { check(it.isNotEmpty()) { "No users" } }
+        }.onFailure {
+            Diag.warn("ShizukuSystemApis", "The shell could not list the users", it)
         }.getOrNull()
     }
 
@@ -55,14 +65,7 @@ object ShizukuSystemApis {
         }
     }
 
-    fun getUsersOrNull(): List<UserInfoCompat>? {
-        if (!ShizukuStateMachine.isRunning()) return null
-        return runCatching {
-            UserManagerApis.getUsers(true, true, true).map { ui ->
-                UserInfoCompat(ui.id, ui.name)
-            }
-        }.getOrNull()
-    }
+    fun getUsersOrNull(): List<UserInfoCompat>? = readUsers()
 
     fun getUserInfo(userId: Int): UserInfoCompat {
         return getUsers(useCache = true).firstOrNull { it.id == userId } ?: UserInfoCompat(

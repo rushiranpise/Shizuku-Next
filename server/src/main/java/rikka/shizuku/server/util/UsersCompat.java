@@ -87,32 +87,51 @@ public final class UsersCompat {
             return Collections.singletonList(0);
         }
 
-        for (Method method : overloads(um, "getUsers")) {
-            Invocation outcome = invokeFirst(method, um, THREE_BOOLEANS, ONE_BOOLEAN);
-            if (!outcome.ran) {
-                continue;
-            }
-
-            List<?> users = outcome.result instanceof List
-                    ? (List<?>) outcome.result
-                    : Collections.emptyList();
-
-            Set<Integer> ids = new LinkedHashSet<>();
-            for (Object user : users) {
-                if (user instanceof UserInfo) {
-                    ids.add(((UserInfo) user).id);
-                }
-            }
-
-            if (!ids.isEmpty()) {
-                Log.i(TAG, "users on this device: " + ids);
-                return ids;
-            }
+        Set<Integer> ids = new LinkedHashSet<>();
+        for (UserInfo user : usersOf(um)) {
+            ids.add(user.id);
+        }
+        if (!ids.isEmpty()) {
+            Log.i(TAG, "users on this device: " + ids);
+            return ids;
         }
 
         ServerLog.mark("could not read the users of this device: no getUsers signature accepted "
                 + "the call, so apps belonging to any user other than the primary are not listed");
         return Collections.singletonList(0);
+    }
+
+    /**
+     * The users as {@code userService} reports them, the binder of the user manager service, or an
+     * empty list when it answers none of the known shapes.
+     *
+     * For the app, which passes a binder that goes through Shizuku: only the shell may list users.
+     */
+    public static List<UserInfo> getUsersFromService(IBinder userService)
+            throws ReflectiveOperationException {
+        Object um = Class.forName("android.os.IUserManager$Stub")
+                .getDeclaredMethod("asInterface", IBinder.class).invoke(null, userService);
+        return um == null ? Collections.emptyList() : usersOf(um);
+    }
+
+    private static List<UserInfo> usersOf(Object um) {
+        for (Method method : overloads(um, "getUsers")) {
+            Invocation outcome = invokeFirst(method, um, THREE_BOOLEANS, ONE_BOOLEAN);
+            if (!outcome.ran || !(outcome.result instanceof List)) {
+                continue;
+            }
+
+            List<UserInfo> users = new ArrayList<>();
+            for (Object user : (List<?>) outcome.result) {
+                if (user instanceof UserInfo) {
+                    users.add((UserInfo) user);
+                }
+            }
+            if (!users.isEmpty()) {
+                return users;
+            }
+        }
+        return Collections.emptyList();
     }
 
     /**
