@@ -19,6 +19,7 @@ import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.accessibility.canonicalAccessibilityId
 import moe.shizuku.manager.utils.runShellCommand
 import rikka.shizuku.Shizuku
 import moe.shizuku.manager.utils.Diag
@@ -1288,7 +1289,7 @@ object Hiding {
                 return@forEach
             }
 
-            if (!writeKey(key, restoreTo, userId)) {
+            if (!writeKey(key, restoreTo, userId, restoring = true)) {
                 Diag.warn(TAG, "restoring ${key.id} would not take")
                 applied = false
                 saved[key.id] = value
@@ -1608,10 +1609,54 @@ object Hiding {
             .apply()
     }
 
+    private const val IDENTIFIER = """[\p{L}_$][\p{L}\p{N}_$]*"""
+    private const val QUALIFIED_NAME = "$IDENTIFIER(?:\\.$IDENTIFIER)*"
+    private val SERVICE_COMPONENT = Regex("$QUALIFIED_NAME/\\.?$QUALIFIED_NAME")
+
+    private fun serviceIds(value: String): Set<String>? {
+        val ids = mutableSetOf<String>()
+        for (id in value.split(':')) {
+            if (id.isEmpty()) continue
+            if (!SERVICE_COMPONENT.matches(id)) return null
+            ids.add(canonicalAccessibilityId(id))
+        }
+        return ids
+    }
+
+    /** Android may reorder the restored services and shorten their class names. */
+    internal fun restoredServicesMatch(expected: String?, actual: String?): Boolean {
+        if (expected == null || actual == null) return expected == actual
+        val wanted = serviceIds(expected) ?: return false
+        return serviceIds(actual) == wanted
+    }
+
+    internal fun restoredShellServicesMatch(expected: String?, output: String?): Boolean {
+        if (output == null || !output.startsWith('[') || !output.endsWith("\n]")) return false
+        val actual = output.substring(1, output.length - 2).takeUnless { it == "null" }
+        return restoredServicesMatch(expected, actual)
+    }
+
+    private fun verifyKey(key: SettingKey, value: String?, userId: Int, restoring: Boolean): Boolean {
+        if (!restoring || key.id != "secure/enabled_accessibility_services") {
+            return readKey(key, userId) == value
+        }
+
+        if (userId == UserHandleCompat.myUserId()) {
+            // Let the caller's runCatching distinguish an exception from an unset key.
+            return restoredServicesMatch(value, resolver.getString(key.namespace, key.name))
+        }
+        // Preserve the empty line through runShellCommand's trim and require a successful get.
+        val out = runShellCommand(
+            "printf '['; settings --user $userId get ${key.namespace} ${key.name} && printf ']'"
+        )
+        return restoredShellServicesMatch(value, out)
+    }
+
     private fun writeKey(
         key: SettingKey,
         value: String,
-        userId: Int = UserHandleCompat.myUserId()
+        userId: Int = UserHandleCompat.myUserId(),
+        restoring: Boolean = false
     ): Boolean {
         if (userId != UserHandleCompat.myUserId()) {
             val quoted = "'" + value.replace("'", "'\\''") + "'"
@@ -1620,7 +1665,7 @@ object Hiding {
                     "echo hiding-write-ok"
             )
             if (out?.contains("hiding-write-ok") != true) return false
-            return readKey(key, userId) == value
+            return verifyKey(key, value, userId, restoring)
         }
         return runCatching {
             val put = when (key.namespace) {
@@ -1635,7 +1680,7 @@ object Hiding {
                 isRedacted(key, userId) -> true
                 // Read back, always: a write the provider accepted is not the same as a setting
                 // the platform is using, and the switches have to be able to say which happened.
-                else -> readKey(key, userId) == value
+                else -> verifyKey(key, value, userId, restoring)
             }
         }.getOrDefault(false)
     }
@@ -1654,7 +1699,7 @@ object Hiding {
                     "echo hiding-delete-ok"
             )
             if (out?.contains("hiding-delete-ok") != true) return false
-            return readKey(key, userId) == null
+            return verifyKey(key, null, userId, restoring = true)
         }
         return runCatching {
             val put = when (key.namespace) {
@@ -1665,7 +1710,7 @@ object Hiding {
             when {
                 !put -> false
                 isRedacted(key, userId) -> true
-                else -> readKey(key, userId) == null
+                else -> verifyKey(key, null, userId, restoring = true)
             }
         }.getOrDefault(false)
     }
