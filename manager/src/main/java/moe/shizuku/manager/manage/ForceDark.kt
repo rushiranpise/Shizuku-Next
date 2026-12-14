@@ -2,6 +2,7 @@ package moe.shizuku.manager.manage
 
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.utils.Diag
+import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.runShellCommand
 
 /**
@@ -157,6 +158,9 @@ object ForceDark {
     }
 
     private fun apply(on: Boolean) {
+        // With no shell nothing can be switched, and what is on record waits for one.
+        if (!ShizukuStateMachine.isRunning()) return
+
         val command = StringBuilder(switches(on))
 
         if (usesSystemTheme() || (!on && hasSavedTheme())) {
@@ -174,7 +178,6 @@ object ForceDark {
                 val saved = savedNightMode()
                 if (saved != null) {
                     command.append("; cmd uimode night ").append(nightModeArgument(saved))
-                    prefs().edit().remove(PREF_SAVED_NIGHT_MODE).apply()
                 }
             }
         }
@@ -184,15 +187,22 @@ object ForceDark {
             if (on) "forcing dark${if (usesSystemTheme()) " (and the system theme)" else ""}"
             else "letting go"
         )
-        // The shell reports a failure through its exit code, and a chain stops at the first
-        // command that fails under `set -e`. Recording the switch as applied when a `settings
-        // put` was refused would leave the next pass believing it has nothing to put back.
-        val ran = runShellCommand("set -e; $command; echo force-dark-ok")
+        // Recorded before the first switch goes on: from there the phone can be forced dark,
+        // however much of the line runs, and what is on record is what gets put back.
+        if (on) prefs().edit().putBoolean(PREF_APPLIED, true).apply()
+
+        // Every switch is sent whatever the one before it answered. A ROM that refuses the
+        // settings still honours the property, and stopping there left it on for every app.
+        val ran = runShellCommand("$command; echo force-dark-ok")
         if (ran?.contains("force-dark-ok") != true) {
-            Diag.warn(TAG, "the force dark switches did not take")
+            // The line did not reach its end, so the record stays and the next pass that has
+            // nothing to force puts everything back.
+            Diag.warn(TAG, "the force dark switches were not all sent")
             return
         }
-        prefs().edit().putBoolean(PREF_APPLIED, on).apply()
+        if (!on) {
+            prefs().edit().remove(PREF_APPLIED).remove(PREF_SAVED_NIGHT_MODE).apply()
+        }
     }
 
     /**
