@@ -420,9 +420,9 @@ object ModuleCatalog {
                 .map { it.copy(digest = null) })
         }
 
+    /** Read as it will be asked for: an escaped `..` only becomes one when the address is parsed. */
     private fun isReleaseFile(repoFullName: String, url: String): Boolean =
-        url.startsWith("https://github.com/$repoFullName/releases/download/", ignoreCase = true) &&
-            ".." !in url
+        url.toHttpUrlOrNull()?.releaseRepo().equals(repoFullName, ignoreCase = true)
 
     /**
      * The manifest a module's `update.json` points at.

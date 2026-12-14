@@ -103,6 +103,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -725,9 +727,8 @@ fun ModulesScreen(
         CommandReviewDialog(
             request = request,
             onApprove = { trust ->
-                if (trust) trustOrToast(context, request.module)
                 pendingCommand = null
-                approval?.complete(true)
+                scope.answerApproved(context, request.module, trust, approval)
                 approval = null
             },
             onReject = {
@@ -775,8 +776,10 @@ fun ModulesScreen(
             confirmButton = {
                 PillButton(onClick = {
                     pendingTrust = null
-                    trustOrToast(context, module)
-                    reload()
+                    scope.launch {
+                        trustOrToast(context, module)
+                        reload()
+                    }
                 }) { Text(stringResource(R.string.modules_trust)) }
             },
             dismissButton = {
@@ -1254,9 +1257,30 @@ private fun SortChoice(label: Int, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
+/**
+ * Answers a command that was approved, once its module is trusted if that was asked for too.
+ *
+ * Begun at once and answered whatever happens, because whoever waits for [answer] waits for good.
+ */
+internal fun CoroutineScope.answerApproved(
+    context: Context,
+    module: AdbModule,
+    trust: Boolean,
+    answer: CompletableDeferred<Boolean>?
+) = launch(start = CoroutineStart.UNDISPATCHED) {
+    var approved = false
+    try {
+        if (trust) trustOrToast(context, module)
+        approved = true
+    } finally {
+        answer?.complete(approved)
+    }
+}
+
 /** Trusts [module], or says why it was not: a module that cannot be checked is not one to trust. */
-internal fun trustOrToast(context: Context, module: AdbModule) {
-    if (ModuleSettings.setTrusted(module, true)) return
+internal suspend fun trustOrToast(context: Context, module: AdbModule) {
+    // Reads every file the module has, which can be a couple of hundred megabytes.
+    if (withContext(Dispatchers.IO) { ModuleSettings.setTrusted(module, true) }) return
     Toast.makeText(context, R.string.modules_trust_failed, Toast.LENGTH_LONG).show()
 }
 

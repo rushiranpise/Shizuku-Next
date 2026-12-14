@@ -26,6 +26,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -66,6 +67,7 @@ fun ModuleWebUiScreen(
 ) {
     val webRoot = module.webRoot ?: return
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var pendingCommand by remember { mutableStateOf<ModuleCommandRequest?>(null) }
     var approval by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
@@ -212,9 +214,8 @@ fun ModuleWebUiScreen(
         CommandReviewDialog(
             request = request,
             onApprove = { trust ->
-                if (trust) trustOrToast(context, request.module)
                 pendingCommand = null
-                approval?.complete(true)
+                scope.answerApproved(context, request.module, trust, approval)
                 approval = null
             },
             onReject = {

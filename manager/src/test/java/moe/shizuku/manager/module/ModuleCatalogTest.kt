@@ -134,7 +134,10 @@ class ModuleCatalogTest {
     fun `a proxy can list a repository's own files but not vouch for them`() {
         val own = ReleaseAsset("m.zip", "https://github.com/a/b/releases/download/v1/m.zip", digest = "sha256:x")
         val other = ReleaseAsset("m.zip", "https://github.com/evil/b/releases/download/v1/m.zip")
-        val release = Release(tag = "v1", assets = listOf(own, other))
+        // Escaped, so that only reading it as an address shows where it leads.
+        val up = "%2e%2e/".repeat(4)
+        val hidden = ReleaseAsset("m.zip", "https://github.com/a/b/releases/download/${up}evil/b/releases/download/v1/m.zip")
+        val release = Release(tag = "v1", assets = listOf(own, other, hidden))
 
         with(ModuleCatalog) {
             assertEquals(release, release.vouched("a/b", direct = true))
