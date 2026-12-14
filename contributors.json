@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-07",
+  "generated": "2026-12-14",
   "contributors": [
     {
       "name": "Rikka",
@@ -17,7 +17,7 @@
       "name": "Rushi Ranpise",
       "login": "rushiranpise",
       "avatarUrl": "https://avatars.githubusercontent.com/u/37355997?v=4",
-      "commits": 670,
+      "commits": 738,
       "areas": [
         "APP",
         "I18N",
@@ -212,6 +212,18 @@
       "languages": []
     },
     {
+      "name": "WilliamLuuu",
+      "login": "WilliamLuuu",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/49269990?v=4",
+      "commits": 4,
+      "areas": [
+        "APP",
+        "I18N",
+        "ADB"
+      ],
+      "languages": []
+    },
+    {
       "name": "airis",
       "login": "altqx",
       "avatarUrl": "https://avatars.githubusercontent.com/u/48298065?v=4",
@@ -258,6 +270,16 @@
       "languages": [
         "sr"
       ]
+    },
+    {
+      "name": "Ricky Hao",
+      "login": null,
+      "avatarUrl": null,
+      "commits": 3,
+      "areas": [
+        "APP"
+      ],
+      "languages": []
     },
     {
       "name": "Vitaliy Shytyi",
@@ -1102,6 +1124,16 @@
       "avatarUrl": "https://avatars.githubusercontent.com/u/3430869?v=4",
       "commits": 1,
       "areas": [],
+      "languages": []
+    },
+    {
+      "name": "LZN",
+      "login": "slzn",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/23331716?v=4",
+      "commits": 1,
+      "areas": [
+        "ADB"
+      ],
       "languages": []
     },
     {
