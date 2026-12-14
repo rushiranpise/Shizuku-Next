@@ -301,7 +301,9 @@ fun AppDetailScreen(
                 // granted-at-install permissions. Away from a removed app it is the
                 // fastest way to anything the app itself owns.
                 if (loaded?.uninstalled != true) {
-                    IconButton(onClick = { openAppInfo(context, packageName, userId) }) {
+                    IconButton(onClick = {
+                        scope.launch(Dispatchers.IO) { openAppInfo(context, packageName, userId) }
+                    }) {
                         Icon(
                             Icons.AutoMirrored.Filled.OpenInNew,
                             contentDescription = stringResource(R.string.app_open_info)
@@ -1065,6 +1067,7 @@ private fun facts(app: AppDetail, yes: String, no: String): List<Pair<Int, Strin
  *
  * The page is per user. A work copy has its own, and the local intent would open the personal
  * one, so a non-owner user is asked through the shell, which can name the user.
+ * That waits for a shell command, so this is not called on the main thread.
  */
 private fun openAppInfo(context: Context, packageName: String, userId: Int) {
     if (userId != UserHandleCompat.myUserId()) {

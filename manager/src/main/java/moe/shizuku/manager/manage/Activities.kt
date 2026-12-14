@@ -16,6 +16,7 @@ import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.UserHandleCompat
+import moe.shizuku.manager.utils.amReportedError
 import moe.shizuku.manager.utils.runShellCommand
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 
@@ -209,7 +210,7 @@ object Activities {
             // Quoted: the name of a nested class has a $ in it, which the shell would expand.
             "am start --user ${activity.userId} -n '${activity.component.flattenToString()}'; echo started"
         ) ?: return false
-        return !output.contains("Error")
+        return !amReportedError(output)
     }
 
     private fun launch(context: Context, activity: Activity, exported: Boolean, launcher: Boolean): Outcome {
@@ -335,7 +336,7 @@ object Activities {
         val arguments = intentArguments(intent).joinToString(" ") { it }
         Diag.info(TAG, "am start --user $userId $arguments")
         val output = runShellCommand("am start --user $userId $arguments; echo started") ?: return false
-        return !output.contains("Error")
+        return !amReportedError(output)
     }
 
     /**

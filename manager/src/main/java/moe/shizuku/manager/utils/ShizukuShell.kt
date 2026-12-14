@@ -35,6 +35,15 @@ fun runShellCommand(cmd: String): String? {
 }
 
 /**
+ * Whether `am` said in [output] that it failed.
+ *
+ * By the line it starts and not by the word anywhere: `am` also prints the component it was asked
+ * for, and an activity may well be called ErrorActivity.
+ */
+internal fun amReportedError(output: String): Boolean =
+    output.lineSequence().any { it.trimStart().startsWith("Error") }
+
+/**
  * Starts [cmd] as shell through Shizuku and hands the process back without waiting for it.
  *
  * The other one reads the output to the end, which is what almost every command here wants and

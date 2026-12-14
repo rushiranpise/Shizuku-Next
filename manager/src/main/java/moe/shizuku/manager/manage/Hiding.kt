@@ -21,6 +21,7 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.accessibility.canonicalAccessibilityId
+import moe.shizuku.manager.utils.amReportedError
 import moe.shizuku.manager.utils.runShellCommand
 import rikka.shizuku.Shizuku
 import moe.shizuku.manager.utils.Diag
@@ -182,6 +183,17 @@ object Hiding {
         if (userId == UserHandleCompat.myUserId()) {
             runCatching { resolver.getString(key.namespace, key.name) }.getOrNull()
         } else {
+            readKeyAsShell(key, userId).getOrNull()
+        }
+
+    /**
+     * The same read for a value that is about to be recorded or trusted, where a read that failed
+     * must not look like a key that was never set: recorded as that, it has the restore delete it.
+     */
+    private fun readKeyOrFail(key: SettingKey, userId: Int): Result<String?> =
+        if (userId == UserHandleCompat.myUserId()) {
+            runCatching { resolver.getString(key.namespace, key.name) }
+        } else {
             readKeyAsShell(key, userId)
         }
 
@@ -191,20 +203,35 @@ object Hiding {
      * The app's own resolver reads its own user; a work profile's secure settings are not its
      * to read. `settings get` prints `null` for a key that is not there and nothing for one that
      * is empty, and the two are told apart here because an emptied accessibility list is a
-     * value this app wrote and has to be able to put back.
+     * value this app wrote and has to be able to put back. No answer at all is a failure.
      */
-    private fun readKeyAsShell(key: SettingKey, userId: Int): String? {
-        val out = runShellCommand(
-            "v=\$(settings --user $userId get ${key.namespace} ${key.name}); " +
+    private fun readKeyAsShell(key: SettingKey, userId: Int): Result<String?> = parseShellRead(
+        runShellCommand(
+            "v=\$(settings --user $userId get ${key.namespace} ${key.name}) || exit 1; " +
                 "if [ \"\$v\" = null ]; then echo __NULL__; " +
                 "elif [ -z \"\$v\" ]; then echo __EMPTY__; else printf '%s' \"\$v\"; fi"
-        ) ?: return null
-        return when (out) {
-            "__NULL__" -> null
-            "__EMPTY__" -> ""
-            else -> out
-        }
+        )
+    )
+
+    internal fun parseShellRead(output: String?): Result<String?> = when (output) {
+        null -> Result.failure(IllegalStateException("The shell did not answer"))
+        "__NULL__" -> Result.success(null)
+        "__EMPTY__" -> Result.success("")
+        else -> Result.success(output)
     }
+
+    /**
+     * The user whose record and settings [signal] lives under.
+     *
+     * A signal made of global settings is the device's, whichever copy of an app it is hidden for:
+     * it is read and written from this process and recorded once. Going through the shell for a
+     * work copy made the restore depend on the very connection the hide can cut.
+     */
+    internal fun settingsUser(
+        signal: Signal,
+        userId: Int,
+        myUserId: Int = UserHandleCompat.myUserId()
+    ): Int = if (signal.keys.all { it.namespace == "global" }) myUserId else userId
 
     /**
      * The settings provider, reached directly.
@@ -252,14 +279,14 @@ object Hiding {
      * [markHidden] - because otherwise hiding USB debugging would see the redacted zero, decide
      * it was already hidden, and never write anything at all.
      */
-    fun isHidden(signal: Signal, userId: Int = UserHandleCompat.myUserId()): Boolean =
-        when (signal) {
-            Signal.VPN -> vpnTakenDown()
-            else -> signal.keys.all { key ->
-                if (isRedacted(key, userId)) key.id in hiddenKeys(userId)
-                else readKey(key, userId) == key.hidden
-            }
+    fun isHidden(signal: Signal, userId: Int = UserHandleCompat.myUserId()): Boolean {
+        if (signal == Signal.VPN) return vpnTakenDown()
+        val user = settingsUser(signal, userId)
+        return signal.keys.all { key ->
+            if (isRedacted(key, user)) key.id in hiddenKeys(user)
+            else readKey(key, user) == key.hidden
         }
+    }
 
     /**
      * Whether [key] is one of the debugging switches Android 17 hides from third-party apps.
@@ -863,13 +890,20 @@ object Hiding {
      * that port rides on USB debugging. A start without Wi-Fi follows the same rule for the
      * transport it recorded; only when no transport was recorded are both toggles refused, since
      * either could be the one carrying the server.
+     *
+     * Usage access lifts this for this app's own user only. [otherUser] is an app of another one,
+     * such as a work profile: usage events do not name it and only the shell can open it, so
+     * without the server nothing would see it close or be able to reopen it.
      */
-    fun carriesSession(signal: Signal): Boolean =
-        !hasUsageAccess() && carriesSignal(
+    fun carriesSession(signal: Signal, otherUser: Boolean = false): Boolean =
+        (otherUser || !hasUsageAccess()) && carriesSignal(
             signal,
             runningStartMethod(),
             ShizukuSettings.getLastAdbTransport()
         )
+
+    private fun carriesSessionFor(signal: Signal, key: String): Boolean =
+        carriesSession(signal, FirewallKey.userIdOf(key) != UserHandleCompat.myUserId())
 
     /**
      * The transport rule behind [carriesSession], split out so it can be decided without a device.
@@ -962,6 +996,7 @@ object Hiding {
     @Synchronized
     fun openWithHiding(signal: Signal, key: String): Boolean {
         val userId = FirewallKey.userIdOf(key)
+        if (carriesSessionFor(signal, key)) return false
         val hidden = hide(signal, userId)
 
         if (!launchable(key)) {
@@ -1036,7 +1071,7 @@ object Hiding {
         // `set -e` keeps the marker off a start that failed, and am prints Error on the ones
         // it answers anyway.
         val out = runShellCommand("set -e; $command; echo hiding-opened") ?: return false
-        return out.contains("hiding-opened") && !out.contains("Error")
+        return out.contains("hiding-opened") && !amReportedError(out)
     }
 
     /**
@@ -1048,7 +1083,7 @@ object Hiding {
     fun isListed(key: String): Boolean = Signal.entries.any { appliesTo(it, key) }
 
     private fun appliesTo(signal: Signal, key: String): Boolean =
-        isSignalEnabled(signal) && key in appsFor(signal) && !carriesSession(signal)
+        isSignalEnabled(signal) && key in appsFor(signal) && !carriesSessionFor(signal, key)
 
     /** Whether the accessibility list names [key] and is hidden for its user now. */
     fun isAccessibilityHiddenFor(key: String): Boolean =
@@ -1074,7 +1109,7 @@ object Hiding {
         Signal.entries.forEach { signal ->
             if (!isSignalEnabled(signal)) return@forEach
             if (key !in appsFor(signal)) return@forEach
-            if (carriesSession(signal)) return@forEach
+            if (carriesSessionFor(signal, key)) return@forEach
             if (runCatching { hide(signal, userId) }.getOrDefault(false)) hidden = true
         }
         openingRef.set(key to System.currentTimeMillis())
@@ -1141,7 +1176,7 @@ object Hiding {
         )
         // No output is not a failure here: the trampoline may hide the shell's own transport
         // before `am start` has finished answering.
-        val started = output == null || !output.contains("Error")
+        val started = output == null || !amReportedError(output)
 
         if (!started) {
             Diag.warn(TAG, "restart of $packageName did not take: $output")
@@ -1266,11 +1301,11 @@ object Hiding {
         }
     }
 
-    fun hide(signal: Signal, userId: Int = UserHandleCompat.myUserId()): Boolean {
+    fun hide(signal: Signal, forUser: Int = UserHandleCompat.myUserId()): Boolean {
         if (signal == Signal.VPN) return takeVpnDown()
+        val userId = settingsUser(signal, forUser)
         if (isHidden(signal, userId)) return true
 
-        rememberHiddenSince()
         val saved = originals(signal, userId)
         signal.keys.forEach { key ->
             // A redacted read cannot say what the switch was, so it is not recorded at all:
@@ -1278,11 +1313,17 @@ object Hiding {
             // off afterwards.
             if (isRedacted(key, userId)) return@forEach
             if (!saved.containsKey(key.id)) {
-                val current = readKey(key, userId)
+                // Nothing is recorded or hidden on a read that failed: there would be no knowing
+                // what to put back.
+                val current = readKeyOrFail(key, userId).getOrElse {
+                    Diag.warn(TAG, "not hiding ${signal.name} for user $userId: ${key.id} was not read")
+                    return false
+                }
                 // What the setting says now is only an original if it is not already the lie.
                 if (trustworthy(key, current)) saved[key.id] = current
             }
         }
+        rememberHiddenSince()
         writeOriginals(signal, saved, userId)
 
         var applied = true
@@ -1303,9 +1344,10 @@ object Hiding {
      * A key that will not go back keeps its recorded value, so that a restore that did not take
      * is offered again rather than forgotten along with the value that would have put it back.
      */
-    fun restore(signal: Signal, userId: Int = UserHandleCompat.myUserId()): Boolean {
+    fun restore(signal: Signal, forUser: Int = UserHandleCompat.myUserId()): Boolean {
         if (signal == Signal.VPN) return bringVpnBack()
 
+        val userId = settingsUser(signal, forUser)
         val saved = originals(signal, userId)
         var applied = true
 
@@ -1382,6 +1424,7 @@ object Hiding {
      * by a saved record or a redacted-key marker.
      */
     private fun usersWithRecords(): Set<Int> {
+        adoptDeviceWideRecords()
         val ids = linkedSetOf(UserHandleCompat.myUserId())
         ShizukuSettings.getPreferences().all.keys.forEach { name ->
             if (!name.startsWith(PREF_PREFIX_ORIGINALS) &&
@@ -1392,6 +1435,27 @@ object Hiding {
             name.substringAfterLast('_', "").toIntOrNull()?.let { ids.add(it) }
         }
         return ids
+    }
+
+    /**
+     * Moves what an earlier version recorded for a global setting under another user to the one
+     * record it has now, so that a setting left hidden by it is still put back.
+     *
+     * A key recorded as never set is dropped: that version also wrote it for a read that failed.
+     */
+    private fun adoptDeviceWideRecords() {
+        val myUser = UserHandleCompat.myUserId()
+        val names = ShizukuSettings.getPreferences().all.keys
+        Signal.entries.filter { it != Signal.VPN && settingsUser(it, -1, myUser) == myUser }
+            .forEach { signal ->
+                val prefix = "$PREF_PREFIX_ORIGINALS${signal.name}_"
+                names.filter { it.startsWith(prefix) }.forEach names@{ name ->
+                    val user = name.removePrefix(prefix).toIntOrNull() ?: return@names
+                    val found = originals(signal, user).filterValues { it != null }
+                    writeOriginals(signal, found + originals(signal, myUser), myUser)
+                    ShizukuSettings.getPreferences().edit().remove(name).apply()
+                }
+            }
     }
 
     /**
@@ -1422,12 +1486,12 @@ object Hiding {
     private fun hasRecord(
         signal: Signal,
         userId: Int = UserHandleCompat.myUserId()
-    ): Boolean = when (signal) {
-        Signal.VPN -> rememberedVpnClient() != null
-        else -> originals(signal, userId).isNotEmpty() || run {
-            val hidden = hiddenKeys(userId)
-            signal.keys.any { isRedacted(it, userId) && it.id in hidden }
-        }
+    ): Boolean {
+        if (signal == Signal.VPN) return rememberedVpnClient() != null
+        val user = settingsUser(signal, userId)
+        if (originals(signal, user).isNotEmpty()) return true
+        val hidden = hiddenKeys(user)
+        return signal.keys.any { isRedacted(it, user) && it.id in hidden }
     }
 
     /** Whether any user's record says a signal is hidden, or it is hidden anywhere. */
@@ -1707,7 +1771,7 @@ object Hiding {
 
     private fun verifyKey(key: SettingKey, value: String?, userId: Int, restoring: Boolean): Boolean {
         if (!restoring || key.id != "secure/enabled_accessibility_services") {
-            return readKey(key, userId) == value
+            return readKeyOrFail(key, userId).fold({ it == value }, { false })
         }
 
         if (userId == UserHandleCompat.myUserId()) {
