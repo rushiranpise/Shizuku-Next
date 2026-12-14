@@ -11,11 +11,11 @@ import android.os.StatFs
 import android.os.SystemClock
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.utils.CachedDateFormat
 import moe.shizuku.manager.utils.EnvironmentUtils
 import moe.shizuku.manager.utils.runShellCommand
 import rikka.shizuku.Shizuku
 import java.io.File
-import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -448,23 +448,23 @@ object DeviceInfo {
     private val FIELD_VOLT = Regex("""\bvolt=(\d+)""")
     private val FIELD_CURRENT = Regex("""\bcurrent=(-?\d+)""")
 
-    private val yearFormat = ThreadLocal.withInitial { SimpleDateFormat("yyyy", Locale.US) }
-    private val fullStampFormat = ThreadLocal.withInitial { SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US) }
-    private val clockFormat = ThreadLocal.withInitial { SimpleDateFormat("HH:mm", Locale.US) }
-    private val dayFormat = ThreadLocal.withInitial { SimpleDateFormat("MMM d", Locale.US) }
+    private val yearFormat = CachedDateFormat("yyyy")
+    private val fullStampFormat = CachedDateFormat("yyyy-MM-dd HH:mm:ss.SSS")
+    private val clockFormat = CachedDateFormat("HH:mm")
+    private val dayFormat = CachedDateFormat("MMM d")
 
     private fun parseStamp(text: String): Long? = runCatching {
         // The bare month and day, with the year taken from now: this is a rolling window of the
         // last few days, so the year is never in question.
-        val year = yearFormat.get()!!.format(Date())
-        fullStampFormat.get()!!
+        val year = yearFormat.format(Date())
+        fullStampFormat
             .parse("$year-$text")
             ?.time
     }.getOrNull()
 
     /** Formatters the screen reuses, so a timestamp reads the same everywhere. */
-    fun clock(at: Long): String = clockFormat.get()!!.format(Date(at))
-    fun day(at: Long): String = dayFormat.get()!!.format(Date(at))
+    fun clock(at: Long): String = clockFormat.format(Date(at))
+    fun day(at: Long): String = dayFormat.format(Date(at))
 
     // ---- the rest of the device ---------------------------------------------------
 

@@ -4,9 +4,7 @@ import android.util.Log
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import java.io.File
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
@@ -40,6 +38,9 @@ object Diag {
     private const val MAX_LINES = 4000
     private const val MAX_FILE_BYTES = 512L * 1024L
 
+    /** What is left of a file that outgrew [MAX_FILE_BYTES], which is what gives it room again. */
+    private const val KEPT_FILE_BYTES = 256 * 1024
+
     private const val FILE_NAME = "shizuku-log.txt"
 
     /**
@@ -52,8 +53,8 @@ object Diag {
     private val diskExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "shizuku-diag").apply { isDaemon = true }
     }
-    private val exportFormat = ThreadLocal.withInitial { SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US) }
-    private val stampFormat = ThreadLocal.withInitial { SimpleDateFormat("HH:mm:ss.SSS", Locale.US) }
+    private val exportFormat = CachedDateFormat("yyyyMMdd-HHmmss")
+    private val stampFormat = CachedDateFormat("HH:mm:ss.SSS")
     private var loaded = false
     private val entries = ArrayDeque<Entry>()
 
@@ -111,17 +112,22 @@ object Diag {
     private fun snapshotLinesLocked(): String =
         if (entries.isEmpty()) "" else entries.joinToString("\n") { it.serialise() } + "\n"
 
-    private fun submitAppend(line: String, snapshotOnRotate: String) {
+    private fun submitAppend(line: String) {
         diskExecutor.execute {
             runCatching {
                 val f = file()
-                if (f.exists() && f.length() >= MAX_FILE_BYTES) {
-                    f.writeText(snapshotOnRotate)
-                } else {
-                    f.appendText("$line\n")
-                }
+                if (f.length() >= MAX_FILE_BYTES) f.writeBytes(tail(f.readBytes(), KEPT_FILE_BYTES))
+                f.appendText("$line\n")
             }
         }
+    }
+
+    /** The whole lines within the last [size] of [bytes]. */
+    internal fun tail(bytes: ByteArray, size: Int): ByteArray {
+        if (bytes.size <= size) return bytes
+        var start = bytes.size - size
+        while (start < bytes.size && bytes[start - 1] != '\n'.code.toByte()) start++
+        return bytes.copyOfRange(start, bytes.size)
     }
 
     private fun submitRewrite(snapshot: String) {
@@ -195,7 +201,7 @@ object Diag {
             entries.addLast(entry)
             while (entries.size > MAX_LINES) entries.removeFirst()
             if (loaded) {
-                submitAppend(entry.serialise(), snapshotLinesLocked())
+                submitAppend(entry.serialise())
             }
         }
     }
@@ -242,8 +248,9 @@ object Diag {
         synchronized(lock) {
             loaded = true
             entries.clear()
+            // In here, so that a line said right after it is written after it too.
+            submitRewrite("")
         }
-        submitRewrite("")
         Log.i("ShizukuManager", "the log was cleared")
     }
 
@@ -254,7 +261,7 @@ object Diag {
      * a file manager and the share sheet can both read.
      */
     fun export(): File? {
-        val stamp = exportFormat.get()!!.format(Date())
+        val stamp = exportFormat.format(Date())
         val dir = ShizukuApplication.application.getExternalFilesDir(null)
             ?: ShizukuApplication.application.filesDir
         val out = File(dir, "shizuku-log-$stamp.txt")
@@ -285,5 +292,5 @@ object Diag {
         "${stamp(entry.at)} ${entry.level} ${entry.tag}: ${entry.message}"
 
     /** `HH:mm:ss.SSS`, the shape a log line wants. */
-    fun stamp(at: Long): String = stampFormat.get()!!.format(Date(at))
+    fun stamp(at: Long): String = stampFormat.format(Date(at))
 }

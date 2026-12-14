@@ -8,6 +8,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.newShellProcess
@@ -143,6 +144,7 @@ object Logcat {
     private var written = 0L
     private var crashes = 0
     private var lastPublish = 0L
+    private var publishWaiting = false
     private var outFile: File? = null
 
     private val _state = MutableStateFlow(State())
@@ -419,6 +421,19 @@ object Logcat {
         if (now - lastPublish >= PUBLISH_MILLIS) {
             runCatching { writer?.flush() }
             publish(now)
+        } else if (!publishWaiting) {
+            // The next line would do it, but there may not be one for a long time.
+            publishWaiting = true
+            work.launch {
+                delay(PUBLISH_MILLIS)
+                synchronized(lock) {
+                    publishWaiting = false
+                    if (isCurrent(capture)) {
+                        runCatching { writer?.flush() }
+                        publish(System.currentTimeMillis())
+                    }
+                }
+            }
         }
         true
     }
