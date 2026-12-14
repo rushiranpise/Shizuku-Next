@@ -113,6 +113,25 @@ object ForceDark {
     }
 
     /**
+     * The end of the line that lets go: the marker, unless one of the switches still reads as on.
+     *
+     * Read back rather than taken from what each write answered, because a ROM that refuses a
+     * setting refuses it every time - and one that could never be switched on is not held.
+     */
+    private const val CHECK_LET_GO =
+        "left=; [ \"$(getprop debug.hwui.force_dark)\" != true ] || left=1; " +
+            "[ \"$(settings get global force_dark_mode_on)\" != 1 ] || left=1; " +
+            "for key in hwui_force_dark aosp_force_dark_mode op_force_dark_entire_world; do " +
+            "[ \"$(settings get secure \$key)\" != 1 ] || left=1; done; " +
+            "[ -n \"\$left\" ] && echo force-dark-left || echo force-dark-ok"
+
+    /** How often letting go is tried while a switch stays on: a ROM can hold one on by itself. */
+    private const val MAX_LET_GO = 3
+
+    @Volatile
+    private var letGoTries = 0
+
+    /**
      * What the night mode was before this feature touched it, or null when it has not.
      *
      * It has to be remembered rather than assumed, because the value to go back to is the user's,
@@ -143,6 +162,10 @@ object ForceDark {
 
     fun isApplied(): Boolean = prefs().getBoolean(PREF_APPLIED, false)
 
+    /** Set while the last attempt to force dark did not get to its end, so the next pass tries again. */
+    @Volatile
+    private var enableFailed = false
+
     /**
      * One pass of the rule: the app in front decides.
      *
@@ -153,7 +176,7 @@ object ForceDark {
     fun applyFor(foreground: String?, userId: Int) {
         val wanted = hasWorkToDo() && foreground != null &&
             FirewallKey.of(userId, foreground) in apps()
-        if (wanted == isApplied()) return
+        if (wanted == isApplied() && !(wanted && enableFailed)) return
         apply(wanted)
     }
 
@@ -193,11 +216,15 @@ object ForceDark {
 
         // Every switch is sent whatever the one before it answered. A ROM that refuses the
         // settings still honours the property, and stopping there left it on for every app.
-        val ran = runShellCommand("$command; echo force-dark-ok")
-        if (ran?.contains("force-dark-ok") != true) {
-            // The line did not reach its end, so the record stays and the next pass that has
-            // nothing to force puts everything back.
-            Diag.warn(TAG, "the force dark switches were not all sent")
+        val ran = runShellCommand("$command; ${if (on) "echo force-dark-ok" else CHECK_LET_GO}")
+        letGoTries = if (ran?.contains("force-dark-left") == true) letGoTries + 1 else 0
+        val finished = ran?.contains("force-dark-ok") == true || letGoTries >= MAX_LET_GO
+        if (finished) letGoTries = 0
+        enableFailed = on && !finished
+        if (!finished) {
+            // The line did not reach its end, or left something on, so the record stays and the
+            // next pass tries again.
+            Diag.warn(TAG, "the force dark switches did not all take")
             return
         }
         if (!on) {

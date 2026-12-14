@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.ShizukuSettings
@@ -49,9 +50,14 @@ class LockedBootStartService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** The last start asked for, so that stopping after one does not take a newer one with it. */
+    @Volatile
+    private var latestStartId = 0
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStartId = startId
         val method = intent?.getIntExtra(EXTRA_START_METHOD, ShizukuSettings.getStartMethod())
             ?: ShizukuSettings.getStartMethod()
 
@@ -59,7 +65,7 @@ class LockedBootStartService : Service() {
         // a few seconds to call this, and one that does not is a crash.
         if (!enterForeground(method)) {
             AdbStartRun.releaseReservation()
-            stopSelf()
+            stopIfIdle()
             return START_NOT_STICKY
         }
 
@@ -97,10 +103,11 @@ class LockedBootStartService : Service() {
             override fun stoppedState(): WorkerState = WorkerState.STOPPED
         }
 
+        val own = currentCoroutineContext()[Job]
         try {
             val outcome = AdbStartRun(applicationContext, host, lockedStart = true)
                 .execute(method, reserved = true)
-            synchronized(lock) { job = null }
+            release(own)
             if (outcome != AdbStartRun.Outcome.SUCCESS) afterFailure()
         } catch (e: CancellationException) {
             Diag.info(AppConstants.TAG, "Start before the unlock was cancelled")
@@ -108,11 +115,21 @@ class LockedBootStartService : Service() {
         } catch (e: Throwable) {
             Diag.error(AppConstants.TAG, "Start before the unlock failed unexpectedly", e)
         } finally {
-            synchronized(lock) { job = null }
+            release(own)
             // After the follow-up, not before: the service is what keeps the process in the
             // foreground until the start that takes over has been handed to WorkManager.
-            stopSelf()
+            stopIfIdle()
         }
+    }
+
+    /** Takes [own] off the record, unless a newer run is on it by now. */
+    private fun release(own: Job?) = synchronized(lock) {
+        if (job === own) job = null
+    }
+
+    /** Stops the service, unless another run is going or on its way. */
+    private fun stopIfIdle() = synchronized(lock) {
+        if (job?.isActive != true) stopSelf(latestStartId)
     }
 
     /**

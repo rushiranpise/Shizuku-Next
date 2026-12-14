@@ -25,6 +25,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.MainActivity
@@ -83,7 +84,7 @@ class AccessibilityKeepAliveService : Service() {
     private val checkLock = Any()
     private var lastCheck = -MAX_GAP_MS
     private var gapMs = MIN_GAP_MS
-    private var postponed = false
+    private var postponed: Job? = null
 
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -91,7 +92,7 @@ class AccessibilityKeepAliveService : Service() {
                 Intent.ACTION_SCREEN_OFF -> heartbeat?.cancel()
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
                     // Somebody is here, so a service that was given up on for a while is tried.
-                    synchronized(checkLock) { gapMs = MIN_GAP_MS }
+                    resetGap()
                     schedule(1_500L)
                     startHeartbeat()
                 }
@@ -145,7 +146,7 @@ class AccessibilityKeepAliveService : Service() {
         startAsForeground()
         startHeartbeat()
         // The list of pinned services may be what changed.
-        synchronized(checkLock) { gapMs = MIN_GAP_MS }
+        resetGap()
         schedule(0L)
         return START_STICKY
     }
@@ -160,6 +161,13 @@ class AccessibilityKeepAliveService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    /** Back to checking often. A check put off for the longer gap goes, as the next asks for its own. */
+    private fun resetGap() = synchronized(checkLock) {
+        gapMs = MIN_GAP_MS
+        postponed?.cancel()
+        postponed = null
+    }
 
     private fun schedule(delayMs: Long) {
         scope.launch {
@@ -176,11 +184,14 @@ class AccessibilityKeepAliveService : Service() {
             val now = SystemClock.elapsedRealtime()
             val wait = lastCheck + gapMs - now
             if (wait > 0) {
-                if (!postponed) {
-                    postponed = true
-                    scope.launch {
+                if (postponed == null) {
+                    postponed = scope.launch {
                         delay(wait)
-                        synchronized(checkLock) { postponed = false }
+                        synchronized(checkLock) {
+                            // Cancelled means another may be on record in its place.
+                            ensureActive()
+                            postponed = null
+                        }
                         check()
                     }
                 }

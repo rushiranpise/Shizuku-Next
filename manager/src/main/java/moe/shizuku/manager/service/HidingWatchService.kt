@@ -184,6 +184,12 @@ class HidingWatchService : Service() {
         private val holding = AtomicReference<String?>(null)
 
         private val running = AtomicBoolean(false)
+
+        /**
+         * Held while a watch that stopped puts things back, and passed by the next one before its
+         * first pass: whichever is in charge changes between the two and not in the middle.
+         */
+        private val handOver = Any()
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -302,9 +308,12 @@ class HidingWatchService : Service() {
         // for a pass that is under way. A watch that has been started meanwhile looks after all
         // three itself, and must not have them put back under it.
         thread(name = "hiding-watch-restore") {
-            if (!running.get()) runCatching { Hiding.finishWatch() }
-            if (!running.get()) runCatching { RotationOverride.restore() }
-            if (!running.get()) runCatching { ForceDark.restore() }
+            synchronized(handOver) {
+                if (running.get()) return@synchronized
+                runCatching { Hiding.finishWatch() }
+                runCatching { RotationOverride.restore() }
+                runCatching { ForceDark.restore() }
+            }
         }
         scope.cancel()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && foregroundChannel != null) {
@@ -315,6 +324,8 @@ class HidingWatchService : Service() {
 
     private suspend fun watch() {
         var paused = false
+        // Nothing is done in here: it waits for a watch before this one to finish putting back.
+        synchronized(handOver) { }
 
         while (scope.isActive) {
             if (!isArmed()) {

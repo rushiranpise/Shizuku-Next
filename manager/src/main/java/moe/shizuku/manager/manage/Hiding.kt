@@ -1441,7 +1441,8 @@ object Hiding {
      * Moves what an earlier version recorded for a global setting under another user to the one
      * record it has now, so that a setting left hidden by it is still put back.
      *
-     * A key recorded as never set is dropped: that version also wrote it for a read that failed.
+     * A key recorded as never set is kept only while it still reads as hidden: that version also
+     * wrote it for a read that failed, and deleting a setting that is not hidden would lose it.
      */
     private fun adoptDeviceWideRecords() {
         val myUser = UserHandleCompat.myUserId()
@@ -1451,7 +1452,12 @@ object Hiding {
                 val prefix = "$PREF_PREFIX_ORIGINALS${signal.name}_"
                 names.filter { it.startsWith(prefix) }.forEach names@{ name ->
                     val user = name.removePrefix(prefix).toIntOrNull() ?: return@names
-                    val found = originals(signal, user).filterValues { it != null }
+                    val found = originals(signal, user).filter { (id, value) ->
+                        value != null || signal.keys.any { key ->
+                            key.id == id && !isRedacted(key, myUser) &&
+                                readKey(key, myUser) == key.hidden
+                        }
+                    }
                     writeOriginals(signal, found + originals(signal, myUser), myUser)
                     ShizukuSettings.getPreferences().edit().remove(name).apply()
                 }
