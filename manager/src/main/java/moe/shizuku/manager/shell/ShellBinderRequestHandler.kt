@@ -27,10 +27,11 @@ object ShellBinderRequestHandler {
     /**
      * Answers a legacy binder request.
      *
-     * [callerUid] is the uid of the app or shell that asked, when the platform can name it. A null
-     * keeps the old answer for versions that cannot name it. From Android 14 every request is
-     * checked: a request from an app with no grant is not answered, because the binder is a key to
-     * the whole API surface even though the server checks each call again.
+     * [callerUid] is the uid of the app or shell that asked, or null when it is not known. The
+     * platform names it only from Android 14, and only for a sender that chose to share its
+     * identity, which is not the default: the shells in use do not either, so an unknown sender
+     * has to be answered. That makes this a courtesy and not a protection. What protects the API
+     * is the server, which checks the permission of whoever makes each call.
      */
     fun handleRequest(context: Context, intent: Intent, callerUid: Int? = null): Boolean {
         if (intent.action != ACTION) {

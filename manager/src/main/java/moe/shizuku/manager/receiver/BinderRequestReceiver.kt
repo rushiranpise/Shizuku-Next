@@ -28,8 +28,8 @@ class BinderRequestReceiver : BroadcastReceiver() {
         // Nobody to answer, so nothing to wake the server for either.
         if (!ShellBinderRequestHandler.hasCallback(intent)) return
 
-        // The sender's uid is what the answer is checked against. A platform that cannot name
-        // it leaves the answer as it was before that check existed.
+        // Known only from Android 14 and only for a sender that shares its identity, which most
+        // do not. See [ShellBinderRequestHandler.handleRequest].
         val callerUid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             sentFromUid.takeIf { it >= 0 }
         } else {
