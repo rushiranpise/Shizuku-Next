@@ -2,7 +2,6 @@ package moe.shizuku.manager.files
 
 import android.content.Context
 import android.os.Binder
-import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.system.ErrnoException
@@ -13,6 +12,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /**
  * The other side of [IPrivilegedFiles], running in a process Shizuku started for this app.
@@ -120,28 +120,36 @@ class PrivilegedFilesService(context: Context) : IPrivilegedFiles.Stub() {
 
         val outputBuffer = ByteArrayOutputStream()
         var truncated = false
-        process.inputStream.use { stream ->
-            val buf = ByteArray(8192)
-            while (true) {
-                val read = stream.read(buf)
-                if (read <= 0) break
-                val remaining = MAX_EXEC_OUTPUT - outputBuffer.size()
-                if (remaining > 0) {
-                    outputBuffer.write(buf, 0, minOf(read, remaining))
-                } else {
-                    truncated = true
+        var failure: Throwable? = null
+        // Read on a thread of its own, so that the limit covers the reading too: a command that
+        // stalls keeps its output open, and the read of it would otherwise never come back.
+        val reader = thread(name = "shizuku-exec", isDaemon = true) {
+            try {
+                process.inputStream.use { stream ->
+                    val buf = ByteArray(8192)
+                    while (true) {
+                        val read = stream.read(buf)
+                        if (read <= 0) break
+                        val kept = minOf(read, MAX_EXEC_OUTPUT - outputBuffer.size())
+                        outputBuffer.write(buf, 0, kept)
+                        if (kept < read) truncated = true
+                    }
                 }
+                process.waitFor()
+            } catch (e: Throwable) {
+                failure = e
             }
         }
-        val finished = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            process.waitFor(EXEC_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        } else {
-            process.waitFor()
-            true
-        }
-        if (!finished) {
+        reader.join(TimeUnit.MINUTES.toMillis(EXEC_TIMEOUT_MINUTES))
+        if (reader.isAlive) {
             process.destroy()
-            throw IllegalStateException("the command timed out after ${EXEC_TIMEOUT_SECONDS}s")
+            // Something the command started can hold the output open after it, which closing ends.
+            runCatching { process.inputStream.close() }
+            throw IllegalStateException("the command timed out after $EXEC_TIMEOUT_MINUTES minutes")
+        }
+        failure?.let {
+            process.destroy()
+            throw IllegalStateException(it.message ?: "the command could not be read", it)
         }
         val output = outputBuffer.toString(Charsets.UTF_8.name()) +
             if (truncated) "\n...[truncated]" else ""
@@ -295,7 +303,9 @@ class PrivilegedFilesService(context: Context) : IPrivilegedFiles.Stub() {
         /** Well under the binder's reply limit, so a long error cannot fail the call itself. */
         const val MAX_MESSAGE = 16 * 1024
         const val MAX_EXEC_OUTPUT = 512 * 1024
-        const val EXEC_TIMEOUT_SECONDS = 60L
+
+        /** Long, because installing a package of a few gigabytes is one of these commands. */
+        const val EXEC_TIMEOUT_MINUTES = 15L
 
         /**
          * Backslash first, or the escapes added for tab and newline would be escaped again.

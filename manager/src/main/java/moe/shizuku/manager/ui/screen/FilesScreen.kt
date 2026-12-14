@@ -840,6 +840,10 @@ private fun openWith(context: Context, path: String, name: String): Boolean {
         .setDataAndType(uri, mimeOf(name))
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
+    // The chooser opens even when it has nothing to offer, and says so instead of the preview.
+    val takers = runCatching { context.packageManager.queryIntentActivities(intent, 0) }.getOrNull()
+    if (takers != null && takers.isEmpty()) return false
+
     val chooser = Intent.createChooser(intent, name)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 

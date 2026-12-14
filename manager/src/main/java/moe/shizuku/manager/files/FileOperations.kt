@@ -29,6 +29,9 @@ object FileOperations {
     private const val MAX_EXTRACT_ENTRIES = 10_000
     private const val MAX_EXTRACT_BYTES = 1024L * 1024 * 1024
 
+    /** The most entries in a backup of an app's data, for the side that writes one and the one that reads it. */
+    const val MAX_BACKUP_ENTRIES = 200_000
+
     enum class Stage { COPYING, MOVING, DELETING, COMPRESSING, EXTRACTING }
 
     /** How far along an operation is, in bytes where bytes are being moved and in files where not. */
@@ -48,8 +51,8 @@ object FileOperations {
         data class Failed(val message: String) : Outcome
     }
 
-    /** What a walk found: how much is under these paths, and how many files. */
-    private data class Scale(val bytes: Long, val files: Int)
+    /** What a walk found: how much is under these paths, how many files, and how many links. */
+    private data class Scale(val bytes: Long, val files: Int, val links: Int = 0)
 
     suspend fun copy(
         paths: List<String>,
@@ -91,6 +94,10 @@ object FileOperations {
                 moved += jobScale.bytes
                 onProgress(Progress(Stage.MOVING, name(to), moved, totalBytes))
                 continue
+            }
+            // A copy leaves links out, and taking the source away after it would lose them.
+            if (jobScale.links > 0) {
+                return@run Outcome.Failed("${name(from)} has links in it, which cannot be moved there")
             }
             // Another filesystem, or a rename the platform refused: same work as a copy, with the
             // source taken away afterwards - and only afterwards, so a failed move leaves the
@@ -169,12 +176,18 @@ object FileOperations {
         Outcome.Done
     }
 
-    /** Unpacks [archive] into [into], refusing any entry that tries to escape it. */
+    /**
+     * Unpacks [archive] into [into], refusing any entry that tries to escape it.
+     *
+     * [maxEntries] and [maxBytes] are what stops an archive made to fill the phone.
+     */
     suspend fun extract(
         archive: String,
         into: String,
         onProgress: (Progress) -> Unit,
-        cancelled: () -> Boolean
+        cancelled: () -> Boolean,
+        maxEntries: Int = MAX_EXTRACT_ENTRIES,
+        maxBytes: Long = MAX_EXTRACT_BYTES
     ): Outcome = run("extract") {
         if (!PrivilegedFiles.exists(into)) PrivilegedFiles.mkdir(into)
 
@@ -186,7 +199,7 @@ object FileOperations {
                     while (true) {
                         if (cancelled()) return@run Outcome.Cancelled
                         val entry = zip.nextEntry ?: break
-                        if (++entryCount > MAX_EXTRACT_ENTRIES) {
+                        if (++entryCount > maxEntries) {
                             return@run Outcome.Failed("archive has too many entries")
                         }
                         val entryName = entry.name
@@ -207,7 +220,7 @@ object FileOperations {
                             ParcelFileDescriptor.AutoCloseOutputStream(
                                 PrivilegedFiles.openInside(into, target)
                             ).use { out ->
-                                done += pump(zip, out, cancelled, maxBytes = MAX_EXTRACT_BYTES - done)
+                                done += pump(zip, out, cancelled, maxBytes = maxBytes - done)
                                     ?: return@run Outcome.Cancelled
                             }
                         }
@@ -307,16 +320,15 @@ object FileOperations {
     private fun weigh(path: String, cancelled: () -> Boolean): Scale {
         if (cancelled()) return Scale(0, 0)
         val entry = entryOf(path) ?: return Scale(0, 0)
-        if (entry.symlink) return Scale(0, 0)
+        if (entry.symlink) return Scale(0, 0, links = 1)
         if (!entry.directory) return Scale(entry.size, 1)
 
         var scale = Scale(0, 0)
         runCatching {
             PrivilegedFiles.list(path).forEach { child ->
                 if (cancelled()) return@forEach
-                if (!child.symlink) {
-                    scale += weigh(join(path, child.name), cancelled)
-                }
+                scale += if (child.symlink) Scale(0, 0, links = 1)
+                else weigh(join(path, child.name), cancelled)
             }
         }
         return scale
@@ -379,7 +391,7 @@ object FileOperations {
         return name.split('/', '\\').none { it == ".." }
     }
 
-    private operator fun Scale.plus(other: Scale) = Scale(bytes + other.bytes, files + other.files)
+    private operator fun Scale.plus(other: Scale) = Scale(bytes + other.bytes, files + other.files, links + other.links)
 
     private fun name(path: String): String = path.substringAfterLast('/')
 

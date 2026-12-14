@@ -2,7 +2,9 @@ package moe.shizuku.manager.files
 
 import android.content.Context
 import android.net.Uri
+import android.os.Environment
 import android.os.ParcelFileDescriptor
+import android.os.StatFs
 import android.provider.DocumentsContract
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -152,6 +154,8 @@ object AppDataArchive {
                 onProgress(FileOperations.Progress(FileOperations.Stage.COMPRESSING, "", 0, total))
 
                 var done = 0L
+                // The manifest is one of them.
+                var written = 1
                 for (section in present) {
                     val root = pathFor(userId, packageName, section)
                     zip.putNextEntry(ZipEntry("${section.key}/"))
@@ -162,6 +166,11 @@ object AppDataArchive {
                         if (path != root) entries.add(path to directory)
                     }
                     if (cancelled()) return Outcome.Cancelled
+                    // Said now rather than by the import that would refuse it.
+                    written += entries.size + 1
+                    if (written > FileOperations.MAX_BACKUP_ENTRIES) {
+                        return Outcome.Failed("this app has too many files for a backup")
+                    }
 
                     for ((path, directory) in entries) {
                         if (cancelled()) return Outcome.Cancelled
@@ -229,7 +238,14 @@ object AppDataArchive {
             }
             if (cancelled()) return@withContext Outcome.Cancelled
 
-            when (val extracted = FileOperations.extract(staging, work, onProgress, cancelled)) {
+            // A game's files can be many gigabytes, so the limit is the room there is: half of what
+            // is free, since they are copied into place from here.
+            val extracted = FileOperations.extract(
+                staging, work, onProgress, cancelled,
+                maxEntries = FileOperations.MAX_BACKUP_ENTRIES,
+                maxBytes = StatFs(Environment.getDataDirectory().path).availableBytes / 2
+            )
+            when (extracted) {
                 FileOperations.Outcome.Done -> Unit
                 FileOperations.Outcome.Cancelled -> return@withContext Outcome.Cancelled
                 is FileOperations.Outcome.Failed ->
