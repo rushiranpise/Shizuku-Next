@@ -118,18 +118,30 @@ object RotationOverride {
     fun setEnabled(enabled: Boolean): Boolean {
         if (!isSupported() || !ShizukuStateMachine.isRunning()) return false
 
-        prefs().edit().putBoolean(PREF_ENABLED, enabled).apply()
         val modes = modes()
         if (enabled) {
+            // The flag is saved only after every compat change took: saved first, a switch that
+            // reported on while an app kept the default rotation would not be turned off by the
+            // restore path, because that path starts by asking whether the feature is on.
             var ok = true
             for ((key, mode) in modes) {
                 if (mode == RotationMode.AUTO && !setCompat(FirewallKey.packageOf(key), true)) {
                     ok = false
                 }
             }
-            return ok
+            if (!ok) {
+                // Put back the compat changes that did take, so a failed enable leaves no
+                // app with an override the switch does not know about.
+                modes.forEach { (key, mode) ->
+                    if (mode == RotationMode.AUTO) setCompat(FirewallKey.packageOf(key), false)
+                }
+                return false
+            }
+            prefs().edit().putBoolean(PREF_ENABLED, true).apply()
+            return true
         }
 
+        prefs().edit().putBoolean(PREF_ENABLED, false).apply()
         restore()
         var ok = true
         for ((key, mode) in modes) {
@@ -153,16 +165,25 @@ object RotationOverride {
 
         // The compat change is a package-wide platform flag: `am compat` has no user argument,
         // so Auto cannot be set for one copy alone. The saved mode still can, and the forced
-        // modes act on the copy that is actually in front. Clear compat if leaving Auto so the
-        // override does not leak.
-        val previous = modeFor(userId, packageName)
-        if (mode == RotationMode.AUTO && !setCompat(packageName, true)) return false
-        if ((mode == RotationMode.OFF || previous == RotationMode.AUTO) &&
-            mode != RotationMode.AUTO &&
-            !setCompat(packageName, false)
-        ) return false
-
+        // modes act on the copy that is actually in front.
         val key = FirewallKey.of(userId, packageName)
+        // The compat flag is package-wide, so turning one copy Off must not take Auto away from
+        // another copy of the same package that still has it. Checked before the compat write.
+        val otherCopyWantsAuto = modes().any { (otherKey, otherMode) ->
+            otherKey != key && otherMode == RotationMode.AUTO &&
+                FirewallKey.packageOf(otherKey) == packageName
+        }
+        if (mode == RotationMode.AUTO && !setCompat(packageName, true)) return false
+        // Off takes the package-wide compat, and so does leaving Auto for another mode, which would
+        // otherwise go on under it - but only when no other copy still asks for Auto.
+        val previous = modeFor(userId, packageName)
+        if (mode != RotationMode.AUTO &&
+            (mode == RotationMode.OFF || previous == RotationMode.AUTO) &&
+            !otherCopyWantsAuto &&
+            !setCompat(packageName, false)
+        ) {
+            return false
+        }
         val entries = prefs().getStringSet(PREF_MODES, emptySet()).orEmpty().toMutableSet()
         entries.removeAll { it.substringBefore('=') == key }
         if (mode != RotationMode.OFF) entries.add("$key=${mode.name}")
@@ -243,7 +264,11 @@ object RotationOverride {
             // Without a shell the lock cannot be undone. Keeping the saved base is what lets
             // the next watch pass put the display back instead of forgetting what it replaced.
             if (!ShizukuStateMachine.isRunning()) return
-            runShellCommand(commands.joinToString("; "))
+            val ran = runShellCommand("set -e; ${commands.joinToString("; ")}; echo rotation-ok")
+            if (ran?.contains("rotation-ok") != true) {
+                // The display was not put back, so the base stays: the next pass can try again.
+                return
+            }
         }
 
         clearBase()

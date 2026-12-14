@@ -1,15 +1,17 @@
 package moe.shizuku.manager.receiver
 
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import moe.shizuku.manager.utils.CANONICAL_START_ACTION
 
 class ManualStartReceiver : AuthenticatedReceiver() {
     override fun onAuthenticated(context: Context, intent: Intent) {
         // The package as it is now, not as it was built: a hidden copy answers to its own name, and
-        // the build-time one would leave every automation aimed at the copy ignored in silence.
+        // the build-time one would leave every automation aimed at the copy ignored in silence. A
+        // client written before the copy was hidden still sends the stock action, which the
+        // manifest keeps beside the renamed one (issue #349).
         val applicationId = context.packageName
-        if (intent.action != "${applicationId}.START") return
+        if (intent.action != "${applicationId}.START" && intent.action != CANONICAL_START_ACTION) return
 
         // Deliberately not userInitiated, though a person did ask for this somewhere: the request
         // arrived as a broadcast from another app, so there is nobody in front of *this* screen to

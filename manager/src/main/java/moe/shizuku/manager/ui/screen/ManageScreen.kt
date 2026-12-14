@@ -284,7 +284,7 @@ fun ManageScreen(
         }.map { it.packageName }.toSet()
     }
     val removedPackages = remember(apps) {
-        apps.filter { it.applicationInfo == null }.map { it.packageName }.toSet()
+        apps.filter { it.applicationInfo == null }.map { it.firewallKey() }.toSet()
     }
     // A work profile is another Android user, so the uid says which side of the profile
     // filter a row belongs to.
@@ -332,7 +332,7 @@ fun ManageScreen(
         // The chosen order first, then pinned apps on top of it with a stable sort, so the
         // order inside each group is still the one that was asked for.
         filtered.sortedForDisplay(sort.order) { appLabel(pm, it) }
-            .sortedBy { it.packageName !in pinned }
+            .sortedBy { it.firewallKey() !in pinned }
     }
 
     if (selecting) {
@@ -441,7 +441,7 @@ fun ManageScreen(
                     // Select all is scoped to what is shown, so a search or filter is a way
                     // to pick a subset instead of having to tap every row. A pinned package
                     // is left out on every profile, which is what a pin means.
-                    val selectableKeys = shown.filter { it.packageName !in pinned }
+                    val selectableKeys = shown.filter { it.firewallKey() !in pinned }
                         .mapTo(HashSet()) { it.rowKey() }
                     val allShownSelected = selectableKeys.isNotEmpty() &&
                         selected.containsAll(selectableKeys)
@@ -612,7 +612,7 @@ fun ManageScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(shown, key = { it.rowKey() }) { pi ->
-                    val removed = pi.packageName in removedPackages
+                    val removed = pi.firewallKey() in removedPackages
 
                     SegmentedCard {
                         SegmentedListItem(
@@ -626,8 +626,7 @@ fun ManageScreen(
                                     }
                                 } else {
                                     openPackage = pi.packageName
-                                    openUserId =
-                                        UserHandleCompat.getUserId(pi.applicationInfo?.uid ?: 0)
+                                    openUserId = FirewallKey.userIdOf(pi.firewallKey())
                                 }
                             },
                             leadingContent = {
@@ -650,11 +649,12 @@ fun ManageScreen(
                                     )
                                     IconButton(
                                         onClick = {
-                                            val nowPinned = PinnedApps.toggle(pi.packageName)
+                                            val key = pi.firewallKey()
+                                            val nowPinned = PinnedApps.toggle(key)
                                             pinned = if (nowPinned) {
-                                                pinned + pi.packageName
+                                                pinned + key
                                             } else {
-                                                pinned - pi.packageName
+                                                pinned - key
                                             }
                                             if (nowPinned) {
                                                 selected = selected - pi.rowKey()
@@ -664,10 +664,10 @@ fun ManageScreen(
                                         Icon(
                                             Icons.Outlined.PushPin,
                                             contentDescription = stringResource(
-                                                if (pi.packageName in pinned) R.string.manage_unpin_app
+                                                if (pi.firewallKey() in pinned) R.string.manage_unpin_app
                                                 else R.string.manage_pin_app
                                             ),
-                                            tint = if (pi.packageName in pinned) {
+                                            tint = if (pi.firewallKey() in pinned) {
                                                 MaterialTheme.colorScheme.primary
                                             } else {
                                                 MaterialTheme.colorScheme.onSurfaceVariant

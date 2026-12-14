@@ -38,7 +38,7 @@ import rikka.shizuku.Shizuku
  */
 fun stopShizuku(context: Context): Boolean {
     ShizukuSettings.setManuallyStopped(true)
-    // Without WorkManager - before the first unlock - there is no queued start to drop.
+    // Before the first unlock WorkManager has not been set up and asking for it throws.
     if (context.ensureWorkManager()) {
         WorkManager.getInstance(context).cancelUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
     }

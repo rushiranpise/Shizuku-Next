@@ -1,6 +1,7 @@
 package moe.shizuku.manager.settings
 
 import moe.shizuku.manager.manage.FirewallAppMode
+import moe.shizuku.manager.manage.RestoreDelay
 import moe.shizuku.manager.manage.RotationMode
 import moe.shizuku.manager.manage.Signal
 import moe.shizuku.manager.settings.SettingsBackup.Value
@@ -111,6 +112,8 @@ internal object SettingsBackupSchema {
             "module_repo_sort_stars_high_to_low",
         ).forEach { put(it, BOOL) }
 
+        put("hiding_restore_delay_seconds", intIn(RestoreDelay.SECONDS))
+        put("hiding_vpn_chosen", text(::isAppKey))
         put("night_mode", intIn(-1..3))
         put("update_mode", intIn(0..2))
         put("start_method", intIn(0..4))

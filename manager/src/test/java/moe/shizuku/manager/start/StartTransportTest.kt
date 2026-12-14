@@ -72,6 +72,13 @@ class StartTransportTest {
         )
     }
 
+    @Test
+    fun `the no-network start needs the classic port where the hotspot cannot carry it`() {
+        assertTrue(StartTransport.classicPortRequiredForNoNetwork(true, false))
+        assertTrue(StartTransport.classicPortRequiredForNoNetwork(false, true))
+        assertFalse(StartTransport.classicPortRequiredForNoNetwork(false, false))
+    }
+
     // -- which port a start uses ----------------------------------------------------------------
 
     @Test

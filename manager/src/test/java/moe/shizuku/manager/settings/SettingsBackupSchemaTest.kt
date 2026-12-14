@@ -25,11 +25,17 @@ class SettingsBackupSchemaTest {
         assertNull(SettingsBackupSchema.setting("tcp_port", text("70000")))
         assertNull(SettingsBackupSchema.setting("start_method", Value.IntValue(9)))
         assertNotNull(SettingsBackupSchema.setting("tcp_port", text("5555")))
+        assertNull(SettingsBackupSchema.setting("hiding_restore_delay_seconds", Value.IntValue(3601)))
+        assertNotNull(SettingsBackupSchema.setting("hiding_restore_delay_seconds", Value.IntValue(0)))
     }
 
     @Test
     fun `internal state cannot be named`() {
-        listOf("auth_token", "module_trusted_x", "module_digest_x", "adb_paired", "boot_count").forEach {
+        listOf(
+            "auth_token", "module_trusted_x", "module_digest_x", "adb_paired", "boot_count",
+            "forced_start_attempts", "auth_error_notice_at", "hiding_vpn_client",
+            "labs_pending_autostart_disarm", "labs_pending_autostart_changes"
+        ).forEach {
             assertFalse(SettingsBackupSchema.isSetting(it))
             assertNull(SettingsBackupSchema.setting(it, Value.Bool(true)))
         }

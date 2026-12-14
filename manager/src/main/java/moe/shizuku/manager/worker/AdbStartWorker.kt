@@ -31,12 +31,36 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
     /** The method this start was asked for, so notifications retry the same way. */
     private var requestedMethod = ShizukuSettings.StartMethod.WIRELESS
 
+    /** True for the normal-Wireless fallback from a failed no-network start. */
+    private var forceNormal = false
+
     override suspend fun doWork(): Result {
         requestedMethod = inputData.getInt(KEY_START_METHOD, ShizukuSettings.StartMethod.WIRELESS)
+        forceNormal = inputData.getBoolean(KEY_FORCE_NORMAL, false)
         val adbRoot = inputData.getBoolean(KEY_ADB_ROOT, false)
-        return when (AdbStartRun(applicationContext, this, adbRoot = adbRoot).execute(requestedMethod)) {
-            AdbStartRun.Outcome.SUCCESS -> Result.success()
-            AdbStartRun.Outcome.FAILURE -> Result.failure()
+        val outcome = AdbStartRun(
+            applicationContext,
+            this,
+            adbRoot = adbRoot,
+            forceNormal = forceNormal
+        ).execute(requestedMethod)
+        return when (outcome) {
+            AdbStartRun.Outcome.SUCCESS -> {
+                ShizukuSettings.setForcedStartAttempts(0)
+                Result.success()
+            }
+            AdbStartRun.Outcome.FAILURE ->
+                if (requestedMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK) {
+                    fallBackToWireless()
+                } else {
+                    ShizukuSettings.setForcedStartAttempts(0)
+                    Result.failure()
+                }
+            // Without the fallback below: it would be turned away with the same key.
+            AdbStartRun.Outcome.KEY_REJECTED -> {
+                ShizukuSettings.setForcedStartAttempts(0)
+                Result.failure()
+            }
             AdbStartRun.Outcome.RETRY -> retryOrGiveUp()
         }
     }
@@ -57,10 +81,15 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
      * hour later still starts.
      */
     private fun retryOrGiveUp(): Result {
-        val forced = requestedMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK ||
-            ShizukuSettings.getForceWirelessDebugging()
-        val attemptsMade = runAttemptCount + 1
+        val forced = !forceNormal &&
+            (requestedMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK ||
+                ShizukuSettings.getForceWirelessDebugging())
+        val attemptsMade = StartRetryRule.attemptsMade(
+            runAttemptCount,
+            ShizukuSettings.getForcedStartAttempts()
+        )
         if (StartRetryRule.shouldRetry(forced, attemptsMade)) {
+            ShizukuSettings.setForcedStartAttempts(attemptsMade)
             if (forced) {
                 Diag.info(
                     AppConstants.TAG,
@@ -71,6 +100,13 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
             return Result.retry()
         }
 
+        // The no-network start has had its few attempts. From here normal Wireless debugging is
+        // the start that can still work: it waits for a network instead of bringing up a hotspot
+        // the platform refuses.
+        if (requestedMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK) {
+            return fallBackToWireless()
+        }
+
         // There is not going to be another attempt, so the ongoing notification must not go on
         // saying it is waiting for a retry that will not come. The reason is the one the attempt
         // already put on the status card; this says in the log why the attempts have ended.
@@ -79,8 +115,35 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
             "Forced wireless start gave up: ${StartRetryRule.FORCED_ATTEMPTS} attempts could " +
                 "not turn wireless debugging on without a network"
         )
+        ShizukuSettings.setForcedStartAttempts(0)
         (applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
             .cancel(ShizukuReceiverStarter.NOTIFICATION_ID)
+        return Result.failure()
+    }
+
+    /**
+     * Normal Wireless debugging, queued in place of the no-network start that just failed.
+     *
+     * The queued worker keeps its network constraint, so it waits for Wi-Fi rather than spending
+     * more two-minute attempts on a hotspot the platform refuses. [forceNormal] makes this attempt
+     * normal even while the Start without Wi-Fi setting is still on; the setting itself is the
+     * user's and is left alone.
+     */
+    private fun fallBackToWireless(): Result {
+        ShizukuSettings.setForcedStartAttempts(0)
+        Diag.info(
+            AppConstants.TAG,
+            "Start without Wi-Fi failed; falling back to normal Wireless debugging"
+        )
+        if (!enqueue(
+                applicationContext,
+                startMethod = ShizukuSettings.StartMethod.WIRELESS,
+                immediate = false,
+                forceNormal = true
+            )
+        ) {
+            Diag.warn(AppConstants.TAG, "Could not queue the normal Wireless start")
+        }
         return Result.failure()
     }
 
@@ -138,6 +201,7 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
     companion object {
         const val KEY_START_METHOD = "start_method"
         const val KEY_ADB_ROOT = "adb_root"
+        const val KEY_FORCE_NORMAL = "force_normal"
 
         /**
          * The unique name the queued start goes under. Named once because three places cancel it:
@@ -156,8 +220,12 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
             context: Context,
             startMethod: Int = ShizukuSettings.StartMethod.WIRELESS,
             immediate: Boolean = false,
-            adbRoot: Boolean = false
+            adbRoot: Boolean = false,
+            forceNormal: Boolean = false
         ): Boolean {
+            // A new request starts a new chain, so the attempt count from the last one does not
+            // carry into it. WorkManager's retry does not come through here and keeps the count.
+            ShizukuSettings.setForcedStartAttempts(0)
             val cb = Constraints.Builder()
             // Waiting for a network is only worth it when the start has no other way to
             // reach the port: a wireless start needs one to find the TLS port over mDNS,
@@ -173,15 +241,19 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
                 StartTransport.wifiRequired(
                     EnvironmentUtils.getAdbTcpPort(),
                     ShizukuSettings.getTcpMode(),
-                    ShizukuSettings.getForceWirelessDebugging()
+                    forceWireless = !forceNormal && ShizukuSettings.getForceWirelessDebugging()
                 )
             if (needsNetwork && !immediate)
-                cb.setRequiredNetworkType(NetworkType.UNMETERED)
+                // Local network is enough here: mDNS and the wireless port do not need an
+                // unmetered one, and requiring it skipped every start on a metered Wi-Fi or
+                // a hotspot.
+                cb.setRequiredNetworkType(NetworkType.CONNECTED)
             val constraints = cb.build()
 
             val inputData = workDataOf(
                 KEY_START_METHOD to startMethod,
-                KEY_ADB_ROOT to adbRoot
+                KEY_ADB_ROOT to adbRoot,
+                KEY_FORCE_NORMAL to forceNormal
             )
 
             val requestBuilder = OneTimeWorkRequestBuilder<AdbStartWorker>()

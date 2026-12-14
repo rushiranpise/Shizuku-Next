@@ -4,6 +4,13 @@ import com.reandroid.arsc.chunk.xml.AndroidManifestBlock
 import com.reandroid.arsc.chunk.xml.ResXmlElement
 import java.util.function.Predicate
 
+/** The package stock Shizuku is installed as, which clients written before a rename still name. */
+internal const val CANONICAL_PACKAGE_NAME = "moe.shizuku.privileged.api"
+internal const val CANONICAL_START_ACTION = "$CANONICAL_PACKAGE_NAME.START"
+internal const val CANONICAL_STOP_ACTION = "$CANONICAL_PACKAGE_NAME.STOP"
+
+private const val ANDROID_ATTR_NAME = 0x01010003
+
 /**
  * [value] with a leading [oldPackage] replaced by [newPackage], or null when this value has nothing
  * to do with the old package name.
@@ -82,7 +89,39 @@ internal fun AndroidManifestBlock.renamePackage(
 ): Int {
     val rewritten = rewritePackageReferences(oldPackageName, newPackageName)
     packageName = newPackageName
+    addCanonicalStartStopActions()
     return rewritten
+}
+
+/**
+ * Puts the START and STOP actions stock clients send back beside the renamed ones.
+ *
+ * The rewrite above turns `moe.shizuku.privileged.api.START` into `<new>.START`, which is right for
+ * the copy but leaves nothing for an automation that finds the manager by whichever package it is
+ * installed under and still sends the action it was written with. The copy keeps both, and the two
+ * receivers check both; the token check in AuthenticatedReceiver is untouched. That is issue #349.
+ */
+private fun AndroidManifestBlock.addCanonicalStartStopActions() {
+    val filters = mutableListOf<ResXmlElement>()
+    recursiveElements().forEachRemaining { element ->
+        if (element.getName() == "intent-filter") filters.add(element)
+    }
+
+    filters.forEach { filter ->
+        val actions = mutableListOf<String>()
+        filter.getElements(Predicate { it.getName() == "action" }).forEachRemaining { action ->
+            action.getAttributes().asSequence().firstOrNull { it.name == "name" }
+                ?.valueAsString?.let(actions::add)
+        }
+
+        listOf(".START" to CANONICAL_START_ACTION, ".STOP" to CANONICAL_STOP_ACTION)
+            .forEach { (suffix, canonical) ->
+                if (canonical in actions || actions.none { it.endsWith(suffix) }) return@forEach
+                filter.newElement("action")
+                    .getOrCreateAndroidAttribute("name", ANDROID_ATTR_NAME)
+                    .setValueAsString(canonical)
+            }
+    }
 }
 
 /**

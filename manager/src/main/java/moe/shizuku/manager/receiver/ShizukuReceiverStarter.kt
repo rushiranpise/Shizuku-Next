@@ -116,8 +116,9 @@ object ShizukuReceiverStarter {
         // set them.
         val inFlightAgeMs = AdbStartRun.inFlightAgeMs()
             ?: ShizukuStateMachine.startingAgeMs()?.takeIf { it < ShizukuStateMachine.STARTING_GRACE_MS }
-        val binderAlive = UserHandleCompat.myUserId() > 0 ||
-            ShizukuStateMachine.update() == ShizukuStateMachine.State.RUNNING
+        // Asked of the binder on every user. A non-owner user is not proof that a server runs:
+        // the manager in a work profile can see the binder too.
+        val binderAlive = ShizukuStateMachine.update() == ShizukuStateMachine.State.RUNNING
         // Before the first unlock nothing below may touch WorkManager: its database is in storage
         // that cannot be read yet, and asking for it takes the process down. A wireless start is
         // made in the foreground service instead; any other waits for the unlock to ask again.

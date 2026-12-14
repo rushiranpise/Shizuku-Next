@@ -26,6 +26,14 @@ import moe.shizuku.manager.utils.runShellCommand
  * The local package manager is the fallback rather than the starting point: on a phone with no
  * Shizuku running there is nothing else, and a short list beats no list.
  */
+/**
+ * A package that is not installed, tagged with the user it is gone from.
+ *
+ * A removed package has no application record, so it has no uid to tell a work copy from the
+ * owner's. The tag is what keys the row, filters its profile, and opens the right detail screen.
+ */
+class RemovedPackageInfo(val removedUser: Int) : PackageInfo()
+
 object InstalledPackages {
 
     private const val TAG = "InstalledPackages"
@@ -66,7 +74,19 @@ object InstalledPackages {
         val packages = mutableListOf<PackageInfo>()
         ShizukuSystemApis.getUsers().forEach { user ->
             ShizukuSystemApis.getInstalledPackagesAsShell(flags.toLong(), user.id).forEach { pi ->
-                val uid = pi.applicationInfo?.uid ?: return@forEach
+                val uid = pi.applicationInfo?.uid
+                if (uid == null) {
+                    // A package with no application record is one that was removed. It has no
+                    // uid, so the user it was removed from is carried on the row instead.
+                    val removed = RemovedPackageInfo(user.id)
+                    removed.packageName = pi.packageName
+                    removed.versionName = pi.versionName
+                    removed.versionCode = pi.versionCode
+                    removed.firstInstallTime = pi.firstInstallTime
+                    removed.lastUpdateTime = pi.lastUpdateTime
+                    if (seen.add("${pi.packageName}#removed@${user.id}")) packages += removed
+                    return@forEach
+                }
                 if (seen.add("${pi.packageName}#$uid")) packages += pi
             }
         }
@@ -155,11 +175,19 @@ object InstalledPackages {
         if (!ShizukuStateMachine.isRunning()) return null
 
         val found = mutableSetOf<String>()
+        var readAny = false
         ShizukuSystemApis.getUsers().forEach { user ->
-            LauncherCategories.forEach { category ->
+            LauncherCategories.forEach categoryLoop@ { category ->
                 val command = "cmd package query-activities --brief" +
                     " -a android.intent.action.MAIN -c $category --user ${user.id}"
-                val output = runShellCommand(command) ?: return null
+                // One user whose query fails must not hide the entries the other users gave:
+                // the list keeps what it could read, and is only unknown when nothing worked.
+                val output = runShellCommand(command)
+                if (output == null) {
+                    Diag.warn(TAG, "no launcher entries for user ${user.id} from $category")
+                    return@categoryLoop
+                }
+                readAny = true
 
                 output.lineSequence()
                     .map { it.trim() }
@@ -170,7 +198,7 @@ object InstalledPackages {
             }
         }
 
-        return found
+        return if (readAny) found else null
     }
 
     /**

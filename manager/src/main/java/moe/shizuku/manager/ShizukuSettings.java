@@ -122,6 +122,9 @@ public class ShizukuSettings {
         /** Whether a Root start with no root may fall back to an ADB start. */
         public static final String KEY_ADB_FALLBACK = "adb_fallback";
         public static final String KEY_FORCE_WIRELESS_DEBUGGING = "force_wireless_debugging";
+
+        /** How many attempts the current no-network start has made, carried across workers. */
+        public static final String KEY_FORCED_START_ATTEMPTS = "forced_start_attempts";
         public static final String KEY_PERSIST_ADB_PORT = "persist_adb_port";
 
         /** Whether the persistent ADB port was written by the no-network fallback, not by the user. */
@@ -692,6 +695,21 @@ public class ShizukuSettings {
     }
 
     /**
+     * How many attempts the current no-network start has made, carried across workers.
+     *
+     * WorkManager's own retry count is not always visible to the new worker, so the attempt number
+     * is kept here as well. A new start resets it; a retry reads the value the previous attempt
+     * saved.
+     */
+    public static int getForcedStartAttempts() {
+        return getPreferences().getInt(Keys.KEY_FORCED_START_ATTEMPTS, 0);
+    }
+
+    public static void setForcedStartAttempts(int attempts) {
+        getPreferences().edit().putInt(Keys.KEY_FORCED_START_ATTEMPTS, attempts).apply();
+    }
+
+    /**
      * Keep the classic ADB port open across reboots by writing persist.adb.tcp.port, so a
      * start after a reboot has a port to use with no network, no hotspot and no race.
      *
@@ -828,10 +846,10 @@ public class ShizukuSettings {
     /**
      * Whether the floating navigation bar stays visible while a page scrolls.
      *
-     * Off by default: the bar is meant to stay out of the way of long lists.
+     * Keep the full-size bar visible unless the user requests a compact bar while scrolling.
      */
     public static boolean getAlwaysShowNavigationBar() {
-        return getPreferences().getBoolean(Keys.KEY_ALWAYS_SHOW_NAVIGATION_BAR, false);
+        return getPreferences().getBoolean(Keys.KEY_ALWAYS_SHOW_NAVIGATION_BAR, true);
     }
 
     public static void setAlwaysShowNavigationBar(boolean enable) {

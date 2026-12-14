@@ -9,6 +9,7 @@ import com.topjohnwu.superuser.Shell
 import moe.shizuku.manager.ktx.logd
 import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.manage.Activities
+import moe.shizuku.manager.manage.LabSwitch
 import moe.shizuku.manager.receiver.UserUnlockedStarter
 import moe.shizuku.manager.receiver.WatchdogAlarmReceiver
 import moe.shizuku.manager.service.HidingWatchService
@@ -17,7 +18,6 @@ import moe.shizuku.manager.service.WatchdogService
 import moe.shizuku.manager.utils.AppLocale
 import moe.shizuku.manager.utils.BootTimeline
 import moe.shizuku.manager.utils.Diag
-import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.worker.UpdateCheckWorker
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import rikka.core.util.BuildUtils.atLeast30
@@ -107,6 +107,15 @@ class ShizukuApplication : Application() {
         // The sound lock has no keyguard change to listen to either, so the same process start,
         // unlock and boot paths that bring the hiding watch back bring it back too.
         RingerLockService.startIfEnabled(context, "process start")
+
+        // This widget reads Binder availability even when the manager UI was never opened.
+        val refreshAutostartWidget = {
+            runCatching { LabSwitch.notifyChanged(context, LabSwitch.AUTOSTART) }
+                .onFailure { Diag.warn("ShizukuApplication", "Could not refresh the autostart widget", it) }
+        }
+        Shizuku.addBinderDeadListener { refreshAutostartWidget() }
+        Shizuku.addBinderReceivedListener { refreshAutostartWidget() }
+        refreshAutostartWidget()
 
         // An activity launched through the assistant is swapped out and swapped back within a
         // couple of seconds, and the only way that goes wrong for good is the process dying in

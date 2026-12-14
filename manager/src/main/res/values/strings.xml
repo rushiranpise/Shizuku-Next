@@ -195,8 +195,11 @@
     <string name="labs_bulk_progress_title">Updating apps</string>
     <string name="labs_bulk_progress">Changing %1$d of %2$d...</string>
     <string name="labs_bulk_result_title">Bulk update finished</string>
-    <string name="labs_bulk_result_summary">Changed: %1$d, failed: %2$d.</string>
+    <string name="labs_bulk_result_summary">Succeeded: %1$d, failed: %2$d.</string>
     <string name="labs_bulk_failed_hint">Some apps did not accept the change. Their state may not have changed.</string>
+    <string name="labs_read_failed">Could not read current app states.</string>
+    <string name="labs_autostart_unsupported">Autostart requires Android 9 or newer.</string>
+    <string name="labs_autostart_uid_rule">A UID rule controls autostart. Only per-app rules can be changed here.</string>
     <string name="labs_bulk_apply">Apply</string>
     <string name="labs_bulk_done">Done</string>
     <string name="labs_pinned_note">Pinned apps stay at the top and are skipped by bulk changes.</string>
@@ -236,6 +239,10 @@
     <string name="hiding_gate_disabled">Disabled</string>
     <string name="hiding_restart_on_open">Close and reopen on launch</string>
     <string name="hiding_restart_on_open_summary">Apps on a list are closed and opened again when you start them, so they read the hidden settings. An app that was mid-edit loses what it had not saved.</string>
+    <string name="hiding_restore_delay">Restore delay</string>
+    <string name="hiding_restore_delay_summary">Wait before restoring settings when you leave an app. Return during the wait to keep your progress. Set to 0 to restore immediately.</string>
+    <string name="hiding_restore_delay_value">%1$d s</string>
+    <string name="hiding_restore_delay_range">Seconds (0–3600)</string>
     <string name="hiding_gate_kept">%1$d kept</string>
     <string name="hiding_filter_hidden">Hidden</string>
     <string name="hiding_open_with_hiding">Open with the settings hidden</string>
@@ -502,6 +509,7 @@
     <string name="hiding_vpn_client_none">Not chosen: select the VPN app</string>
 
     <string name="hiding_notification_channel">Hiding</string>
+    <string name="hiding_notification_idle_channel">Waiting for listed apps</string>
     <string name="hiding_notification_title">Settings are hidden</string>
     <string name="hiding_notification_text">Tap to restore them.</string>
 
@@ -562,6 +570,7 @@
     <string name="catalog_filter_sort">Sort</string>
     <string name="catalog_filter_category">Category</string>
     <string name="catalog_filter_updated">Updated</string>
+    <string name="catalog_filter_release_date">Release date</string>
     <string name="catalog_filter_all_categories">All categories</string>
     <string name="catalog_updated_any">Any time</string>
     <string name="catalog_updated_last_7">Last 7 days</string>
@@ -790,6 +799,8 @@
     <string name="settings_use_system_color_summary">Follow the system palette</string>
     <string name="settings_always_show_navigation_bar">Always show navigation bar</string>
     <string name="settings_always_show_navigation_bar_summary">Keep the tab bar visible when you scroll down.</string>
+    <string name="settings_compact_navigation_bar_summary">When this is off, scrolling shrinks the tab bar to a compact bar.</string>
+    <string name="settings_navigation_bar_touch_exploration_summary">The tab bar stays full size while touch exploration is on.</string>
     <string name="settings_show_scroll_to_top">Show scroll to top button</string>
     <string name="settings_show_scroll_to_top_summary">Show the floating button that returns long lists to the top.</string>
     <string name="settings_secure_quick_tiles">Secure quick tiles</string>

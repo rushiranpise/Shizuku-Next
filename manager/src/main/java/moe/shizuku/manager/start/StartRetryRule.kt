@@ -37,4 +37,13 @@ internal object StartRetryRule {
      */
     fun shouldRetry(forced: Boolean, attemptsMade: Int): Boolean =
         !forced || attemptsMade < FORCED_ATTEMPTS
+
+    /**
+     * The attempt number to report and decide on.
+     *
+     * Whichever count is further along wins: WorkManager increments its own on a retry, while the
+     * carried count survives a retry that arrives as a new worker. Both are one-based here.
+     */
+    fun attemptsMade(runAttemptCount: Int, carriedAttempts: Int): Int =
+        maxOf(runAttemptCount + 1, carriedAttempts + 1)
 }

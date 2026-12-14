@@ -1,6 +1,7 @@
 package moe.shizuku.manager.manage
 
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.utils.UserHandleCompat
 
 /**
  * The activities somebody saved, newest first.
@@ -18,16 +19,22 @@ object ActivityFavorites {
 
     private const val PREF = "activities_saved"
 
-    /** Between the three fields of one saved activity. */
+    /** Between the fields of one saved activity. */
     private const val FIELD = "\u001F"
 
     /** Between one saved activity and the next. */
     private const val RECORD = "\u001E"
 
     /** One saved activity, as it is stored and shown. */
-    data class Saved(val packageName: String, val name: String, val title: String) {
+    data class Saved(
+        val packageName: String,
+        val name: String,
+        val title: String,
+        /** The Android user the app belongs to; an old record without one is the owner's. */
+        val userId: Int = UserHandleCompat.myUserId()
+    ) {
         /** What a saved activity is matched by, the same key a row carries. */
-        val key: String get() = packageName + "/" + name
+        val key: String get() = FirewallKey.of(userId, packageName) + "/" + name
     }
 
     fun all(): List<Saved> = parse(ShizukuSettings.getPreferences().getString(PREF, null))
@@ -45,8 +52,12 @@ object ActivityFavorites {
         return next
     }
 
-    fun remove(packageName: String, name: String): List<Saved> {
-        val key = packageName + "/" + name
+    fun remove(
+        packageName: String,
+        name: String,
+        userId: Int = UserHandleCompat.myUserId()
+    ): List<Saved> {
+        val key = FirewallKey.of(userId, packageName) + "/" + name
         val next = all().filterNot { it.key == key }
         write(next)
         return next
@@ -54,7 +65,7 @@ object ActivityFavorites {
 
     /** The saved list with [activity] either added in front of it or taken out of it. */
     internal fun toggled(now: List<Saved>, activity: Activities.Activity): List<Saved> {
-        val saved = Saved(activity.packageName, activity.name, activity.title)
+        val saved = Saved(activity.packageName, activity.name, activity.title, activity.userId)
         return if (now.any { it.key == saved.key }) {
             now.filterNot { it.key == saved.key }
         } else {
@@ -67,7 +78,9 @@ object ActivityFavorites {
     }
 
     internal fun format(saved: List<Saved>): String =
-        saved.joinToString(RECORD) { it.packageName + FIELD + it.name + FIELD + it.title }
+        saved.joinToString(RECORD) {
+            it.packageName + FIELD + it.name + FIELD + it.title + FIELD + it.userId
+        }
 
     /**
      * The saved activities a stored line holds.
@@ -81,11 +94,17 @@ object ActivityFavorites {
 
         return text.split(RECORD).mapNotNull { record ->
             val parts = record.split(FIELD)
-            if (parts.size != 3) return@mapNotNull null
+            // Three fields is a record from before the user was stored; that user is the owner.
+            if (parts.size != 3 && parts.size != 4) return@mapNotNull null
 
             val packageName = parts[0]
             val name = parts[1]
-            if (packageName.isEmpty() || name.isEmpty()) null else Saved(packageName, name, parts[2])
+            val userId = parts.getOrNull(3)?.toIntOrNull() ?: UserHandleCompat.myUserId()
+            if (packageName.isEmpty() || name.isEmpty()) {
+                null
+            } else {
+                Saved(packageName, name, parts[2], userId)
+            }
         }
     }
 }

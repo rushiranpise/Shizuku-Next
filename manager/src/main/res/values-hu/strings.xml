@@ -949,6 +949,7 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="snackbar_battery_optimization_settings">Kérjük, kapcsolja ki az
         akkumulátoroptimalizálást a funkció használatához.</string>
     <string name="snackbar_action_fix">Javítás</string>
+    <string name="update_whats_new_title">Újdonságok a %1$s verzióban</string>
     <string name="update_notification_channel">Alkalmazásfrissítések</string>
     <string name="update_notification_title">Shizuku-frissítés érhető el</string>
     <string name="update_notification_text">Elérhető az %1$s verzió. Koppints a Shizuku megnyitásához.</string>
@@ -1133,6 +1134,8 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="manage_filter_system">Rendszer</string>
     <string name="manage_filter_disabled">Tiltott</string>
     <string name="manage_filter_hidden">Rejtett</string>
+    <string name="manage_filter_personal">Személyes profil</string>
+    <string name="manage_filter_work">Munka Profil</string>
     <string name="manage_filter_empty">Semmi nincs ezzel a szűréssel.</string>
     <string name="manage_empty">Nem találhatók alkalmazások.</string>
     <string name="manage_status_system">Rendszer</string>

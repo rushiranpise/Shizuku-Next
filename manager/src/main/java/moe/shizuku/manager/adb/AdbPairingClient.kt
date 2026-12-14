@@ -7,6 +7,7 @@ import com.android.org.conscrypt.Conscrypt
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.net.InetSocketAddress
 import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -25,6 +26,8 @@ private const val kExportedKeySize = 64
 
 private const val kPairingPacketHeaderSize = 6
 
+private const val kSocketTimeoutMs = 30_000
+
 private class PeerInfo(
         val type: Byte,
         data: ByteArray) {
@@ -37,7 +40,7 @@ private class PeerInfo(
 
     enum class Type(val value: Byte) {
         ADB_RSA_PUB_KEY(0.toByte()),
-        ADB_DEVICE_GUID(0.toByte()),
+        ADB_DEVICE_GUID(1.toByte()),
     }
 
     fun writeTo(buffer: ByteBuffer) {
@@ -230,19 +233,21 @@ class AdbPairingClient(private val host: String, private val port: Int, private 
 
     private fun setupTlsConnection() {
         socket = Socket()
-        socket.connect(java.net.InetSocketAddress(host, port), 5000)
-        socket.soTimeout = 15000
+        socket.connect(InetSocketAddress(host, port), 5_000)
+        socket.soTimeout = kSocketTimeoutMs
         socket.tcpNoDelay = true
 
         val sslContext = key.sslContext
         val sslSocket = sslContext.socketFactory.createSocket(socket, host, port, true) as SSLSocket
+        sslSocket.soTimeout = kSocketTimeoutMs
         sslSocket.startHandshake()
         Log.d(TAG, "Handshake succeeded.")
 
         inputStream = DataInputStream(sslSocket.inputStream)
         outputStream = DataOutputStream(sslSocket.outputStream)
 
-        val pairCodeBytes = pairCode.toByteArray()
+        // The bytes, not the character count: a non-ASCII code made the array too small.
+        val pairCodeBytes = pairCode.toByteArray(Charsets.UTF_8)
         val keyMaterial = Conscrypt.exportKeyingMaterial(sslSocket, kExportedKeyLabel, null, kExportedKeySize)
             ?: throw IllegalStateException("The TLS session exported no keying material")
         val passwordBytes = ByteArray(pairCodeBytes.size + keyMaterial.size)

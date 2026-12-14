@@ -134,11 +134,14 @@ import moe.shizuku.manager.shell.ShellSuggestion
 import moe.shizuku.manager.shell.ShellSuggestions
 import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.ui.component.appLabel
+import moe.shizuku.manager.ui.component.isPersonalProfile
+import moe.shizuku.manager.ui.component.packageLine
 import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.shell.ShellLine
 import moe.shizuku.manager.shell.ShellSession
 import moe.shizuku.manager.utils.EnvironmentUtils
 import moe.shizuku.manager.utils.ShizukuStateMachine
+import moe.shizuku.manager.utils.UserHandleCompat
 import rikka.shizuku.Shizuku
 
 /** How much scrollback to keep. A command like `logcat` would otherwise grow without end. */
@@ -466,11 +469,19 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
         focus.requestFocus()
     }
 
-    fun fillFromChip(quick: QuickCommand, packageName: String) {
+    fun fillFromChip(quick: QuickCommand, picked: PackageInfo) {
+        val userId = UserHandleCompat.getUserId(picked.applicationInfo?.uid ?: 0)
         fill(
             buildString {
                 append(quick.command)
-                append(packageName)
+                // A command names the package for the caller's own user unless it is told
+                // otherwise, so a work copy needs its user in front of it. Every chip that
+                // takes a package takes --user after its own subcommand, which is where
+                // this lands.
+                if (!picked.isPersonalProfile()) {
+                    append("--user ").append(userId).append(' ')
+                }
+                append(picked.packageName)
                 if (quick.needsArgument) append(' ')
             }
         )
@@ -753,7 +764,7 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.shell_clear)) },
-                                onClick = { menuOpen = false; lines.clear() }
+                                onClick = { menuOpen = false; lines.clear(); lineEpoch++ }
                             )
                         }
                     }
@@ -1105,8 +1116,11 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
             title = stringResource(R.string.shell_variables_pick_app),
             installed = installed,
             onDismiss = { packageFor = null }
-        ) { packageName ->
-            values = values + (name to packageName)
+        ) { picked ->
+            // A variable is a value of its own, not a command argument, so it stays the package
+            // name. The picker row shows the copy's user, which is what tells a work app from
+            // the personal one here.
+            values = values + (name to picked.packageName)
             packageFor = null
         }
     }
@@ -1236,9 +1250,9 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
             title = stringResource(quick.label),
             installed = installed,
             onDismiss = { pickFor = null }
-        ) { packageName ->
+        ) { picked ->
             pickFor = null
-            fillFromChip(quick, packageName)
+            fillFromChip(quick, picked)
         }
     }
 }
@@ -1388,7 +1402,7 @@ private fun PackagePickerDialog(
     title: String,
     installed: List<PackageInfo>,
     onDismiss: () -> Unit,
-    onPick: (String) -> Unit
+    onPick: (PackageInfo) -> Unit
 ) {
     val context = LocalContext.current
     val pm = context.packageManager
@@ -1437,12 +1451,14 @@ private fun PackagePickerDialog(
                     else -> LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
                         items(shown, key = { it.rowKey() }) { pi ->
                             ListItem(
-                                modifier = Modifier.clickable { onPick(pi.packageName) },
+                                modifier = Modifier.clickable { onPick(pi) },
                                 leadingContent = { AppIcon(pi) },
                                 headlineContent = { Text(appLabel(pm, pi)) },
                                 supportingContent = {
+                                    // The package and, for a work copy, the user it belongs
+                                    // to: two rows of the same app are not the same app.
                                     Text(
-                                        pi.packageName,
+                                        pi.packageLine(),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )

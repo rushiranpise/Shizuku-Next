@@ -15,6 +15,7 @@ import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.ShizukuStateMachine
+import moe.shizuku.manager.utils.UserHandleCompat
 import moe.shizuku.manager.utils.runShellCommand
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 
@@ -73,12 +74,14 @@ object Activities {
         /** What the app calls it in its own manifest, or null when it just uses the app's name. */
         val label: String?,
         val exported: Boolean,
-        val launcher: Boolean
+        val launcher: Boolean,
+        /** The Android user the app belongs to: a work profile is a second user. */
+        val userId: Int = UserHandleCompat.myUserId()
     ) {
         val component: ComponentName get() = ComponentName(packageName, name)
 
         /** What identifies this activity on its own, for a list that outlives the screen. */
-        val key: String get() = packageName + "/" + name
+        val key: String get() = FirewallKey.of(userId, packageName) + "/" + name
 
         /** The last part of the class name, which is what a person recognises. */
         val shortName: String get() = name.substringAfterLast('.')
@@ -98,20 +101,26 @@ object Activities {
      * not pay for a second round of package manager calls.
      */
     fun of(packageManager: PackageManager, info: PackageInfo): List<Activity> {
-        val launcher = runCatching {
+        val userId = UserHandleCompat.getUserId(info.applicationInfo?.uid ?: 0)
+        // This package manager answers for the user this app runs as. A work copy's launcher
+        // entry and labels are not visible to it, so they are left empty rather than guessed from
+        // the personal copy of the same name.
+        val own = userId == UserHandleCompat.myUserId()
+
+        val launcher = if (own) runCatching {
             packageManager.getLaunchIntentForPackage(info.packageName)?.component?.className
-        }.getOrNull()
+        }.getOrNull() else null
 
         // What the app calls itself. An activity with no label of its own is given the app's, and
         // inside one app's list a row headed by the app's own name says nothing at all - which is
         // what every row said before this. Dropped, so the row is headed by the class name instead.
-        val appLabel = runCatching {
+        val appLabel = if (own) runCatching {
             info.applicationInfo?.let { packageManager.getApplicationLabel(it)?.toString() }
-        }.getOrNull()
+        }.getOrNull() else null
 
         return order(
             info.activities.orEmpty().map { declared ->
-                activity(packageManager, declared, launcher, appLabel)
+                activity(packageManager, declared, launcher, appLabel, userId)
             }
         )
     }
@@ -133,9 +142,13 @@ object Activities {
      * back empty for the same apps the package list used to leave out - and an app that is in the
      * list but opens onto no activities reads as an app that has none.
      */
-    fun of(context: Context, packageName: String): List<Activity> {
+    fun of(
+        context: Context,
+        packageName: String,
+        userId: Int = UserHandleCompat.myUserId()
+    ): List<Activity> {
         val packageManager = context.packageManager
-        val info = InstalledPackages.one(context, packageName, PackageManager.GET_ACTIVITIES)
+        val info = InstalledPackages.one(context, packageName, PackageManager.GET_ACTIVITIES, userId)
             ?: return emptyList()
         return of(packageManager, info)
     }
@@ -146,14 +159,19 @@ object Activities {
      * Read through the same path the list is, because what is saved is a component name and the
      * app it belongs to can be one this app cannot see without the shell.
      */
-    fun one(context: Context, packageName: String, name: String): Activity? =
-        of(context, packageName).firstOrNull { it.name == name }
+    fun one(
+        context: Context,
+        packageName: String,
+        name: String,
+        userId: Int = UserHandleCompat.myUserId()
+    ): Activity? = of(context, packageName, userId).firstOrNull { it.name == name }
 
     private fun activity(
         packageManager: PackageManager,
         declared: ActivityInfo,
         launcher: String?,
-        appLabel: String?
+        appLabel: String?,
+        userId: Int
     ): Activity = Activity(
         packageName = declared.packageName ?: "",
         name = declared.name ?: "",
@@ -163,12 +181,36 @@ object Activities {
             .getOrNull()
             ?.takeIf { it.isNotBlank() && it != declared.name && it != appLabel },
         exported = declared.exported,
-        launcher = declared.name == launcher
+        launcher = declared.name == launcher,
+        userId = userId
     )
 
     // ---- starting one ------------------------------------------------------------
 
-    fun launch(context: Context, activity: Activity): Outcome = launch(context, activity, activity.exported, activity.launcher)
+    fun launch(context: Context, activity: Activity): Outcome {
+        // A work copy's activity is started as its user through the shell. This app's package
+        // manager only knows the user it runs as, so the local path would open the personal copy
+        // of the same name.
+        if (activity.userId != UserHandleCompat.myUserId()) {
+            if (!ShizukuStateMachine.isRunning()) return Outcome.NO_SHELL
+            return if (startAsShell(activity)) {
+                Diag.info(TAG, "started ${activity.component} as user ${activity.userId}")
+                Outcome.STARTED
+            } else {
+                Outcome.REFUSED
+            }
+        }
+        return launch(context, activity, activity.exported, activity.launcher)
+    }
+
+    /** `am start` for an activity of another user, with a marker for "the shell ran". */
+    private fun startAsShell(activity: Activity): Boolean {
+        val output = runShellCommand(
+            // Quoted: the name of a nested class has a $ in it, which the shell would expand.
+            "am start --user ${activity.userId} -n '${activity.component.flattenToString()}'; echo started"
+        ) ?: return false
+        return !output.contains("Error")
+    }
 
     private fun launch(context: Context, activity: Activity, exported: Boolean, launcher: Boolean): Outcome {
         if (exported || launcher) {
@@ -209,11 +251,23 @@ object Activities {
      * would be a strange thing to hand somebody. So a refused start falls through to the same
      * swap rather than reporting the refusal the platform gave.
      */
-    fun launch(context: Context, intent: Intent): Outcome {
+    fun launch(context: Context, intent: Intent): Outcome =
+        launch(context, intent, UserHandleCompat.myUserId())
+
+    /**
+     * Starts [intent] as [userId]. A non-owner user goes through `am start --user`, because the
+     * in-process start and the assistant both act as the user this app runs as.
+     */
+    fun launch(context: Context, intent: Intent, userId: Int): Outcome {
         // Nothing here is an activity, so there is no task to join: without this the platform
         // refuses the start outright with "Calling startActivity() from outside of an Activity
         // context requires the FLAG_ACTIVITY_NEW_TASK flag".
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        if (userId != UserHandleCompat.myUserId()) {
+            if (!ShizukuStateMachine.isRunning()) return Outcome.NO_SHELL
+            return if (startAsShell(intent, userId)) Outcome.STARTED else Outcome.REFUSED
+        }
 
         if (runCatching { context.startActivity(intent) }.isSuccess) {
             Diag.info(TAG, "started an intent for ${intent.component ?: intent.action}")
@@ -239,8 +293,17 @@ object Activities {
      * There is no elevated route here the way an activity has one. The assistant swap points the
      * system at a component to *start*; nothing about it sends a broadcast.
      */
-    fun broadcast(context: Context, intent: Intent): Outcome {
-        if (ShizukuStateMachine.isRunning() && broadcastAsShell(intent)) {
+    fun broadcast(context: Context, intent: Intent): Outcome =
+        broadcast(context, intent, UserHandleCompat.myUserId())
+
+    /** Sends [intent] as [userId], through `am broadcast --user` for a non-owner user. */
+    fun broadcast(context: Context, intent: Intent, userId: Int): Outcome {
+        if (userId != UserHandleCompat.myUserId()) {
+            if (!ShizukuStateMachine.isRunning()) return Outcome.NO_SHELL
+            return if (broadcastAsShell(intent, userId)) Outcome.STARTED else Outcome.REFUSED
+        }
+
+        if (ShizukuStateMachine.isRunning() && broadcastAsShell(intent, userId)) {
             Diag.info(TAG, "broadcast as the shell: ${intent.action ?: intent.component}")
             return Outcome.STARTED
         }
@@ -259,12 +322,20 @@ object Activities {
      * The marker after it, because the command answers with nothing and an empty answer is how
      * this app spells "the shell did not run" - the same trade the assist key press makes.
      */
-    private fun broadcastAsShell(intent: Intent): Boolean {
+    private fun broadcastAsShell(intent: Intent, userId: Int): Boolean {
         val arguments = intentArguments(intent).joinToString(" ") { it }
         // Written down before it runs: a broadcast that does not arrive leaves nothing else
         // behind, and the command is the only record of what was actually sent.
-        Diag.info(TAG, "am broadcast $arguments")
-        return runShellCommand("am broadcast $arguments; echo broadcast") != null
+        Diag.info(TAG, "am broadcast --user $userId $arguments")
+        return runShellCommand("am broadcast --user $userId $arguments; echo broadcast") != null
+    }
+
+    /** `am start` for an intent of another user, with a marker for "the shell ran". */
+    private fun startAsShell(intent: Intent, userId: Int): Boolean {
+        val arguments = intentArguments(intent).joinToString(" ") { it }
+        Diag.info(TAG, "am start --user $userId $arguments")
+        val output = runShellCommand("am start --user $userId $arguments; echo started") ?: return false
+        return !output.contains("Error")
     }
 
     /**

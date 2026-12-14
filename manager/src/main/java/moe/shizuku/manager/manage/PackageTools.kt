@@ -250,10 +250,22 @@ object PackageTools {
 
         val ai = info.applicationInfo
         val uninstalled = ai == null
-        val label = runCatching { ai?.loadLabel(pm)?.toString() ?: packageName }
-            .getOrDefault(packageName)
+        // A work copy's label cannot be read from here: the local package manager knows the
+        // personal user, so asking it would show the personal copy's label for the work row.
+        // The package name is the honest answer instead.
+        val label = if (userId == UserHandleCompat.myUserId()) {
+            runCatching { ai?.loadLabel(pm)?.toString() }
+                .getOrNull()
+                ?.takeIf { it.isNotBlank() }
+                ?: packageName
+        } else {
+            packageName
+        }
 
         val running = ShizukuStateMachine.isRunning()
+        // Every user's launcher entries, so a work copy is answered for its own user and not
+        // for a personal app that happens to have the same name.
+        val launchable = InstalledPackages.launchableKeys()
 
         return AppDetail(
             packageName = packageName,
@@ -273,7 +285,7 @@ object PackageTools {
             abi = abiOf(ai),
             dataDir = ai?.dataDir,
             signature = signatureOf(info),
-            installer = installerOf(context, packageName),
+            installer = installerOf(context, packageName, userId),
             debuggable = ai != null && (ai.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
             backupAllowed = ai != null && (ai.flags and ApplicationInfo.FLAG_ALLOW_BACKUP) != 0,
             systemApp = ai != null && (ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0,
@@ -282,12 +294,19 @@ object PackageTools {
             enabled = ai?.enabled ?: false,
             firstInstall = info.firstInstallTime,
             lastUpdate = info.lastUpdateTime,
-            hasLauncher = runCatching { pm.getLaunchIntentForPackage(packageName) != null }
-                .getOrDefault(false),
+            hasLauncher = if (launchable != null) {
+                FirewallKey.of(userId, packageName) in launchable
+            } else {
+                // Without a shell only this app's user can be asked, and only when it is the one
+                // the copy belongs to.
+                userId == UserHandleCompat.myUserId() &&
+                    runCatching { pm.getLaunchIntentForPackage(packageName) != null }
+                        .getOrDefault(false)
+            },
             permissions = permissionsOf(pm, info),
             ops = if (running) readOps(context, packageName, userId) else emptyList(),
             bucket = if (running) readBucket(context, packageName, userId) else null,
-            batteryUnrestricted = running && isBatteryUnrestricted(context, packageName),
+            batteryUnrestricted = running && isBatteryUnrestricted(context, packageName, userId),
             networkBlocked = if (running) {
                 readNetworkBlockedForDisplay(context, FirewallKey.of(userId, packageName))
             } else {
@@ -484,11 +503,31 @@ object PackageTools {
         return OpMode.from(value)
     }
 
-    private fun isBatteryUnrestricted(context: Context, packageName: String): Boolean {
+    private fun isBatteryUnrestricted(
+        context: Context,
+        packageName: String,
+        userId: Int = UserHandleCompat.myUserId()
+    ): Boolean {
         val output = runShellCommand("dumpsys deviceidle whitelist") ?: return false
-        // Lines are "<list>,<package>", where the list is "system" or "user".
-        return output.lineSequence().any {
-            it.trim().substringAfter(',', "").trim() == packageName
+        val uid = uidOf(context, packageName, userId) ?: return false
+        // Lines are "<list>,<package>" or, on newer platforms, "<list>,<package>,<uid>".
+        // The platform keeps the whitelist by app id, which every user's copy shares: a work
+        // copy of a whitelisted app is exempt too, and the uid it prints is whichever copy the
+        // platform resolved. Comparing the whole uid showed the work copy as restricted while
+        // the platform was treating it as unrestricted.
+        val appId = UserHandleCompat.getAppId(uid)
+        return output.lineSequence().any { line ->
+            val fields = line.trim().split(',')
+            if (fields.size < 2) return@any false
+            if (fields[1].trim() != packageName) return@any false
+            val listedUid = fields.getOrNull(2)?.trim()?.toIntOrNull()
+            if (listedUid != null) {
+                UserHandleCompat.getAppId(listedUid) == appId
+            } else {
+                // No uid column: the package name is the only identity the list carries, and
+                // an app id is shared by every copy of it.
+                true
+            }
         }
     }
 
@@ -516,14 +555,34 @@ object PackageTools {
             .take(32) + "…"
     }.getOrNull()
 
-    private fun installerOf(context: Context, packageName: String): String? = runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            context.packageManager.getInstallSourceInfo(packageName).installingPackageName
-        } else {
-            @Suppress("DEPRECATION")
-            context.packageManager.getInstallerPackageName(packageName)
+    /**
+     * The package that installed [packageName], asked for the user the copy belongs to.
+     *
+     * The local package manager only knows the user this process runs as, and for a work copy it
+     * would answer for the personal one. A non-owner user is asked through the shell, the same
+     * way the list that named the app was read.
+     */
+    private fun installerOf(context: Context, packageName: String, userId: Int): String? {
+        if (userId != UserHandleCompat.myUserId()) {
+            val output = runShellCommand(
+                "pm list packages -i --user $userId $packageName"
+            ) ?: return null
+            return output.lineSequence()
+                .firstOrNull { it.contains("package:$packageName") }
+                ?.substringAfter("installer=", "")
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() && it != "null" }
         }
-    }.getOrNull()
+
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                context.packageManager.getInstallSourceInfo(packageName).installingPackageName
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getInstallerPackageName(packageName)
+            }
+        }.getOrNull()
+    }
 
     /** The permission state as the platform reports it the only answer worth trusting. */
     private fun granted(
@@ -619,15 +678,24 @@ object PackageTools {
         return readBucket(context, packageName, userId) == bucket
     }
 
-    fun setBatteryUnrestricted(context: Context, packageName: String, unrestricted: Boolean): Boolean {
+    fun setBatteryUnrestricted(
+        context: Context,
+        packageName: String,
+        unrestricted: Boolean,
+        userId: Int = UserHandleCompat.myUserId()
+    ): Boolean {
         if (!SAFE_SHELL_ARG.matches(packageName)) return false
+        // The command has no user argument because it does not need one: the platform resolves
+        // the package across users and keeps the entry by app id, so every copy of the app is
+        // covered by the one change. Refusing a work copy left its switch doing nothing while
+        // the platform would have accepted it, and a package installed only in the work profile
+        // resolves there too.
         val sign = if (unrestricted) "+" else "-"
         // The two entry points that exist across the range we support; the second is the
-        // newer one and is where the first goes missing. The whitelist is keyed by package
-        // name and has no per-user form, so this is the same list for every profile.
+        // newer one and is where the first goes missing.
         val ran = shellOk("dumpsys deviceidle whitelist ${quoted("$sign$packageName")}") ||
             shellOk("cmd deviceidle whitelist ${quoted("$sign$packageName")}")
-        return ran && isBatteryUnrestricted(context, packageName) == unrestricted
+        return ran && isBatteryUnrestricted(context, packageName, userId) == unrestricted
     }
 
     /** Whether the metered deny chain exists on this platform. */
@@ -815,8 +883,9 @@ object PackageTools {
     private fun changeNetworkBlocked(context: Context, key: String, blocked: Boolean): Boolean {
         if (!FirewallChain.supportsFirewall()) return false
 
-        if (FirewallChain.isOn() != true) {
-            FirewallChain.setOn(true)
+        if (FirewallChain.isOn() != true && !FirewallChain.setOn(true)) {
+            Diag.warn(TAG, "Firewall $key: the chain could not be switched on")
+            return false
         }
 
         val packageName = FirewallKey.packageOf(key)

@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.Activities
+import moe.shizuku.manager.utils.UserHandleCompat
 
 /**
  * An intent, described by hand.
@@ -72,6 +73,12 @@ internal class IntentDraft {
     var type by mutableStateOf("")
     var component by mutableStateOf("")
     var packageName by mutableStateOf("")
+
+    /**
+     * The user the picked component belongs to. The owner unless an activity of a work copy was
+     * picked; a hand-written component stays on the owner because nothing here says otherwise.
+     */
+    var userId by mutableStateOf(UserHandleCompat.myUserId())
     var categories by mutableStateOf("")
     var extras by mutableStateOf<List<Extra>>(emptyList())
     var flags by mutableStateOf<Set<Int>>(emptySet())
@@ -94,8 +101,13 @@ internal class IntentDraft {
      * a screen away, so this is the whole of the bridge between the two tabs: everything else in
      * an intent is something a person means, and the component is something a device has.
      */
-    fun prefill(packageName: String, name: String) {
+    fun prefill(
+        packageName: String,
+        name: String,
+        userId: Int = UserHandleCompat.myUserId()
+    ) {
         this.packageName = packageName
+        this.userId = userId
         component = name
         operation = IntentOperation.ACTIVITY
         message = null
@@ -188,6 +200,8 @@ internal class IntentDraft {
         data = parsed.dataString.orEmpty()
         type = parsed.type.orEmpty()
         packageName = parsed.`package`.orEmpty()
+        // A pasted intent names no user, so it is sent as the owner's.
+        userId = UserHandleCompat.myUserId()
         component = parsed.component?.flattenToString().orEmpty()
         categories = parsed.categories?.joinToString(", ").orEmpty()
         // The flags that are offered below, and only those: an intent carries them as one number,

@@ -259,6 +259,11 @@ dependencies {
     implementation "io.github.vvb2060.ndk:boringssl:20250114"
 
     implementation "org.bouncycastle:bcpkix-jdk18on:1.80"
+    // bcpkix asks for bcutil and bcprov by version range, so a cold Gradle lists every version on
+    // Maven Central first. That listing is rate limited and failed a CI build with HTTP 429.
+    // Pin the two to the versions the range picks today, so resolution needs no listing.
+    implementation "org.bouncycastle:bcutil-jdk18on:1.80.2"
+    implementation "org.bouncycastle:bcprov-jdk18on:1.80.2"
     implementation "org.jetbrains.kotlinx:kotlinx-serialization-json:1.10.0"
     implementation "org.lsposed.libcxx:libcxx:27.0.12077973"
     implementation "org.lsposed.hiddenapibypass:hiddenapibypass:6.1"

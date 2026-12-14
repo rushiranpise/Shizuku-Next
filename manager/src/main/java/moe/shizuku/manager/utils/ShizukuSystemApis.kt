@@ -3,6 +3,7 @@ package moe.shizuku.manager.utils
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.RemoteException
+import android.os.SystemClock
 import rikka.hidden.compat.PackageManagerApis
 import rikka.hidden.compat.PermissionManagerApis
 import rikka.hidden.compat.UserManagerApis
@@ -19,25 +20,35 @@ object ShizukuSystemApis {
     }
 
     private val users = arrayListOf<UserInfoCompat>()
+    private var usersAt = 0L
 
-    private fun fetchUsersOrNull(): List<UserInfoCompat>? {
+    /** How long the user list is trusted before the platform is asked again. */
+    private const val USERS_TTL_MS = 30_000L
+
+    /** The platform's user list, or null when the shell could not answer. */
+    private fun readUsers(): List<UserInfoCompat>? {
         if (!ShizukuStateMachine.isRunning()) return null
-        return try {
-            val list = UserManagerApis.getUsers(true, true, true)
-            list.map { ui -> UserInfoCompat(ui.id, ui.name) }
-        } catch (tr: Throwable) {
-            null
-        }
+        return runCatching {
+            UserManagerApis.getUsers(true, true, true).map { UserInfoCompat(it.id, it.name) }
+        }.getOrNull()
     }
 
     fun getUsers(useCache: Boolean = true): List<UserInfoCompat> {
         synchronized(users) {
-            if (!useCache || users.isEmpty()) {
-                val fetched = fetchUsersOrNull() ?: return listOf(
-                    UserInfoCompat(UserHandleCompat.myUserId(), "Owner")
-                )
-                users.clear()
-                users.addAll(fetched)
+            val stale = SystemClock.elapsedRealtime() - usersAt > USERS_TTL_MS
+            if (!useCache || users.isEmpty() || stale) {
+                // A failed refresh is not allowed to replace the cache, or a work profile that was
+                // just created would vanish from every list.
+                readUsers()?.let { fresh ->
+                    users.clear()
+                    users.addAll(fresh)
+                    usersAt = SystemClock.elapsedRealtime()
+                }
+            }
+            if (users.isEmpty()) {
+                // Nothing cached and no shell: the current user is the only safe answer, and not
+                // one to remember.
+                return listOf(UserInfoCompat(UserHandleCompat.myUserId(), "Owner"))
             }
             return users.toList()
         }

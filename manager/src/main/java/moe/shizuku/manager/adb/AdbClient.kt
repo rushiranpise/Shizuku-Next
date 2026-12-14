@@ -28,8 +28,11 @@ import java.net.InetSocketAddress
 import javax.net.ssl.SSLSocket
 
 private const val TAG = "AdbClient"
-private const val SOCKET_TIMEOUT_MS = 15_000
+private const val CONNECT_TIMEOUT_MS = 5_000
 private const val MAX_PACKET_DATA = 1024 * 1024
+
+/** A peer that accepts and then says nothing must not hold the attempt forever. */
+private const val READ_TIMEOUT_MS = 30_000
 
 /** The size of the challenge adbd sends to be signed, which is the size of the digest it stands for. */
 private const val AUTH_TOKEN_SIZE = 20
@@ -77,15 +80,25 @@ class AdbClient(
     private val outputStream get() = checkNotNull(if (useTls) tlsOutputStream else plainOutputStream) { "Not connected" }
 
     fun connect() {
+        // A retry starts from a plain socket. Left over from a failed TLS attempt, useTls and
+        // the TLS streams would send the first command down the old, dead socket.
         close()
-        useTls = false
 
+        // Assigned to the field before it is used: close() has to reach the same socket, and a
+        // connection that fails halfway must not leave it open.
         val newSocket = Socket()
         socket = newSocket
-        val address = InetSocketAddress(host, port)
-        newSocket.connect(address, 5000)
-        newSocket.soTimeout = SOCKET_TIMEOUT_MS
+        try {
+            doConnect(newSocket)
+        } catch (e: Throwable) {
+            close()
+            throw e
+        }
+    }
 
+    private fun doConnect(newSocket: Socket) {
+        newSocket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
+        newSocket.soTimeout = READ_TIMEOUT_MS
         newSocket.tcpNoDelay = true
         plainInputStream = DataInputStream(newSocket.getInputStream())
         plainOutputStream = DataOutputStream(newSocket.getOutputStream())
@@ -100,14 +113,15 @@ class AdbClient(
             write(A_STLS, A_STLS_VERSION, 0)
 
             val sslContext = key.sslContext
-            val sslSocket = sslContext.socketFactory.createSocket(newSocket, host, port, true) as SSLSocket
-            sslSocket.soTimeout = SOCKET_TIMEOUT_MS
-            sslSocket.startHandshake()
+            val tls = sslContext.socketFactory.createSocket(newSocket, host, port, true) as SSLSocket
+            // Saved before the handshake, so close() can reach it when the handshake fails.
+            tlsSocket = tls
+            tls.soTimeout = READ_TIMEOUT_MS
+            tls.startHandshake()
             Log.d(TAG, "Handshake succeeded.")
 
-            tlsSocket = sslSocket
-            tlsInputStream = DataInputStream(sslSocket.inputStream)
-            tlsOutputStream = DataOutputStream(sslSocket.outputStream)
+            tlsInputStream = DataInputStream(tls.inputStream)
+            tlsOutputStream = DataOutputStream(tls.outputStream)
             useTls = true
 
             message = read()
@@ -212,6 +226,8 @@ class AdbClient(
         runCatching { socket?.close() }
         socket = null
 
+        // Not guarded by useTls: a socket created before a failed handshake never set the flag,
+        // and it still has to be closed.
         runCatching { tlsInputStream?.close() }
         tlsInputStream = null
         runCatching { tlsOutputStream?.close() }

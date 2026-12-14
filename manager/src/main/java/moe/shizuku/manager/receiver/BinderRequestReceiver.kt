@@ -25,8 +25,17 @@ class BinderRequestReceiver : BroadcastReceiver() {
                 BootTimeline.suffix()
         )
 
-        val handled = ShellBinderRequestHandler.handleRequest(context, intent)
-        if (!handled) return
+        // Nobody to answer, so nothing to wake the server for either.
+        if (!ShellBinderRequestHandler.hasCallback(intent)) return
+
+        // The sender's uid is what the answer is checked against. A platform that cannot name
+        // it leaves the answer as it was before that check existed.
+        val callerUid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            sentFromUid.takeIf { it >= 0 }
+        } else {
+            null
+        }
+        ShellBinderRequestHandler.handleRequest(context, intent, callerUid)
 
         // Auto wake-up: an app asked for the binder while the server is down.
         // Start it in the background, but only when the user enabled start on

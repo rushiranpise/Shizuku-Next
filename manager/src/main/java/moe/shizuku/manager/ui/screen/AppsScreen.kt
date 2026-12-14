@@ -230,6 +230,9 @@ fun AppsScreen(
             permanentGrantedKeys = emptySet()
             launcherless = emptySet()
             labelsByKey = emptyMap()
+            // The list is empty because the server went away, so what was derived from it is
+            // stale. Dropped here, because the next list can be the same list: the guard below
+            // would otherwise see the same running flag and version and keep the empty sets.
             derivedFor = null
             return@LaunchedEffect
         }
@@ -283,11 +286,13 @@ fun AppsScreen(
         all.filter { it.applicationInfo != null && it.packageName !in systemPackages }
             .map { it.packageName }.toSet()
     }
+    // Keyed per user as well as per package: a work copy disabled on its own is not the same
+    // fact about the personal copy.
     val disabledPackages = remember(all) {
         all.filter {
             val ai = it.applicationInfo ?: return@filter false
             !ai.enabled || (ai.flags and ApplicationInfo.FLAG_SUSPENDED) != 0
-        }.map { it.packageName }.toSet()
+        }.map { it.firewallKey() }.toSet()
     }
     // A work profile is another Android user, so the uid says which side of the profile
     // filter a row belongs to.
@@ -303,7 +308,7 @@ fun AppsScreen(
             ManageFilter.ALL -> all
             ManageFilter.USER -> all.filter { it.packageName in userPackages }
             ManageFilter.SYSTEM -> all.filter { it.packageName in systemPackages }
-            ManageFilter.DISABLED -> all.filter { it.packageName in disabledPackages }
+            ManageFilter.DISABLED -> all.filter { it.firewallKey() in disabledPackages }
             ManageFilter.HIDDEN -> all.filter { it.firewallKey() in launcherless }
             ManageFilter.PERSONAL -> all.filter { it.isPersonalProfile() }
             ManageFilter.WORK -> all.filterNot { it.isPersonalProfile() }

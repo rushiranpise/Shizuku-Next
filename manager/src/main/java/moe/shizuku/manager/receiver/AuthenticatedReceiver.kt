@@ -18,6 +18,10 @@ abstract class AuthenticatedReceiver : BroadcastReceiver() {
         private const val CHANNEL_ID = "auth_errors"
         private const val CHANNEL_NAME = "Authentication Errors"
         private const val NOTIFICATION_ID = 1450
+
+        /** How often a bad token may raise a notice. One sender must not be able to spam it. */
+        private const val NOTICE_INTERVAL_MS = 24 * 60 * 60 * 1000L
+        private const val PREF_NOTICE_AT = "auth_error_notice_at"
     }
 
     final override fun onReceive(context: Context, intent: Intent) {
@@ -52,6 +56,13 @@ abstract class AuthenticatedReceiver : BroadcastReceiver() {
     }
 
     private fun Context.notify(title: Int, message: Int) {
+        // A notice for every bad request would let any app that knows an action fill the shade.
+        // The first one in a day is enough to point the user at the setting.
+        val prefs = ShizukuSettings.getPreferences()
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong(PREF_NOTICE_AT, 0L) < NOTICE_INTERVAL_MS) return
+        prefs.edit().putLong(PREF_NOTICE_AT, now).apply()
+
         val titleStr = getString(title)
         val messageStr = getString(message)
 

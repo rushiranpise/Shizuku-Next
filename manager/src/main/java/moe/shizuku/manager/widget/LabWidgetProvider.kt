@@ -76,6 +76,7 @@ abstract class LabWidgetProvider(private val switch: LabSwitch) : AppWidgetProvi
                 // debug setting on while the server is stopped: a click that did nothing at all
                 // was the same bug the home screen's buttons had.
                 val changed = switch.toggle(context, readState())
+                if (switch == LabSwitch.AUTOSTART) LabSwitch.notifyChanged(context, switch)
 
                 // A read that still has no answer after the write keeps the card saying that it
                 // does not know, rather than naming a state the feature never reported.
@@ -124,11 +125,16 @@ abstract class LabWidgetProvider(private val switch: LabSwitch) : AppWidgetProvi
 
     private fun drawNow(context: Context, ids: IntArray, on: Boolean?) {
         if (ids.isEmpty()) return
-
         val manager = widgetManager(context) ?: return
-        for (id in ids) {
-            manager.updateAppWidget(id, views(context, on, compact = isCompact(manager, id)))
+        fun publish(state: Boolean?) {
+            for (id in ids) {
+                manager.updateAppWidget(id, views(context, state, compact = isCompact(manager, id)))
+            }
         }
+        if (switch != LabSwitch.AUTOSTART) return publish(on)
+
+        // Read again under the same lock as the update so a delayed draw cannot publish stale state.
+        synchronized(autostartDrawLock) { publish(switch.isOn()) }
     }
 
     /**
@@ -203,6 +209,7 @@ abstract class LabWidgetProvider(private val switch: LabSwitch) : AppWidgetProvi
 
     companion object {
         private const val TAG = "LabWidget"
+        private val autostartDrawLock = Any()
 
         /** A click, from any instance. */
         const val ACTION_TOGGLE = "moe.shizuku.manager.action.LAB_WIDGET_TOGGLE"

@@ -8,6 +8,7 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityManager
 import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.utils.Diag
+import moe.shizuku.manager.utils.UserHandleCompat
 import kotlin.concurrent.thread
 
 /**
@@ -27,6 +28,9 @@ import kotlin.concurrent.thread
 class HidingLaunchActivity : Activity() {
 
     companion object {
+        const val EXTRA_KEY = "moe.shizuku.manager.extra.HIDING_KEY"
+
+        /** Kept so an older shell command still names an owner app. */
         const val EXTRA_PACKAGE = "moe.shizuku.manager.extra.HIDING_PACKAGE"
         private const val TAG = AppConstants.TAG
     }
@@ -34,15 +38,10 @@ class HidingLaunchActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val packageName = intent?.getStringExtra(EXTRA_PACKAGE)
-        if (packageName == null || !Hiding.isListed(packageName)) {
-            finish()
-            return
-        }
-
-        val launch = packageManager.getLaunchIntentForPackage(packageName)
-            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (launch == null) {
+        val key = intent?.getStringExtra(EXTRA_KEY)
+            ?: intent?.getStringExtra(EXTRA_PACKAGE)
+                ?.let { FirewallKey.of(UserHandleCompat.myUserId(), it) }
+        if (key == null || !Hiding.isListed(key)) {
             finish()
             return
         }
@@ -50,12 +49,22 @@ class HidingLaunchActivity : Activity() {
         // The writes are binder calls and the VPN signal may stop a client, so they are kept off
         // the main thread; the opening comes back to it, while this activity is still in front.
         thread(name = "hiding-launch") {
-            runCatching { Hiding.hideAllFor(packageName) }
-                .onFailure { Diag.warn(TAG, "hiding before reopening $packageName failed", it) }
-            if (Hiding.isAccessibilityHiddenFor(packageName)) waitForAccessibilityToSettle()
+            runCatching { Hiding.hideAllFor(key) }
+                .onFailure { Diag.warn(TAG, "hiding before reopening $key failed", it) }
+            if (Hiding.isAccessibilityHiddenFor(key)) {
+                if (FirewallKey.userIdOf(key) == UserHandleCompat.myUserId()) {
+                    waitForAccessibilityToSettle()
+                } else {
+                    // Another user's bound services are not visible from this process. The write
+                    // is in place, and the platform unbinds them on its own, so wait the same
+                    // short time rather than reading the owner's manager and reopening too early.
+                    SystemClock.sleep(WORK_SETTLE_MS)
+                }
+            }
             runOnUiThread {
-                runCatching { startActivity(launch) }
-                    .onFailure { Diag.warn(TAG, "could not reopen $packageName", it) }
+                if (!Hiding.launch(key)) {
+                    Diag.warn(TAG, "could not reopen $key")
+                }
                 finish()
                 @Suppress("DEPRECATION")
                 overridePendingTransition(0, 0)
@@ -89,4 +98,5 @@ class HidingLaunchActivity : Activity() {
 
     private val SETTLE_LIMIT_MS = 3_000L
     private val SETTLE_POLL_MS = 100L
+    private val WORK_SETTLE_MS = 500L
 }

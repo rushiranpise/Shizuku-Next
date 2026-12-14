@@ -74,7 +74,11 @@ class AdbPairingService : Service() {
 
     private var started = false
 
-    /** Main, so the result is handled on the thread that owns the service's state. */
+    /**
+     * Main, so the result is handled on the thread that owns the service's state. Cancelled with
+     * the service, so a pairing whose notification was dismissed does not finish later and start
+     * the server behind the user's back.
+     */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var pairing: Job? = null
 

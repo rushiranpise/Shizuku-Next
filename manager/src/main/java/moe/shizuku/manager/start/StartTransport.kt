@@ -38,10 +38,15 @@ object StartTransport {
      * device whose no-network start rests on the classic port needs adbd for a port that
      * outlives a reboot. There, USB debugging is the only way to start adbd.
      */
-    fun needsUsbDebuggingForNoNetwork(
+    fun classicPortRequiredForNoNetwork(
         adbWifiOverhauled: Boolean,
         classicPortFallback: Boolean
     ): Boolean = adbWifiOverhauled || classicPortFallback
+
+    fun needsUsbDebuggingForNoNetwork(
+        adbWifiOverhauled: Boolean,
+        classicPortFallback: Boolean
+    ): Boolean = classicPortRequiredForNoNetwork(adbWifiOverhauled, classicPortFallback)
 
     /**
      * Whether a start should go over the classic ADB port rather than look for a wireless one.

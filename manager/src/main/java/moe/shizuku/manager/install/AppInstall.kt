@@ -33,7 +33,7 @@ object AppInstall {
     private const val TAG = "AppInstall"
 
     /** Where the shell unpacks an APKS, and where a picked file is put for it to read. */
-    private const val ShellWorkspace = "/data/local/tmp"
+    internal const val ShellWorkspace = "/data/local/tmp"
 
     /** The marker the archive probe answers with, so its exit code survives being printed. */
     private const val CODE = "code="

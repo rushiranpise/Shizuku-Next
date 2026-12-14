@@ -6,8 +6,8 @@
       a change here reaches translators on the next push and not before.
     -->
     <!-- To translators: you can leave your here -->
-    <string name="home_status_adb_wireless">адб</string>
-    <string name="home_status_adb_usb">адб</string>
+    <string name="home_status_adb_wireless">adb</string>
+    <string name="home_status_adb_usb">adb</string>
     <!-- Home - Adb -->
     <!-- Home - Wireless Adb -->
     <string name="home_wireless_adb_title"><![CDATA[Запуск за допомогою налагоджування через Wi-Fi]]></string>
@@ -27,7 +27,7 @@
     <string name="diagnostics_server_api">API сервера</string>
     <string name="diagnostics_server_context">Контекст сервера</string>
     <string name="diagnostics_wireless_debugging">Бездротове налагодження</string>
-    <string name="diagnostics_adb_port">ADB-порт</string>
+    <string name="diagnostics_adb_port">ADB порт</string>
     <string name="diagnostics_wifi">Wi-Fi</string>
     <string name="diagnostics_local_network">Локальна мережа</string>
     <string name="diagnostics_battery">Оптимізація акумулятора</string>
@@ -54,12 +54,12 @@
     <string name="diagnostics_closed">закрито</string>
     <!-- Adb -->
     <string name="dialog_adb_port">Порт</string>
-    <string name="dialog_adb_invalid_port">Порт – це ціле число від 1 до 65535.</string>
-    <string name="adb_pairing">Парування</string>
-    <string name="dialog_adb_pairing_title">Спарувати з пристроєм</string>
-    <string name="dialog_adb_pairing_discovery">Пошук сервісу парування</string>
-    <string name="dialog_adb_pairing_paring_code">Код парування</string>
-    <string name="paring_code_is_wrong">Код парування неправильний.</string>
+    <string name="dialog_adb_invalid_port">Введіть номер порту від 1 до 65535.</string>
+    <string name="adb_pairing">Сполучення</string>
+    <string name="dialog_adb_pairing_title">Сполучення з пристроєм</string>
+    <string name="dialog_adb_pairing_discovery">Шукаю сервіс сполучення</string>
+    <string name="dialog_adb_pairing_paring_code">Код сполучення</string>
+    <string name="paring_code_is_wrong">Код сполучення неправильний.</string>
     <string name="cannot_connect_port">Не вдається під’єднатися до служби бездротового налагодження.\n\nПереконайтеся, що Shizuku додано до списку дозволених у всіх брандмауерах, блокувальниках реклами, VPN-застосунках та інших подібних застосунках, які можуть обмежувати доступ до мережі.</string>
     <string name="dialog_adb_pairing_message">Щоб розпочати сполучення, виконайте такі дії:\n- Перейдіть до розділу «Параметри розробника»\n- Увімкніть «Налагодження через USB» та «Бездротове налагодження»\n- Торкніться лівої частини пункту «Бездротове налагодження»\n- Торкніться «З’єднати пристрій за допомогою коду сполучення»\n- Введіть код сполучення з сповіщення</string>
     <!-- The in-app dialog's steps differ from the notification flow's, so they get their own key:
@@ -75,28 +75,28 @@
          App info, so there is no "Allow restricted settings" to point at; ^1 is the app-ops
          command. -->
     <string name="dialog_adb_pairing_accessibility_permission_tv">Android блокує цей перемикач для застосунках, установлених не з магазину застосунків, а на телевізорі в розділі «Інформація про програму» немає пункту «Дозволити обмежені налаштування», щоб розблокувати його. Для цього один раз знадобиться комп’ютер, під’єднаний до телевізора через ADB: або надайте вказаний вище дозвіл, щоб Shizuku міг самостійно ввімкнути службу, або розблокуйте перемикач за допомогою:\n\n^1</string>
-    <string name="dialog_adb_pairing_accessibility_enable_watch">Автоматичне створення пари зчитує код із системного діалогового вікна, тому службу спеціальних можливостей Shizuku потрібно ввімкнути. Увімкніть її на наступному екрані.\n\nЯкщо перемикач неактивний, відкрийте інформацію про застосунок і дозвольте використання обмежених налаштувань.</string>
-    <string name="dialog_adb_pairing_open_app_info">Про застосунок</string>
-    <string name="dialog_adb_pairing_accessibility_enable">Автоматичне творення пари зчитує код із системного діалогового вікна за допомогою служби спеціальних можливостей Shizuku, тому її потрібно ввімкнути — і лише на необхідний час: служба вимкнеться сама, щойно знайде код, або через хвилину, щоб заощадити заряд. Зазвичай Shizuku вмикає її самостійно, для чого потрібен дозвіл WRITE_SECURE_SETTINGS, якого ще немає після нового встановлення.\n\nУвімкніть її на наступному екрані, введіть код вручну в розділі «Вручну» або надайте дозвіл один раз:\n\nadb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS</string>
-    <string name="dialog_adb_pairing_accessibility_navigate">Щоб почати сполучення, виконайте такі дії:\n- Перейдіть до розділу «Параметри розробника»\n- Увімкніть «Налагодження USB» і «Бездротове налагодження»\n- Торкніться лівої частини пункту «Бездротове налагодження»\n- Торкніться «З’єднати пристрій за допомогою коду сполучення». Shizuku автоматично виявить код сполучення.</string>
+    <string name="dialog_adb_pairing_accessibility_enable_watch">Автоматичне сполучення зчитує код із системного діалогового вікна, тому служба доступності Shizuku має бути ввімкнена. Увімкніть це на наступному екрані.\n\nЯкщо перемикач неактивний, відкрийте розділ «Інформація про програму» та дозвольте обмежені налаштування.</string>
+    <string name="dialog_adb_pairing_open_app_info">Інформація застосунку</string>
+    <string name="dialog_adb_pairing_accessibility_enable">Автоматичне сполучення зчитує код із системного діалогового вікна через службу доступності Shizuku, тому її потрібно ввімкнути, і лише на той час, поки це потрібно: служба вимикається сама, як тільки код знайдено, або через хвилину для економії енергії. Shizuku зазвичай вмикає це самостійно, і для цього потрібно WRITE_SECURE_SETTINGS, якого ще немає після нового встановлення.\n\nУвімкніть її на наступному екрані, введіть код вручну в розділі \"Вручну\" або надайте дозвіл один раз:\n\nadb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS</string>
+    <string name="dialog_adb_pairing_accessibility_navigate">Щоб запустити сполучення, виконайте такі дії:\n- Перейдіть до розділу «Параметри розробника»\n- Увімкніть «Налагодження USB» і «Бездротове налагодження»\n- Торкніться лівої частини пункту «Бездротове налагодження»\n- Торкніться «З’єднати пристрій за допомогою коду сполучення». Shizuku автоматично виявить код сполучення.</string>
     <string name="adb_pairing_requires_multi_window">Спершу ввійдіть в режим розділеного екрана.</string>
-    <string name="adb_pairing_requires_multi_window_reason">Система вимагає, щоб діалогове вікно сполучення завжди було видимим. Використання режиму розділеного екрана — єдиний спосіб одночасно бачити цей застосунок і системне діалогове вікно.</string>
+    <string name="adb_pairing_requires_multi_window_reason">Система вимагає, щоб діалогове вікно сполучення завжди було видимим. Використання режиму розділеного екрана єдиний спосіб одночасно бачити цей застосунок і системне діалогове вікно.</string>
     <string name="adb_error_key_store">Не вдалося створити ключ для бездротового налагодження.\nМожливо, механізм KeyStore на цьому пристрої несправний.</string>
     <string name="adb_error_stop_tcp">Не вдалося зупинити ADB через TCP</string>
-    <string name="adb_pair_required">Спочатку пройдіть етап парування.</string>
+    <string name="adb_pair_required">Спочатку сполучення пристрою.</string>
     <string name="enable">Увімкнути</string>
-    <string name="auto_pair_instructions">Під’єднайте пристрій без введення коду:\n\n1. Параметри розробника → Бездротове налагодження\n2. З’єднати пристрій за допомогою коду сполучення\n\nShizuku зчитує код і порт безпосередньо з цього діалогового вікна та запускається. Не закривайте вікно, доки сполучення не завершиться.</string>
-    <string name="auto_pair_instructions_watch">Shizuku відкриває «Параметри розробника» та «Бездротове налагодження», зчитує код створення пари й запускається. Не закривайте системне діалогове вікно, доки сполучення не завершиться.</string>
+    <string name="auto_pair_instructions">Сполучення без введення коду:\n\n1. Натисніть \"Параметри розробника\" нижче\n\nShizuku відкриває вікно бездротового налагодження та діалогове вікно сполучення, зчитує код і порт, а потім запускається. Тримайте діалогове вікно відкритим, доки не завершиться сполучення.</string>
+    <string name="auto_pair_instructions_watch">Shizuku відкриває \"Параметри розробника\" та налагодження бездротового зв\'язку, зчитує код сполучення та запускається. Тримайте діалогове вікно системи відкритим, доки не завершиться сполучення.</string>
     <string name="auto_pair_manual">Вручну</string>
     <string name="adb_pairing_developer_options">Параметри розробника</string>
     <string name="development_settings">Параметри розробника</string>
     <string name="notification_settings">Налаштування сповіщень</string>
     <string name="adb_pairing_tutorial_content_notification">Сповіщення від Shizuku допоможе завершити сполучення.</string>
-    <string name="adb_pairing_tutorial_content_steps">Перейдіть до розділу «Параметри розробника», а потім увімкніть «Налагодження через USB» і «Бездротове налагодження».</string>
-    <string name="adb_pairing_tutorial_content_enter_pairing_code">Торкніться лівої частини пункту «Бездротове налагодження», а потім торкніться «З’єднати пристрій за допомогою коду». Введіть код із сповіщення, щоби завершити парування.</string>
-    <string name="adb_pairing_tutorial_content_notification_blocked">Для процесу парування потрібно взаємодіяти зі сповіщенням від Shizuku. Дозвольте Shizuku надсилати сповіщення.</string>
-    <string name="adb_pairing_tutorial_content_miui">Користувачам MIUI може знадобитися змінити стиль сповіщень на «Android» у розділі «Сповіщення» — «Панель сповіщень» у системних налаштуваннях.</string>
-    <string name="adb_pairing_tutorial_content_miui_2">Інакше ви можете не мати змоги ввести код парування зі сповіщення.</string>
+    <string name="adb_pairing_tutorial_content_steps">Перейдіть до розділу \"Параметри розробника\", а потім увімкніть \"Налагодження через USB\" та \"Бездротове налагодження\".</string>
+    <string name="adb_pairing_tutorial_content_enter_pairing_code">Торкніться лівого боку \"Бездротове налагодження\", потім натисніть \"Сполучити пристрій за допомогою коду сполучення.\" Введіть код зі сповіщення, щоб завершити сполучення.</string>
+    <string name="adb_pairing_tutorial_content_notification_blocked">Процес сполучення вимагає вашої взаємодії зі сповіщенням від Shizuku. Будь ласка, дозвольте Shizuku публікувати сповіщення.</string>
+    <string name="adb_pairing_tutorial_content_miui">Користувачам MIUI може знадобитися змінити стиль сповіщень на \"Android\" з \"Сповіщення\" - \"Панель сповіщень\" у системних налаштуваннях.</string>
+    <string name="adb_pairing_tutorial_content_miui_2">В іншому випадку ви можете не ввести код сполучення зі сповіщення.</string>
     <string name="adb_pairing_tutorial_content_finish">Поверніться до Shizuku та запустіть Shizuku.</string>
     <string name="adb_pairing_tutorial_content_network">Shizuku потрібен доступ до локальної мережі. Він контролюється дозволом на доступ до мережі.</string>
     <string name="adb_pairing_tutorial_content_network_limation_not_foreground">Деякі системи (наприклад, MIUI) забороняють застосункам доступ до мережі, коли вони не показуються на екрані, навіть якщо застосунок використовує службу переднього плану. У таких системах вимкніть для Shizuku функції оптимізації акумулятора.</string>
@@ -189,6 +189,9 @@
     <string name="labs_bulk_result_title">Масове оновлення завершено</string>
     <string name="labs_bulk_result_summary">Змінено: %1$d, не вдалося: %2$d.</string>
     <string name="labs_bulk_failed_hint">Деякі застосунки не прийняли зміни. Їхній стан міг не змінитися.</string>
+    <string name="labs_read_failed">Не вдалося прочитати поточні стани програми.</string>
+    <string name="labs_autostart_unsupported">Для автозапуску потрібна версія Android 9 або новіша.</string>
+    <string name="labs_autostart_uid_rule">Правило UID контролює автозапуск. Тут можна змінити лише правила для окремих застосунків.</string>
     <string name="labs_bulk_apply">Застосувати</string>
     <string name="labs_bulk_done">Виконано</string>
     <string name="labs_pinned_note">Закріплені застосунки залишаються вгорі, і масові зміни на них не поширюються.</string>
@@ -218,7 +221,7 @@
     <string name="tab_hide_developer_options">Приховати параметри розробника</string>
     <string name="tab_hide_usb_debugging">Приховати налагодження USB</string>
     <string name="tab_hide_wireless_debugging">Приховати бездротовий налагоджувач</string>
-    <string name="tab_hide_accessibility">Приховати спеціальні можливості</string>
+    <string name="tab_hide_accessibility">Приховувати доступність</string>
     <string name="tab_hide_private_dns">Приховати приватний DNS</string>
     <string name="tab_hide_vpn">Приховати VPN</string>
     <string name="hiding_hidden_count">%1$d приховано</string>
@@ -235,7 +238,7 @@
     <string name="hiding_signal_developer_options">Параметри розробника</string>
     <string name="hiding_signal_usb_debugging">Налагодження USB</string>
     <string name="hiding_signal_wireless_debugging">Бездротове налагодження</string>
-    <string name="hiding_signal_accessibility">Служба спеціальних можливостей</string>
+    <string name="hiding_signal_accessibility">Сервіси доступності</string>
     <string name="hiding_signal_private_dns">Приватний DNS</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">VPN-клієнт для приховування</string>
@@ -248,7 +251,10 @@
     <string name="ringer_lock_notification_channel">Звук блокування</string>
     <string name="ringer_lock_notification_title">Режим звуку заблоковано</string>
     <string name="ringer_lock_notification_text">Залишається увімкненим %1$s поки пристрій заблоковано.</string>
+    <string name="ringer_lock_notification_watching">Очікування блокування пристрою.</string>
+    <string name="ringer_lock_mode_normal">Дзвінок</string>
     <string name="ringer_lock_mode_vibrate">Вібрація</string>
+    <string name="ringer_lock_mode_silent">Безшумний</string>
     <string name="tab_force_dark">Примусовий темний режим</string>
     <string name="force_dark_gate">Примусовий темний режим</string>
     <string name="force_dark_gate_disabled">Примусовий темний режим вимкнено</string>
@@ -366,7 +372,7 @@
     <string name="intent_flag_exclude_recents">Немає нещодавніх</string>
     <string name="intent_flag_grant_read">Надати доступ на читання</string>
     <string name="intent_flag_grant_write">Надати доступ на запис</string>
-    <string name="tab_device_info">Інформація про пристрій</string>
+    <string name="tab_device_info">Інформація Пристрою</string>
     <string name="device_refresh">Оновити</string>
     <string name="scroll_to_top">Прогорнути вгору</string>
     <string name="device_battery">Батарея</string>
@@ -528,6 +534,7 @@
     <string name="catalog_filter_sort">Упорядкувати</string>
     <string name="catalog_filter_category">Категорія</string>
     <string name="catalog_filter_updated">Оновлено</string>
+    <string name="catalog_filter_release_date">Дата релізу</string>
     <string name="catalog_filter_all_categories">Усі категорії</string>
     <string name="catalog_updated_any">Будь-коли</string>
     <string name="catalog_updated_last_7">Останні 7 днів</string>
@@ -558,18 +565,68 @@
     <string name="modules_settings_item">Налаштування модуля</string>
     <string name="modules_settings_summary">Що може робити модуль і наскільки йому довіряєте</string>
     <string name="modules_access_full_summary_short">Служби та міст WebUI-оболонки</string>
+    <string name="modules_allow_background_summary_short">Сервісний скрипт працює без відстеження</string>
     <string name="modules_catalog_install">Встановити</string>
+    <string name="modules_catalog_installing">Встановлення</string>
+    <string name="modules_catalog_no_releases">У цьому репозиторії немає релізів.</string>
     <string name="modules_catalog_installed">Встановлено</string>
+    <string name="modules_card_line">Версія: %1$s - %2$s</string>
+    <string name="modules_card_version">Версія: %1$s</string>
+    <string name="modules_card_author">Автор: %1$s</string>
+    <string name="modules_card_id">ID: %1$s</string>
     <string name="modules_disabled">Вимкнено</string>
+    <string name="modules_error_set_enabled">Модуль не вдалося ввімкнути або вимкнути: його каталог недоступний для запису.</string>
+    <string name="modules_trust">Довіряти</string>
+    <string name="modules_untrust">Недовіряти</string>
+    <string name="modules_full_trust">Повна довіра</string>
+    <string name="modules_trust_confirm">Довіряти %1$s?</string>
+    <string name="modules_trust_confirm_message">Його команди виконуються без попереднього показу вам, незалежно від того, чи надходять вони з його дії, служби чи WebUI. Все інше залишається як є: Модуль все ще вимкнений своїм перемикачем, а його вихід все ще обмежений і все ще зупиняється на тактовому механізмі. Довіряйте лише тому модулю, який ви прочитали та зрозуміли.</string>
+    <string name="module_update_available">Доступне оновлення</string>
     <string name="modules_update">Оновити</string>
     <string name="modules_sort">Упорядкувати</string>
+    <string name="modules_sort_a_to_z">Ім\'я (A-Z)</string>
+    <string name="modules_sort_z_to_a">Ім\'я (Z-A)</string>
+    <string name="modules_sort_size_low_to_high">Розмір (маленький спочатку)</string>
+    <string name="modules_sort_size_high_to_low">Розмір (великий спочатку)</string>
+    <string name="modules_sort_enabled_first">Увімкнено першим</string>
+    <string name="modules_sort_action_first">Спочатку дією</string>
+    <string name="modules_sort_webui_first">Спочатку з WebUI</string>
     <string name="modules_action_stop">Зупинити</string>
+    <string name="modules_web_ui_short">WebUI</string>
     <string name="modules_action_short">Дія</string>
     <string name="modules_service_short">Сервіс</string>
     <string name="modules_service_running_short">Запущено</string>
+    <string name="modules_summary">Додайте функції до Shizuku за допомогою модулів від спільноти</string>
+    <string name="modules_warning">Модуль це чужий скрипт оболонки, і він працює через Shizuku з тим самим доступом, що й Shizuku. Встановлюйте лише те, чому ви довіряєте, та читайте команди, які система просить виконати.</string>
+    <string name="modules_none">Ще не встановлено жодних модулів.</string>
+    <string name="modules_search">Пошук модулів</string>
+    <string name="modules_no_match">Жоден модуль цьому не відповідає.</string>
     <string name="modules_install">Встановити модуль</string>
     <string name="modules_installed">%1$s встановлено</string>
+    <string name="modules_access_full">Повний доступ</string>
+    <string name="modules_access_full_summary">Дозволяє модулям запускати сервісні скрипти та використовувати міст оболонки WebUI. Без нього виконуються лише дії.</string>
+    <string name="modules_allow_background">Дозволити фонові дії</string>
+    <string name="modules_allow_background_summary">Дозволяє виконувати сервісний скрипт модуля без спостереження.</string>
+    <string name="modules_row_summary">%1$s - %2$s</string>
+    <string name="modules_action_run">Виконати дію</string>
+    <string name="modules_service_start">Запустити сервіс</string>
+    <string name="modules_service_stop">Зупинити сервіс</string>
+    <string name="modules_web_ui">Відкрити WebUI</string>
     <string name="modules_delete">Видалити</string>
+    <string name="modules_delete_confirm">Видалити %1$s?</string>
+    <string name="modules_delete_confirm_message">Модуль та все, що знаходиться в його каталозі, видаляються, включаючи журнали.</string>
+    <string name="modules_review_title">Запустити цю команду?</string>
+    <string name="modules_review_message">%1$s запитав Shizuku запустити:</string>
+    <string name="modules_review_approve">Запустити це</string>
+    <string name="modules_review_trust">Довіряти %1$s, та перестати питати</string>
+    <string name="modules_result_title">%1$s</string>
+    <string name="modules_result_exit">Код виходу %1$d</string>
+    <string name="modules_error_not_a_module">Цей файл не є модулем: його module.prop відсутній або непридатний для використання.</string>
+    <string name="modules_error_unsafe_path">Цей модуль намагався писати за межі власного каталогу, тому йому було відмовлено.</string>
+    <string name="modules_error_too_many_entries">Цей модуль має більше файлів, ніж може мати будь-який інший модуль, тому його було відхилено.</string>
+    <string name="modules_error_too_large">Цей модуль розпаковується більше, ніж може розпакувати модуль, тому його було відхилено.</string>
+    <string name="modules_error_script_too_large">Скрипт у цьому модулі є більшим, ніж може бути скрипт, тому його було відхилено.</string>
+    <string name="modules_error_install_failed">Модуль не вдалося встановити.</string>
     <string name="tools_terminal">Термінальні застосунки</string>
     <string name="tools_terminal_summary">Запускати команди оболонки в будь-якому термінальному застосунку за допомогою rish</string>
     <string name="tools_battery">Оптимізація акумулятора</string>
@@ -577,19 +634,24 @@
     <string name="about_package">Пакет</string>
     <string name="check_for_updates_now">Перевірити зараз</string>
     <string name="start_failed">Не вдалося запустити Shizuku</string>
+    <string name="start_failed_write_secure_settings">Shizuku не може ввімкнути бездротове налагодження без WRITE_SECURE_SETTINGS дозволу. Увімкніть це самостійно в розділі \"Параметри розробника\" &gt; Бездротове налагодження або надання дозволу <b>adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS</b>. Після запуску Shizuku цей дозвіл зберігається, тому це одноразовий випадок.</string>
     <string name="action_open_wireless_debugging">Бездротове налагодження</string>
     <string name="start_failed_unsupported">Цей пристрій не може запустити його у фоновому режимі</string>
     <string name="start_failed_wifi_required">Під’єднайтеся до мережі Wi-Fi — без неї система вимкне бездротове налагодження. Або запустіть команду з комп’ютера за допомогою наведеної нижче команди ADB.</string>
     <string name="start_failed_binder_went_away">Службу запустили, але потім знову зупинили, тому скористатися нею поки неможливо. Таке стається, коли сервер вимикається разом із застосунком, через який запустили службу. Саме це й робить пакет даних після її запуску. Спробуйте запустити службу ще раз.</string>
     <string name="start_failed_no_port">Порт бездротового налагодження не знайдено. Переконайтеся, що бездротове налагодження ввімкнено, а Wi-Fi під’єднано.</string>
-    <string name="start_failed_no_auth">У цій мережі бездротове налагодження недоступне. Створіть пару з пристроєм повторно.</string>
+    <string name="start_failed_no_port_no_permission">Не знайдено порту бездротового налагодження, і Shizuku не може увімкнути бездротове налагодження без нього WRITE_SECURE_SETTINGS: <b>adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS</b>. Або запустіть Shizuku через USB налагодження, одноразово воно згодом само собою надається.</string>
+    <string name="start_failed_no_auth">Бездротове налагодження заборонено в цій мережі. Повторіть сполучення пристрою.</string>
     <string name="action_dismiss">Відхилити</string>
     <string name="action_connect_wifi">Під’єднатися</string>
-    <string name="action_pair">Створити пару</string>
-    <string name="start_failed_pairing_required">Цей пристрій не спаровано для бездротового налагодження. Під’єднайте його знову.</string>
+    <string name="action_pair">Сполучити</string>
+    <string name="start_failed_pairing_required">Цей пристрій не сполучено для бездротового налагодження. Сполучити знову.</string>
     <string name="start_failed_connection_lost">Під час запуску з’єднання ADB закрилося. Спробуйте ще раз.</string>
     <string name="start_failed_usb_no_port">Локальний порт ADB не відкрито. Android очищає його після кожного перезавантаження, а для повторного відкриття потрібне з’єднання, щоб позичити його. Під’єднайтеся до Wi-Fi, і Shizuku знову відкриє його через налагодження через бездротову мережу; виконайте на комп’ютері команду <b>adb tcpip 5555</b> або виберіть <b>Запустити без Wi-Fi</b> як спосіб запуску, аби запустити через налагодження через бездротову мережу.</string>
+    <string name="start_failed_usb_no_port_no_option">Жоден локальний порт ADB не відкритий. Android очищає його під час кожного перезавантаження, а для повторного відкриття потрібне мережеве підключення. Приєднатися до Wi-Fi один раз або запустіть <b>adb tcpip 5555</b> з комп\'ютера.</string>
     <string name="start_failed_root_unavailable">Root більше недоступний на цьому пристрої, тому Shizuku не може запуститися через root. Виберіть інший спосіб запуску.</string>
+    <string name="start_failed_root_no_fallback">Root недоступний, а параметр \"Дозволити резервне копіювання ADB\" вимкнено. Увімкніть це в налаштуваннях &gt; Запуск або виберіть інший спосіб запуску.</string>
+    <string name="start_failed_adb_root">Root ADB недоступний. Увімкнути налагодження USB на налагоджуваній збірці, або виберіть інший спосіб запуску.</string>
     <string name="start_failed_system_needs_app">Метод запуску системи потрібно запускати із застосунку.</string>
     <string name="start_failed_system_no_exploit">На цьому пристрої немає агента Samsung FOTA (com.sdet.fotaagent), а це єдиний компонент, який може використовувати метод запуску системи, тож тут нічого не можна виконати з підвищенням привілеїв. Перемкніть метод запуску системи на «Власна команда»: застосунок покаже, яку команду виконати з доступним на вашому пристрої способом підвищення привілеїв.</string>
     <string name="start_failed_no_binder">Служба не з’явилася протягом хвилини. Обидві частини ведуть журнали: запуск — у ShizukuServiceStarter, а передавання керування — у BinderSender. Якщо відфільтрувати logcat за цими двома компонентами, можна побачити, чи дійшов запуск до створення серверного процесу, і чи сервер узагалі запитував binder.</string>
@@ -599,10 +661,26 @@
     <string name="start_system_custom_copied">Команду скопійовано в буфер обміну.</string>
     <string name="start_system_custom_copy_failed">Команда наведена вище, її можна скопіювати вручну.</string>
     <string name="settings_section_startup">Запуск</string>
+    <string name="settings_section_startup_summary">Boot запуск, метод сторожового таймера та запуску</string>
     <string name="settings_section_wireless">Бездротове налагодження</string>
+    <string name="settings_section_wireless_summary">Бездротове налагодження, режим TCP та порт ADB</string>
     <string name="settings_section_tools">Інструменти</string>
+    <string name="settings_section_tools_summary">Права доступу, налаштування, резервне копіювання, термінал та наміри</string>
+    <string name="settings_backup_section">Резервування та відновлення</string>
+    <string name="settings_backup_export">Налаштування резервування</string>
+    <string name="settings_backup_export_summary">Збережіть налаштування застосунку, списки лабораторій та закладки оболонки у файл JSON.</string>
+    <string name="settings_backup_restore">Відновити налаштування</string>
+    <string name="settings_backup_restore_summary">Замінити налаштування застосунку, списки лабораторій та закладки оболонки з файлу резервної копії.</string>
+    <string name="settings_backup_exported">Збережено %1$d налаштування.</string>
+    <string name="settings_backup_export_failed">Не вдалося зберегти резервну копію.</string>
+    <string name="settings_backup_unreadable">Цей файл не є резервною копією налаштувань Shizuku.</string>
+    <string name="settings_backup_restore_title">Відновити налаштування?</string>
+    <string name="settings_backup_restore_message">Це замінює %1$d налаштування та списки.</string>
     <string name="settings_backup_restore_action">Відновити</string>
+    <string name="settings_backup_restored">Відновлено %1$d налаштування. Перезапустіть Shizuku, щоб застосувати зміни під час запуску.</string>
+    <string name="settings_backup_restore_failed">Не вдалося відновити резервну копію.</string>
     <string name="settings_section_appearance">Вигляд</string>
+    <string name="settings_section_appearance_summary">Тема, кольори, мова та панель навігації</string>
     <string name="settings_section_about">Про застосунок</string>
     <string name="settings_theme">Тема</string>
     <string name="settings_theme_system">Як у системі</string>
@@ -620,7 +698,12 @@
     <string name="intents_watchdog_off">Сторожовий таймер вимкнено</string>
     <string name="intents_watchdog_toggle">Перемкнути сторожовий таймер</string>
     <string name="intents_adb_command">Запустити через комп\'ютер</string>
+    <string name="intents_status_broadcast">Статус трансляції</string>
+    <string name="intents_status_broadcast_extra">статус extra: 1 = запущений, 0 = not</string>
+    <string name="labs_gate_stays_on">Деякі застосунки змінити не вдалося, тому список залишається незмінним</string>
+    <string name="intents_values">Для автоматизації застосунків</string>
     <string name="intents_package">Пакет</string>
+    <string name="intents_action_for">%1$s дія</string>
     <string name="home_battery_warning">Shizuku може бути примусово зупинено у фоновому режимі. Дозвольте йому ігнорувати оптимізацію акумулятора.</string>
     <string name="batch_selected_count">Вибрано: %1$d</string>
     <string name="app_management_action_select_all">Вибрати все</string>
@@ -647,7 +730,7 @@
     <string name="stealth_warning_compatibility_2">Як обхідний шлях можна тимчасово зняти приховування із Shizuku — це встановить заглушку з оригінальною назвою пакета. Коли завершите, можете знову приховати Shizuku.</string>
     <string name="stealth_warning_compatibility_3">Натисніть цю картку, щоб скопіювати фрагмент коду, який можна надіслати розробнику, аби його перевірка «Shizuku встановлено» працювала, коли Shizuku приховано.</string>
     <string name="stealth_warning_detection">Деякі застосунки все ще можуть виявляти Shizuku, навіть якщо його приховано.</string>
-    <string name="stealth_info_reconfigure">Після встановлення прихованої версії вам потрібно буде повторно створити пару та налаштувати Shizuku.</string>
+    <string name="stealth_info_reconfigure">Після встановлення прихованої версії вам потрібно буде повторно сполучити та налаштувати Shizuku.</string>
     <string name="stealth_info_rish">Користувачі Rish: повторно експортуйте файли після встановлення прихованої версії.</string>
     <string name="stealth_info_intents">Користувачі намірів: оновіть свої наміри, вказавши нову назву пакета.</string>
     <string name="stealth_info_update">Під час використання прихованої версії Shizuku потрібно оновлювати через застосунок, оскільки він має інший цифровий підпис.</string>
@@ -657,37 +740,60 @@
     <string name="stealth_error_invalid_characters">Дозволені лише літери, цифри й крапки.</string>
     <string name="stealth_error_needs_two_segments">Назва пакету повинна мати принаймні два сегменти.</string>
     <string name="stealth_error_segment_starts_with_number">Сегменти не можуть починатися з числа.</string>
+    <string name="stealth_display_name">Зображуване ім\'я (необов\'язково)</string>
+    <string name="stealth_display_name_helper_text">Показуватиметься як назва копії на панелі запуску та у списку застосунків. Якщо залишити порожнім, копія зберігає назву цього застосунку.</string>
+    <string name="stealth_error_display_name_too_long">Тримайте це до %1$d символів або менше.</string>
     <string name="stealth_uninstall_required">Необхідно видалити</string>
     <string name="stealth_uninstall_message">Тепер система запропонує вам видалити Shizuku. Потім встановіть клон.</string>
     <string name="stealth_uninstall">Видалити</string>
     <string name="stealth_hide">Приховати</string>
+    <string name="stealth_unhide">Показати з заглушкою</string>
+    <string name="stealth_stub_note">\"Показати\" створює невелику заглушку на місці оригінальної назви пакета Shizuku, щоб застосунки, які його шукають, все ще могли працювати. Заглушка пересилає запити до прихованого застосунку Shizuku. Це не друга копія. Hide видаляє заглушку.</string>
     <!-- Settings -->
     <string name="settings_start_on_boot">Запускати при завантаженні</string>
     <string name="settings_use_system_color">Використовувати системний колір теми</string>
     <string name="settings_use_system_color_summary">Як у системної палітри</string>
+    <string name="settings_always_show_navigation_bar">Завжди показувати панель навігації</string>
+    <string name="settings_always_show_navigation_bar_summary">Залишайте панель вкладок видимою під час прокручування вниз.</string>
+    <string name="settings_compact_navigation_bar_summary">Коли це вимкнено, прокручування зменшує панель вкладок до компактного вигляду.</string>
+    <string name="settings_navigation_bar_touch_exploration_summary">Панель вкладок залишається повного розміру, поки ввімкнено сенсорне дослідження.</string>
+    <string name="settings_show_scroll_to_top">Показати кнопку прокручування вгору</string>
+    <string name="settings_show_scroll_to_top_summary">Показати плаваючу кнопку, яка повертає довгі списки на початок.</string>
+    <string name="settings_secure_quick_tiles">Безпечні швидкі плитки</string>
+    <string name="settings_secure_quick_tiles_summary">Блокувати швидку зміну плиток, коли телефон заблоковано.</string>
+    <string name="settings_require_grant_authentication">Підтвердити дозволи застосунку</string>
+    <string name="settings_require_grant_authentication_summary">Запитати біометричні дані або блокування екрана, перш ніж надати застосунку доступ до Shizuku.</string>
     <string name="settings_watchdog">Сторожовий таймер</string>
     <string name="settings_watchdog_summary">Автоматично перезапускати Shizuku у разі збою</string>
     <string name="settings_auto_disable_wireless_debugging">Вимкнути бездротове налагодження</string>
     <string name="settings_auto_disable_wireless_debugging_summary">Вимкнути бездротове налагодження, коли Shizuku зупиняється.</string>
+    <string name="settings_auto_disable_wireless_after_start_summary">Також вимикайте бездротове налагодження після кожного запуску, не лише запуску TCP. Не застосовується, якщо ввімкнено функцію \"Запустити без Wi-Fi\".</string>
     <string name="settings_start_method">Типовий метод запуску</string>
+    <string name="settings_adb_fallback">Дозволити резервний варіант ADB</string>
+    <string name="settings_adb_fallback_summary">Коли Root недоступний, запустіть налагодження заново через бездротову мережу або USB. Вимкнено це невдалий запуск, і налаштування ADB залишаються без змін.</string>
     <string name="settings_start_method_root_unavailable">На цьому пристрої немає root-доступу, тому запуск відбувається через бездротове налагодження.</string>
+    <string name="settings_start_method_root_unavailable_usb">Цей пристрій не має root, тож запускає повернення до USB.</string>
     <string name="start_method_wireless_no_network">Без Wi-Fi</string>
     <string name="start_method_wireless">Бездротовий</string>
     <string name="start_method_usb">USB</string>
     <string name="start_method_system">Система</string>
     <string name="start_method_root">Root</string>
+    <string name="start_method_root_unavailable_detail">Root недоступний: цей пристрій не має root. Виберіть інший метод або ввімкніть опцію \"Дозволити резервний варіант ADB\".</string>
     <string name="transport_adb">adb</string>
     <string name="settings_adb_without_developer_options">Вимкнути параметри розробника</string>
     <string name="settings_adb_without_developer_options_summary">Вимикає параметри розробника, але зберігає налаштування ADB, потрібні Shizuku. Shizuku продовжить працювати, а ці налаштування відновлюватимуться після кожного перезавантаження.</string>
+    <string name="settings_adb_without_developer_options_after_start_summary">Після запуску Shizuku знову приховати параметри розробника.</string>
     <string name="start_failed_developer_options_off">Параметри розробника вимкнено, оскільки ADB увімкнено без параметрів розробника</string>
     <string name="action_turn_on_developer_options">Увімкнути параметри розробника</string>
     <string name="toast_developer_options_required">Вимкнути ADB без параметрів розробника</string>
     <string name="settings_adb_without_developer_options_confirm_title">Вимкнути параметри розробника?</string>
-    <string name="settings_adb_without_developer_options_confirm_message">Shizuku продовжить працювати й відновить свої налаштування ADB після перезавантаження. Ви не зможете відкрити параметри розробника, щоб змінити налаштування USB- або бездротового налагодження чи під’єднати новий пристрій. Вимкнути параметри розробника?</string>
+    <string name="settings_adb_without_developer_options_confirm_message">Shizuku продовжить працювати й відновить свої налаштування ADB після перезавантаження. Ви не зможете відкрити \"Параметри розробника\", щоб змінити налаштування USB або бездротового налагодження чи сполучити новий пристрій. Вимкнути Параметри розробника?</string>
     <string name="settings_adb_without_developer_options_confirm">Вимкнути</string>
     <string name="settings_adb_without_developer_options_failed">Shizuku не вдалося змінити налаштування. Спершу надайте дозвіл WRITE_SECURE_SETTINGS на сторінці дозволів.</string>
     <string name="settings_wait_for_wifi">Очікувати на Wi-Fi</string>
     <string name="settings_wait_for_wifi_summary">Shizuku автоматично перезапуститься, щойно з’явиться доступ до безлімітного Wi-Fi з’єднання.</string>
+    <string name="settings_forced_off_override">Зазвичай опція \"Запустити без Wi-Fi\" вимикає цю функцію. Ви можете це змінити, але цей запуск може перестати працювати.</string>
+    <string name="settings_forced_on_override">Запустити без Wi-Fi, щоб це було тут. Ви можете його вимкнути, але цей запуск перестане працювати.</string>
     <string name="settings_force_wireless_debugging">Запускати без Wi-Fi (експериментально)</string>
     <string name="settings_force_wireless_debugging_summary">Намагається запустити Shizuku без Wi-Fi або налагодження через USB. Це також вимикає очікування на Wi-Fi та автоматичне налагодження через бездротову мережу.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the
@@ -718,11 +824,35 @@
     <string name="settings_tcp_port">TCP-порт</string>
     <string name="settings_auto_disable_usb_debugging">Вимкнути налагодження USB</string>
     <string name="settings_auto_disable_usb_debugging_summary">Вимкнути налагодження USB, коли зупинка Shizuku</string>
+    <string name="settings_after_start">Запускається після Shizuku</string>
+    <string name="settings_auto_disable_usb_after_start_summary">Вимкніть налагодження USB після запуску Shizuku. Не застосовується, якщо ввімкнено функцію \"Запустити без Wi-Fi\".</string>
     <string name="settings_language">Мова</string>
     <string name="settings_language_system">Системні налаштування</string>
     <string name="settings_black_night_theme">Чорна темна тема</string>
     <string name="settings_black_night_theme_summary">Використовуйте чорну тему, якщо включений
         нічний режим</string>
+    <string name="settings_amoled_background_only">Тільки чорний фон</string>
+    <string name="settings_amoled_background_only_summary">Зберігайте картки, діалоги та меню у звичайних темних кольорах</string>
+    <string name="settings_accent_color">Акцентний колір</string>
+    <string name="settings_accent_color_summary">Вибрати палітру Material 3, коли системний колір вимкнено</string>
+    <string name="settings_palette_style">Стиль палітри</string>
+    <string name="settings_palette_tonal_spot">Тональна точка</string>
+    <string name="settings_palette_vibrant">Яскравий</string>
+    <string name="settings_palette_expressive">Виразний</string>
+    <string name="settings_palette_monochrome">Монохромний</string>
+    <string name="settings_accent_indigo">Індиго</string>
+    <string name="settings_accent_purple">Фіолетовий</string>
+    <string name="settings_accent_blue">Синій</string>
+    <string name="settings_accent_teal">Бірюзовий</string>
+    <string name="settings_accent_green">Зелений</string>
+    <string name="settings_accent_orange">Помаранчевий</string>
+    <string name="settings_accent_pink">Рожевий</string>
+    <string name="settings_accent_custom">Власний HEX...</string>
+    <string name="settings_accent_custom_title">Власний акцентний колір</string>
+    <string name="settings_accent_custom_hint">Введіть 6-чисел HEX кольору, наприклад #3F51B5</string>
+    <string name="settings_accent_custom_invalid">Використайте 6 HEX цифр, наприклад #3F51B5</string>
+    <string name="settings_high_contrast">Висока контрастність</string>
+    <string name="settings_high_contrast_summary">Насиченіші кольори тексту та контуру</string>
     <string name="settings_update_stable">Стабільний</string>
     <string name="settings_update_beta">Дев</string>
     <string name="settings_permissions">Дозволи</string>
@@ -732,22 +862,41 @@
     <string name="permissions_action_settings">Налаштування</string>
     <string name="permissions_open_settings_hint">Android не буде запитувати знову. Увімкніть його в App info → Дозволи.</string>
     <string name="permissions_notifications">Сповіщення</string>
-    <string name="permissions_notifications_summary">Показує код парування, початок операції та помилки.</string>
+    <string name="permissions_notifications_summary">Показує код сполучення, прогрес запуску та помилки.</string>
     <string name="permissions_nearby">Пристрої поблизу</string>
     <string name="permissions_nearby_summary">Зберігає порт бездротового відлагодження у вашій мережі.</string>
+    <string name="permissions_hotspot">Локальна точка доступу</string>
+    <string name="permissions_hotspot_summary">Дозволяє Shizuku запускатися без Wi-Fi, створюючи локальну точку доступу.</string>
     <string name="permissions_write_secure_settings">Налаштування безпеки запису</string>
     <string name="permissions_write_secure_settings_summary">Дозволяє Shizuku ввімкнути бездротове налагодження. Тільки ADB може надати цей дозвіл.</string>
-    <string name="permissions_accessibility">Служба додаткових можливостей</string>
-    <string name="permissions_accessibility_summary">Автоматично читає код для парування.</string>
+    <string name="permissions_accessibility">Сервіси доступності</string>
+    <string name="permissions_accessibility_summary">Автоматично зчитує код сполучення.</string>
     <string name="permissions_battery_summary">Зупиняє Android вбивати Сідзуку у фоновому режимі.</string>
+    <string name="permissions_pairing_service">Сервіс сполучення</string>
+    <string name="permissions_pairing_service_reason">Зчитує код сполучення.</string>
+    <string name="permissions_pairing_service_restricted">Дозволити обмежені налаштування в інформації про застосунок.</string>
     <!--
       The guided first run. Each page is one decision, and the sentences say what happens rather
       than what the app is worth: the app is Shizuku-Next, the service it manages is Shizuku.
     -->
+    <string name="setup_step">Крок %1$d з %2$d</string>
+    <string name="setup_action_skip">Пропустити</string>
     <string name="setup_action_continue">Продовжити</string>
+    <string name="setup_action_done">Виконано</string>
+    <string name="setup_welcome_title">Ласкаво просимо до Shizuku-Next</string>
+    <string name="setup_welcome_body">Shizuku-Next запускає та керує сервісом Shizuku, який дозволяє застосункам використовувати дозволи, для яких зазвичай потрібні adb або root. Все тут можна змінити пізніше в налаштуваннях.</string>
+    <string name="setup_start_title">Як слід запустити Shizuku?</string>
+    <string name="setup_start_body">Це визначає, звідки сервіс отримує свої дозволи. Ви можете змінити це пізніше в налаштуваннях, у розділі \"Спосіб запуску\".</string>
     <string name="setup_root_title">Root</string>
+    <string name="setup_root_body">Одне торкання, без кабелю та без сполучення. Потрібен root менеджер, який надає доступ Shizuku.</string>
     <string name="setup_wireless_title">Бездротове налагодження</string>
+    <string name="setup_wireless_body">Працює без root. Потрібні параметри розробника та одноразове сполучення; після цього він запускається з застосунку.</string>
     <string name="setup_usb_title">Налагодження USB</string>
+    <string name="setup_usb_body">Працює без root. Потрібен класичний порт ADB; якщо воно не відкрите, під\'єднатися до комп\'ютера один раз, щоб запустити Shizuku.</string>
+    <string name="setup_permissions_title">Додаткові дозволи</string>
+    <string name="setup_permissions_body">Ви можете пропустити будь-який із них і змінити його пізніше в налаштуваннях.</string>
+    <string name="settings_run_setup">Запустіть налаштування ще раз</string>
+    <string name="settings_run_setup_summary">Вітальні кроки: як починається Shizuku і що для цього потрібно</string>
     <string name="settings_help">Допомога</string>
     <string name="settings_translate">Долучитися до перекладу</string>
     <string name="settings_translate_note">Перекладайте застосунок на Crowdin.</string>
@@ -786,9 +935,8 @@
     <string name="contributor_summary_translations">Застосунок перекладено на %1$s.</string>
     <string name="contributor_summary_code_translations">%1$s взяли участь і переклали застосунок на %2$s.</string>
     <string name="contributor_summary_default">Вкладник</string>
-    <string name="settings_legacy_pairing">Сполучення зі старими пристроями</string>
-    <string name="settings_legacy_pairing_summary">Введіть код сполучення в діалоговому вікні, а не
-        в сповіщенні</string>
+    <string name="settings_legacy_pairing">Застаріле сполучення</string>
+    <string name="settings_legacy_pairing_summary">Введіть код сполучення в діалоговому вікні, а не в сповіщенні</string>
     <!-- Bug Report Dialog -->
     <string name="bug_report_dialog_before_reporting">Спочатку, будь ласка, виконайте наступне:</string>
     <string name="bug_report_dialog_update">Перевірте, чи ви використовуєте ^1.</string>
@@ -799,10 +947,18 @@
     <string name="bug_report_dialog_issues">Перегляньте всі ^1, щоб побачити, чи про вашу помилку
         вже повідомляли.</string>
     <string name="bug_report_dialog_link_issues">існуючі проблеми</string>
+    <string name="bug_report_dialog_method">Будь ласка, надішліть запит на ^1.</string>
+    <string name="bug_report_dialog_log_note">Якщо для розв\'язання проблеми потрібен журнал, поділіться ним повністю нижче та додайте його.</string>
+    <string name="bug_report_dialog_share_log">Поділитися журналом</string>
     <!-- Snackbar -->
     <string name="snackbar_battery_optimization_settings">Будь ласка, вимкніть оптимізацію батареї,
         щоб використовувати цю функцію.</string>
     <string name="snackbar_action_fix">Виправити</string>
+    <string name="update_available_version">Версія %1$s доступна</string>
+    <string name="update_whats_new_title">Що нового в %1$s</string>
+    <string name="update_notification_channel">Оновлення застосунку</string>
+    <string name="update_notification_title">Доступне оновлення Shizuku</string>
+    <string name="update_notification_text">Версія %1$s доступна. Торкніться, щоб відкрити Shizuku.</string>
     <string name="snackbar_action_update">Оновити</string>
     <!-- Updates -->
     <string name="check_for_updates">Перевірити наявність оновлень</string>
@@ -818,7 +974,7 @@
     <string name="update_success">Оновлення завершено</string>
     <string name="update_failed">Оновлення не вдалося</string>
     <!-- Toast -->
-    <string name="toast_pairing_timeout">Сервіс парування Шідзуку закінчився.</string>
+    <string name="toast_pairing_timeout">Час очікування сервісу сполучення Shizuku вичерпано</string>
     <!-- Dark Mode Setting Override -->
     <string name="dark_theme">Тема</string>
     <string name="dark_theme_off">Завжди легкий</string>
@@ -831,16 +987,16 @@
     <string name="action_restart">Перезапустити</string>
     <string name="action_open_adb_port">Відкрити порт ADB</string>
     <!-- Notification -->
-    <string name="notification_channel_adb_pairing">Парування для налагодження по Wi-Fi</string>
-    <string name="notification_adb_pairing_input_paring_code">Уведіть код парування</string>
-    <string name="notification_adb_pairing_searching_for_service_title">Пошук сервісу парування</string>
-    <string name="notification_adb_pairing_service_found_title">Сервіс парування знайдено</string>
-    <string name="notification_adb_pairing_stop_searching">Зупинити пошук</string>
-    <string name="notification_adb_pairing_working_title">Виконується створення пари</string>
-    <string name="notification_adb_pairing_succeed_title">Парування успішне</string>
-    <string name="notification_adb_pairing_succeed_text">Тепер ви можете запустити сервіс Shizuku.</string>
-    <string name="notification_adb_pairing_failed_title">Парування невдале</string>
-    <string name="notification_adb_pairing_retry">Спробувати ще раз</string>
+    <string name="notification_channel_adb_pairing">Бездротове налагодження та сполучення</string>
+    <string name="notification_adb_pairing_input_paring_code">Введіть код сполучення</string>
+    <string name="notification_adb_pairing_searching_for_service_title">Шукаю сервіс сполучення</string>
+    <string name="notification_adb_pairing_service_found_title">Знайдено сервіс сполучення</string>
+    <string name="notification_adb_pairing_stop_searching">Припинити пошук</string>
+    <string name="notification_adb_pairing_working_title">Сполучення у процесі</string>
+    <string name="notification_adb_pairing_succeed_title">Сполучення успішне</string>
+    <string name="notification_adb_pairing_succeed_text">Shizuku запускається.</string>
+    <string name="notification_adb_pairing_failed_title">Не вдалося сполучити</string>
+    <string name="notification_adb_pairing_retry">Повторити спробу</string>
     <string name="notification_auth_missing_title">Потрібен токен автентифікації</string>
     <string name="notification_auth_missing_message">Додайте додатковий параметр «auth» до свого наміру. Свій токен можна знайти, натиснувши в застосунку «Переглянути наміри».</string>
     <string name="notification_auth_invalid_title">Помилка ключа auth</string>
@@ -850,6 +1006,10 @@
     <string name="permission_description">Дозволити програмі використовувати Shizuku.</string>
     <string name="permission_warning_template"><![CDATA[Дозволити <b>%1$s</b> %2$s?]]></string>
     <string name="grant_dialog_button_allow_always">Завжди дозволяти</string>
+    <string name="grant_dialog_button_allow_once">Дозволити один раз</string>
+    <string name="grant_auth_title">Підтвердить, що це ви</string>
+    <string name="grant_auth_subtitle">Автентифікуйте, щоб надати доступ до Shizuku.</string>
+    <string name="grant_auth_unavailable">Налаштуйте блокування екрана або біометричні дані для підтвердження доступу.</string>
     <string name="grant_dialog_button_deny">"Заборонити"</string>
     <!-- Starter -->
     <string name="starter">Запуск</string>
@@ -873,8 +1033,10 @@
     <string name="shell_backend_shizuku">Shizuku</string>
     <string name="shell_backend_root">Root</string>
     <string name="shell_backend_shizuku_status">Район Shizuku, uid %1$d</string>
+    <string name="shell_backend_shizuku_status_short">uid %1$d</string>
     <string name="shell_backend_root_status">Рут 0</string>
     <string name="shell_backend_offline">Командний runner не активовано</string>
+    <string name="shell_backend_offline_short">Не запущено</string>
     <string name="shell_needs_a_backend">Запустити Shizuku або вибрати Root на рутованому пристрої: один з двох запускає команду. Корень працює з Shizuku зупинено.</string>
     <string name="shell_intro">Працює від імені того самого UID, що й Shizuku (2000 через ADB, 0 із root-доступом), тож має доступ до всього, до чого має доступ цей UID: /sdcard, /system і даних застосунків за наявності root-доступу. Запускається в /sdcard, по одній команді за раз; оскільки термінала (TTY) немає, застосунки, яким потрібен термінал (nano, запит пароля SSH), тут не працюватимуть.</string>
     <string name="shell_root_granted">Доступна root: команди які виконуються як uid 0.</string>
@@ -918,12 +1080,13 @@
     <string name="shell_quick_apps">Мої програми</string>
     <string name="shell_quick_grant">Надати дозвіл</string>
     <string name="shell_quick_revoke">Відкликати дозвіл</string>
-    <string name="shell_quick_app_ops">App op</string>
+    <string name="shell_quick_app_ops">Дозвіл застосунку</string>
     <string name="shell_quick_force_stop">Примусово зупинити</string>
     <string name="shell_adb_prefix_dropped">Дистанція: префікс adb shell - це те, що ви друкуєте на комп\'ютері.</string>
     <string name="shell_adb_host_devices">Цей список пристроїв під’єднаних до комп\'ютера. Це пристрій, тому немає нічого для списку: \'pm list packages\' це те, що встановлено на ньому.</string>
     <string name="shell_adb_host_install">Встановлення належить до комп’ютерної частини цієї команди. Тут ту саму дію виконує <b>pm install /path/to/app.apk</b>, запущена через Shizuku, як і будь-яка інша команда.</string>
     <string name="shell_adb_host_transfer">В одному кінці нам потрібен комп\'ютер. На пристрої файли будуть перенесені з <b>cp</b>, а шляхи до яких може дістатися цієї оболонки.</string>
+    <string name="shell_adb_host_generic">Це та половина adb, яка працює на комп\'ютері, і їй немає на що впливати зсередини пристрою. Замість цього виконайте тут саму команду пристрою: <b>adb shell ps</b> and <b>ps</b> є одним і тим самим.</string>
     <string name="shell_adb_host_help">Це оболонка самого пристрою, а не adb на комп’ютері: команди виконуються від імені UID, під яким працює Shizuku, по одній за раз. Почніть із <b>pm list packages</b>, <b>dumpsys battery</b> або бібліотеки над полем введення.</string>
     <string name="shell_paste">Вставити команду</string>
     <string name="shell_paste_empty">Нічого в буфері обміну для вставки.</string>
@@ -935,6 +1098,8 @@
     <string name="shell_stop">Зупинити</string>
     <string name="shell_clear">Очистити</string>
     <string name="shell_copy">Копіювати</string>
+    <string name="shell_copy_too_large">Вивід занадто довгий для копіювання. Використовуйте Зберегти замість цього.</string>
+    <string name="shell_copy_failed">Не вдалося скопіювати вивід. Використовуйте Зберегти замість цього.</string>
     <string name="shell_history_previous">Попередня команда</string>
     <string name="shell_history_next">Наступна команда</string>
     <!-- Watchdog -->
@@ -956,10 +1121,8 @@
     <string name="off">Вимк</string>
     <string name="dialog_cannot_open_browser_title">Не вдається запустити браузер</string>
     <string name="toast_copied_to_clipboard">Скопійовано в буфер обміну</string>
-    <string name="accessibility_service_description">Забезпечує підтримку сполучення для пристроїв
-        (наприклад, телевізорів з Android 14+), де не можна використовувати сповіщення або
-        розділений екран.\n\nДозволяє Shizuku витягувати код сполучення з екрана сполучення для
-        бездротового налагодження. Він вимкнеться, як тільки код сполучення буде знайдено.</string>
+    <string name="toast_press_back_again">Натисніть Назад ще раз, щоб вийти</string>
+    <string name="accessibility_service_description">Сполучення бездротове налагодження без натискання чи друку.\n\nShizuku відкриває екран налагодження бездротового зв\'язку, відкриває системний “Сполучення з пристроєм” діалогове вікно, зчитує код сполучення та порт, сполучення, та запускається сам. На TVs (наприклад, Android 14+) він керує всім потоком і вимикається, як тільки код знайдено.</string>
     <!-- Messages for legacy -->
     <string name="dialog_legacy_not_support_title">%1$s не підтримує сучасну версію Shizuku</string>
     <string name="dialog_legacy_not_support_message"><![CDATA[Підтримка старої версії Shizuku завершилася у березні 2019 року. Також, стара версія Shizuku не працює на нових версіях Android.<p>Будь ласка, попросіть оновитися у розробника <b>%1$s</b>.]]></string>
@@ -968,13 +1131,15 @@
     <string name="dialog_requesting_legacy_button_open_shizuku">Відкрити Shizuku</string>
     <string name="wadb_notification_attempt_now">Спробувати ще раз</string>
     <!-- Manage tab -->
-    <string name="tab_manage">Дозволи застосунків</string>
+    <string name="tab_manage">Дозволи застосунку</string>
     <string name="manage_search_hint">Пошук застосунків</string>
     <string name="manage_filter_all">Всі</string>
     <string name="manage_filter_user">Користувач</string>
     <string name="manage_filter_system">Система</string>
     <string name="manage_filter_disabled">Вимкнено</string>
     <string name="manage_filter_hidden">Приховано</string>
+    <string name="manage_filter_personal">Особистий профіль</string>
+    <string name="manage_filter_work">Робочий профіль</string>
     <string name="manage_filter_empty">Немає нічого в цьому фільтрі.</string>
     <string name="manage_empty">Застосунків не знайдено.</string>
     <string name="manage_status_system">Система</string>
@@ -988,19 +1153,42 @@
     <string name="manage_status_disabled">Вимкнено</string>
     <string name="manage_status_suspended">Призупинено</string>
     <string name="manage_status_hidden">Приховано</string>
+    <string name="manage_select">Вибрати застосунки</string>
+    <string name="manage_select_all">Вибрати всі показані</string>
+    <string name="manage_clear_selection">Очистити вибір</string>
+    <string name="manage_selection_close">Закрити вибір</string>
     <string name="manage_selected_count">Вибрано: %1$d</string>
+    <string name="manage_bulk_action">Встановити застосунку дозвіл</string>
+    <string name="manage_bulk_title">Встановити застосунку дозвіл</string>
+    <string name="manage_bulk_note">Виберіть один дозвіл та режим застосунку. Ви переглянете застосунки перед поданням заявки.</string>
+    <string name="manage_bulk_pinned_note">Закріплені застосунки залишаються зверху та пропускаються Вибрати всі показані.</string>
     <string name="manage_pin_app">Закріпити застосунок</string>
     <string name="manage_unpin_app">Відкріпити застосунок</string>
+    <string name="manage_bulk_mode">Режим</string>
+    <string name="manage_bulk_review">Огляд</string>
     <string name="manage_bulk_apply">Застосувати</string>
+    <string name="manage_bulk_confirm_title">Переглянути зміни пакета</string>
+    <string name="manage_bulk_confirm_op">Опція застосунку: %1$s</string>
+    <string name="manage_bulk_confirm_mode">Режим: %1$s</string>
+    <string name="manage_bulk_confirm_targets">Застосунки: %1$d</string>
+    <string name="manage_bulk_confirm_warning">Ці зміни застосовуються негайно. Деякі програми можуть відхилити дозволи.</string>
+    <string name="manage_bulk_progress_title">Застосування дозволів застосунку</string>
     <string name="manage_bulk_progress">Змінення %1$d з %2$d...</string>
+    <string name="manage_bulk_result_title">Результат пакета</string>
     <string name="manage_bulk_result_summary">Змінено: %1$d, не вдалося: %2$d.</string>
+    <string name="manage_bulk_result_changed">Змінено</string>
+    <string name="manage_bulk_result_failed">Не вдалося</string>
+    <string name="manage_bulk_result_failed_hint">Невдалі операції можуть не підтримуватися додатком або блокуватися Android.</string>
+    <string name="manage_bulk_failures_only">Тільки невдачі</string>
+    <string name="manage_bulk_done_action">Виконано</string>
     <!-- One app, and what it may do on the device -->
     <string name="app_detail_missing">Цей застосунок більше не встановлено.</string>
     <string name="app_open_info">Про програму</string>
     <string name="app_section_permissions">Системні дозволи</string>
     <string name="app_section_runtime">Права Runtime</string>
-    <string name="app_section_ops">Дозволи застосунків</string>
+    <string name="app_section_ops">Дозволи застосунку</string>
     <string name="app_section_rotation">Поворот</string>
+    <string name="app_rotation_changed">Обертання змінено</string>
     <string name="app_section_actions">Дії</string>
     <string name="app_section_battery">Батарея</string>
     <string name="app_section_info">Інформація</string>
@@ -1013,20 +1201,20 @@
     <string name="app_grant_confirm_message">Це надає застосунку повноваження на рівні ADB. Надавайте їх лише застосункам, яким довіряєте.</string>
     <string name="app_grant_confirm_ok">Надати</string>
     <string name="app_action_failed">Android відмовився від цього. Нічого не змінилося.</string>
-    <string name="app_ops_note">Дозволи застосунків — це дозволи, до яких звертається сама платформа, і ADB може змінювати наведені нижче. Деякі можливості є спеціальними дозволами в системних налаштуваннях, а не дозволами застосунків: доступ до всіх файлів, доступ до статистики використання, точні будильники та зміна системних налаштувань. Жоден застосунок не може їх змінювати.</string>
-    <string name="app_ops_needs_shizuku">Запустити Shizuku для читання і зміни опцій.</string>
+    <string name="app_ops_note">Дозволи застосунків це те, з чим консультується сама платформа, а adb може змінити ті, що наведені нижче. Кілька можливостей це спеціальний доступ до системних налаштувань, а не до дозволів застосунка: доступ до всіх файлів, доступ до використання, точні сповіщення, зміна системних налаштувань, і жоден застосунок не може їх змінити.</string>
+    <string name="app_ops_needs_shizuku">Запустити Shizuku для читання і зміни дозволів з застосунком.</string>
     <string name="app_op_background">Запустити у фоновому режимі</string>
-    <string name="app_op_background_note">Заборонити запуск програми на задньому плані.</string>
+    <string name="app_op_background_note">Заборонити зупиняє його роботу у фоновому режимі.</string>
     <string name="app_op_any_background">Автозапуск при завантаженні</string>
     <string name="app_op_any_background_note">Заборонити застосункам самостійно запускатися під час увімкнення смартфона або у фоновому режимі.</string>
     <string name="app_op_foreground">Пріоритетні послуги</string>
-    <string name="app_op_foreground_note">Заперечення припиняє свої передні послуги.</string>
+    <string name="app_op_foreground_note">Заборона зупиняє свої сервіси переднього плану.</string>
     <string name="app_op_wake_lock">Активний режим</string>
-    <string name="app_op_wake_lock_note">Заборонити зупинку пристрою, залишаючи його активним.</string>
+    <string name="app_op_wake_lock_note">Заборона зупиняє утримання пристрою в активному стані.</string>
     <string name="app_op_notifications">Показувати сповіщення</string>
     <string name="app_op_notifications_note">Заборонити приховує свої сповіщення.</string>
     <string name="app_op_clipboard">Читання буфера обміну</string>
-    <string name="app_op_clipboard_note">Забороняє читання буфера обміну.</string>
+    <string name="app_op_clipboard_note">Заборонити зупиняє читання буфера обміну.</string>
     <string name="app_op_overlay">Показувати поверх застосунків</string>
     <string name="app_op_overlay_note">Заборонити показ інших програм на екрані. Для роботи деякі програми.</string>
     <string name="app_op_install">Встановити інші програми</string>
@@ -1064,6 +1252,25 @@
     <string name="app_action_uninstall_note">Видаляє застосунок, але зберігає його дані.</string>
     <string name="app_action_restore">Відновити системний додаток</string>
     <string name="app_action_restore_note">Відновлює вилучений системний застосунок для цього користувача.</string>
+    <string name="app_section_data">Дані застосунку</string>
+    <string name="app_data_note">Експорт OBB та Android/data. Внутрішні дані застосунку потребують root та не включені.</string>
+    <string name="app_data_needs_shizuku">Запустіть Shizuku, щоб експортувати або імпортувати дані застосунку.</string>
+    <string name="app_data_export">Експорт даних застосунку</string>
+    <string name="app_data_export_note">Зупиняє застосунок та зберігає OBB та зовнішні дані у ZIP файл.</string>
+    <string name="app_data_import">Імпорт даних застосунку</string>
+    <string name="app_data_import_note">Зупиняє програму та замінює OBB та зовнішні дані з ZIP файлу.</string>
+    <string name="app_data_none">Цей застосунок не має OBB або зовнішніх даних для експорту.</string>
+    <string name="app_data_exporting">Експорт даних застосунку</string>
+    <string name="app_data_importing">Імпорт даних застосунку</string>
+    <string name="app_data_preparing">Підготовка...</string>
+    <string name="app_data_exported">Експортовані дані застосунку.</string>
+    <string name="app_data_imported">Імпортовані дані застосунку. Запустіть застосунок, щоб використовувати його.</string>
+    <string name="app_data_export_failed">Не вдалося експортувати дані застосунку: %1$s</string>
+    <string name="app_data_import_failed">Не вдалося імпортувати дані застосунку: %1$s</string>
+    <string name="app_data_cancelled">Скасовано.</string>
+    <string name="app_data_import_title">Імпортувати дані застосунку?</string>
+    <string name="app_data_import_message">Замініть OBB та зовнішні дані для %1$s з цього архіву? Розділи, яких бракує в архіві, залишаються без змін.</string>
+    <string name="app_data_import_action">Імпорт</string>
     <string name="app_confirm_title">Ви впевнені?</string>
     <string name="app_confirm_disable">Вимкнути застосування %1$s? ? Зупиняє поки ви знову не включите його.</string>
     <string name="app_confirm_clear_data">Видалити всі дані для %1$s? Це не можна скасувати.</string>
@@ -1095,13 +1302,30 @@
     <!-- The whole firewall as one switch: the tile in the shade and the widget on the home
          screen. The per-app list is unaffected either way, which is what the off state says. -->
     <string name="firewall_tile_label">Брандмауер</string>
+    <string name="firewall_mobile_only_on">Тільки мобільні дані</string>
     <string name="firewall_mobile_only_off">Усі мережі</string>
+    <string name="firewall_mobile_only_failed">Не вдалося змінити правило мобільних даних</string>
+    <string name="firewall_smart_title">Розумний передній план</string>
+    <string name="firewall_smart_summary">Тимчасово дозволяє вибраному застосунку залишатися у фокусі, поки екран розблоковано. Якщо моніторинг переривається, останній виняток може залишатися до повторного підключення Shizuku.</string>
+    <string name="firewall_smart_running">Застосування правил динамічного брандмауера під час роботи Shizuku</string>
+    <string name="firewall_smart_unavailable">Очікування доступу до брандмауера або виявлення застосунку на передньому плані</string>
+    <string name="firewall_smart_restoring">Очікування відновлення мережевих блоків</string>
+    <string name="firewall_smart_stop">Зупинити правила динамічного брандмауера</string>
+    <string name="firewall_smart_change_failed">Не вдалося змінити режим брандмауера</string>
+    <string name="firewall_mode_title">Режим брандмауера</string>
+    <string name="firewall_mode_summary">Виберіть, як блокувати вибрані застосунки.</string>
     <string name="firewall_default_title">Типово</string>
+    <string name="firewall_hybrid_title">Гібрид</string>
+    <string name="firewall_hybrid_summary">Виберіть політику для кожного вибраного застосунку. Якщо моніторинг перервано, тимчасовий доступ може залишатися, доки Shizuku не відновить підключення.</string>
+    <string name="firewall_app_always_block">Завжди блокувати</string>
+    <string name="firewall_app_foreground_only">Тільки передній план</string>
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->
     <string name="lab_state_on">Увімк</string>
     <string name="lab_state_off">Вимк</string>
+    <string name="lab_state_unavailable">Недоступно</string>
     <!-- The switches in the shade and on the home screen that are not about one app. -->
+    <string name="lab_switch_service">Shizuku сервіс</string>
     <string name="lab_switch_hiding">Приховування</string>
     <string name="lab_switch_watchdog">Сторожовий таймер</string>
     <!-- The three platform settings themselves, and the hiding switches that are about the same
@@ -1117,10 +1341,17 @@
     <string name="home_switch_dev_options">Параметри розробника</string>
     <string name="home_switch_usb">Налагодження USB</string>
     <string name="home_switch_wireless">Бездротове налагодження</string>
+    <string name="lab_widget_description">Увімкнення або вимкнення цієї функції.</string>
     <!-- Said after a switch outside the app is tapped, since a tile or a widget gives no other
          answer: the state is on the control, but the control is not where the finger is. -->
+    <string name="lab_switch_is_on">%1$s увімкнено</string>
+    <string name="lab_switch_is_off">%1$s вимкнено</string>
+    <string name="lab_switch_could_not_change">%1$s не можна було змінити</string>
+    <string name="lab_switch_locked">Розблокуйте телефон, щоб змінити цю плитку.</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
+    <string name="labs_quick_tiles">Швидкі плитки</string>
+    <string name="quick_tiles_summary">Виберіть, які плитки Shizuku показуватимуться на панелі швидких налаштувань. Вимкнення одного з них також видаляє його з тіні, якщо він уже там є.</string>
     <string name="app_info_version">Версія</string>
     <string name="app_info_uid">UID</string>
     <string name="app_info_target_sdk">Target SDK</string>
@@ -1137,10 +1368,19 @@
     <string name="app_info_yes">Так</string>
     <string name="app_info_no">Ні</string>
     <string name="tab_wifi_passwords">Паролі Wi-Fi</string>
+    <string name="tab_accessibility">Доступність</string>
     <string name="accessibility_boot">Запускати при завантаженні</string>
+    <string name="accessibility_boot_summary">Знову запускає функцію keep-alive після перезавантаження.</string>
+    <string name="accessibility_empty">Сервіси доступності не знайдено.</string>
+    <string name="accessibility_gate_off">Keep-alive вимкнено</string>
+    <string name="accessibility_count">%1$d увімкнено</string>
     <string name="accessibility_filter_off">Вимк</string>
     <string name="accessibility_filter_on">Увімк</string>
-    <string name="accessibility_notification_channel">Служба спеціальних можливостей</string>
+    <string name="accessibility_no_match">Немає сервісів, що відповідають вашому пошуку.</string>
+    <string name="accessibility_write_failed">Не вдалося змінити сервіс. Перевірте, чи працює Shizuku.</string>
+    <string name="accessibility_notification_channel">Сервіси доступності</string>
+    <string name="accessibility_notification_title">Сервіси доступності залишаються увімкненими</string>
+    <string name="accessibility_notification_text">Shizuku-Next знову вмикає заблоковані служби, коли Android їх вимикає.</string>
     <string name="wifi_passwords_show">Показати пароль</string>
     <string name="wifi_passwords_hide">Приховати пароль</string>
     <string name="wifi_passwords_copy">Копіювати пароль</string>
@@ -1225,6 +1465,8 @@
     <string name="install_action">Встановити</string>
     <string name="install_running">Встановлення\u2026</string>
     <string name="install_done">Встановлено.</string>
+    <string name="install_open">Відкрити застосунок</string>
+    <string name="install_open_failed">Не вдалося відкрити застосунок.</string>
     <string name="install_options_heading">Параметри встановлення</string>
     <string name="install_instant">Встановити як миттєвий застосунок</string>
     <string name="install_instant_desc">Запускає без встановлення повного застосунку або додасть його до лаунчера.</string>
@@ -1278,5 +1520,10 @@
     <string name="install_location_shared">Спільне сховище</string>
     <string name="install_spoof_source">Підробити джерело встановлення</string>
     <string name="install_spoof_source_desc">Пакет Android повідомляє, що цей застосунок встановлено.</string>
+    <string name="install_source_presets">Поширені джерела встановлення</string>
+    <string name="install_source_none">Без підміни</string>
+    <string name="install_source_play_store">Google Play Store</string>
     <string name="install_source_shell">Оболонка</string>
+    <string name="install_source_google_package_installer">Інсталятор Пакетів Google</string>
+    <string name="install_source_aosp_package_installer">Інсталятор Пакетів AOSP</string>
 </resources>
