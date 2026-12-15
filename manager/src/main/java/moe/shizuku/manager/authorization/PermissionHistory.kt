@@ -4,6 +4,7 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -160,8 +161,10 @@ class PermissionHistoryStore(
  * a [record] is written before any [read] or [clear] asked for after it, and two [record]s are
  * written in the order they were made, so a grant and a revoke a moment apart cannot swap.
  *
- * [record] returns at once and cannot fail the caller. [read] and [clear] suspend until their
- * turn has come and gone, so a screen can reload exactly when a clear has finished.
+ * [record] and [clear] return at once and cannot fail the caller; both run on the history's own
+ * scope. [read] suspends until its turn has come and gone. [clear] returns the [Job] that does
+ * the work, so a screen can wait for it to finish without making the deletion itself
+ * cancellable.
  */
 class AsyncPermissionHistory(
     private val store: Lazy<PermissionHistoryStore?>,
@@ -178,7 +181,5 @@ class AsyncPermissionHistory(
     suspend fun read(): List<PermissionEvent> =
         withContext(dispatcher) { store.value?.read().orEmpty() }
 
-    suspend fun clear() {
-        withContext(dispatcher) { store.value?.clear() }
-    }
+    fun clear(): Job = scope.launch { store.value?.clear() }
 }

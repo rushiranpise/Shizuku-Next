@@ -75,17 +75,21 @@ fun PermissionHistoryScreen(bottomPadding: Dp, onBack: () -> Unit) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { version++ }
 
     LaunchedEffect(version) {
-        withContext(Dispatchers.IO) {
+        // Labels are looked up on IO, but both values are published back on the effect's own
+        // context, so a reload that was cancelled by a newer one cannot put old rows back.
+        val (read, loadedLabels) = withContext(Dispatchers.IO) {
             val read = PermissionHistoryLog.read()
             val pm = context.packageManager
             // An app that has since been uninstalled keeps its line, under its package name.
-            labels = read.map { it.packageName }.distinct().associateWith { name ->
+            val loadedLabels = read.map { it.packageName }.distinct().associateWith { name ->
                 runCatching {
                     pm.getApplicationLabel(pm.getApplicationInfo(name, 0)).toString()
                 }.getOrElse { name }
             }
-            events = read
+            read to loadedLabels
         }
+        labels = loadedLabels
+        events = read
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -190,10 +194,12 @@ fun PermissionHistoryScreen(bottomPadding: Dp, onBack: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     confirmClear = false
-                    // Cleared on the history's own thread, and the list is read again only once
-                    // that has finished, so it cannot show the entries that were just removed.
+                    // The clear is submitted to the history's own scope before this screen can
+                    // go away, so leaving the screen cannot cancel it. The list is read again
+                    // only once the clear has finished.
+                    val cleared = PermissionHistoryLog.clear()
                     scope.launch {
-                        PermissionHistoryLog.clear()
+                        cleared.join()
                         version++
                     }
                 }) { Text(stringResource(R.string.permission_history_clear)) }

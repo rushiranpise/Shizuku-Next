@@ -3,6 +3,7 @@ package moe.shizuku.manager.authorization
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import moe.shizuku.manager.ShizukuApplication
 
 /**
@@ -12,8 +13,9 @@ import moe.shizuku.manager.ShizukuApplication
  * and is not copied to the cloud or to a new phone. It holds package names, user ids and times,
  * and nothing else.
  *
- * Nothing here touches the file on the calling thread. [record] returns at once, and [read] and
- * [clear] suspend; see [AsyncPermissionHistory] for the ordering they keep.
+ * Nothing here touches the file on the calling thread. [record] returns at once, [read]
+ * suspends, and [clear] returns the job that runs on the history's own scope; see
+ * [AsyncPermissionHistory] for the ordering they keep.
  */
 object PermissionHistoryLog {
 
@@ -34,5 +36,5 @@ object PermissionHistoryLog {
 
     suspend fun read(): List<PermissionEvent> = history.read()
 
-    suspend fun clear() = history.clear()
+    fun clear(): Job = history.clear()
 }

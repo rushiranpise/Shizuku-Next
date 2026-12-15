@@ -1,6 +1,8 @@
 package moe.shizuku.manager.authorization
 
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
@@ -17,6 +19,11 @@ class PermissionHistoryTest {
 
     private fun tempFile(): File =
         File.createTempFile("permission_history", ".log").also { it.delete(); it.deleteOnExit() }
+
+    // renameTo replaces an existing file on Android and Linux. The Windows JVM needs NIO move.
+    private fun replaceInTest(from: File, to: File): Boolean = runCatching {
+        Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    }.isSuccess
 
     @Test
     fun `events survive an encode and decode`() {
@@ -88,7 +95,7 @@ class PermissionHistoryTest {
     fun `the store reads back newest first`() {
         val file = tempFile()
         var now = 100L
-        val store = PermissionHistoryStore(file, clock = { now++ })
+        val store = PermissionHistoryStore(file, clock = { now++ }, replace = ::replaceInTest)
         store.record(10123, "com.example.first", PermissionAction.GRANTED)
         store.record(10124, "com.example.second", PermissionAction.DENIED)
         assertEquals(
@@ -102,7 +109,7 @@ class PermissionHistoryTest {
     fun `the store keeps no more than its limit`() {
         val file = tempFile()
         var now = 0L
-        val store = PermissionHistoryStore(file, clock = { now++ }, max = 3)
+        val store = PermissionHistoryStore(file, clock = { now++ }, max = 3, replace = ::replaceInTest)
         repeat(10) { store.record(1, "com.example.app", PermissionAction.REVOKED) }
         assertEquals(listOf(9L, 8L, 7L), store.read().map { it.timeMillis })
         file.delete()
@@ -112,7 +119,7 @@ class PermissionHistoryTest {
     fun `a damaged file reads as what can be read and a new event still lands`() {
         val file = tempFile()
         file.writeText("garbage\n1000\t1\tG\tcom.example.kept\n\u0000\u0000\n")
-        val store = PermissionHistoryStore(file, clock = { 2000L })
+        val store = PermissionHistoryStore(file, clock = { 2000L }, replace = ::replaceInTest)
         store.record(2, "com.example.new", PermissionAction.GRANTED_ONCE)
         assertEquals(listOf("com.example.new", "com.example.kept"), store.read().map { it.packageName })
         file.delete()
@@ -165,7 +172,7 @@ class PermissionHistoryTest {
     private fun asyncHistory(file: File): AsyncPermissionHistory {
         var now = 0L
         return AsyncPermissionHistory(
-            lazyOf(PermissionHistoryStore(file, clock = { now++ })),
+            lazyOf(PermissionHistoryStore(file, clock = { now++ }, replace = ::replaceInTest)),
             daemonDispatcher()
         )
     }
