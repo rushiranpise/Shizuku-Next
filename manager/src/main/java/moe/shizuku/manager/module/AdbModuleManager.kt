@@ -17,6 +17,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.newShellProcess
 
@@ -63,7 +64,9 @@ object AdbModuleManager {
         File(context.getExternalFilesDir(null) ?: context.filesDir, ROOT_DIR)
 
     suspend fun list(context: Context): List<AdbModule> =
-        withContext(Dispatchers.IO) { installedModules(modulesRoot(context)) }
+        withContext(Dispatchers.IO) {
+            installedModules(modulesRoot(context)).onEach { ModuleSettings.verifyTrusted(it) }
+        }
 
     /**
      * Installs the module in [uri].
@@ -71,11 +74,12 @@ object AdbModuleManager {
      * Throws [ModuleInstallException] for a zip that is not a module or is not one this app will
      * unpack - see [ModulePackage] - and the caller is expected to say which.
      */
-    suspend fun install(context: Context, uri: Uri): AdbModule = withContext(Dispatchers.IO) {
+    suspend fun install(context: Context, uri: Uri, expectedId: String? = null): AdbModule = withContext(Dispatchers.IO) {
         val stream: InputStream = context.contentResolver.openInputStream(uri)
             ?: throw ModuleInstallException(ModuleInstallProblem.NOT_A_MODULE)
 
-        stream.use { ModulePackage.install(modulesRoot(context), it) }
+        stream.use { ModulePackage.install(modulesRoot(context), it, expectedId) }
+            .also { module -> ModuleSettings.revokeTrust(module.id) }
     }
 
     /**
@@ -84,12 +88,20 @@ object AdbModuleManager {
      * The catalog hands bytes rather than a file because what it has is an http response: there is
      * no reason to write a module to disk twice on the way in.
      */
-    suspend fun install(context: Context, bytes: ByteArray, source: String? = null): AdbModule =
+    suspend fun install(
+        context: Context,
+        bytes: ByteArray,
+        source: String? = null,
+        expectedId: String? = null,
+    ): AdbModule =
         withContext(Dispatchers.IO) {
-            ByteArrayInputStream(bytes).use { ModulePackage.install(modulesRoot(context), it) }
+            ByteArrayInputStream(bytes).use { ModulePackage.install(modulesRoot(context), it, expectedId) }
                 // Where it came from, when the caller knows: the catalogue is the caller that does,
                 // and this is what lets it show a repository as already installed afterwards.
-                .also { module -> source?.let { ModuleSettings.setSource(module.id, it) } }
+                .also { module ->
+                    ModuleSettings.revokeTrust(module.id)
+                    source?.let { ModuleSettings.setSource(module.id, it) }
+                }
         }
 
     /**
@@ -103,7 +115,7 @@ object AdbModuleManager {
         File(module.directory, UPDATE_MANIFEST)
             .takeIf { it.isFile }
             .let { file -> file?.let { runCatching { it.readText().trim() }.getOrNull() } }
-            ?.takeIf { it.startsWith("http") }
+            ?.takeIf { it.startsWith("https://", ignoreCase = true) }
 
     /**
      * What a newer version of [module] would be, or null when there is none.
@@ -186,10 +198,13 @@ object AdbModuleManager {
             return ModuleActionResult(-1, "", "The module is switched off.")
         }
 
-        val command = moduleScriptCommand(module, script, mode, ModuleSettings.isTrusted(module.id), true)
+        val trusted = withContext(Dispatchers.IO) { ModuleSettings.verifyTrusted(module) }
+        val before = withContext(Dispatchers.IO) { ModuleSettings.digestOf(module) }
+        val command = moduleScriptCommand(module, script, mode, trusted, true)
         if (!approve(ModuleCommandRequest(module, ModuleCommandSource.SERVICE, command))) {
             return ModuleActionResult(-1, "", "The command was not approved.")
         }
+        if (!isUnchanged(module, before)) return changedWhileReviewed
 
         val process = newShellProcess(command)
             ?: return ModuleActionResult(-1, "", "Shizuku is not running.")
@@ -204,7 +219,7 @@ object AdbModuleManager {
                 module.lastServiceLog.parentFile?.mkdirs()
                 module.lastServiceLog.writeText(output.toString())
             }
-            services.remove(module.id)
+            services.remove(module.id, process)
             Diag.info(TAG, "service for ${module.id} exited")
         }
 
@@ -253,16 +268,17 @@ object AdbModuleManager {
         approve: suspend (ModuleCommandRequest) -> Boolean,
         timeoutSeconds: Int = ModuleRunLimits.SCRIPT_TIMEOUT_SECONDS,
     ): ModuleActionResult {
+        val trusted = withContext(Dispatchers.IO) { ModuleSettings.verifyTrusted(module) }
         if (!ModuleWebUi.canUseShellBridge(
                 module,
                 ModuleSettings.getAccessMode(),
-                ModuleSettings.isTrusted(module.id)
+                trusted
             )
         ) {
             return ModuleActionResult(-1, "", "This module has no shell bridge.")
         }
 
-        if (!ModuleSettings.isTrusted(module.id) &&
+        if (!trusted &&
             !approve(ModuleCommandRequest(module, ModuleCommandSource.WEB_UI, command))
         ) {
             return ModuleActionResult(-1, "", "The command was not approved.")
@@ -270,6 +286,20 @@ object AdbModuleManager {
 
         return runCommand(command, timeoutSeconds = timeoutSeconds)
     }
+
+    /**
+     * Whether [module]'s files are still the ones whose digest was [before].
+     *
+     * Modules live on shared storage and a review takes as long as the person reading it, so what
+     * was approved is checked to be what is about to run.
+     */
+    private suspend fun isUnchanged(module: AdbModule, before: String?): Boolean =
+        withContext(Dispatchers.IO) { before != null && before == ModuleSettings.digestOf(module) }
+
+    private val changedWhileReviewed
+        get() = ModuleActionResult(
+            -1, "", "The module's files could not be verified, or changed while its command was reviewed."
+        )
 
     private suspend fun runScript(
         module: AdbModule,
@@ -284,17 +314,20 @@ object AdbModuleManager {
         if (!module.enabled) return ModuleActionResult(-1, "", "The module is switched off.")
 
         val mode = ModuleSettings.getAccessMode()
+        val trusted = withContext(Dispatchers.IO) { ModuleSettings.verifyTrusted(module) }
         val command = moduleScriptCommand(
             module = module,
             script = script,
             mode = mode,
-            trusted = ModuleSettings.isTrusted(module.id),
+            trusted = trusted,
             background = background
         )
 
+        val before = withContext(Dispatchers.IO) { ModuleSettings.digestOf(module) }
         if (!approve(ModuleCommandRequest(module, ModuleCommandSource.ACTION, command))) {
             return ModuleActionResult(-1, "", "The command was not approved.")
         }
+        if (!isUnchanged(module, before)) return changedWhileReviewed
 
         val result = runCommand(command, onOutput, moduleId = module.id)
 
@@ -347,7 +380,11 @@ object AdbModuleManager {
                     // streams. The exit code is the one the format uses for this, so a module can
                     // tell the difference between a failure and running too long.
                     runCatching { process.destroy() }
-                    readers.joinAll()
+                    runCatching { process.inputStream.close() }
+                    runCatching { process.errorStream.close() }
+                    if (withTimeoutOrNull(1000) { readers.joinAll() } == null) {
+                        readers.forEach { it.cancel() }
+                    }
                     ModuleActionResult(ModuleRunLimits.TIMEOUT_EXIT_CODE, stdout.toString(), stderr.toString())
                 } else {
                     readers.joinAll()
@@ -357,7 +394,7 @@ object AdbModuleManager {
         } finally {
             // A run that has ended is not something to stop, so the entry goes as soon as it does -
             // whether it ended on its own, on the clock, or on the stop button.
-            if (moduleId != null) actions.remove(moduleId)
+            if (moduleId != null) actions.remove(moduleId, process)
         }
     }
 

@@ -15,8 +15,17 @@ private const val TAG = "ShizukuShell"
 fun runShellCommand(cmd: String): String? {
     val process = newShellProcess(cmd) ?: return null
 
+    val errDrain = Thread({
+        runCatching { process.errorStream.bufferedReader().use { it.readText() } }
+    }, "shizuku-shell-err").apply {
+        isDaemon = true
+        start()
+    }
     return try {
-        process.inputStream.bufferedReader().use { it.readText() }.trim().ifEmpty { null }
+        val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
+        runCatching { process.waitFor() }
+        runCatching { errDrain.join(1000) }
+        output.ifEmpty { null }
     } catch (e: Throwable) {
         Log.w(TAG, "Shell command via Shizuku failed: $cmd", e)
         null
@@ -24,6 +33,15 @@ fun runShellCommand(cmd: String): String? {
         runCatching { process.destroy() }
     }
 }
+
+/**
+ * Whether `am` said in [output] that it failed.
+ *
+ * By the line it starts and not by the word anywhere: `am` also prints the component it was asked
+ * for, and an activity may well be called ErrorActivity.
+ */
+internal fun amReportedError(output: String): Boolean =
+    output.lineSequence().any { it.trimStart().startsWith("Error") }
 
 /**
  * Starts [cmd] as shell through Shizuku and hands the process back without waiting for it.

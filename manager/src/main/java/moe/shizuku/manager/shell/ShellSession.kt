@@ -5,6 +5,7 @@ import com.topjohnwu.superuser.CallbackList
 import com.topjohnwu.superuser.Shell
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicLong
 import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.utils.ShizukuStateMachine
@@ -123,9 +124,9 @@ class ShellSession {
      * `cd`, resolved and verified by the shell itself so `..`, `~` and symlinks stay its
      * business rather than ours.
      */
-    fun cd(target: String, sink: (ShellLine) -> Unit): Boolean {
+    fun cd(target: String, sink: (ShellLine) -> Unit, backend: ShellBackend = ShellBackend.SHIZUKU): Boolean {
         val printed = StringBuilder()
-        val code = run(ShellBackend.SHIZUKU, "cd $target && pwd") { line ->
+        val code = run(backend, "cd $target && pwd") { line ->
             if (line.kind == ShellLine.Kind.OUTPUT) printed.append(line.text).append('\n')
         }
         val resolved = printed.toString().trim()
@@ -201,10 +202,13 @@ class ShellSession {
 
     private fun runThroughRoot(script: String, sink: (ShellLine) -> Unit): Int {
         return try {
-            val out = object : CallbackList<String>() {
+            // Each line where it is read, not posted to the main thread: exec() does not wait for
+            // that, and the answer to a `cd` was looked at before it had come.
+            val here = Executor { it.run() }
+            val out = object : CallbackList<String>(here) {
                 override fun onAddElement(e: String) = sink(ShellLine(e, ShellLine.Kind.OUTPUT))
             }
-            val err = object : CallbackList<String>() {
+            val err = object : CallbackList<String>(here) {
                 override fun onAddElement(e: String) = sink(ShellLine(e, ShellLine.Kind.ERROR))
             }
             val result = Shell.cmd(script).to(out, err).exec()

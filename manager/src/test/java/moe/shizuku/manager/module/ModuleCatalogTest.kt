@@ -30,10 +30,8 @@ class ModuleCatalogTest {
         val selected = ModuleCatalog.appRelease(listOf(incompatible, compatible), listOf("arm64-v8a"), "author/app")
         val apkUrl = url + "app-universal.apk"
         assertEquals(ModuleRepo.RepoRelease("v1", "", "2026-01-01", apkUrl, fromGitHub = true), selected)
-        assertEquals(listOf(apkUrl), ModuleCatalog.appDownloadUrls(checkNotNull(selected)))
         val payload = """{"apk_url":"$apkUrl","fromGitHub":true}"""
         val indexed = Json { ignoreUnknownKeys = true }.decodeFromString<ModuleRepo.RepoRelease>(payload)
-        assertEquals(ModuleCatalog.candidateUrls(apkUrl), ModuleCatalog.appDownloadUrls(indexed))
         val lookup = ModuleCatalog.appRelease(listOf(incompatible), listOf("arm64-v8a"), "author/app")
         val entry = repo("author/app")
         for (externalUrl in listOf("https://example.com/app.apk", url.replace("/current/", "/other/") + "app.apk")) {
@@ -130,5 +128,20 @@ class ModuleCatalogTest {
         val url = "https://example.com/module.prop"
 
         assertEquals(listOf(url), ModuleCatalog.candidateUrls(url))
+    }
+
+    @Test
+    fun `a proxy can list a repository's own files but not vouch for them`() {
+        val own = ReleaseAsset("m.zip", "https://github.com/a/b/releases/download/v1/m.zip", digest = "sha256:x")
+        val other = ReleaseAsset("m.zip", "https://github.com/evil/b/releases/download/v1/m.zip")
+        // Escaped, so that only reading it as an address shows where it leads.
+        val up = "%2e%2e/".repeat(4)
+        val hidden = ReleaseAsset("m.zip", "https://github.com/a/b/releases/download/${up}evil/b/releases/download/v1/m.zip")
+        val release = Release(tag = "v1", assets = listOf(own, other, hidden))
+
+        with(ModuleCatalog) {
+            assertEquals(release, release.vouched("a/b", direct = true))
+            assertEquals(listOf(own.copy(digest = null)), release.vouched("a/b", direct = false).assets)
+        }
     }
 }

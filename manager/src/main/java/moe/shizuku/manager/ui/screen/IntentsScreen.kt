@@ -37,7 +37,7 @@ import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.starter.Starter
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
-import rikka.core.util.ClipboardUtils
+import moe.shizuku.manager.utils.putSensitive
 
 /**
  * The package as it is now, not as it was built.
@@ -55,8 +55,10 @@ fun IntentsScreen(onBack: () -> Unit) {
     var token by remember { mutableStateOf(ShizukuSettings.getAuthToken()) }
     var requireToken by remember { mutableStateOf(ShizukuSettings.getRequireIntentToken()) }
 
+    // Every command here carries the token while one is asked for, and the token starts and stops
+    // the service: it is copied the way a password is, so the system does not preview or keep it.
     fun copy(label: String, text: String) {
-        if (ClipboardUtils.put(context, text)) {
+        if (putSensitive(context, label, text)) {
             Toast.makeText(context, label, Toast.LENGTH_SHORT).show()
         }
     }
@@ -182,21 +184,21 @@ fun IntentsScreen(onBack: () -> Unit) {
                     item {
                         CopyRow(
                             label = stringResource(R.string.intents_watchdog_on),
-                            value = broadcast("$PACKAGE.WATCHDOG_ON", null),
+                            value = broadcast("$PACKAGE.WATCHDOG_ON", token.takeIf { requireToken }),
                             onCopy = { copy("Copied", it) }
                         )
                     }
                     item {
                         CopyRow(
                             label = stringResource(R.string.intents_watchdog_off),
-                            value = broadcast("$PACKAGE.WATCHDOG_OFF", null),
+                            value = broadcast("$PACKAGE.WATCHDOG_OFF", token.takeIf { requireToken }),
                             onCopy = { copy("Copied", it) }
                         )
                     }
                     item {
                         CopyRow(
                             label = stringResource(R.string.intents_watchdog_toggle),
-                            value = broadcast("$PACKAGE.WATCHDOG_TOGGLE", null),
+                            value = broadcast("$PACKAGE.WATCHDOG_TOGGLE", token.takeIf { requireToken }),
                             onCopy = { copy("Copied", it) }
                         )
                     }

@@ -27,6 +27,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ktx.registerNotExportedReceiver
 import moe.shizuku.manager.manage.FirewallChain
 import moe.shizuku.manager.manage.FirewallMode
 import moe.shizuku.manager.manage.SmartForegroundFirewall
@@ -44,6 +45,9 @@ class SmartForegroundFirewallService : Service() {
         private const val NOTIFICATION_ID = 1455
         private const val MODE = "firewall_mode"
         private const val POLL_MS = 1000L
+
+        /** While the screen is on and locked: the unlock is announced, this is for one that is not. */
+        private const val LOCKED_POLL_MS = 5000L
 
         private val mutableStatus = MutableStateFlow(Status.OFF)
         val status = mutableStatus.asStateFlow()
@@ -74,6 +78,9 @@ class SmartForegroundFirewallService : Service() {
         wake.trySend(Unit)
     }
 
+    /** A block that could not be put back without the server can be put back once it is there. */
+    private val binderReceived = Shizuku.OnBinderReceivedListener { wake.trySend(Unit) }
+
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             wake.trySend(Unit)
@@ -89,20 +96,30 @@ class SmartForegroundFirewallService : Service() {
             CHANNEL_ID, getString(R.string.firewall_mode_title),
             NotificationManager.IMPORTANCE_LOW, showBadge = false
         )
-        ServiceCompat.startForeground(
-            this, NOTIFICATION_ID, notification(Status.STARTING, FirewallMode.DEFAULT),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-        )
+        startAsForeground()
         Shizuku.addBinderDeadListener(binderDead)
-        ContextCompat.registerReceiver(
-            this, screen, IntentFilter().apply {
+        Shizuku.addBinderReceivedListener(binderReceived)
+        registerNotExportedReceiver(
+            screen,
+            IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_USER_PRESENT)
-            }, ContextCompat.RECEIVER_NOT_EXPORTED
+            }
+        )
+    }
+
+    private fun startAsForeground() {
+        val status = mutableStatus.value.takeIf { it != Status.OFF } ?: Status.STARTING
+        ServiceCompat.startForeground(
+            this, NOTIFICATION_ID, notification(status, mutableMode.value),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
         )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Every startForegroundService has to be answered, not only the one that created this.
+        startAsForeground()
         val firstStart = lastStartId == 0
         lastStartId = startId
         // A sticky restart restores outstanding blocks and ends the session.
@@ -119,7 +136,8 @@ class SmartForegroundFirewallService : Service() {
         requestedMode = FirewallMode.DEFAULT
         scope.cancel()
         Shizuku.removeBinderDeadListener(binderDead)
-        unregisterReceiver(screen)
+        Shizuku.removeBinderReceivedListener(binderReceived)
+        runCatching { unregisterReceiver(screen) }
         mutableMode.value = FirewallMode.DEFAULT
         mutableStatus.value = Status.OFF
         super.onDestroy()
@@ -150,8 +168,8 @@ class SmartForegroundFirewallService : Service() {
             }
             if (startId != lastStartId) continue
             if (status == Status.OFF) {
-                stopSelfResult(startId)
-                return
+                if (stopSelfResult(startId)) return
+                continue
             }
             if (status != mutableStatus.value || requestedMode != mutableMode.value) {
                 mutableStatus.value = status
@@ -160,7 +178,18 @@ class SmartForegroundFirewallService : Service() {
                     NOTIFICATION_ID, notification(status, requestedMode)
                 )
             }
-            withTimeoutOrNull(POLL_MS) { wake.receive() }
+            // No app is in front while the screen is off, and the pass above has put its block
+            // back, so there is nothing to look at until the screen comes on. Not while a block
+            // could not be put back: that is tried again until it is, as long as there is a
+            // server to do it.
+            val interval = when {
+                status == Status.RESTORING -> if (Shizuku.pingBinder()) POLL_MS else null
+                !SmartForegroundFirewall.screenOn(this) -> null
+                !SmartForegroundFirewall.unlockedScreen(this) -> LOCKED_POLL_MS
+                else -> POLL_MS
+            }
+            if (interval == null) wake.receive()
+            else withTimeoutOrNull(interval) { wake.receive() }
         }
     }
 
@@ -168,11 +197,17 @@ class SmartForegroundFirewallService : Service() {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
-        val stop = PendingIntent.getService(
-            this, 0, Intent(this, SmartForegroundFirewallService::class.java)
-                .putExtra(MODE, FirewallMode.DEFAULT.name),
-            PendingIntent.FLAG_IMMUTABLE
-        )
+        val stopIntent = Intent(this, SmartForegroundFirewallService::class.java)
+            .putExtra(MODE, FirewallMode.DEFAULT.name)
+        val stop = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            PendingIntent.getForegroundService(
+                this, 0, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        } else {
+            PendingIntent.getService(
+                this, 0, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
         val message = when (status) {
             Status.RESTORING -> R.string.firewall_smart_restoring
             Status.UNAVAILABLE -> R.string.firewall_smart_unavailable

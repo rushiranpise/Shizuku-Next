@@ -41,12 +41,19 @@ private const val TAG = "AdbStarter"
 
 /** The ADB TLS handshake was rejected: the device is not paired with us. */
 class AdbPairingRequiredException(message: String?, cause: Throwable?) :
-    Exception(message, cause)
+    Exception(message, cause) {
+
+    /**
+     * Whether the device said that it does not trust this app's key. The handshake can also fail
+     * for a reason that passes, such as adbd restarting under it, and only this one does not.
+     */
+    val keyRejected: Boolean = cause?.isCertificateUnknown() == true
+}
 
 private fun Throwable.isCertificateUnknown(): Boolean {
     val text = message ?: return false
-    return text.contains("CERTIFICATE_UNKNOWN", ignoreCase = true) ||
-        text.contains("SSLV3_ALERT", ignoreCase = true)
+    // The alert by its own name: every fatal alert there is starts with SSLV3_ALERT.
+    return text.contains("CERTIFICATE_UNKNOWN", ignoreCase = true)
 }
 
 /**
@@ -100,7 +107,7 @@ object AdbStarter {
         log?.invoke("Starting with wireless adb...\n")
 
         withContext(Dispatchers.IO) {
-            val key = runCatching { AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), "shizuku") }
+            val key = runCatching { AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getSecretsPreferences()), "shizuku") }
                 .getOrElse {
                     if (it is CancellationException) throw it
                     else throw AdbKeyException(it)
@@ -163,9 +170,8 @@ object AdbStarter {
 
             log?.invoke("Connecting on port $activePort...")
 
-            AdbClient("127.0.0.1", activePort, key).use { client ->
-                // connectWithRetry reports a rejected handshake as pairing-required.
-                connectWithRetry(client, connectAttempts)
+            // connectWithRetry reports a rejected handshake as pairing-required.
+            connectWithRetry("127.0.0.1", activePort, key, connectAttempts).use { client ->
                 log?.invoke("Successfully connected on port $activePort...\n")
                 // A start replaced while it connected must not go on to run its starter: the
                 // replacement runs one of its own, and the second one kills the first's server.
@@ -346,9 +352,8 @@ object AdbStarter {
         ShizukuStateMachine.set(ShizukuStateMachine.State.STOPPING)
 
         val outcome = runCatching {
-            val key = AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), "shizuku")
-            AdbClient("127.0.0.1", port, key).use { client ->
-                connectWithRetry(client)
+            val key = AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getSecretsPreferences()), "shizuku")
+            connectWithRetry("127.0.0.1", port, key).use { client ->
                 client.command("usb:")
             }
         }.fold(
@@ -410,7 +415,7 @@ object AdbStarter {
         // abort the attempt wireless debugging may already be on.
         context.writeGlobalSetting("adb_wifi_enabled", 1)
 
-        val key = AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), "shizuku")
+        val key = AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getSecretsPreferences()), "shizuku")
         val failed = mutableSetOf<Int>()
         var searches = 0
         var candidate = knownWirelessPort
@@ -454,7 +459,11 @@ object AdbStarter {
                         "which restarts adbd"
                 )
 
-                AdbClient("127.0.0.1", wirelessPort, key).use { client ->
+                AdbClient(
+                    "127.0.0.1", wirelessPort, key,
+                    // Whatever the setting says the classic port is: this one is the wireless one.
+                    requireTls = EnvironmentUtils.isTlsSupported()
+                ).use { client ->
                     client.connectForPairing()
                     // adbd restarts to listen on the new port, so the connection dying here
                     // is the expected outcome, not a failure. A TLS reset is one of the ways it
@@ -643,14 +652,21 @@ object AdbStarter {
 
     private const val CONNECT_ATTEMPTS = 5
 
-    private suspend fun connectWithRetry(client: AdbClient, maxAttempts: Int = CONNECT_ATTEMPTS) {
+    private suspend fun connectWithRetry(
+        host: String,
+        port: Int,
+        key: AdbKey,
+        maxAttempts: Int = CONNECT_ATTEMPTS
+    ): AdbClient {
         var delayTime = 0L
         for (attempt in 1..maxAttempts) {
+            delay(delayTime)
+            val client = AdbClient(host, port, key)
             try {
-                delay(delayTime)
                 client.connectForPairing()
-                break
+                return client
             } catch (e: Exception) {
+                runCatching { client.close() }
                 if (
                     attempt == maxAttempts ||
                     e is CancellationException ||
@@ -659,9 +675,9 @@ object AdbStarter {
                     // retry only produces a dead-socket error that hides the real reason.
                     e is AdbPairingRequiredException
                 ) throw e
-                client.close()
                 delayTime += 1000
             }
         }
+        error("Unreachable")
     }
 }

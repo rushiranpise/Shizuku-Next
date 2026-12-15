@@ -1,6 +1,7 @@
 package moe.shizuku.manager.ui.screen
 
 import android.graphics.BitmapFactory
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -51,6 +52,7 @@ import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VerifiedUser
+import moe.shizuku.manager.ktx.launchOrToast
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -101,7 +103,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.module.AdbModule
 import moe.shizuku.manager.module.AdbModuleManager
@@ -143,6 +149,7 @@ fun ModulesScreen(
     val scope = rememberCoroutineScope()
 
     var modules by remember { mutableStateOf<List<AdbModule>>(emptyList()) }
+    var moduleSizes by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
     var updates by remember { mutableStateOf<Map<String, ModuleUpdate>>(emptyMap()) }
     var query by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
@@ -189,7 +196,11 @@ fun ModulesScreen(
      */
     suspend fun refreshNow() {
         val listed = AdbModuleManager.list(context)
+        val sizes = withContext(Dispatchers.IO) {
+            listed.associate { it.id to it.sizeBytes }
+        }
         modules = listed
+        moduleSizes = sizes
         reads++
         running = listed.filter { AdbModuleManager.isServiceRunning(it) }.map { it.id }.toSet()
     }
@@ -205,7 +216,7 @@ fun ModulesScreen(
      * for the dialog, which is the only place a command is ever approved.
      */
     val approve: suspend (ModuleCommandRequest) -> Boolean = { request ->
-        if (ModuleSettings.isTrusted(request.module.id)) {
+        if (withContext(Dispatchers.IO) { ModuleSettings.verifyTrusted(request.module) }) {
             true
         } else {
             val answer = CompletableDeferred<Boolean>()
@@ -226,7 +237,7 @@ fun ModulesScreen(
     }
 
     /** What the list shows, which is all of them until something is typed. */
-    val shown = remember(modules, query, sort, reads) {
+    val shown = remember(modules, moduleSizes, query, sort, reads) {
         if (query.isBlank()) {
             modules
         } else {
@@ -235,7 +246,7 @@ fun ModulesScreen(
                     module.id.contains(query, ignoreCase = true) ||
                     module.prop.description?.contains(query, ignoreCase = true) == true
             }
-        }.sortedWith(sort.order())
+        }.sortedWith(sort.order(moduleSizes))
     }
 
     // A module's page, its action console and the catalog each take the whole tab. While one of
@@ -499,6 +510,7 @@ fun ModulesScreen(
                     item {
                         ModuleCard(
                             module = module,
+                            sizeBytes = moduleSizes[module.id] ?: 0L,
                             // Passed rather than read inside the card, and that is the whole of the
                             // fix for a switch that flicked and snapped back: a module is a state
                             // read off disk, so two reads of it are equal objects, and the card
@@ -540,7 +552,7 @@ fun ModulesScreen(
                                     // it is asked about rather than done on the spot.
                                     pendingTrust = module
                                 } else {
-                                    ModuleSettings.setTrusted(module.id, false)
+                                    ModuleSettings.revokeTrust(module.id)
                                     reload()
                                 }
                             },
@@ -569,8 +581,9 @@ fun ModulesScreen(
                                     busy = true
                                     runCatching {
                                         AdbModuleManager.install(
-                                            context,
-                                            ModuleCatalog.download(manifest.zipUrl)
+                                            context = context,
+                                            bytes = ModuleCatalog.download(manifest.zipUrl),
+                                            expectedId = module.id,
                                         )
                                     }.onFailure { errorRes = R.string.modules_error_install_failed }
                                     busy = false
@@ -621,7 +634,7 @@ fun ModulesScreen(
                         label = stringResource(R.string.modules_install_from_file)
                     ) {
                         installDialog = false
-                        picker.launch(arrayOf("*/*"))
+                        picker.launchOrToast(context, arrayOf("*/*"))
                     }
                     ModuleDialogButton(
                         icon = Icons.Filled.Cloud,
@@ -714,9 +727,8 @@ fun ModulesScreen(
         CommandReviewDialog(
             request = request,
             onApprove = { trust ->
-                if (trust) ModuleSettings.setTrusted(request.module.id, true)
                 pendingCommand = null
-                approval?.complete(true)
+                scope.answerApproved(context, request.module, trust, approval)
                 approval = null
             },
             onReject = {
@@ -764,8 +776,10 @@ fun ModulesScreen(
             confirmButton = {
                 PillButton(onClick = {
                     pendingTrust = null
-                    ModuleSettings.setTrusted(module.id, true)
-                    reload()
+                    scope.launch {
+                        trustOrToast(context, module)
+                        reload()
+                    }
                 }) { Text(stringResource(R.string.modules_trust)) }
             },
             dismissButton = {
@@ -823,6 +837,7 @@ fun ModulesScreen(
 @Composable
 private fun ModuleCard(
     module: AdbModule,
+    sizeBytes: Long,
     enabled: Boolean,
     trusted: Boolean,
     trustRevealed: Boolean,
@@ -844,9 +859,11 @@ private fun ModuleCard(
     LaunchedEffect(module.banner) {
         val banner = module.banner ?: return@LaunchedEffect
 
-        bitmap = runCatching {
-            BitmapFactory.decodeFile(banner.absolutePath)?.asImageBitmap()
-        }.getOrNull()
+        bitmap = withContext(Dispatchers.IO) {
+            runCatching {
+                BitmapFactory.decodeFile(banner.absolutePath)?.asImageBitmap()
+            }.getOrNull()
+        }
     }
 
     Card(
@@ -939,7 +956,7 @@ private fun ModuleCard(
                     // row is the muted container. It is the one fact about the module itself
                     // rather than about something it can do, and it reads as the bright one.
                     ModuleChip(
-                        text = formatSize(module.sizeBytes),
+                        text = formatSize(sizeBytes),
                         container = MaterialTheme.colorScheme.primary,
                         content = MaterialTheme.colorScheme.onPrimary
                     )
@@ -1191,11 +1208,11 @@ private data class ModuleSort(
     val actionFirst: Boolean = false,
     val webUiFirst: Boolean = false,
 ) {
-    fun order(): Comparator<AdbModule> {
+    fun order(sizes: Map<String, Long> = emptyMap()): Comparator<AdbModule> {
         val byDirection = when {
             zToA -> compareByDescending<AdbModule> { it.name.lowercase() }
-            sizeLowToHigh -> compareBy { it.sizeBytes }
-            sizeHighToLow -> compareByDescending { it.sizeBytes }
+            sizeLowToHigh -> compareBy { sizes[it.id] ?: 0L }
+            sizeHighToLow -> compareByDescending { sizes[it.id] ?: 0L }
             else -> compareBy { it.name.lowercase() }
         }
 
@@ -1238,6 +1255,33 @@ private fun SortChoice(label: Int, selected: Boolean, onClick: () -> Unit) {
         trailingIcon = { Checkbox(checked = selected, onCheckedChange = null) },
         onClick = onClick
     )
+}
+
+/**
+ * Answers a command that was approved, once its module is trusted if that was asked for too.
+ *
+ * Begun at once and answered whatever happens, because whoever waits for [answer] waits for good.
+ */
+internal fun CoroutineScope.answerApproved(
+    context: Context,
+    module: AdbModule,
+    trust: Boolean,
+    answer: CompletableDeferred<Boolean>?
+) = launch(start = CoroutineStart.UNDISPATCHED) {
+    var approved = false
+    try {
+        if (trust) trustOrToast(context, module)
+        approved = true
+    } finally {
+        answer?.complete(approved)
+    }
+}
+
+/** Trusts [module], or says why it was not: a module that cannot be checked is not one to trust. */
+internal suspend fun trustOrToast(context: Context, module: AdbModule) {
+    // Reads every file the module has, which can be a couple of hundred megabytes.
+    if (withContext(Dispatchers.IO) { ModuleSettings.setTrusted(module, true) }) return
+    Toast.makeText(context, R.string.modules_trust_failed, Toast.LENGTH_LONG).show()
 }
 
 /**

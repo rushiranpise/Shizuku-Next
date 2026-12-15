@@ -615,6 +615,7 @@
     <string name="modules_trust">Trust</string>
     <string name="modules_untrust">Untrust</string>
     <string name="modules_full_trust">Full Trust</string>
+    <string name="modules_trust_failed">This module\'s files could not be checked, so it was not trusted.</string>
     <string name="modules_trust_confirm">Trust %1$s?</string>
     <string name="modules_trust_confirm_message">Its commands run without being shown to you first, whether they come from its action, its service or its WebUI. Everything else stays as it is: the module is still switched off with its switch, and its output is still capped and still stops on the clock. Only trust a module you have read and understand.</string>
     <string name="module_update_available">Update available</string>
@@ -672,6 +673,7 @@
     <string name="start_failed">Could not start Shizuku</string>
     <string name="start_failed_write_secure_settings">Shizuku cannot switch wireless debugging on without the WRITE_SECURE_SETTINGS permission. Turn it on yourself under Developer options &gt; Wireless debugging, or grant the permission with <b>adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS</b>. Once Shizuku is running it keeps that permission itself, so this is a one-off.</string>
     <string name="action_open_wireless_debugging">Wireless debugging</string>
+    <string name="toast_no_app_for_action">No app on this device can do this</string>
     <string name="start_failed_unsupported">This device cannot start it in the background</string>
     <string name="start_failed_wifi_required">Connect to a Wi-Fi network the system turns wireless debugging off without one. Or start from a computer using the ADB command below.</string>
     <string name="start_failed_binder_went_away">The service was started and then stopped again, so nothing can use it yet. That happens when the server is taken down with the app the start went through, which is what the payload does after it has started it. Try the start again.</string>
@@ -712,6 +714,7 @@
     <string name="settings_backup_unreadable">That file is not a Shizuku settings backup.</string>
     <string name="settings_backup_restore_title">Restore settings?</string>
     <string name="settings_backup_restore_message">This replaces %1$d settings and lists.</string>
+    <string name="settings_backup_restore_security">Security settings can be made stricter by a backup, never looser. Accessibility locks stay on only where they are already on. Otherwise they come back switched off, so turn them on again if you want them.</string>
     <string name="settings_backup_restore_action">Restore</string>
     <string name="settings_backup_restored">Restored %1$d settings. Restart Shizuku to apply start changes.</string>
     <string name="settings_backup_restore_failed">Could not restore the backup.</string>
@@ -783,6 +786,8 @@
     <string name="stealth_error_display_name_too_long">Keep it to %1$d characters or fewer.</string>
     <string name="stealth_uninstall_required">Uninstall required</string>
     <string name="stealth_uninstall_message">The system will now prompt you to uninstall Shizuku. Then, install the clone.</string>
+    <string name="stealth_key_not_handed_over">The signing key could not be passed to the clone, so it will not be able to update itself. To avoid that, cancel, check that Shizuku is running and hide again.</string>
+    <string name="stealth_update_not_possible">This hidden copy cannot update itself safely. Install the new version of Shizuku, then hide it again.</string>
     <string name="stealth_uninstall">Uninstall</string>
     <string name="stealth_hide">Hide</string>
     <string name="stealth_unhide">Unhide with stub</string>

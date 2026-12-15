@@ -78,6 +78,7 @@ import moe.shizuku.manager.module.ModuleCatalog
 import moe.shizuku.manager.module.ModuleRepo
 import moe.shizuku.manager.module.ModuleSettings
 import moe.shizuku.manager.module.Release
+import moe.shizuku.manager.module.ReleaseAsset
 import moe.shizuku.manager.ui.component.cardOutline
 import moe.shizuku.manager.utils.CustomTabsHelper
 
@@ -305,13 +306,13 @@ fun ModuleRepoScreen(
                                     }
                                 },
                                 onOpen = { CustomTabsHelper.launchUrlOrCopy(context, repo.htmlUrl) },
-                                onInstall = { zipUrl ->
+                                onInstall = { asset ->
                                     installing = repo.fullName
                                     scope.launch {
                                         runCatching {
                                             AdbModuleManager.install(
                                                 context,
-                                                ModuleCatalog.download(zipUrl),
+                                                ModuleCatalog.download(asset.url, asset.digest),
                                                 source = repo.fullName
                                             )
                                         }
@@ -354,7 +355,7 @@ private fun ModuleRepoCard(
     installing: Boolean,
     onLoadRelease: () -> Unit,
     onOpen: () -> Unit,
-    onInstall: (String) -> Unit,
+    onInstall: (ReleaseAsset) -> Unit,
 ) {
     // Their card carries the version, so the version is fetched when the card appears rather
     // than held back behind a tap. The callback is idempotent, and a card that scrolls back
@@ -452,7 +453,7 @@ private fun ModuleRepoCard(
                     }
 
                     Button(
-                        onClick = { zip?.let { onInstall(it.url) } },
+                        onClick = { zip?.let { onInstall(it) } },
                         modifier = Modifier.defaultMinSize(52.dp, 32.dp),
                         enabled = zip != null && !installing,
                         shape = ButtonDefaults.textShape,
@@ -505,7 +506,7 @@ private fun BoxScope.RepoBanner(url: String?) {
         if (url == null) return@LaunchedEffect
 
         bitmap = runCatching {
-            val bytes = ModuleCatalog.download(url)
+            val bytes = ModuleCatalog.picture(url)
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
         }.getOrNull()
     }

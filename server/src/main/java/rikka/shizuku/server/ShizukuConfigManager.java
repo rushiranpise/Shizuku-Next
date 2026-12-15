@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import kotlin.collections.ArraysKt;
@@ -77,7 +78,7 @@ public class ShizukuConfigManager extends ConfigManager {
         return new ShizukuConfig();
     }
 
-    public static void write(ShizukuConfig config) {
+    public static void writeJson(String json) {
         synchronized (ATOMIC_FILE) {
             FileOutputStream stream;
             try {
@@ -88,7 +89,6 @@ public class ShizukuConfigManager extends ConfigManager {
             }
 
             try {
-                String json = GSON_OUT.toJson(config);
                 stream.write(json.getBytes());
 
                 ATOMIC_FILE.finishWrite(stream);
@@ -100,15 +100,49 @@ public class ShizukuConfigManager extends ConfigManager {
         }
     }
 
+    public static void write(ShizukuConfig config) {
+        writeJson(GSON_OUT.toJson(config));
+    }
+
     private final Runnable mWriteRunner = new Runnable() {
 
         @Override
         public void run() {
-            write(config);
+            writeNow();
         }
     };
 
+    /**
+     * Writes the config as it is now.
+     *
+     * The file's lock is taken before the config is read, so that of two writes at once the one
+     * that read the older state cannot be the one that is written last.
+     */
+    private void writeNow() {
+        synchronized (ATOMIC_FILE) {
+            String json;
+            try {
+                synchronized (this) {
+                    json = GSON_OUT.toJson(config);
+                }
+            } catch (Throwable tr) {
+                // A save that fails must not end the server, which is what throwing here would do.
+                LOGGER.w(tr, "can't serialize the config");
+                return;
+            }
+            writeJson(json);
+        }
+    }
+
+    public void flush() {
+        HandlerKt.getWorkerHandler().removeCallbacks(mWriteRunner);
+        writeNow();
+    }
+
     private final ShizukuConfig config;
+
+    /** Set once the constructor is done with the config, which it changes without the lock. */
+    private boolean ready;
 
     /**
      * What this device had installed when the config was read, handed on once to whoever lists the
@@ -129,6 +163,16 @@ public class ShizukuConfigManager extends ConfigManager {
         if (config.packages == null) {
             config.packages = new ArrayList<>();
             changed = true;
+        }
+        // A file that was edited or cut short can hold an empty element, and the server must not
+        // fail to start over it.
+        if (config.packages.removeIf(Objects::isNull)) {
+            changed = true;
+        }
+        for (ShizukuConfig.PackageEntry entry : config.packages) {
+            if (entry.packages == null) {
+                entry.packages = new ArrayList<>();
+            }
         }
 
         // What this device has installed, read once, before a single record is removed: the loop
@@ -165,10 +209,6 @@ public class ShizukuConfigManager extends ConfigManager {
         Map<Integer, Boolean> believable = new LinkedHashMap<>();
 
         for (ShizukuConfig.PackageEntry entry : new ArrayList<>(config.packages)) {
-            if (entry.packages == null) {
-                entry.packages = new ArrayList<>();
-            }
-
             int entryUser = entry.uid / PER_USER_RANGE;
             Boolean believed = believable.get(entryUser);
             if (believed == null) {
@@ -271,11 +311,24 @@ public class ShizukuConfigManager extends ConfigManager {
                     continue;
                 }
 
+                ShizukuConfig.PackageEntry recorded = find(uid);
+                // Denied, or revoked in the manager, which leaves a record with neither flag: the
+                // platform still holding the permission means only that its revoke failed, and
+                // taking that for a grant gave the app back what had been taken from it.
+                if (recorded != null && !recorded.isAllowed()) {
+                    if (!Android17Compat.revokeRuntimePermission(pi.packageName, PERMISSION,
+                            UserHandleCompat.getUserId(uid))) {
+                        LOGGER.w("could not revoke %s from uid %d (%s), which is not allowed", PERMISSION, uid, pi.packageName);
+                    }
+                    continue;
+                }
+
                 updateLocked(uid, packages, ConfigManager.MASK_PERMISSION, ConfigManager.FLAG_ALLOWED);
                 changed = true;
             }
         }
 
+        ready = true;
         if (changed) {
             scheduleWriteLocked();
         }
@@ -337,6 +390,9 @@ public class ShizukuConfigManager extends ConfigManager {
     }
 
     private void scheduleWriteLocked() {
+        if (!ready) {
+            return;
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             if (HandlerKt.getWorkerHandler().hasCallbacks(mWriteRunner)) {
                 return;
@@ -356,10 +412,12 @@ public class ShizukuConfigManager extends ConfigManager {
         return null;
     }
 
+    /** A copy of what is recorded about a UID; the record itself changes under this object's lock. */
     @Nullable
     public ShizukuConfig.PackageEntry find(int uid) {
         synchronized (this) {
-            return findLocked(uid);
+            ShizukuConfig.PackageEntry entry = findLocked(uid);
+            return entry != null ? entry.copy() : null;
         }
     }
 

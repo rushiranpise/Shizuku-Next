@@ -2,7 +2,9 @@ package moe.shizuku.manager.files
 
 import android.content.Context
 import android.net.Uri
+import android.os.Environment
 import android.os.ParcelFileDescriptor
+import android.os.StatFs
 import android.provider.DocumentsContract
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -152,6 +154,8 @@ object AppDataArchive {
                 onProgress(FileOperations.Progress(FileOperations.Stage.COMPRESSING, "", 0, total))
 
                 var done = 0L
+                // The manifest is one of them.
+                var written = 1
                 for (section in present) {
                     val root = pathFor(userId, packageName, section)
                     zip.putNextEntry(ZipEntry("${section.key}/"))
@@ -162,6 +166,11 @@ object AppDataArchive {
                         if (path != root) entries.add(path to directory)
                     }
                     if (cancelled()) return Outcome.Cancelled
+                    // Said now rather than by the import that would refuse it.
+                    written += entries.size + 1
+                    if (written > FileOperations.MAX_BACKUP_ENTRIES) {
+                        return Outcome.Failed("this app has too many files for a backup")
+                    }
 
                     for ((path, directory) in entries) {
                         if (cancelled()) return Outcome.Cancelled
@@ -229,7 +238,14 @@ object AppDataArchive {
             }
             if (cancelled()) return@withContext Outcome.Cancelled
 
-            when (val extracted = FileOperations.extract(staging, work, onProgress, cancelled)) {
+            // A game's files can be many gigabytes, so the limit is the room there is: half of what
+            // is free, since they are copied into place from here.
+            val extracted = FileOperations.extract(
+                staging, work, onProgress, cancelled,
+                maxEntries = FileOperations.MAX_BACKUP_ENTRIES,
+                maxBytes = StatFs(Environment.getDataDirectory().path).availableBytes / 2
+            )
+            when (extracted) {
                 FileOperations.Outcome.Done -> Unit
                 FileOperations.Outcome.Cancelled -> return@withContext Outcome.Cancelled
                 is FileOperations.Outcome.Failed ->
@@ -237,12 +253,16 @@ object AppDataArchive {
             }
 
             val expected = (manifest.sections + MANIFEST).toSet()
-            val top = PrivilegedFiles.list(work).map { it.name }.toSet()
-            if (top != expected) {
+            val topEntries = PrivilegedFiles.list(work).associateBy { it.name }
+            if (topEntries.keys != expected) {
                 return@withContext Outcome.Failed("the archive does not match its manifest")
             }
+            if (topEntries[MANIFEST]?.directory != false || topEntries[MANIFEST]?.symlink == true) {
+                return@withContext Outcome.Failed("the archive manifest is invalid")
+            }
             for (section in manifest.sections) {
-                if (!PrivilegedFiles.exists("$work/$section")) {
+                val sectionEntry = topEntries[section]
+                if (sectionEntry == null || !sectionEntry.directory || sectionEntry.symlink) {
                     return@withContext Outcome.Failed("the archive is missing $section")
                 }
             }
@@ -396,25 +416,31 @@ object AppDataArchive {
     ) {
         if (cancelled()) return
         val entry = entryOf(path) ?: throw IOException("$path is no longer there")
+        if (entry.symlink) return
         onEach(path, entry.directory, entry.size)
         if (!entry.directory) return
 
         for (child in PrivilegedFiles.list(path)) {
             if (cancelled()) return
-            collect(join(path, child.name), cancelled, onEach)
+            if (!child.symlink) {
+                collect(join(path, child.name), cancelled, onEach)
+            }
         }
     }
 
     private fun weigh(path: String, cancelled: () -> Boolean): Scale {
         if (cancelled()) return Scale(0, 0)
         val entry = entryOf(path) ?: throw IOException("$path is no longer there")
+        if (entry.symlink) return Scale(0, 0)
         if (!entry.directory) return Scale(entry.size, 1)
 
         var scale = Scale(0, 0)
         for (child in PrivilegedFiles.list(path)) {
             if (cancelled()) return scale
-            val childScale = weigh(join(path, child.name), cancelled)
-            scale = Scale(scale.bytes + childScale.bytes, scale.files + childScale.files)
+            if (!child.symlink) {
+                val childScale = weigh(join(path, child.name), cancelled)
+                scale = Scale(scale.bytes + childScale.bytes, scale.files + childScale.files)
+            }
         }
         return scale
     }

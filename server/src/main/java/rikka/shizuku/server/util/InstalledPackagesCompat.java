@@ -2,6 +2,7 @@ package rikka.shizuku.server.util;
 
 import android.content.pm.PackageInfo;
 import android.os.Build;
+import android.os.IBinder;
 import android.util.Log;
 
 import java.lang.reflect.InvocationTargetException;
@@ -46,15 +47,28 @@ public final class InstalledPackagesCompat {
             } catch (Exception e) {
                 Log.d(TAG, "getInstalledPackagesAsUser failed, falling back to hidden API", e);
             }
-            return viaHiddenService(flags, userId);
+            return viaHiddenService(getPackageManager(), flags, userId);
         }
 
         try {
-            return viaHiddenService(flags, userId);
+            return viaHiddenService(getPackageManager(), flags, userId);
         } catch (Exception e) {
             Log.d(TAG, "the package manager service would not list packages, trying a system context", e);
         }
         return viaPackageManagerObject(getSystemContextPackageManager(), flags, userId);
+    }
+
+    /**
+     * The same list asked of {@code packageService} only, the binder of the package manager service, and
+     * never of this process' own package manager. In an app that passes one wrapped to go through
+     * Shizuku, that is the difference between what the shell sees and what the app may see.
+     *
+     * Android 17 changed the return type of the service method, so a call compiled against the
+     * older one does not link there. Read by reflection, either type will do.
+     */
+    public static List<PackageInfo> getInstalledPackagesFromService(
+            IBinder packageService, long flags, int userId) throws ReflectiveOperationException {
+        return viaHiddenService(packageManagerOf(packageService), flags, userId);
     }
 
     @SuppressWarnings("unchecked")
@@ -66,8 +80,8 @@ public final class InstalledPackagesCompat {
     }
 
     @SuppressWarnings("unchecked")
-    private static List<PackageInfo> viaHiddenService(long flags, int userId) throws ReflectiveOperationException {
-        Object packageManager = getPackageManager();
+    private static List<PackageInfo> viaHiddenService(Object packageManager, long flags, int userId)
+            throws ReflectiveOperationException {
         Class<?> owner = packageManagerInterface(packageManager);
         Method method;
         Object result;
@@ -109,12 +123,18 @@ public final class InstalledPackagesCompat {
         return packageManager.getClass();
     }
 
+    /** By the platform's own names: those of a library in this APK are renamed in a release. */
     private static Object getPackageManager() throws ReflectiveOperationException {
-        Class<?> servicesClass = Class.forName("rikka.hidden.compat.Services");
-        var field = servicesClass.getDeclaredField("packageManager");
-        field.setAccessible(true);
-        Object service = field.get(null);
-        return service.getClass().getMethod("get").invoke(service);
+        return packageManagerOf((IBinder) Class.forName("android.os.ServiceManager")
+                .getMethod("getService", String.class).invoke(null, "package"));
+    }
+
+    private static Object packageManagerOf(IBinder service) throws ReflectiveOperationException {
+        if (service == null) {
+            throw new IllegalStateException("The package manager service is not there");
+        }
+        return Class.forName("android.content.pm.IPackageManager$Stub")
+                .getMethod("asInterface", IBinder.class).invoke(null, service);
     }
 
     /** The package manager of the Application this process has, or null when it has none. */

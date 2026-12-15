@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import moe.shizuku.manager.ktx.launchOrToast
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -275,7 +276,7 @@ fun AppDetailScreen(
             if (sections.isEmpty()) {
                 snackbarHostState.showSnackbar(context.getString(R.string.app_data_none))
             } else {
-                exportLauncher.launch(AppDataArchive.fileName(packageName))
+                exportLauncher.launchOrToast(context, AppDataArchive.fileName(packageName))
             }
         }
     }
@@ -300,7 +301,9 @@ fun AppDetailScreen(
                 // granted-at-install permissions. Away from a removed app it is the
                 // fastest way to anything the app itself owns.
                 if (loaded?.uninstalled != true) {
-                    IconButton(onClick = { openAppInfo(context, packageName, userId) }) {
+                    IconButton(onClick = {
+                        scope.launch(Dispatchers.IO) { openAppInfo(context, packageName, userId) }
+                    }) {
                         Icon(
                             Icons.AutoMirrored.Filled.OpenInNew,
                             contentDescription = stringResource(R.string.app_open_info)
@@ -655,7 +658,8 @@ fun AppDetailScreen(
                                         note = R.string.app_data_import_note,
                                         enabled = !busy
                                     ) {
-                                        importLauncher.launch(
+                                        importLauncher.launchOrToast(
+                                            context,
                                             arrayOf(
                                                 "application/zip",
                                                 "application/x-zip-compressed",
@@ -1063,6 +1067,7 @@ private fun facts(app: AppDetail, yes: String, no: String): List<Pair<Int, Strin
  *
  * The page is per user. A work copy has its own, and the local intent would open the personal
  * one, so a non-owner user is asked through the shell, which can name the user.
+ * That waits for a shell command, so this is not called on the main thread.
  */
 private fun openAppInfo(context: Context, packageName: String, userId: Int) {
     if (userId != UserHandleCompat.myUserId()) {

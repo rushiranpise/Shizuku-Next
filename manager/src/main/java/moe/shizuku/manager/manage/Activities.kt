@@ -16,6 +16,7 @@ import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.UserHandleCompat
+import moe.shizuku.manager.utils.amReportedError
 import moe.shizuku.manager.utils.runShellCommand
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 
@@ -206,9 +207,10 @@ object Activities {
     /** `am start` for an activity of another user, with a marker for "the shell ran". */
     private fun startAsShell(activity: Activity): Boolean {
         val output = runShellCommand(
-            "am start --user ${activity.userId} -n ${activity.component.flattenToString()}; echo started"
+            // Quoted: the name of a nested class has a $ in it, which the shell would expand.
+            "am start --user ${activity.userId} -n '${activity.component.flattenToString()}'; echo started"
         ) ?: return false
-        return !output.contains("Error")
+        return !amReportedError(output)
     }
 
     private fun launch(context: Context, activity: Activity, exported: Boolean, launcher: Boolean): Outcome {
@@ -334,7 +336,7 @@ object Activities {
         val arguments = intentArguments(intent).joinToString(" ") { it }
         Diag.info(TAG, "am start --user $userId $arguments")
         val output = runShellCommand("am start --user $userId $arguments; echo started") ?: return false
-        return !output.contains("Error")
+        return !amReportedError(output)
     }
 
     /**
@@ -423,7 +425,9 @@ object Activities {
      * is in a `finally`. The only way this leaves the phone as it found it is if every step is
      * unconditional.
      */
-    private fun elevate(component: ComponentName): Boolean {
+    private val elevateLock = Any()
+
+    private fun elevate(component: ComponentName): Boolean = synchronized(elevateLock) {
         val resolver = ShizukuApplication.application.contentResolver
         val assistant = Settings.Secure.getString(resolver, KEY_ASSISTANT)
         val voice = Settings.Secure.getString(resolver, KEY_VOICE_INTERACTION)

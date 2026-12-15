@@ -9,7 +9,7 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import android.util.Log
 import com.reandroid.apk.ApkModule
-import com.reandroid.archive.FileInputSource
+import com.reandroid.archive.ByteInputSource
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ktx.registerNotExportedReceiver
@@ -18,7 +18,9 @@ import moe.shizuku.manager.utils.renameHiddenCopy
 import moe.shizuku.manager.utils.renamePackage
 import moe.shizuku.manager.utils.stubApkModule
 import moe.shizuku.manager.utils.ApkSigner
+import moe.shizuku.manager.utils.UpdateSigner
 import java.io.File
+import java.security.KeyStore
 
 private const val TAG = "ApkUtils"
 
@@ -46,8 +48,9 @@ val workDir by lazy {
 
 fun File.changePackageName(
     newPkgName: String,
-    maybeCreateSigningKey: Boolean = false,
+    forSelf: Boolean = false,
     displayName: String? = null,
+    directory: File = workDir,
 ): File {
     Log.i(TAG, "Loading APK")
     val module = ApkModule.loadApkFile(this)
@@ -80,14 +83,19 @@ fun File.changePackageName(
         Log.i(TAG, "The copy is called $displayName in the launcher")
     }
 
-    Log.i(TAG, "Inserting signing key")
-    val key = ApkSigner.getSigningKey(maybeCreateSigningKey)
-    val keystore = ApkSigner.keystoreFile
-    val keyInputSource = FileInputSource(keystore, "assets/${keystore.name}")
-    module.add(keyInputSource)
+    // The key the copy is signed with does not go into it: an APK is readable by every app on the
+    // phone. StealthKey is how the copy gets it. What does go in is whose updates to accept, and a
+    // copy this app was itself made from may still hold a key from when it did travel this way.
+    module.removeInputSource("assets/${ApkSigner.keystoreFile.name}")
+    module.removeInputSource(UpdateSigner.ENTRY)
+    UpdateSigner.expected()?.let { signer ->
+        module.add(ByteInputSource(signer.toByteArray(Charsets.US_ASCII), UpdateSigner.ENTRY))
+    }
 
-    val outFile = File(workDir, "signed.apk")
-    return module.buildAndSign(outFile)
+    // An update of this app has to be signed the way it is now; a copy for somebody to install
+    // gets the key that is kept for that.
+    val key = if (forSelf) ApkSigner.getOwnKey() else ApkSigner.getCopyKey()
+    return module.buildAndSign(File(directory, "signed.apk"), key, directory)
 }
 
 /**
@@ -128,22 +136,27 @@ fun createStubApk(pkgName: String, targetPackage: String): File {
             minSdk = app.applicationInfo.minSdkVersion
         )
 
-    return module.buildAndSign(outFile, maybeCreateSigningKey = true)
+    return module.buildAndSign(outFile, ApkSigner.getCopyKey())
 }
 
 private fun ApkModule.buildAndSign(
     outFile: File,
-    maybeCreateSigningKey: Boolean = false
+    key: KeyStore.PrivateKeyEntry,
+    directory: File = workDir
 ): File {
     Log.i(TAG, "Building new APK")
-    val unsignedApk = File(workDir, "unsigned.apk")
-    writeApk(unsignedApk)
+    directory.mkdirs()
+    val unsignedApk = File(directory, "unsigned.apk")
+    try {
+        writeApk(unsignedApk)
 
-    Log.i(TAG, "Signing APK")
-    val key = ApkSigner.getSigningKey(maybeCreateSigningKey)
-    ApkSigner.sign(unsignedApk, outFile, key)
+        Log.i(TAG, "Signing APK")
+        ApkSigner.sign(unsignedApk, outFile, key)
 
-    return outFile
+        return outFile
+    } finally {
+        unsignedApk.delete()
+    }
 }
 
 fun getAppLabel(): String =
@@ -181,19 +194,17 @@ fun Context.installPackage(
     // by creating it again in the shape that asks, the second by the receiver opening the dialog.
     val sessionId = runCatching { installer.createSession(silentSessionParams(apk)) }
         .getOrElse { installer.createSession(plainSessionParams(apk)) }
-    val session = installer.openSession(sessionId)
-
-    apk.inputStream().use { input ->
-        session.openWrite("base.apk", 0, apk.length()).use { output ->
-            input.copyTo(output)
-            session.fsync(output)
+    installer.openSession(sessionId).use { session ->
+        apk.inputStream().use { input ->
+            session.openWrite("base.apk", 0, apk.length()).use { output ->
+                input.copyTo(output)
+                session.fsync(output)
+            }
         }
+
+        val pendingIntent = createInstallerPendingIntent(sessionId, cb)
+        session.commit(pendingIntent.intentSender)
     }
-
-    val pendingIntent = createInstallerPendingIntent(sessionId, cb)
-
-    session.commit(pendingIntent.intentSender)
-    session.close()
 }
 
 /**
@@ -273,8 +284,10 @@ val installerReceiver =
 
                 else -> {
                     val isSuccess = (status == PackageInstaller.STATUS_SUCCESS)
-                    callback?.invoke(isSuccess, msg)
-                    context.unregisterReceiver(this)
+                    val cb = callback
+                    callback = null
+                    runCatching { context.unregisterReceiver(this) }
+                    cb?.invoke(isSuccess, msg)
                 }
             }
         }

@@ -11,10 +11,12 @@ import android.util.TypedValue
 import android.widget.RemoteViews
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.LabSwitch
 import moe.shizuku.manager.manage.SwitchIcon
+import moe.shizuku.manager.utils.Diag
 
 /**
  * One whole-feature switch as a home screen widget.
@@ -81,6 +83,8 @@ abstract class LabWidgetProvider(private val switch: LabSwitch) : AppWidgetProvi
                 val state = if (changed != null) readState() else null
                 drawNow(context, widgetIds(context), state)
                 switch.announce(context, state)
+            } catch (e: Exception) {
+                Diag.warn(TAG, "could not toggle ${switch.name} from its widget", e)
             } finally {
                 pending.finish()
             }
@@ -95,6 +99,8 @@ abstract class LabWidgetProvider(private val switch: LabSwitch) : AppWidgetProvi
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 drawNow(context, ids, readState())
+            } catch (e: Exception) {
+                Diag.warn(TAG, "could not draw the ${switch.name} widget", e)
             } finally {
                 pending.finish()
             }
@@ -109,20 +115,20 @@ abstract class LabWidgetProvider(private val switch: LabSwitch) : AppWidgetProvi
      * the process. Saying Unavailable during that window would be true for a second and wrong for
      * the rest of the day.
      */
-    private fun readState(): Boolean? {
+    private suspend fun readState(): Boolean? {
         repeat(3) { attempt ->
             switch.isOn()?.let { return it }
-            if (attempt < 2) Thread.sleep(500)
+            if (attempt < 2) delay(500)
         }
         return null
     }
 
     private fun drawNow(context: Context, ids: IntArray, on: Boolean?) {
         if (ids.isEmpty()) return
-        val manager = AppWidgetManager.getInstance(context)
+        val manager = widgetManager(context) ?: return
         fun publish(state: Boolean?) {
             for (id in ids) {
-                manager.updateAppWidget(id, views(context, state, compact = isCompact(context, id)))
+                manager.updateAppWidget(id, views(context, state, compact = isCompact(manager, id)))
             }
         }
         if (switch != LabSwitch.AUTOSTART) return publish(on)
@@ -139,8 +145,8 @@ abstract class LabWidgetProvider(private val switch: LabSwitch) : AppWidgetProvi
      * mark alone - is the right one. Asked of the instance rather than of the screen, because two
      * instances of the same switch can be different sizes.
      */
-    private fun isCompact(context: Context, id: Int): Boolean {
-        val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(id)
+    private fun isCompact(manager: AppWidgetManager, id: Int): Boolean {
+        val options = manager.getAppWidgetOptions(id) ?: return false
         return isCompact(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH))
     }
 
@@ -190,10 +196,19 @@ abstract class LabWidgetProvider(private val switch: LabSwitch) : AppWidgetProvi
     }
 
     private fun widgetIds(context: Context): IntArray =
+        widgetManager(context)
+            ?.getAppWidgetIds(ComponentName(context, this::class.java))
+            ?: IntArray(0)
+
+    /**
+     * Null on a device without the app widget service. Watches and some televisions have none, and
+     * the receivers here are still sent the switch-changed broadcast there.
+     */
+    private fun widgetManager(context: Context): AppWidgetManager? =
         AppWidgetManager.getInstance(context)
-            .getAppWidgetIds(ComponentName(context, this::class.java))
 
     companion object {
+        private const val TAG = "LabWidget"
         private val autostartDrawLock = Any()
 
         /** A click, from any instance. */

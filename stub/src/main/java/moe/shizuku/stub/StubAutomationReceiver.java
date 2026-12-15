@@ -37,17 +37,16 @@ public class StubAutomationReceiver extends BroadcastReceiver {
         }
 
         String action = intent.getAction();
-        String translated = StubForwarding.translatedAction(action, context.getPackageName(), target);
-        if (translated == null) {
+        Intent forwarded =
+                StubForwarding.automationRequest(intent, context.getPackageName(), target);
+        if (forwarded == null) {
             Log.w(StubForwarding.TAG, "Not an action of this package: " + action);
             return;
         }
 
-        Log.i(StubForwarding.TAG, "Passing " + action + " on to " + target + " as " + translated);
+        Log.i(StubForwarding.TAG, "Passing " + action + " on to " + target + " as " + forwarded.getAction());
 
-        Intent forwarded = StubForwarding.forwarded(intent, target)
-                .setAction(translated)
-                .addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+        forwarded.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
 
         if (action.endsWith("." + STATUS_SUFFIX)) {
             askStatus(context, forwarded);

@@ -11,12 +11,14 @@ import java.io.File
 /**
  * Where the whole log is put before it is handed over.
  *
- * The cache, because the file provider already hands that directory out. The other place a log
+ * A directory of its own in the cache, and the only part of the cache the file provider hands out:
+ * packages being inspected and copies being signed pass through the rest of it. The other place a log
  * could be written is the app's own directory on shared storage, where the screen's Save puts one,
  * and everything else kept there - the app's modules among it - would be reachable through the
  * same provider if that path were exposed to it. A file that exists to be handed to another app
  * once also has no business outliving the report it was made for.
  */
+private const val SHARED_DIRECTORY = "shared_logs"
 private const val SHARED_LOG = "shizuku-log.txt"
 
 /**
@@ -56,7 +58,8 @@ fun shareFile(context: Context, file: File): Boolean =
  */
 suspend fun shareAppLog(context: Context): Boolean {
     val file = withContext(Dispatchers.IO) {
-        File(context.cacheDir, SHARED_LOG).takeIf { Diag.write(it) }
+        val directory = File(context.cacheDir, SHARED_DIRECTORY).apply { mkdirs() }
+        File(directory, SHARED_LOG).takeIf { Diag.write(it) }
     } ?: return false
 
     return shareFile(context, file)

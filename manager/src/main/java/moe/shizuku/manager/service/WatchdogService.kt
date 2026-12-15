@@ -12,6 +12,7 @@ import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -21,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
@@ -52,7 +54,13 @@ import moe.shizuku.manager.utils.Diag
 class WatchdogService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** Written by the binder's threads and the main one. */
+    @Volatile
     private var pendingRestart = false
+
+    /** Ends the recovery loop's wait: the server's state changed, or the screen came on. */
+    private val recoveryWake = Channel<Unit>(Channel.CONFLATED)
 
     /** Set while the user owes a notification that an outage is over. */
     @Volatile
@@ -76,6 +84,7 @@ class WatchdogService : Service() {
         // server is still up, an instant before the death the mark was set for. Clearing
         // there wiped the mark and the death came through as a crash after all. The mark
         // carries its own deadline, so a stale one drops itself.
+        recoveryWake.trySend(Unit)
         when (state) {
             ShizukuStateMachine.State.CRASHED ->
                 // Four ways for this to be somebody's decision rather than a crash: the
@@ -141,6 +150,7 @@ class WatchdogService : Service() {
      */
     private val screenOnReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            recoveryWake.trySend(Unit)
             if (intent.action != Intent.ACTION_USER_PRESENT) return
             if (pendingRestart) {
                 Diag.debug(TAG, "Screen unlocked with pending restart retrying now")
@@ -232,20 +242,53 @@ class WatchdogService : Service() {
      * binder ping - it skips everything a deliberate stop or an in-flight replacement skips, and
      * [attemptRestart] keeps its own cooldown, so a server that cannot come back yet is retried
      * rather than nagged.
+     *
+     * The timer only runs while there is something to recover. The rest of the time the loop waits
+     * to be told, by the server's state changing or by the screen, with a slow look of its own in
+     * case it was not.
      */
     private fun startRecoveryLoop() {
         serviceScope.launch {
             while (isActive) {
+                if (!needsRecovery()) {
+                    withTimeoutOrNull(IDLE_POLL_MS) { recoveryWake.receive() }
+                    continue
+                }
                 delay(RECOVERY_POLL_MS)
-                if (ShizukuSettings.getManuallyStopped()) continue
-                // Nothing to recover until the server has run in this boot, when start on boot
-                // is off; the state listener wakes this loop up once it does.
-                if (!ShizukuSettings.isWatchdogStartAllowed()) continue
-                // The local answer first because it is free; the probe below asks the binder.
-                if (ShizukuStateMachine.isRunning()) continue
-                checkServerAndRestartIfDead()
+                if (needsRecovery()) checkServerAndRestartIfDead()
             }
         }
+    }
+
+    /** Whether the server is down, should not be, and can be started as things are. */
+    private fun needsRecovery(): Boolean {
+        if (ShizukuSettings.getManuallyStopped()) return false
+        // Nothing to recover until the server has run in this boot, when start on boot
+        // is off; the state listener wakes the loop up once it does.
+        if (!ShizukuSettings.isWatchdogStartAllowed()) return false
+        // The local answer, because it is free; the probe that follows asks the binder.
+        if (ShizukuStateMachine.isRunning()) return false
+        // Given up on until somebody asks for a start, and a start changes the state.
+        if (breaker.open) return false
+        // Not tried, so not counted either: five attempts that could not work, made while nobody
+        // was looking, used to open the breaker, and the unlock that could have brought the server
+        // back was then refused. The screen receiver looks again at the unlock by itself.
+        return canStartNow()
+    }
+
+    /**
+     * Whether a start has a chance with the screen as it is.
+     *
+     * With the screen off wireless debugging is not there to be found. Root needs none of it, and
+     * neither does a classic port that is already open, so a server started over either of them is
+     * brought back on a phone nobody has picked up yet.
+     */
+    private fun canStartNow(): Boolean {
+        if (getSystemService(PowerManager::class.java)?.isInteractive != false) return true
+        val method = ShizukuSettings.getStartMethod()
+        if (method == ShizukuSettings.StartMethod.ROOT) return true
+        return EnvironmentUtils.getAdbTcpPort() > 0 &&
+            (method == ShizukuSettings.StartMethod.USB || ShizukuSettings.getTcpMode())
     }
 
     private fun attemptRestart() {
@@ -489,12 +532,40 @@ class WatchdogService : Service() {
         (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
             .cancel(NOTIFICATION_ID_NOT_RUNNING)
         ShizukuStateMachine.addListener(stateListener)
-        registerReceiver(screenOnReceiver, IntentFilter(Intent.ACTION_USER_PRESENT))
+        registerReceiver(
+            screenOnReceiver,
+            IntentFilter(Intent.ACTION_USER_PRESENT).apply { addAction(Intent.ACTION_SCREEN_ON) }
+        )
         registerReceiver(shutdownReceiver, IntentFilter(Intent.ACTION_SHUTDOWN))
         startRecoveryLoop()
     }
 
+    private fun ensureForeground() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                NOTIFICATION_ID_WATCHDOG,
+                buildNotification(),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(
+                NOTIFICATION_ID_WATCHDOG,
+                buildNotification()
+            )
+        }
+    }
+
+    private fun servicePendingIntent(requestCode: Int, intent: Intent): PendingIntent {
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            PendingIntent.getForegroundService(this, requestCode, intent, flags)
+        } else {
+            PendingIntent.getService(this, requestCode, intent, flags)
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        ensureForeground()
         if (intent?.action == ACTION_START_NOW) {
             // The breaker exists to stop the app retrying on its own, not to refuse the user.
             // A start from here goes through the same path as the home screen's button, so the
@@ -535,18 +606,6 @@ class WatchdogService : Service() {
             WatchdogAlarmReceiver.cancel(applicationContext)
             stopSelf()
             return START_NOT_STICKY
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                NOTIFICATION_ID_WATCHDOG,
-                buildNotification(),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            )
-        } else {
-            startForeground(
-                NOTIFICATION_ID_WATCHDOG,
-                buildNotification()
-            )
         }
         checkServerAndRestartIfDead()
         return START_STICKY
@@ -599,9 +658,7 @@ class WatchdogService : Service() {
         val stopIntent = Intent(this, WatchdogService::class.java).apply {
             action = "ACTION_STOP_SERVICE"
         }
-        val stopPendingIntent = PendingIntent.getService(
-            this, 1, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val stopPendingIntent = servicePendingIntent(1, stopIntent)
 
         // Say how Shizuku is running, like every other status notification does.
         val runningMethod = runningMethodLabel()
@@ -718,11 +775,9 @@ class WatchdogService : Service() {
             .addAction(
                 0,
                 getString(R.string.watchdog_given_up_action_start),
-                PendingIntent.getService(
-                    this,
+                servicePendingIntent(
                     2,
-                    Intent(this, WatchdogService::class.java).setAction(ACTION_START_NOW),
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                    Intent(this, WatchdogService::class.java).setAction(ACTION_START_NOW)
                 )
             )
             .build()
@@ -770,6 +825,9 @@ class WatchdogService : Service() {
          * still the one who noticed.
          */
         private const val RECOVERY_POLL_MS = 30_000L
+
+        /** How often the loop looks by itself while there is nothing to recover. */
+        private const val IDLE_POLL_MS = 15 * 60_000L
 
         /**
          * How many failed starts inside [BREAKER_WINDOW_MS] mean the start itself is broken.

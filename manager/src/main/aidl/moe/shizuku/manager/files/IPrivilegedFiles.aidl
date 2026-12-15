@@ -17,6 +17,14 @@ interface IPrivilegedFiles {
     /** Opens [path] for reading or writing, as the shell. */
     ParcelFileDescriptor open(String path, int mode);
 
+    /**
+     * Creates or empties [path] for writing, provided it is inside [parent] with no link on the way.
+     *
+     * One call rather than [isInside] and then [open], because between two calls the directory can
+     * be changed by whoever else can write to it.
+     */
+    ParcelFileDescriptor openInside(String parent, String path);
+
     /** Runs [command] under `sh -c` and returns its combined output. */
     String exec(String command);
 
@@ -37,6 +45,9 @@ interface IPrivilegedFiles {
 
     /** Removes [path], and everything under it when [recursive] is set. */
     boolean delete(String path, boolean recursive);
+
+    /** Whether [child] resolves strictly inside [parent] (or equals [parent] if [allowEqual]) without symlink escape. */
+    boolean isInside(String parent, String child, boolean allowEqual);
 
     /**
      * One record per entry of the directory [path], separated by newlines.

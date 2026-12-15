@@ -61,10 +61,15 @@ class HidingLaunchActivity : Activity() {
                     SystemClock.sleep(WORK_SETTLE_MS)
                 }
             }
+            // Another user's copy is opened by shell commands, which do not belong on the main
+            // thread; this user's has to be opened from it, while this activity is in front.
+            val own = FirewallKey.userIdOf(key) == UserHandleCompat.myUserId()
+            val reopen = {
+                if (!Hiding.launch(key)) Diag.warn(TAG, "could not reopen $key")
+            }
+            if (!own) reopen()
             runOnUiThread {
-                if (!Hiding.launch(key)) {
-                    Diag.warn(TAG, "could not reopen $key")
-                }
+                if (own) reopen()
                 finish()
                 @Suppress("DEPRECATION")
                 overridePendingTransition(0, 0)

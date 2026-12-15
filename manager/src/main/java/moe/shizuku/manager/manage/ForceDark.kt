@@ -2,6 +2,7 @@ package moe.shizuku.manager.manage
 
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.utils.Diag
+import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.runShellCommand
 
 /**
@@ -112,6 +113,25 @@ object ForceDark {
     }
 
     /**
+     * The end of the line that lets go: the marker, unless one of the switches still reads as on.
+     *
+     * Read back rather than taken from what each write answered, because a ROM that refuses a
+     * setting refuses it every time - and one that could never be switched on is not held.
+     */
+    private const val CHECK_LET_GO =
+        "left=; [ \"$(getprop debug.hwui.force_dark)\" != true ] || left=1; " +
+            "[ \"$(settings get global force_dark_mode_on)\" != 1 ] || left=1; " +
+            "for key in hwui_force_dark aosp_force_dark_mode op_force_dark_entire_world; do " +
+            "[ \"$(settings get secure \$key)\" != 1 ] || left=1; done; " +
+            "[ -n \"\$left\" ] && echo force-dark-left || echo force-dark-ok"
+
+    /** How often letting go is tried while a switch stays on: a ROM can hold one on by itself. */
+    private const val MAX_LET_GO = 3
+
+    @Volatile
+    private var letGoTries = 0
+
+    /**
      * What the night mode was before this feature touched it, or null when it has not.
      *
      * It has to be remembered rather than assumed, because the value to go back to is the user's,
@@ -142,6 +162,10 @@ object ForceDark {
 
     fun isApplied(): Boolean = prefs().getBoolean(PREF_APPLIED, false)
 
+    /** Set while the last attempt to force dark did not get to its end, so the next pass tries again. */
+    @Volatile
+    private var enableFailed = false
+
     /**
      * One pass of the rule: the app in front decides.
      *
@@ -152,14 +176,17 @@ object ForceDark {
     fun applyFor(foreground: String?, userId: Int) {
         val wanted = hasWorkToDo() && foreground != null &&
             FirewallKey.of(userId, foreground) in apps()
-        if (wanted == isApplied()) return
+        if (wanted == isApplied() && !(wanted && enableFailed)) return
         apply(wanted)
     }
 
     private fun apply(on: Boolean) {
+        // With no shell nothing can be switched, and what is on record waits for one.
+        if (!ShizukuStateMachine.isRunning()) return
+
         val command = StringBuilder(switches(on))
 
-        if (usesSystemTheme()) {
+        if (usesSystemTheme() || (!on && hasSavedTheme())) {
             if (on) {
                 // Read before writing, and only the first time: taking the theme on again while
                 // it is already held would save "dark" as the value to go back to.
@@ -174,7 +201,6 @@ object ForceDark {
                 val saved = savedNightMode()
                 if (saved != null) {
                     command.append("; cmd uimode night ").append(nightModeArgument(saved))
-                    prefs().edit().remove(PREF_SAVED_NIGHT_MODE).apply()
                 }
             }
         }
@@ -184,15 +210,26 @@ object ForceDark {
             if (on) "forcing dark${if (usesSystemTheme()) " (and the system theme)" else ""}"
             else "letting go"
         )
-        // The shell reports a failure through its exit code, and a chain stops at the first
-        // command that fails under `set -e`. Recording the switch as applied when a `settings
-        // put` was refused would leave the next pass believing it has nothing to put back.
-        val ran = runShellCommand("set -e; $command; echo force-dark-ok")
-        if (ran?.contains("force-dark-ok") != true) {
-            Diag.warn(TAG, "the force dark switches did not take")
+        // Recorded before the first switch goes on: from there the phone can be forced dark,
+        // however much of the line runs, and what is on record is what gets put back.
+        if (on) prefs().edit().putBoolean(PREF_APPLIED, true).apply()
+
+        // Every switch is sent whatever the one before it answered. A ROM that refuses the
+        // settings still honours the property, and stopping there left it on for every app.
+        val ran = runShellCommand("$command; ${if (on) "echo force-dark-ok" else CHECK_LET_GO}")
+        letGoTries = if (ran?.contains("force-dark-left") == true) letGoTries + 1 else 0
+        val finished = ran?.contains("force-dark-ok") == true || letGoTries >= MAX_LET_GO
+        if (finished) letGoTries = 0
+        enableFailed = on && !finished
+        if (!finished) {
+            // The line did not reach its end, or left something on, so the record stays and the
+            // next pass tries again.
+            Diag.warn(TAG, "the force dark switches did not all take")
             return
         }
-        prefs().edit().putBoolean(PREF_APPLIED, on).apply()
+        if (!on) {
+            prefs().edit().remove(PREF_APPLIED).remove(PREF_SAVED_NIGHT_MODE).apply()
+        }
     }
 
     /**
@@ -222,10 +259,12 @@ object ForceDark {
      * without anything visible happening.
      */
     fun restart(userId: Int, packageName: String) {
-        if (packageName.isBlank()) return
+        if (!PACKAGE_NAME_PATTERN.matches(packageName)) return
         // The user is part of the command: without it am stops the owner's copy and leaves the
         // work one running with the switches it read first.
-        runShellCommand("am force-stop --user $userId $packageName")
+        runShellCommand("am force-stop --user $userId '$packageName'")
         Diag.info(TAG, "restarted $packageName in user $userId so it picks the switches up")
     }
+
+    private val PACKAGE_NAME_PATTERN = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
 }

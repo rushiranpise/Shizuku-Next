@@ -27,6 +27,13 @@ import static java.lang.annotation.RetentionPolicy.SOURCE;
 public class ShizukuSettings {
 
     public static final String NAME = "settings";
+    public static final String SECRETS_NAME = "secrets";
+    private static final String[] SECRET_KEYS = {
+            "auth_token",
+            "adbkey",
+            "adbkey_encryption_mode",
+            "adbkey_software_key",
+    };
     public static class Keys {
         public static final String KEY_START_ON_BOOT = "start_on_boot";
         public static final String KEY_ADB_WITHOUT_DEVELOPER_OPTIONS = "adb_without_developer_options";
@@ -148,9 +155,14 @@ public class ShizukuSettings {
     }
 
     private static SharedPreferences sPreferences;
+    private static SharedPreferences sSecretsPreferences;
 
     public static SharedPreferences getPreferences() {
         return sPreferences;
+    }
+
+    public static SharedPreferences getSecretsPreferences() {
+        return sSecretsPreferences != null ? sSecretsPreferences : sPreferences;
     }
 
     @NonNull
@@ -178,9 +190,47 @@ public class ShizukuSettings {
     }
 
     public static void initialize(Context context) {
+        Context storageContext = getSettingsStorageContext(context);
         if (sPreferences == null) {
-            sPreferences = getSettingsStorageContext(context)
-                .getSharedPreferences(NAME, Context.MODE_PRIVATE);
+            sPreferences = storageContext.getSharedPreferences(NAME, Context.MODE_PRIVATE);
+        }
+        if (sSecretsPreferences == null) {
+            sSecretsPreferences = storageContext.getSharedPreferences(SECRETS_NAME, Context.MODE_PRIVATE);
+        }
+        migrateSecretsIfNeeded();
+    }
+
+    private static void migrateSecretsIfNeeded() {
+        if (sPreferences == null || sSecretsPreferences == null
+                || sPreferences instanceof EmptySharedPreferencesImpl
+                || sSecretsPreferences instanceof EmptySharedPreferencesImpl) {
+            return;
+        }
+        boolean hasLegacy = false;
+        for (String key : SECRET_KEYS) {
+            if (sPreferences.contains(key)) {
+                hasLegacy = true;
+                break;
+            }
+        }
+        if (!hasLegacy) {
+            return;
+        }
+        SharedPreferences.Editor secretsEditor = sSecretsPreferences.edit();
+        SharedPreferences.Editor settingsEditor = sPreferences.edit();
+        for (String key : SECRET_KEYS) {
+            if (sPreferences.contains(key)) {
+                if (!sSecretsPreferences.contains(key)) {
+                    String val = sPreferences.getString(key, null);
+                    if (val != null) {
+                        secretsEditor.putString(key, val);
+                    }
+                }
+                settingsEditor.remove(key);
+            }
+        }
+        if (secretsEditor.commit()) {
+            settingsEditor.apply();
         }
     }
 
@@ -393,7 +443,8 @@ public class ShizukuSettings {
     }
 
     public static String getAuthToken() {
-        String authToken = getPreferences().getString("auth_token", null);
+        SharedPreferences secrets = getSecretsPreferences();
+        String authToken = secrets.getString("auth_token", null);
         if (authToken == null || authToken.isEmpty()) {
             authToken = generateAuthToken();
         }
@@ -402,7 +453,7 @@ public class ShizukuSettings {
 
     public static String generateAuthToken() {
         String token = Token.generateToken();
-        getPreferences().edit().putString("auth_token", token).apply();
+        getSecretsPreferences().edit().putString("auth_token", token).apply();
         return token;
     }
 

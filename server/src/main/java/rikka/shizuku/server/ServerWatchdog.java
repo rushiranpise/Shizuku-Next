@@ -7,6 +7,9 @@ import android.os.ServiceManager;
 import android.os.SystemClock;
 import android.util.Log;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 import rikka.shizuku.server.util.Logger;
 
 /**
@@ -36,7 +39,7 @@ public final class ServerWatchdog {
     private static final Logger LOGGER = new Logger("ServerWatchdog");
 
     /** How often the main thread says it is still there. */
-    private static final long BEAT_INTERVAL_MS = 5_000;
+    private static final long BEAT_INTERVAL_MS = 20_000;
 
     /**
      * How long the main thread may stay silent before this process is considered stuck.
@@ -47,8 +50,11 @@ public final class ServerWatchdog {
      */
     private static final long HANG_TIMEOUT_MS = 60_000;
 
-    /** How often both questions are asked. */
-    private static final long CHECK_INTERVAL_MS = 5_000;
+    /**
+     * How often both questions are asked. A service that goes away is reported by its binder at
+     * once, so this only has to be often enough for a hang.
+     */
+    private static final long CHECK_INTERVAL_MS = 30_000;
 
     /**
      * The system services this process cannot work without.
@@ -68,15 +74,19 @@ public final class ServerWatchdog {
 
     private static volatile long lastBeat;
     private static volatile boolean stopped;
-    private static Handler handler;
+    private static volatile Handler handler;
     private static Thread thread;
+
+    /** The required services as they were found, each linked to its death. */
+    private static final Map<String, IBinder> LINKED = new ConcurrentHashMap<>();
 
     private static final Runnable BEAT = new Runnable() {
         @Override
         public void run() {
             lastBeat = SystemClock.uptimeMillis();
-            if (!stopped && handler != null) {
-                handler.postDelayed(this, BEAT_INTERVAL_MS);
+            Handler h = handler;
+            if (!stopped && h != null) {
+                h.postDelayed(this, BEAT_INTERVAL_MS);
             }
         }
     };
@@ -124,9 +134,7 @@ public final class ServerWatchdog {
 
                     String dead = deadSystemService();
                     if (dead != null) {
-                        ServerLog.mark("system service " + dead + " is gone; this process cannot go on");
-                        LOGGER.e("system service %s is gone, exiting", dead);
-                        die();
+                        onServiceGone(dead);
                         return;
                     }
                 }
@@ -134,6 +142,18 @@ public final class ServerWatchdog {
         }, "server-watchdog");
         thread.setDaemon(true);
         thread.start();
+
+        // The constructor has waited for all of them, so they are there to be linked now.
+        deadSystemService();
+    }
+
+    private static void onServiceGone(String name) {
+        if (stopped) {
+            return;
+        }
+        ServerLog.mark("system service " + name + " is gone; this process cannot go on");
+        LOGGER.e("system service %s is gone, exiting", name);
+        die();
     }
 
     /** Stops watching, for the exits that are meant to happen. */
@@ -150,15 +170,24 @@ public final class ServerWatchdog {
     /**
      * The name of the first required system service that is gone, or null when all of them answer.
      *
-     * Asked of [ServiceManager] every time rather than of a remembered binder: the question is
-     * whether the platform still has the service, and a cached proxy is exactly what cannot be
-     * trusted here.
+     * The binder is kept and linked to its death rather than asked for and pinged every time: the
+     * kernel reports the death of the process behind it once, at the moment it happens, where
+     * asking was eight calls into other processes at every check for as long as the server ran.
+     * Whether a kept binder has been reported dead is a question answered in this process.
      */
     private static String deadSystemService() {
         for (String name : REQUIRED_SERVICES) {
             try {
-                IBinder binder = ServiceManager.getService(name);
-                if (binder == null || !binder.pingBinder()) {
+                IBinder binder = LINKED.get(name);
+                if (binder == null) {
+                    binder = ServiceManager.getService(name);
+                    if (binder == null) {
+                        return name;
+                    }
+                    binder.linkToDeath(() -> onServiceGone(name), 0);
+                    LINKED.put(name, binder);
+                }
+                if (!binder.isBinderAlive()) {
                     return name;
                 }
             } catch (Throwable tr) {

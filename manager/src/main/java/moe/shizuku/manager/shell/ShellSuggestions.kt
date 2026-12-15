@@ -47,7 +47,7 @@ data class SuggestionSource(
 object ShellSuggestions {
 
     private const val ANDROID_NAMESPACE = "android"
-    private const val SUBCOMMANDS = "shell exec-out"
+    private val SUBCOMMANDS = setOf("shell", "exec-out")
     private const val LIMIT = 12
 
     /**

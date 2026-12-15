@@ -1,5 +1,6 @@
 package moe.shizuku.manager.module
 
+import java.security.MessageDigest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -18,6 +19,33 @@ import kotlinx.serialization.json.putJsonObject
  * turned off has no business running commands.
  */
 object ModuleWebUi {
+
+    const val SCHEME = "https"
+
+    /** Reserved by the platform for pages an app serves itself, so nothing real answers to it. */
+    private const val HOST_SUFFIX = "appassets.androidplatform.net"
+
+    /**
+     * The host a module's page is served from, which is its alone.
+     *
+     * What a page keeps - its storage, its databases - belongs to its origin, so one origin for
+     * every module would let any of them read and change what another had left there. The id is
+     * digested rather than used as it is because an id may hold what a host name may not, and two
+     * ids differing only in case would be one host.
+     */
+    fun hostFor(moduleId: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(moduleId.toByteArray(Charsets.UTF_8))
+            .take(HOST_DIGEST_BYTES)
+            .joinToString("") { "%02x".format(it) }
+        return "m$digest.$HOST_SUFFIX"
+    }
+
+    private const val HOST_DIGEST_BYTES = 16
+
+    /** Whether a request is for [moduleId]'s own page. [port] is -1 when the address names none. */
+    fun isOwnOrigin(moduleId: String, scheme: String?, host: String?, port: Int): Boolean =
+        scheme == SCHEME && port == -1 && host == hostFor(moduleId)
 
     /**
      * Whether [module] may be handed the shell bridge.
@@ -83,9 +111,17 @@ object ModuleWebUi {
 
         val element = runCatching { Json.parseToJsonElement(json) }.getOrNull()
             ?: return Options.Refused("The options are not a JSON object this bridge can read.")
+        val obj = element as? JsonObject
+            ?: return Options.Refused("The options are not a JSON object this bridge can read.")
+
+        // Refuse any option key other than timeoutSeconds (including Unicode-escaped or unknown keys).
+        val unsupported = obj.keys.firstOrNull { it != "timeoutSeconds" }
+        if (unsupported != null) {
+            return Options.Refused("This bridge does not support the $unsupported option.")
+        }
 
         // A page that sent options but no timeout is asking for nothing in particular.
-        val requested = (element as? JsonObject)?.get("timeoutSeconds")
+        val requested = obj["timeoutSeconds"]
         if (requested == null || requested is JsonNull) {
             return Options.Supported(ModuleRunLimits.SCRIPT_TIMEOUT_SECONDS)
         }

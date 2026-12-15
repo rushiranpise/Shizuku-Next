@@ -223,32 +223,43 @@ fun AppsScreen(
     // are two grants, and a granted personal copy says nothing about its work copy.
     var permanentGrantedKeys by remember { mutableStateOf(emptySet<String>()) }
     var launcherless by remember { mutableStateOf(emptySet<String>()) }
-    var derivedFor by remember { mutableStateOf<Pair<Boolean, Int>?>(null) }
-    LaunchedEffect(all, version, active, warmUp) {
+    var labelsByKey by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var derivedFor by remember { mutableStateOf<Triple<Boolean, Int, Int>?>(null) }
+    // The very list it was worked out from: another one can have as many apps in it.
+    var derivedFrom by remember { mutableStateOf<List<PackageInfo>?>(null) }
+    LaunchedEffect(all, version, active, warmUp, refreshKey) {
         if ((!active && !warmUp) || all.isEmpty()) {
             permanentGrantedKeys = emptySet()
             launcherless = emptySet()
+            labelsByKey = emptyMap()
             // The list is empty because the server went away, so what was derived from it is
             // stale. Dropped here, because the next list can be the same list: the guard below
             // would otherwise see the same running flag and version and keep the empty sets.
             derivedFor = null
+            derivedFrom = null
             return@LaunchedEffect
         }
-        if (derivedFor == (running to version)) return@LaunchedEffect
-        val (granted, withoutLauncher) = withContext(Dispatchers.IO) {
-            val granted = all.filter {
+        val key = Triple(running, version, refreshKey)
+        if (derivedFor == key && derivedFrom === all) return@LaunchedEffect
+        val source = all
+        val (granted, withoutLauncher, labels) = withContext(Dispatchers.IO) {
+            val granted = source.filter {
                 val uid = it.applicationInfo?.uid ?: return@filter false
                 runCatching { AuthorizationManager.granted(it.packageName, uid) }.getOrDefault(false)
             }.map { it.rowKey() }.toSet()
 
             // An app with no launcher entry is what "hidden" means: it is in the list, but
             // never in the app drawer. The leanback category counts as an entry on TV.
-            val withoutLauncher = InstalledPackages.launcherless(context, all)
+            val withoutLauncher = InstalledPackages.launcherless(context, source)
+            val labels = source.associate { pi -> pi.rowKey() to appLabel(pm, pi) }
 
-            granted to withoutLauncher
+            Triple(granted, withoutLauncher, labels)
         }
         permanentGrantedKeys = granted
         launcherless = withoutLauncher
+        labelsByKey = labels
+        derivedFor = key
+        derivedFrom = source
     }
 
     // A temporary grant lives in the server's attached process, not in the saved flags. Its app
@@ -295,7 +306,7 @@ fun AppsScreen(
 
     val shown = remember(
         all, query, sort.order, filter, kind,
-        userPackages, systemPackages, disabledPackages, launcherless, grantedKeys
+        userPackages, systemPackages, disabledPackages, launcherless, grantedKeys, labelsByKey
     ) {
         val q = query.trim()
         val byKind = when (kind) {
@@ -316,13 +327,13 @@ fun AppsScreen(
             byFilter
         } else {
             byFilter.filter {
-                val label = runCatching { it.applicationInfo?.loadLabel(pm)?.toString() ?: "" }.getOrDefault("")
+                val label = labelsByKey[it.rowKey()] ?: it.packageName
                 label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true)
             }
         }
         // The two timestamps the package manager keeps: when it was installed, and when the
         // APK was last replaced. They differ for anything that has been updated.
-        filtered.sortedForDisplay(sort.order) { appLabel(pm, it) }
+        filtered.sortedForDisplay(sort.order) { labelsByKey[it.rowKey()] ?: it.packageName }
     }
 
     val selectionMode = selected.isNotEmpty()
@@ -359,8 +370,10 @@ fun AppsScreen(
      * being created. Revoking needs no proof: it only takes access away.
      */
     fun updateGrant(pi: PackageInfo, grant: Boolean) {
+        // A package the server listed without its ApplicationInfo has no uid to change.
+        val uid = pi.applicationInfo?.uid ?: return
         if (!grant) {
-            val result = runCatching { AuthorizationManager.revoke(pi.packageName, pi.applicationInfo!!.uid) }
+            val result = runCatching { AuthorizationManager.revoke(pi.packageName, uid) }
             if (result.exceptionOrNull() is SecurityException) permissionLimited = true
             version++
             return
@@ -370,7 +383,7 @@ fun AppsScreen(
         scope.launch {
             if (!GrantAuthenticator.authenticate(host)) return@launch
             val result = withContext(Dispatchers.IO) {
-                runCatching { AuthorizationManager.grant(pi.packageName, pi.applicationInfo!!.uid) }
+                runCatching { AuthorizationManager.grant(pi.packageName, uid) }
             }
             if (result.exceptionOrNull() is SecurityException) permissionLimited = true
             version++
@@ -392,9 +405,10 @@ fun AppsScreen(
             val limited = withContext(Dispatchers.IO) {
                 var limited = false
                 for (pi in apps) {
+                    val uid = pi.applicationInfo?.uid ?: continue
                     val result = runCatching {
-                        if (grant) AuthorizationManager.grant(pi.packageName, pi.applicationInfo!!.uid)
-                        else AuthorizationManager.revoke(pi.packageName, pi.applicationInfo!!.uid)
+                        if (grant) AuthorizationManager.grant(pi.packageName, uid)
+                        else AuthorizationManager.revoke(pi.packageName, uid)
                     }
                     if (result.exceptionOrNull() is SecurityException) limited = true
                 }
@@ -420,9 +434,10 @@ fun AppsScreen(
                 // Back the other way, over the same apps.
                 withContext(Dispatchers.IO) {
                     for (pi in apps) {
+                        val uid = pi.applicationInfo?.uid ?: continue
                         runCatching {
-                            if (grant) AuthorizationManager.revoke(pi.packageName, pi.applicationInfo!!.uid)
-                            else AuthorizationManager.grant(pi.packageName, pi.applicationInfo!!.uid)
+                            if (grant) AuthorizationManager.revoke(pi.packageName, uid)
+                            else AuthorizationManager.grant(pi.packageName, uid)
                         }
                     }
                 }
@@ -837,11 +852,9 @@ fun AppsScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(shown, key = { it.rowKey() }) { pi ->
-                val uid = pi.applicationInfo!!.uid
+                val uid = pi.applicationInfo?.uid ?: -1
                 val rowKey = pi.rowKey()
-                val permanentGranted = remember(rowKey, version, refreshKey) {
-                    runCatching { AuthorizationManager.granted(pi.packageName, uid) }.getOrDefault(false)
-                }
+                val permanentGranted = rowKey in permanentGrantedKeys
                 val oneTime = rowKey in oneTimeKeys
                 // The switch is on while either kind of access is held, so turning it off
                 // revokes the temporary grant as well as the permanent one.
@@ -874,10 +887,7 @@ fun AppsScreen(
                             ),
                             leadingContent = { AppIcon(pi) },
                             headlineContent = {
-                                Text(
-                                    runCatching { pi.applicationInfo!!.loadLabel(pm).toString() }
-                                        .getOrDefault(pi.packageName)
-                                )
+                                Text(labelsByKey[rowKey] ?: pi.packageName)
                             },
                             // The name has the whole first line now, so a long one no longer wraps to
                             // make room for the chip and the switch: they moved to the line under it,

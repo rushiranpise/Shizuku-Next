@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -204,36 +205,37 @@ object ShizukuReceiverStarter {
         // Not asked before the unlock: the guard exists to fall back when root has gone, and it
         // answers by spawning a shell. A locked start is made with the method as it is asked for,
         // and [rootStart] says so itself when root is not there, which is the same answer.
-        if (!lockedStart && startMethod == ShizukuSettings.StartMethod.ROOT) {
-            // Probing root spawns a shell, and a tap or a broadcast reaches this on the main
-            // thread. Resolved where the root start itself runs.
+        StartStatusReporter.starting()
+
+        // Resolving Root waits for a shell, and most starts arrive on the main thread: a root
+        // manager that shows its own prompt would hold this one until the platform calls it an ANR.
+        if (!lockedStart &&
+            startMethod == ShizukuSettings.StartMethod.ROOT &&
+            Looper.myLooper() == Looper.getMainLooper()
+        ) {
+            val app = context.applicationContext
             rootScope.launch {
-                startResolved(
-                    context,
-                    StartMethodGuard.resolve(startMethod),
-                    userInitiated,
-                    lockedStart
-                )
+                runCatching {
+                    startWith(app, StartMethodGuard.resolve(startMethod), userInitiated, lockedStart)
+                }.onFailure {
+                    Diag.error(AppConstants.TAG, "Could not make the root start", it)
+                    StartStatusReporter.failed(app.getString(R.string.start_failed))
+                }
             }
             return
         }
 
-        startResolved(
-            context,
-            if (lockedStart) startMethod else StartMethodGuard.resolve(startMethod),
-            userInitiated,
-            lockedStart
-        )
+        val method = if (lockedStart) startMethod else StartMethodGuard.resolve(startMethod)
+        startWith(context, method, userInitiated, lockedStart)
     }
 
-    /** The part of a start after its method is known. Split out because the root probe can wait. */
-    private fun startResolved(
+    /** Begins the start with a method that has already been resolved for this device. */
+    private fun startWith(
         context: Context,
         @ShizukuSettings.StartMethod method: Int,
         userInitiated: Boolean,
         lockedStart: Boolean
     ) {
-        StartStatusReporter.starting()
 
         // Remember how this launch was started: the status card and the notification
         // report the method the server is actually running under, which isn't always

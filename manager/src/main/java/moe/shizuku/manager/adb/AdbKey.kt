@@ -59,6 +59,7 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
 
         private const val IV_SIZE_IN_BYTES = 12
         private const val TAG_SIZE_IN_BYTES = 16
+        private const val SOFTWARE_KEY_SIZE_IN_BYTES = 32
 
         private val PADDING = byteArrayOf(
                 0x00, 0x01, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
@@ -198,10 +199,18 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
      */
     private fun softwareEncryptionKey(): Key {
         adbKeyStore.getString(PREF_SOFTWARE_KEY)?.let { stored ->
-            return SecretKeySpec(Base64.decode(stored, Base64.NO_WRAP), "AES")
+            val decoded = runCatching { Base64.decode(stored, Base64.NO_WRAP) }.getOrNull()
+            if (decoded?.size == SOFTWARE_KEY_SIZE_IN_BYTES) return SecretKeySpec(decoded, "AES")
+            // Like the key it protects, it is only replaced once the user has unlocked: until then
+            // a value that does not read is not proof that there is nothing to read.
+            check(!adbKeyStore.exists() || ShizukuApplication.appContext.isUserUnlockedCompat()) {
+                "The software key could not be read while the user is locked"
+            }
+            // Not a key any more, so what it encrypted is unreadable and a new one loses nothing.
+            Diag.warn(TAG, "the stored software key is damaged; making a new one")
         }
 
-        val bytes = ByteArray(32)
+        val bytes = ByteArray(SOFTWARE_KEY_SIZE_IN_BYTES)
         SecureRandom().nextBytes(bytes)
         adbKeyStore.putString(PREF_SOFTWARE_KEY, String(Base64.encode(bytes, Base64.NO_WRAP)))
         return SecretKeySpec(bytes, "AES")
@@ -237,9 +246,10 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
         val aad = ByteArray(16)
         "adbkey".toByteArray().copyInto(aad)
 
-        var ciphertext = adbKeyStore.get()
-        if (ciphertext != null) {
+        var ciphertext: ByteArray? = null
+        if (adbKeyStore.exists()) {
             try {
+                ciphertext = adbKeyStore.get() ?: throw IllegalStateException("not valid Base64")
                 val plaintext = decrypt(ciphertext, aad)
 
                 val keyFactory = KeyFactory.getInstance("RSA")
@@ -367,6 +377,10 @@ interface AdbKeyStore {
 
     fun put(bytes: ByteArray)
 
+    /** Whether a key is stored, readable or not. */
+    fun exists(): Boolean
+
+    /** The stored key, or null when there is none or it is not readable. */
     fun get(): ByteArray?
 
     /** A value kept with the key, for the encryption mode and the software key itself. */
@@ -383,9 +397,13 @@ class PreferenceAdbKeyStore(private val preference: SharedPreferences) : AdbKeyS
         preference.edit { putString(preferenceKey, String(Base64.encode(bytes, Base64.NO_WRAP))) }
     }
 
+    override fun exists(): Boolean = preference.contains(preferenceKey)
+
     override fun get(): ByteArray? {
-        if (!preference.contains(preferenceKey)) return null
-        return Base64.decode(preference.getString(preferenceKey, null), Base64.NO_WRAP)
+        val stored = preference.getString(preferenceKey, null) ?: return null
+        return runCatching { Base64.decode(stored, Base64.NO_WRAP) }
+            .onFailure { Diag.warn("AdbKey", "the stored ADB key is not readable", it) }
+            .getOrNull()
     }
 
     override fun getString(key: String): String? = preference.getString(key, null)

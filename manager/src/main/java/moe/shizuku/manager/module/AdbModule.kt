@@ -22,8 +22,8 @@ data class AdbModule(
 
     val logsDir: File get() = File(directory, LOGS_DIR)
 
-    val lastActionLog: File get() = File(logsDir, "action-last.log")
-    val lastServiceLog: File get() = File(logsDir, "service-last.log")
+    val lastActionLog: File get() = File(logsDir, ACTION_LOG)
+    val lastServiceLog: File get() = File(logsDir, SERVICE_LOG)
 
     /** The banner to show, or null when the module has none under any of the usual names. */
     val banner: File?
@@ -55,18 +55,48 @@ data class AdbModule(
      * A file the module named, or null when the name is not one a module may name.
      *
      * The names come out of `module.prop`, so they get the same treatment the zip's entries got: a
-     * name that climbs out of the module directory is not a file in it.
+     * name that climbs out of the module directory is not a file in it. The path is resolved as
+     * well as read, because a link inside the directory climbs out without saying so in its name.
+     *
+     * Nor is anything under [LOGS_DIR]: what is written there is output, which the integrity check
+     * that stands behind a trusted module cannot hold to a digest, so nothing there may be run or
+     * served. The comparison ignores case because shared storage does.
      */
     private fun named(name: String): File? {
         if (!ModulePackage.isSafeEntry(name)) return null
 
         val file = File(directory, name)
-        return if (file.exists()) file else null
+        if (!file.exists()) return null
+
+        return runCatching {
+            val root = directory.canonicalFile
+            val resolved = file.canonicalFile
+            val inside = resolved.startsWith(root) && resolved != root
+            val inLogs = inside && resolved.relativeTo(root).invariantSeparatorsPath
+                .substringBefore('/')
+                .equals(LOGS_DIR, ignoreCase = true)
+            file.takeIf { inside && !inLogs }
+        }.getOrNull()
     }
 
     companion object {
         const val DISABLE_MARKER = "disable"
         const val LOGS_DIR = "logs"
+        const val ACTION_LOG = "action-last.log"
+        const val SERVICE_LOG = "service-last.log"
+
+        /**
+         * The files this app itself writes into a module's directory, by their path inside it.
+         *
+         * These change without the module having changed, so they are the only ones its integrity
+         * digest leaves out. Everything else counts, including whatever else turns up in the logs
+         * directory: a script can read any file beside it, whatever the directory is called.
+         */
+        val OWN_FILES = setOf(
+            DISABLE_MARKER,
+            "$LOGS_DIR/$ACTION_LOG",
+            "$LOGS_DIR/$SERVICE_LOG",
+        )
     }
 }
 

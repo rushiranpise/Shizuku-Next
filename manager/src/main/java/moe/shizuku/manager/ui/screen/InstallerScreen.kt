@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import moe.shizuku.manager.ktx.launchOrToast
 import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.R
 import moe.shizuku.manager.files.PrivilegedFiles
@@ -285,7 +286,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                         trailingContent = {
                             PillButton(
                                 enabled = !running,
-                                onClick = { picker.launch(arrayOf("*/*")) }
+                                onClick = { picker.launchOrToast(context, arrayOf("*/*")) }
                             ) { Text(stringResource(R.string.install_choose)) }
                         },
                         centerSlots = true

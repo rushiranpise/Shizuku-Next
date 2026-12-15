@@ -7,12 +7,15 @@ import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.accessibility.AccessibilityKeepAlive
 import moe.shizuku.manager.accessibility.AccessibilityKeepAliveService
+import moe.shizuku.manager.accessibility.AccessibilitySettings
+import moe.shizuku.manager.accessibility.canonicalAccessibilityId
 import moe.shizuku.manager.manage.AutoStartGate
 import moe.shizuku.manager.manage.FirewallKey
 import moe.shizuku.manager.manage.PackageTools
 import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.service.RingerLockService
 import moe.shizuku.manager.shell.ShellBookmarks
+import moe.shizuku.manager.utils.readAtMost
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.worker.UpdateCheckWorker
 import org.json.JSONArray
@@ -47,47 +50,8 @@ object SettingsBackup {
     private const val KEY_TYPE = "type"
     private const val KEY_VALUE = "value"
 
-    /**
-     * Keys that describe what the app is doing right now, or that must not travel in a plain file.
-     *
-     * The ADB private key and the intent auth token are per-install credentials. The rest are
-     * observations - boot count, the last port, whether a hiding operation is in progress - and
-     * restoring an old observation would make the app act on something that is no longer true.
-     */
-    private val EXCLUDED_KEYS = setOf(
-        "adbkey",
-        // The software fallback is the other half of "adbkey": exporting it alone would put the
-        // AES key in a plain file, and restoring it alone would point the app at a key that
-        // cannot open the ciphertext this install holds.
-        "adbkey_encryption_mode",
-        "adbkey_software_key",
-        "auth_token",
-        "boot_count",
-        "force_dark_applied",
-        "force_dark_saved_night_mode",
-        "hiding_paused",
-        "hiding_since",
-        "hiding_vpn_client",
-        "hotspot_displaces_wifi_build",
-        // Incomplete AppOps writes belong to the current device.
-        AutoStartGate.PENDING,
-        AutoStartGate.DISARMING,
-        "last_notified_update",
-        "last_adb_port",
-        "last_adb_port_boot",
-        "last_adb_transport",
-        "manually_stopped",
-        "mode",
-        "persist_adb_port_auto",
-        "persist_adb_port_refused_build",
-        "running_start_method",
-        "ringer_lock_mode",
-        "server_ran_since_boot",
-        "setup_done"
-    )
-
-    /** The values remembered to put a hidden setting back, which are not settings themselves. */
-    private val EXCLUDED_PREFIXES = listOf("hiding_originals_")
+    /** Far more than every list here could hold, and little enough to read into memory. */
+    private const val MAX_FILE_BYTES = 4 * 1024 * 1024
 
     data class Backup(
         val settings: Map<String, Value>,
@@ -152,12 +116,26 @@ object SettingsBackup {
     /** Writes the current settings to [uri], returning how many were written, or null on failure. */
     fun export(context: Context, uri: Uri): Int? {
         return runCatching {
-            val settings = encode(ShizukuSettings.getPreferences())
-            val accessibility = encode(accessibilityPreferences(context))
-            val bookmarks = encode(bookmarkPreferences(context))
+            val settings = encode(
+                ShizukuSettings.getPreferences(),
+                SettingsBackupSchema::isSetting,
+                SettingsBackupSchema::setting
+            )
+            val accessibility = encode(
+                accessibilityPreferences(context),
+                SettingsBackupSchema::isAccessibility,
+                SettingsBackupSchema::accessibility
+            )
+            val bookmarks = encode(
+                bookmarkPreferences(context),
+                SettingsBackupSchema::isBookmarks,
+                SettingsBackupSchema::bookmarks
+            )
             val autostart = if (shellAvailable()) {
                 // Every user, not the reader's: a work copy is its own autostart entry.
-                PackageTools.readOpDeniedInstalledKeys(context, AutoStartGate.OP)
+                // What the autostart screen shows as blocked, which is more than the denied ones.
+                AutoStartGate.restrictions()?.blocked
+                    ?: PackageTools.readOpDeniedInstalledKeys(context, AutoStartGate.OP)
             } else {
                 null
             }
@@ -184,18 +162,21 @@ object SettingsBackup {
     fun read(context: Context, uri: Uri): Backup? {
         return runCatching {
             val text = context.contentResolver.openInputStream(uri)
-                ?.bufferedReader(Charsets.UTF_8)
-                ?.use { it.readText() }
+                ?.use { String(it.readAtMost(MAX_FILE_BYTES), Charsets.UTF_8) }
                 ?: return@runCatching null
 
             val root = JSONObject(text)
             if (root.optString(KEY_FORMAT) != FORMAT) return@runCatching null
             if (root.optInt(KEY_VERSION, -1) != VERSION) return@runCatching null
 
-            val settings = decode(root.getJSONObject(KEY_SETTINGS)) ?: return@runCatching null
-            val accessibility = root.optJSONObject(KEY_ACCESSIBILITY)?.let(::decode) ?: emptyMap()
+            val settings = decode(root.getJSONObject(KEY_SETTINGS), SettingsBackupSchema::setting)
+                ?: return@runCatching null
+            val accessibility = root.optJSONObject(KEY_ACCESSIBILITY)
+                ?.let { decode(it, SettingsBackupSchema::accessibility) }
+                ?: emptyMap()
             val bookmarks = if (root.has(KEY_BOOKMARKS)) {
-                decode(root.getJSONObject(KEY_BOOKMARKS)) ?: return@runCatching null
+                decode(root.getJSONObject(KEY_BOOKMARKS), SettingsBackupSchema::bookmarks)
+                    ?: return@runCatching null
             } else {
                 null
             }
@@ -212,6 +193,10 @@ object SettingsBackup {
      *
      * Existing user-facing keys are removed first, not the whole preference file: clearing it
      * would also take the auth token and the ADB key, which are deliberately not in the backup.
+     *
+     * Two things are never taken from the file: a security setting looser than the one in force,
+     * and the accessibility lock being on. See [SettingsBackupSchema.guarded] and
+     * [restoreAccessibility].
      */
     fun apply(context: Context, backup: Backup): Int? = synchronized(AutoStartGate) {
         val preferences = ShizukuSettings.getPreferences()
@@ -228,22 +213,32 @@ object SettingsBackup {
             null
         }
 
+        // Only what is denied is ever allowed again, since an older backup lists nothing else. An
+        // app restricted in another way is left as it is, whether or not the backup names it.
+        val blockedNow = oldAutostart.orEmpty() +
+            (if (oldAutostart != null) AutoStartGate.restrictions()?.blocked else null).orEmpty()
+
         val editor = preferences.edit()
-        preferences.all.keys.filter(::isEligible).forEach(editor::remove)
-        val settings = backup.settings.filterKeys(::isEligible)
-        settings.forEach { (key, value) -> value.write(editor, key) }
+        val current = preferences.all
+        current.keys.filter(SettingsBackupSchema::isSetting).forEach(editor::remove)
+
+        var applied = backup.settings.size
+        (backup.settings + SettingsBackupSchema.guarded(current, backup.settings))
+            .forEach { (key, value) -> value.write(editor, key) }
         if (!editor.commit()) return@synchronized null
 
-        var applied = settings.size
-        val accessibility = accessibilityPreferences(context)
-        val accessibilityEditor = accessibility.edit().clear()
-        backup.accessibility.forEach { (key, value) ->
-            value.write(accessibilityEditor, key)
-            applied++
+        // Backups made before these two were written correctly hold an empty object for each, which
+        // is nothing recorded rather than a list that was empty: the ones here are left alone.
+        if (backup.accessibility.isNotEmpty()) {
+            if (restoreAccessibility(context, backup.accessibility)) {
+                applied += backup.accessibility.size
+            } else {
+                // The rest of the backup is in place by now and is worth keeping.
+                Diag.warn("SettingsBackup", "The accessibility services were left as they were")
+            }
         }
-        if (!accessibilityEditor.commit()) return@synchronized null
 
-        backup.bookmarks?.let { bookmarks ->
+        backup.bookmarks?.takeIf { it.isNotEmpty() }?.let { bookmarks ->
             val bookmarksEditor = bookmarkPreferences(context).edit().clear()
             bookmarks.forEach { (key, value) ->
                 value.write(bookmarksEditor, key)
@@ -269,7 +264,7 @@ object SettingsBackup {
                     FirewallKey.userIdOf(key)
                 )
             }
-            (backup.autostart - oldAutostart).forEach { key ->
+            (backup.autostart - blockedNow).forEach { key ->
                 PackageTools.setOpBlocked(
                     context, FirewallKey.packageOf(key), AutoStartGate.OP, true,
                     FirewallKey.userIdOf(key)
@@ -281,6 +276,40 @@ object SettingsBackup {
     }.also { applied ->
         // The firewall list is this app's own record; the platform has to be asked to apply it.
         if (applied != null) PackageTools.reapplyNetworkBlocked(context)
+    }
+
+    /**
+     * Puts back which accessibility services were locked on, without locking them on.
+     *
+     * An accessibility service sees the screen and can act on it, and the lock is what switches one
+     * on through the server with nobody asked. A file naming a service is not the person holding
+     * the phone choosing it, so the choice comes back - of the services that are installed here -
+     * and the lock itself is theirs to switch on again, unless it was already on over these very
+     * services.
+     *
+     * Answers whether it did. Not knowing what is installed changes nothing: taken for nothing
+     * being installed, it would drop every service there is.
+     */
+    private fun restoreAccessibility(context: Context, values: Map<String, Value>): Boolean {
+        val installed = runCatching { AccessibilitySettings.installed(context) }
+            .onFailure { Diag.warn("SettingsBackup", "The accessibility services could not be read", it) }
+            .getOrElse { return false }
+            .mapTo(HashSet()) { canonicalAccessibilityId(it.id) }
+        val pinned = (values[SettingsBackupSchema.PINNED] as? Value.Text)?.value.orEmpty()
+            .split(':')
+            .filter { it.isNotBlank() }
+            .mapTo(LinkedHashSet(), ::canonicalAccessibilityId)
+            .filterTo(LinkedHashSet()) { it in installed }
+        val stays = AccessibilityKeepAlive.isEnabled(context) &&
+            (values[SettingsBackupSchema.ENABLED] as? Value.Bool)?.value == true &&
+            AccessibilityKeepAlive.pinned(context).containsAll(pinned)
+
+        val editor = accessibilityPreferences(context).edit().clear()
+        (values + mapOf(
+            SettingsBackupSchema.PINNED to Value.Text(pinned.joinToString(":")),
+            SettingsBackupSchema.ENABLED to Value.Bool(stays),
+        )).forEach { (key, value) -> value.write(editor, key) }
+        return editor.commit()
     }
 
     private fun accessibilityPreferences(context: Context): SharedPreferences =
@@ -295,36 +324,43 @@ object SettingsBackup {
             Context.MODE_PRIVATE
         )
 
-    private fun isEligible(key: String): Boolean =
-        key !in EXCLUDED_KEYS && EXCLUDED_PREFIXES.none { key.startsWith(it) }
-
     private fun shellAvailable(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
 
     private fun decodePackages(array: JSONArray): Set<String>? {
         val packages = mutableSetOf<String>()
         for (index in 0 until array.length()) {
             val packageName = array.opt(index) as? String ?: return null
-            if (packageName.isNotBlank()) packages.add(packageName)
+            if (SettingsBackupSchema.isAppKey(packageName)) packages.add(packageName)
         }
         return packages
     }
 
-    private fun encode(preferences: SharedPreferences): JSONObject {
+    /** What [preferences] holds that a restore would take back, so neither half drops a key alone. */
+    private fun encode(
+        preferences: SharedPreferences,
+        belongs: (String) -> Boolean,
+        accept: (String, Value) -> Value?
+    ): JSONObject {
         val result = JSONObject()
         preferences.all.forEach { (key, value) ->
-            if (!isEligible(key)) return@forEach
-            encodeValue(value)?.let { result.put(key, it) }
+            if (!belongs(key)) return@forEach
+            val encoded = encodeValue(value) ?: return@forEach
+            if (decodeValue(encoded)?.let { accept(key, it) } != null) result.put(key, encoded)
         }
         return result
     }
 
-    private fun decode(json: JSONObject): Map<String, Value>? {
+    /** The acceptable values in [json], or null when it is not shaped like a backup at all. */
+    private fun decode(
+        json: JSONObject,
+        accept: (String, Value) -> Value?
+    ): Map<String, Value>? {
         val result = mutableMapOf<String, Value>()
         val keys = json.keys()
         while (keys.hasNext()) {
             val key = keys.next()
             val value = json.optJSONObject(key)?.let(::decodeValue) ?: return null
-            result[key] = value
+            accept(key, value)?.let { result[key] = it }
         }
         return result
     }
@@ -355,8 +391,8 @@ object SettingsBackup {
         if (!json.has(KEY_VALUE)) return null
 
         return when (json.optString(KEY_TYPE)) {
-            "boolean" -> Value.Bool(json.optBoolean(KEY_VALUE))
-            "string" -> Value.Text(json.optString(KEY_VALUE))
+            "boolean" -> (json.opt(KEY_VALUE) as? Boolean)?.let { Value.Bool(it) }
+            "string" -> (json.opt(KEY_VALUE) as? String)?.let { Value.Text(it) }
             "int" -> (json.opt(KEY_VALUE) as? Number)?.let { Value.IntValue(it.toInt()) }
             "long" -> (json.opt(KEY_VALUE) as? Number)?.let { Value.LongValue(it.toLong()) }
             "float" -> (json.opt(KEY_VALUE) as? Number)

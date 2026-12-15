@@ -174,8 +174,12 @@ object RotationOverride {
                 FirewallKey.packageOf(otherKey) == packageName
         }
         if (mode == RotationMode.AUTO && !setCompat(packageName, true)) return false
-        // Off only takes the package-wide compat when no other copy still asks for Auto.
-        if (mode == RotationMode.OFF && !otherCopyWantsAuto &&
+        // Off takes the package-wide compat, and so does leaving Auto for another mode, which would
+        // otherwise go on under it - but only when no other copy still asks for Auto.
+        val previous = modeFor(userId, packageName)
+        if (mode != RotationMode.AUTO &&
+            (mode == RotationMode.OFF || previous == RotationMode.AUTO) &&
+            !otherCopyWantsAuto &&
             !setCompat(packageName, false)
         ) {
             return false
@@ -250,11 +254,12 @@ object RotationOverride {
             return
         }
 
-        val commands = ArrayList<String>(4)
-        base.fixedToUser?.let { commands.add("wm fixed-to-user-rotation $it") }
-        base.autoRotate?.let { commands.add("settings put system accelerometer_rotation $it") }
-        base.userRotation?.let { commands.add("settings put system user_rotation $it") }
-        base.userRotationMode?.let { commands.add("wm user-rotation $it") }
+        val commands = restoreCommands(
+            fixedToUser = base.fixedToUser,
+            autoRotate = base.autoRotate,
+            userRotation = base.userRotation,
+            userRotationMode = base.userRotationMode
+        )
         if (commands.isNotEmpty()) {
             // Without a shell the lock cannot be undone. Keeping the saved base is what lets
             // the next watch pass put the display back instead of forgetting what it replaced.
@@ -270,18 +275,51 @@ object RotationOverride {
         clearApplied()
     }
 
+    /**
+     * The commands that put back what was read, in the order [restore] needs.
+     *
+     * Each value is held to the few things its own command prints, rather than to what is harmless
+     * in a shell in general: the rotation mode of a phone whose rotation was locked is two words,
+     * `lock 1`, which a rule about single words refused - leaving that phone unlocked - and which
+     * quoting would hand to `wm` as one argument it does not know.
+     */
+    internal fun restoreCommands(
+        fixedToUser: String?,
+        autoRotate: String?,
+        userRotation: String?,
+        userRotationMode: String?
+    ): List<String> = buildList {
+        fixedToUser?.takeIf { FIXED_TO_USER.matches(it) }
+            ?.let { add("wm fixed-to-user-rotation $it") }
+        autoRotate?.takeIf { it == "0" || it == "1" }
+            ?.let { add("settings put system accelerometer_rotation $it") }
+        userRotation?.takeIf { ROTATION.matches(it) }
+            ?.let { add("settings put system user_rotation $it") }
+        userRotationMode?.takeIf { USER_ROTATION_MODE.matches(it) }
+            ?.let { add("wm user-rotation $it") }
+    }
+
+    private val FIXED_TO_USER = Regex("^[a-z_]{1,40}$")
+    private val ROTATION = Regex("^[0-3]$")
+    private val USER_ROTATION_MODE = Regex("^(free|lock( [0-3])?)$")
+
     // ---- compat ------------------------------------------------------------------
 
     private fun setCompat(packageName: String, enabled: Boolean): Boolean {
+        if (!SAFE_ARG_PATTERN.matches(packageName)) return false
         if (!ShizukuStateMachine.isRunning()) return false
 
         val current = isEnabled(packageName) ?: return false
         if (current == enabled) return true
 
         val verb = if (enabled) "enable" else "disable"
-        runShellCommand("am compat $verb $CHANGE $packageName")
+        runShellCommand("am compat $verb $CHANGE ${quoted(packageName)}")
         return isEnabled(packageName) == enabled
     }
+
+    private val SAFE_ARG_PATTERN = Regex("^[A-Za-z0-9._:-]+$")
+
+    private fun quoted(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
     /** Whether [packageName] holds the override, or null when there is no shell to ask. */
     fun isEnabled(packageName: String): Boolean? {

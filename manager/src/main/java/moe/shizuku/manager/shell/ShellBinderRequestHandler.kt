@@ -16,13 +16,22 @@ object ShellBinderRequestHandler {
     private const val ROOT_UID = 0
     private const val SHELL_UID = 2000
 
+    /** Whether [intent] says where an answer should go. One that does not is not a request. */
+    fun hasCallback(intent: Intent): Boolean = callbackOf(intent) != null
+
+    /** Caught, because the extras are whatever the sender made of them. */
+    private fun callbackOf(intent: Intent): IBinder? = runCatching {
+        intent.getBundleExtra("data")?.getBinder("binder")
+    }.getOrNull()
+
     /**
      * Answers a legacy binder request.
      *
-     * [callerUid] is the uid of the app or shell that asked, when the platform can name it. A null
-     * keeps the old answer for versions that cannot name it. From Android 14 every request is
-     * checked: a request from an app with no grant is not answered, because the binder is a key to
-     * the whole API surface even though the server checks each call again.
+     * [callerUid] is the uid of the app or shell that asked, or null when it is not known. The
+     * platform names it only from Android 14, and only for a sender that chose to share its
+     * identity, which is not the default: the shells in use do not either, so an unknown sender
+     * has to be answered. That makes this a courtesy and not a protection. What protects the API
+     * is the server, which checks the permission of whoever makes each call.
      */
     fun handleRequest(context: Context, intent: Intent, callerUid: Int? = null): Boolean {
         if (intent.action != ACTION) {
@@ -34,7 +43,7 @@ object ShellBinderRequestHandler {
             return false
         }
 
-        val binder = intent.getBundleExtra("data")?.getBinder("binder") ?: return false
+        val binder = callbackOf(intent) ?: return false
         val shizukuBinder = Shizuku.getBinder()
         if (shizukuBinder == null) {
             // Sending a null binder and returning success made a stopped server look like a
@@ -46,6 +55,9 @@ object ShellBinderRequestHandler {
         val data = Parcel.obtain()
         return try {
             data.writeStrongBinder(shizukuBinder)
+            // Read by shells exported by older versions, which load their classes from it. Not said
+            // to anybody while there is no server: the path carries the package name, which is the
+            // one thing a hidden copy keeps quiet.
             data.writeString(context.applicationInfo.sourceDir)
             binder.transact(1, data, null, IBinder.FLAG_ONEWAY)
             true

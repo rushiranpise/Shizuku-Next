@@ -316,7 +316,7 @@ fun LabsToggleScreen(
             feature == AppToggleFeature.AUTOSTART
         ) pi.firewallKey() else pi.packageName
 
-    fun canBulkEdit(pi: PackageInfo) = pi.packageName !in pinned && slotKey(pi) !in uidWide
+    fun canBulkEdit(pi: PackageInfo) = slotKey(pi) !in pinned && slotKey(pi) !in uidWide
 
     /** What putting one app on or off this list writes, whichever kind of list it is. */
     suspend fun writeBlocked(packageName: String, shouldBlock: Boolean): Boolean = when {
@@ -428,6 +428,9 @@ fun LabsToggleScreen(
     // with it, so nothing is left to notice the app is gone. Saying so beats a switch that
     // appears to work and an app that dies on it.
     val carriesSession = feature.signal?.let { Hiding.carriesSession(it) } == true
+    // The same for another user's apps, which need the shell even where this user's do not.
+    val carriesOtherSession =
+        feature.signal?.let { Hiding.carriesSession(it, otherUser = true) } == true
 
     // What "hidden" means here as well: installed, and never in the app drawer. Asked of the
     // package manager once per app, off the main thread, which is why it is worked out once per
@@ -1043,135 +1046,154 @@ fun LabsToggleScreen(
                                 }
                             },
                             supportingContent = {
-                                AppRowLine(pi.packageLine()) {
-                                    // Hiding an app while it is starting is the only way that works
-                                    // for a check made during startup, so the list can open an app
-                                    // the way the watch cannot: hide first, then launch. Offered only
-                                    // where hiding it is something this app can actually do.
-                                    val openWithHiding = feature.signal?.takeIf {
-                                        isBlocked && gateOn && !carriesSession &&
-                                            (!feature.needsShell || running)
-                                    }
-                                    if (!LocalWatch.current && openWithHiding != null) {
-                                        IconButton(
-                                            onClick = {
-                                                scope.launch {
-                                                    withContext(Dispatchers.IO) {
-                                                        Hiding.openWithHiding(
-                                                            openWithHiding,
-                                                            pi.firewallKey()
-                                                        )
+                                val rowCarriesSession = carriesSession ||
+                                    (carriesOtherSession && !pi.isPersonalProfile())
+                                Column {
+                                    AppRowLine(pi.packageLine()) {
+                                        // Hiding an app while it is starting is the only way that works
+                                        // for a check made during startup, so the list can open an app
+                                        // the way the watch cannot: hide first, then launch. Offered only
+                                        // where hiding it is something this app can actually do.
+                                        val openWithHiding = feature.signal?.takeIf {
+                                            isBlocked && gateOn && !rowCarriesSession &&
+                                                (!feature.needsShell || running)
+                                        }
+                                        if (!LocalWatch.current && openWithHiding != null) {
+                                            IconButton(
+                                                onClick = {
+                                                    scope.launch {
+                                                        withContext(Dispatchers.IO) {
+                                                            Hiding.openWithHiding(
+                                                                openWithHiding,
+                                                                pi.firewallKey()
+                                                            )
+                                                        }
                                                     }
                                                 }
-                                            }
-                                        ) {
-                                            Icon(
-                                                Icons.Outlined.OpenInNew,
-                                                contentDescription = stringResource(
-                                                    R.string.hiding_open_with_hiding
+                                            ) {
+                                                Icon(
+                                                    Icons.Outlined.OpenInNew,
+                                                    contentDescription = stringResource(
+                                                        R.string.hiding_open_with_hiding
+                                                    )
                                                 )
+                                            }
+                                        }
+
+                                        // The chips the other app lists carry, so an app says the
+                                        // same things about itself wherever it is listed. Left off a
+                                        // watch row: with the switch they leave the package name no
+                                        // room, and the row wraps past the card.
+                                        if (!LocalWatch.current) {
+                                            AppStatusChips(
+                                                pi,
+                                                hidden = pi.firewallKey() in launcherless
                                             )
                                         }
-                                    }
-
-                                    // The chips the other app lists carry, so an app says the
-                                    // same things about itself wherever it is listed. Left off a
-                                    // watch row: with the switch they leave the package name no
-                                    // room, and the row wraps past the card.
-                                    if (!LocalWatch.current) {
-                                        AppStatusChips(
-                                            pi,
-                                            hidden = pi.firewallKey() in launcherless
+                                        if (!LocalWatch.current &&
+                                            feature == AppToggleFeature.FIREWALL &&
+                                            PackageTools.supportsMobileOnly()
+                                        ) {
+                                            val isMobileOnly = slot in mobileOnly
+                                            IconButton(
+                                                enabled = gateOn && (!feature.needsShell || running),
+                                                onClick = {
+                                                    scope.launch {
+                                                        val changed = withContext(Dispatchers.IO) {
+                                                            PackageTools.setFirewallMobileOnly(
+                                                                context,
+                                                                slot,
+                                                                !isMobileOnly
+                                                            )
+                                                        }
+                                                        if (!changed) {
+                                                            Toast.makeText(
+                                                                context,
+                                                                R.string.firewall_mobile_only_failed,
+                                                                Toast.LENGTH_SHORT
+                                                            ).show()
+                                                        }
+                                                        mobileOnly = withContext(Dispatchers.IO) {
+                                                            PackageTools.readFirewallMobileOnly(context)
+                                                        }
+                                                        blocked = withContext(Dispatchers.IO) {
+                                                            readBlocked(feature, context).orEmpty()
+                                                        }
+                                                    }
+                                                }
+                                            ) {
+                                                Icon(
+                                                    Icons.Outlined.SignalCellularAlt,
+                                                    contentDescription = stringResource(
+                                                        if (isMobileOnly) {
+                                                            R.string.firewall_mobile_only_on
+                                                        } else {
+                                                            R.string.firewall_mobile_only_off
+                                                        }
+                                                    ),
+                                                    tint = if (isMobileOnly) {
+                                                        MaterialTheme.colorScheme.primary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    }
+                                                )
+                                            }
+                                        }
+                                        if (!LocalWatch.current) {
+                                            IconButton(
+                                                onClick = {
+                                                    val pinKey = slotKey(pi)
+                                                    val nowPinned = PinnedApps.toggle(pinKey)
+                                                    pinned = if (nowPinned) {
+                                                        pinned + pinKey
+                                                    } else {
+                                                        pinned - pinKey
+                                                    }
+                                                }
+                                            ) {
+                                                Icon(
+                                                    Icons.Outlined.PushPin,
+                                                    contentDescription = stringResource(
+                                                        if (slotKey(pi) in pinned) R.string.labs_unpin_app
+                                                        else R.string.labs_pin_app
+                                                    ),
+                                                    tint = if (slotKey(pi) in pinned) {
+                                                        MaterialTheme.colorScheme.primary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    }
+                                                )
+                                            }
+                                        }
+                                        ExpressiveSwitch(
+                                            checked = if (autostart) !isBlocked else isBlocked,
+                                            // The gate off means the list is not being applied, and a
+                                            // switch that changes nothing is a switch to stop offering:
+                                            // it is dimmed with the rest of the list.
+                                            enabled = (!feature.needsShell || running) &&
+                                                // Still offered where it is on, to take the app off.
+                                                !carriesSession && (!rowCarriesSession || isBlocked) &&
+                                                slot !in uidWide &&
+                                                (if (autostart) canEditAutostartApps else gateOn),
+                                            onCheckedChange = { checked ->
+                                                if (!autostart) blocked = if (checked) blocked + slot else blocked - slot
+                                                toggle(slot, if (autostart) !checked else checked)
+                                            }
                                         )
                                     }
-                                    if (!LocalWatch.current &&
-                                        feature == AppToggleFeature.FIREWALL &&
-                                        PackageTools.supportsMobileOnly()
-                                    ) {
-                                        val isMobileOnly = slot in mobileOnly
-                                        IconButton(
-                                            enabled = gateOn && (!feature.needsShell || running),
-                                            onClick = {
-                                                scope.launch {
-                                                    val changed = withContext(Dispatchers.IO) {
-                                                        PackageTools.setFirewallMobileOnly(
-                                                            context,
-                                                            slot,
-                                                            !isMobileOnly
-                                                        )
-                                                    }
-                                                    if (!changed) {
-                                                        Toast.makeText(
-                                                            context,
-                                                            R.string.firewall_mobile_only_failed,
-                                                            Toast.LENGTH_SHORT
-                                                        ).show()
-                                                    }
-                                                    mobileOnly = withContext(Dispatchers.IO) {
-                                                        PackageTools.readFirewallMobileOnly(context)
-                                                    }
-                                                    blocked = withContext(Dispatchers.IO) {
-                                                        readBlocked(feature, context).orEmpty()
-                                                    }
-                                                }
-                                            }
-                                        ) {
-                                            Icon(
-                                                Icons.Outlined.SignalCellularAlt,
-                                                contentDescription = stringResource(
-                                                    if (isMobileOnly) {
-                                                        R.string.firewall_mobile_only_on
-                                                    } else {
-                                                        R.string.firewall_mobile_only_off
-                                                    }
-                                                ),
-                                                tint = if (isMobileOnly) {
-                                                    MaterialTheme.colorScheme.primary
+                                    if (rowCarriesSession && !carriesSession) {
+                                        Text(
+                                            text = stringResource(
+                                                if (feature == AppToggleFeature.HIDE_WIRELESS_DEBUGGING) {
+                                                    R.string.hiding_carries_session_wireless
                                                 } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                    R.string.hiding_carries_session_usb
                                                 }
-                                            )
-                                        }
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                            color = MaterialTheme.colorScheme.error
+                                        )
                                     }
-                                    if (!LocalWatch.current) {
-                                        IconButton(
-                                            onClick = {
-                                                val pinKey = slotKey(pi)
-                                                val nowPinned = PinnedApps.toggle(pinKey)
-                                                pinned = if (nowPinned) {
-                                                    pinned + pinKey
-                                                } else {
-                                                    pinned - pinKey
-                                                }
-                                            }
-                                        ) {
-                                            Icon(
-                                                Icons.Outlined.PushPin,
-                                                contentDescription = stringResource(
-                                                    if (slotKey(pi) in pinned) R.string.labs_unpin_app
-                                                    else R.string.labs_pin_app
-                                                ),
-                                                tint = if (slotKey(pi) in pinned) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                }
-                                            )
-                                        }
-                                    }
-                                    ExpressiveSwitch(
-                                        checked = if (autostart) !isBlocked else isBlocked,
-                                        // The gate off means the list is not being applied, and a
-                                        // switch that changes nothing is a switch to stop offering:
-                                        // it is dimmed with the rest of the list.
-                                        enabled = (!feature.needsShell || running) &&
-                                            !carriesSession && slot !in uidWide &&
-                                            (if (autostart) canEditAutostartApps else gateOn),
-                                        onCheckedChange = { checked ->
-                                            if (!autostart) blocked = if (checked) blocked + slot else blocked - slot
-                                            toggle(slot, if (autostart) !checked else checked)
-                                        }
-                                    )
                                 }
                             },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent)

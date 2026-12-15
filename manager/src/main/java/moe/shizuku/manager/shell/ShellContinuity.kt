@@ -1,6 +1,7 @@
 package moe.shizuku.manager.shell
 
 import androidx.compose.runtime.mutableStateListOf
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 
 /**
@@ -26,6 +27,6 @@ object ShellContinuity {
     /** Everything that has been run and everything it printed. */
     val lines = mutableStateListOf<ShellLine>()
 
-    /** Output on its way to [lines]. */
-    val incoming = Channel<ShellLine>(Channel.UNLIMITED)
+    /** Bounded buffer on output so noisy commands cannot trigger OOM while the screen is away. */
+    val incoming = Channel<ShellLine>(4096, BufferOverflow.DROP_OLDEST)
 }

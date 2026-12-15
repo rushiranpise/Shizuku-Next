@@ -3,12 +3,15 @@ package moe.shizuku.manager.utils
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.RemoteException
+import android.os.SystemClock
 import rikka.hidden.compat.PackageManagerApis
 import rikka.hidden.compat.PermissionManagerApis
 import rikka.hidden.compat.UserManagerApis
 import rikka.hidden.compat.util.SystemServiceBinder
 import rikka.shizuku.ShizukuBinderWrapper
+import rikka.shizuku.SystemServiceHelper
 import rikka.shizuku.server.util.InstalledPackagesCompat
+import rikka.shizuku.server.util.UsersCompat
 
 object ShizukuSystemApis {
 
@@ -24,45 +27,45 @@ object ShizukuSystemApis {
     /** How long the user list is trusted before the platform is asked again. */
     private const val USERS_TTL_MS = 30_000L
 
-    /** The platform's user list, or null when the shell could not answer. */
+    /**
+     * The platform's user list, or null when the shell could not answer.
+     *
+     * Not through `UserManagerApis`, which knows one form of the call and fails on Android 17,
+     * where it has another: a work profile was then missing from every list.
+     */
     private fun readUsers(): List<UserInfoCompat>? {
-        if (!ShizukuStateMachine.isRunning()) {
-            return arrayListOf(UserInfoCompat(UserHandleCompat.myUserId(), "Owner"))
-        }
+        if (!ShizukuStateMachine.isRunning()) return null
         return runCatching {
-            UserManagerApis.getUsers(true, true, true).map { UserInfoCompat(it.id, it.name) }
+            UsersCompat.getUsersFromService(
+                ShizukuBinderWrapper(SystemServiceHelper.getSystemService("user"))
+            ).map { UserInfoCompat(it.id, it.name) }.also { check(it.isNotEmpty()) { "No users" } }
+        }.onFailure {
+            Diag.warn("ShizukuSystemApis", "The shell could not list the users", it)
         }.getOrNull()
     }
 
     fun getUsers(useCache: Boolean = true): List<UserInfoCompat> {
         synchronized(users) {
-            val stale = System.currentTimeMillis() - usersAt > USERS_TTL_MS
+            val stale = SystemClock.elapsedRealtime() - usersAt > USERS_TTL_MS
             if (!useCache || users.isEmpty() || stale) {
-                val fresh = readUsers()
-                if (fresh != null) {
+                // A failed refresh is not allowed to replace the cache, or a work profile that was
+                // just created would vanish from every list.
+                readUsers()?.let { fresh ->
                     users.clear()
                     users.addAll(fresh)
-                    usersAt = System.currentTimeMillis()
-                } else if (users.isEmpty()) {
-                    // Nothing cached and no shell: the current user is the only safe answer.
-                    // A failed refresh with a cache is not allowed to replace it, or a work
-                    // profile that was just created would vanish from every list.
-                    users.add(UserInfoCompat(UserHandleCompat.myUserId(), "Owner"))
-                    usersAt = System.currentTimeMillis()
+                    usersAt = SystemClock.elapsedRealtime()
                 }
             }
-            return users
+            if (users.isEmpty()) {
+                // Nothing cached and no shell: the current user is the only safe answer, and not
+                // one to remember.
+                return listOf(UserInfoCompat(UserHandleCompat.myUserId(), "Owner"))
+            }
+            return users.toList()
         }
     }
 
-    fun getUsersOrNull(): List<UserInfoCompat>? {
-        if (!ShizukuStateMachine.isRunning()) return null
-        return runCatching {
-            UserManagerApis.getUsers(true, true, true).map { ui ->
-                UserInfoCompat(ui.id, ui.name)
-            }
-        }.getOrNull()
-    }
+    fun getUsersOrNull(): List<UserInfoCompat>? = readUsers()
 
     fun getUserInfo(userId: Int): UserInfoCompat {
         return getUsers(useCache = true).firstOrNull { it.id == userId } ?: UserInfoCompat(
@@ -107,20 +110,21 @@ object ShizukuSystemApis {
      * this app it is the app's own, and filtered - which is how a list of what is installed came
      * back missing 39 user apps while being able to explain none of them.
      *
-     * `PackageManagerApis` always goes through the service this object wrapped in `init`, so the
-     * answer is the shell's whichever process is asking.
+     * Asked of the service itself, wrapped to go through Shizuku, so the answer is the shell's whichever
+     * process is asking.
      */
     fun getInstalledPackagesAsShell(flags: Long, userId: Int): List<PackageInfo> {
-        if (!ShizukuStateMachine.isRunning()) return emptyList()
-        return runCatching {
-            PackageManagerApis.getInstalledPackagesNoThrow(flags, userId)
-        }.getOrElse { emptyList() }
+        return getInstalledPackagesAsShellOrNull(flags, userId).orEmpty()
     }
 
     fun getInstalledPackagesAsShellOrNull(flags: Long, userId: Int): List<PackageInfo>? {
         if (!ShizukuStateMachine.isRunning()) return null
         return runCatching {
-            PackageManagerApis.getInstalledPackages(flags, userId)?.list
+            InstalledPackagesCompat.getInstalledPackagesFromService(
+                ShizukuBinderWrapper(SystemServiceHelper.getSystemService("package")), flags, userId
+            )
+        }.onFailure {
+            Diag.warn("ShizukuSystemApis", "The shell could not list the packages of user $userId", it)
         }.getOrNull()
     }
 

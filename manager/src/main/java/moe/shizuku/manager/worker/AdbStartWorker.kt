@@ -4,6 +4,8 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import androidx.work.*
 import java.util.concurrent.TimeUnit
@@ -56,6 +58,11 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
                     ShizukuSettings.setForcedStartAttempts(0)
                     Result.failure()
                 }
+            // Without the fallback below: it would be turned away with the same key.
+            AdbStartRun.Outcome.KEY_REJECTED -> {
+                ShizukuSettings.setForcedStartAttempts(0)
+                Result.failure()
+            }
             AdbStartRun.Outcome.RETRY -> retryOrGiveUp()
         }
     }
@@ -204,6 +211,18 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
          */
         const val UNIQUE_WORK_NAME = "adb_start_worker"
 
+        private fun wifiRequest(): NetworkRequest = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .apply {
+                // A television is started over whatever it is connected with.
+                if (EnvironmentUtils.isTelevision()) {
+                    addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+                }
+            }
+            // Wi-Fi under a VPN is still Wi-Fi.
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
+
         /**
          * Queues one start, and says whether it was queued.
          *
@@ -221,7 +240,6 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
             // A new request starts a new chain, so the attempt count from the last one does not
             // carry into it. WorkManager's retry does not come through here and keeps the count.
             ShizukuSettings.setForcedStartAttempts(0)
-            val usbMethod = startMethod == ShizukuSettings.StartMethod.USB
             val cb = Constraints.Builder()
             // Waiting for a network is only worth it when the start has no other way to
             // reach the port: a wireless start needs one to find the TLS port over mDNS,
@@ -229,16 +247,22 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
             // that has one would sit on this constraint forever on a device with no Wi-Fi.
             // `immediate` (a start the user asked for) skips the wait either way: they get
             // an answer now instead of a job that sits there.
-            val needsNetwork = StartTransport.wifiRequired(
-                EnvironmentUtils.getAdbTcpPort(),
-                ShizukuSettings.getTcpMode(),
-                forceWireless = !forceNormal && ShizukuSettings.getForceWirelessDebugging()
-            )
+            //
+            // Only the plain wireless method looks for that port. A USB start goes over the cable's
+            // classic port and a start without Wi-Fi is one that promises to need none, so either
+            // of them waiting here for a network waited for something it has no use for.
+            val needsNetwork = startMethod == ShizukuSettings.StartMethod.WIRELESS &&
+                StartTransport.wifiRequired(
+                    EnvironmentUtils.getAdbTcpPort(),
+                    ShizukuSettings.getTcpMode(),
+                    forceWireless = !forceNormal && ShizukuSettings.getForceWirelessDebugging()
+                )
             if (needsNetwork && !immediate)
-                // Local network is enough here: mDNS and the wireless port do not need an
-                // unmetered one, and requiring it skipped every start on a metered Wi-Fi or
-                // a hotspot.
-                cb.setRequiredNetworkType(NetworkType.CONNECTED)
+                // Wi-Fi itself, metered or not. Any connected network let mobile data start the
+                // work, which then failed for want of Wi-Fi and backed off for up to hours, with
+                // nothing left to run it when Wi-Fi came. Android 8.1 and older cannot name a
+                // transport, and an unmetered network is the closest they can ask for.
+                cb.setRequiredNetworkRequest(wifiRequest(), NetworkType.UNMETERED)
             val constraints = cb.build()
 
             val inputData = workDataOf(

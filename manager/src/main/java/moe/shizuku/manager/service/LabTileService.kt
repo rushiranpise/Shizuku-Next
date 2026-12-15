@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.MainActivity
@@ -95,10 +96,10 @@ abstract class LabTileService(private val switch: LabSwitch) : TileService() {
      * the process. Saying Unavailable during that window would be true for a second and wrong for
      * the rest of the day.
      */
-    private fun readState(): Boolean? {
+    private suspend fun readState(): Boolean? {
         repeat(3) { attempt ->
             switch.isOn()?.let { return it }
-            if (attempt < 2) Thread.sleep(500)
+            if (attempt < 2) delay(500)
         }
         return null
     }

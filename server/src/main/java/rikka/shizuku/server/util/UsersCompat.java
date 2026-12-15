@@ -49,22 +49,23 @@ public final class UsersCompat {
     private static final Object[] ONE_BOOLEAN = {true};
 
     private static volatile Object sUserManager;
-    private static volatile boolean sUserManagerFailed;
+    private static volatile List<Method> sGetUsersMethods;
+    private static volatile Method sIsUserUnlockedMethod;
 
     private UsersCompat() {
     }
 
     private static Object userManager() {
-        if (sUserManager == null && !sUserManagerFailed) {
+        if (sUserManager == null) {
             synchronized (UsersCompat.class) {
-                if (sUserManager == null && !sUserManagerFailed) {
+                if (sUserManager == null) {
                     try {
                         IBinder binder = ServiceManager.getService("user");
+                        if (binder == null) return null;
                         Class<?> stub = Class.forName("android.os.IUserManager$Stub");
                         sUserManager = stub.getDeclaredMethod("asInterface", IBinder.class)
                                 .invoke(null, binder);
                     } catch (Throwable tr) {
-                        sUserManagerFailed = true;
                         Log.w(TAG, "no user manager to ask", tr);
                     }
                 }
@@ -86,32 +87,51 @@ public final class UsersCompat {
             return Collections.singletonList(0);
         }
 
-        for (Method method : overloads(um, "getUsers")) {
-            Invocation outcome = invokeFirst(method, um, THREE_BOOLEANS, ONE_BOOLEAN);
-            if (!outcome.ran) {
-                continue;
-            }
-
-            List<?> users = outcome.result instanceof List
-                    ? (List<?>) outcome.result
-                    : Collections.emptyList();
-
-            Set<Integer> ids = new LinkedHashSet<>();
-            for (Object user : users) {
-                if (user instanceof UserInfo) {
-                    ids.add(((UserInfo) user).id);
-                }
-            }
-
-            if (!ids.isEmpty()) {
-                Log.i(TAG, "users on this device: " + ids);
-                return ids;
-            }
+        Set<Integer> ids = new LinkedHashSet<>();
+        for (UserInfo user : usersOf(um)) {
+            ids.add(user.id);
+        }
+        if (!ids.isEmpty()) {
+            Log.i(TAG, "users on this device: " + ids);
+            return ids;
         }
 
         ServerLog.mark("could not read the users of this device: no getUsers signature accepted "
                 + "the call, so apps belonging to any user other than the primary are not listed");
         return Collections.singletonList(0);
+    }
+
+    /**
+     * The users as {@code userService} reports them, the binder of the user manager service, or an
+     * empty list when it answers none of the known shapes.
+     *
+     * For the app, which passes a binder that goes through Shizuku: only the shell may list users.
+     */
+    public static List<UserInfo> getUsersFromService(IBinder userService)
+            throws ReflectiveOperationException {
+        Object um = Class.forName("android.os.IUserManager$Stub")
+                .getDeclaredMethod("asInterface", IBinder.class).invoke(null, userService);
+        return um == null ? Collections.emptyList() : usersOf(um);
+    }
+
+    private static List<UserInfo> usersOf(Object um) {
+        for (Method method : overloads(um, "getUsers")) {
+            Invocation outcome = invokeFirst(method, um, THREE_BOOLEANS, ONE_BOOLEAN);
+            if (!outcome.ran || !(outcome.result instanceof List)) {
+                continue;
+            }
+
+            List<UserInfo> users = new ArrayList<>();
+            for (Object user : (List<?>) outcome.result) {
+                if (user instanceof UserInfo) {
+                    users.add((UserInfo) user);
+                }
+            }
+            if (!users.isEmpty()) {
+                return users;
+            }
+        }
+        return Collections.emptyList();
     }
 
     /**
@@ -135,16 +155,22 @@ public final class UsersCompat {
             // with an access error, which the catch below would report as "cannot tell". The
             // interface the proxy implements is public, so the method is looked up there when
             // the platform has it, and the proxy class remains the fallback.
-            Class<?> owner = um.getClass();
-            try {
-                Class<?> iface = Class.forName("android.os.IUserManager");
-                if (iface.isInstance(um)) {
-                    owner = iface;
+            //
+            // Looked up once: the server asks again and again while it waits for the unlock.
+            Method method = sIsUserUnlockedMethod;
+            if (method == null) {
+                Class<?> owner = um.getClass();
+                try {
+                    Class<?> iface = Class.forName("android.os.IUserManager");
+                    if (iface.isInstance(um)) {
+                        owner = iface;
+                    }
+                } catch (Throwable ignored) {
+                    // No such interface on this platform: nothing to prefer over the proxy class.
                 }
-            } catch (Throwable ignored) {
-                // No such interface on this platform: nothing to prefer over the proxy class.
+                method = owner.getMethod("isUserUnlocked", int.class);
+                sIsUserUnlockedMethod = method;
             }
-            Method method = owner.getMethod("isUserUnlocked", int.class);
             Object result = method.invoke(um, userId);
             return result instanceof Boolean ? (Boolean) result : null;
         } catch (Throwable tr) {
@@ -153,15 +179,33 @@ public final class UsersCompat {
         }
     }
 
-    /** Every overload of [name], whatever its parameters: the shapes are tried, not guessed. */
+    /** Every overload of [name] on android.os.IUserManager (or proxy fallback), cached. */
     private static List<Method> overloads(Object target, String name) {
+        List<Method> cached = sGetUsersMethods;
+        if (cached != null) {
+            return cached;
+        }
+        Class<?> owner = target.getClass();
+        try {
+            Class<?> iface = Class.forName("android.os.IUserManager");
+            if (iface.isInstance(target)) {
+                owner = iface;
+            }
+        } catch (Throwable ignored) {
+        }
         List<Method> found = new ArrayList<>();
-        for (Method method : target.getClass().getMethods()) {
+        for (Method method : owner.getMethods()) {
             if (name.equals(method.getName())) {
+                try {
+                    method.setAccessible(true);
+                } catch (Throwable ignored) {
+                }
                 found.add(method);
             }
         }
-        return found;
+        List<Method> result = Collections.unmodifiableList(found);
+        sGetUsersMethods = result;
+        return result;
     }
 
     /**

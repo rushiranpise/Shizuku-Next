@@ -77,6 +77,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
+import moe.shizuku.manager.ktx.launchOrToast
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ListItem
@@ -112,6 +113,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ui.component.PillButton
@@ -260,12 +262,10 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
     val searchFocus = remember { FocusRequester() }
     LaunchedEffect(searching) { if (searching) runCatching { searchFocus.requestFocus() } }
 
-    // Recomputed when the output grows or the query changes, and never per frame.
-    // The size stops changing once the buffer trims at its cap, so the last line is part of the
-    // key as well: without it the marks stayed from before the trim and pointed at the wrong
-    // lines once the buffer was full.
-    val printed = remember(lines.size, lines.lastOrNull()?.text) { lines.map { it.text } }
-    val matches = remember(printed, searchQuery) { ShellOutput.matchingLines(printed, searchQuery) }
+    var lineEpoch by remember { mutableIntStateOf(0) }
+    // Recomputed when the output batch updates or the query changes, and never per frame.
+    val printed = remember(lineEpoch) { lines.map { it.text } }
+    val matches = remember(lineEpoch, searchQuery) { ShellOutput.matchingLines(printed, searchQuery) }
 
     // Writing the output out, through the system file picker: no storage permission, and the
     // file lands where the user chose rather than somewhere only this app can reach.
@@ -273,13 +273,16 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
         ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val saved = runCatching {
-            context.contentResolver.openOutputStream(uri)?.use { out ->
-                out.write(printed.joinToString("\n").toByteArray())
-            }
-            true
-        }.getOrDefault(false)
+        val text = printed.joinToString("\n")
         scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(text.toByteArray())
+                    }
+                    true
+                }.getOrDefault(false)
+            }
             feedback.showSnackbar(
                 context.getString(
                     if (saved) R.string.shell_output_saved else R.string.shell_output_save_failed
@@ -339,12 +342,22 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
     }
 
     LaunchedEffect(Unit) {
-        for (line in incoming) {
+        val batch = ArrayList<ShellLine>(128)
+        while (true) {
+            val first = incoming.receiveCatching().getOrNull() ?: break
+            batch.clear()
+            batch.add(first)
+            while (batch.size < 256) {
+                val next = incoming.tryReceive().getOrNull() ?: break
+                batch.add(next)
+            }
             val atBottom = !listState.canScrollForward
-            lines.add(line)
+            lines.addAll(batch)
             if (lines.size > MAX_LINES) lines.removeRange(0, lines.size - MAX_LINES)
+            lineEpoch++
             // Follow the output unless the reader has scrolled back to read something.
-            if (atBottom) listState.scrollToItem(lines.lastIndex)
+            if (atBottom && lines.isNotEmpty()) listState.scrollToItem(lines.lastIndex)
+            delay(50)
         }
     }
 
@@ -376,6 +389,7 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
         // hand back the escape codes for it.
         if (command == "clear") {
             lines.clear()
+            lineEpoch++
             return
         }
         if (inner != null) {
@@ -387,10 +401,11 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
 
         if (session.isPlainCd(command)) {
             val target = session.cdTarget(command)
+            val targetBackend = backend
             running = true
             scope.launch {
                 val ok = withContext(Dispatchers.IO) {
-                    runCatching { session.cd(target, ::feed) }.getOrDefault(false)
+                    runCatching { session.cd(target, ::feed, targetBackend) }.getOrDefault(false)
                 }
                 if (!ok) feed(ShellLine("cd: no such directory: $target", ShellLine.Kind.ERROR))
                 cwd = session.cwd
@@ -431,11 +446,6 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
             return
         }
         val targetBackend = backend
-
-        // Recorded where the command actually runs rather than where it is submitted, so the
-        // ones filled in from a chip, the library or a suggestion are in the list as well:
-        // what is worth keeping is what ran, not what was typed.
-        history = ShellHistory.record(context, command)
 
         running = true
         scope.launch {
@@ -738,7 +748,7 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
                                 text = { Text(stringResource(R.string.shell_save_output)) },
                                 onClick = {
                                     menuOpen = false
-                                    saveOutput.launch(defaultFileName())
+                                    saveOutput.launchOrToast(context, defaultFileName())
                                 }
                             )
                             DropdownMenuItem(
@@ -754,7 +764,7 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.shell_clear)) },
-                                onClick = { menuOpen = false; lines.clear() }
+                                onClick = { menuOpen = false; lines.clear(); lineEpoch++ }
                             )
                         }
                     }

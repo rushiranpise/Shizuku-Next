@@ -27,6 +27,7 @@ import moe.shizuku.manager.start.grantLocalHotspotPermissionIfNeeded
 import moe.shizuku.manager.start.grantWriteSecureSettingsIfNeeded
 import moe.shizuku.manager.start.writeGlobalSetting
 import rikka.shizuku.Shizuku
+import kotlin.concurrent.thread
 
 private val appContext = ShizukuApplication.appContext
 private val afterStartScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -126,6 +127,12 @@ object ShizukuStateMachine {
                         if (Shizuku.getUid() == 0) ShizukuSettings.LaunchMethod.ROOT
                         else ShizukuSettings.LaunchMethod.ADB
                     )
+                }
+                // A hidden copy's signing key is left with the shell, and this is the first moment
+                // the copy can reach it. Two more commands, so not on whichever thread this is.
+                thread(name = "stealth-key", isDaemon = true) {
+                    runCatching { StealthKey.claim() }
+                        .onFailure { Diag.warn("ShizukuStateMachine", "Could not claim the signing key", it) }
                 }
                 // A start this app queued and is still waiting to make is answered by the server
                 // being up, whoever started it: the queued work goes, and with it the "Waiting for

@@ -19,6 +19,7 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.content.pm.UserInfo;
 import android.ddm.DdmHandleAppName;
 import android.os.Binder;
@@ -40,12 +41,19 @@ import androidx.annotation.Nullable;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
@@ -149,6 +157,9 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
      * changed nothing, and its shell could not start. See [isManagerAppId].
      */
     private volatile int managerAppId;
+    private final Object managerAppIdLock = new Object();
+    private final Set<String> pinnedManagerCertDigests;
+    private final ExecutorService binderSweepExecutor = Executors.newSingleThreadExecutor();
 
     /** When each caller was last looked up because it did not match, for the rate limit. */
     private final Map<Integer, Long> managerRecheckedAt = new ConcurrentHashMap<>();
@@ -183,6 +194,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
         assert ai != null;
         managerAppId = UserHandleCompat.getAppId(ai.uid);
+        pinnedManagerCertDigests = readManagerCertDigests();
 
         configManager = getConfigManager();
         clientManager = getClientManager();
@@ -196,19 +208,16 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         // watchdog cannot see. What it needs is a binder death, which is what this produces.
         ServerWatchdog.start(mainHandler);
 
-        // The manager first. It is the one waiting on the start screen, and the clients are only
-        // reached after listing every package that asks for the permission and starting the provider
-        // of each, which on a phone with many of them is the longer part. Nothing depends on the
-        // order: the two are independent hand-overs, and the manager is among the packages the
-        // clients' pass lists as well.
-        mainHandler.post(() -> {
+        // Run binder handover off the main looper so slow client ContentProviders cannot starve
+        // ServerWatchdog beats.
+        binderSweepExecutor.execute(() -> {
             ServerLog.phase("handing the binder to the manager");
             sendBinderToManager();
             ServerLog.phase("handed the binder to the manager");
             ServerLog.phase("handing the binder to the clients");
             sendBinderToClient();
             ServerLog.phase("handed the binder to the clients");
-            scheduleBinderSweepAfterUnlock();
+            mainHandler.post(this::scheduleBinderSweepAfterUnlock);
         });
     }
 
@@ -235,11 +244,15 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         ServerLog.mark("user 0 had not unlocked at start-up: the clients get the binder again when it does");
         final long giveUpAt = SystemClock.uptimeMillis() + UNLOCK_SWEEP_GIVE_UP_MS;
         mainHandler.postDelayed(new Runnable() {
+            /** Often at first, when the PIN is being typed, and less so the longer nobody does. */
+            private long interval = UNLOCK_SWEEP_INTERVAL_MS;
+
             @Override
             public void run() {
                 if (Boolean.FALSE.equals(UsersCompat.isUserUnlocked(0))) {
                     if (SystemClock.uptimeMillis() < giveUpAt) {
-                        mainHandler.postDelayed(this, UNLOCK_SWEEP_INTERVAL_MS);
+                        mainHandler.postDelayed(this, interval);
+                        interval = Math.min(interval + interval / 10, UNLOCK_SWEEP_MAX_INTERVAL_MS);
                     } else {
                         ServerLog.mark("user 0 has not unlocked; no longer waiting to hand out binders");
                     }
@@ -247,15 +260,18 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 }
                 ServerLog.phase("user 0 unlocked: handing the binder to the clients again");
                 // Not the snapshot: it was taken while locked, which is the reason for this pass.
-                for (int userId : UsersCompat.getUserIdsNoThrow()) {
-                    sendBinderToClient(ShizukuService.this, userId, null);
-                }
-                ServerLog.phase("handed the binder to the clients again");
+                binderSweepExecutor.execute(() -> {
+                    for (int userId : UsersCompat.getUserIdsNoThrow()) {
+                        sendBinderToClient(ShizukuService.this, userId, null);
+                    }
+                    ServerLog.phase("handed the binder to the clients again");
+                });
             }
         }, UNLOCK_SWEEP_INTERVAL_MS);
     }
 
     private static final long UNLOCK_SWEEP_INTERVAL_MS = 1000;
+    private static final long UNLOCK_SWEEP_MAX_INTERVAL_MS = 10 * 1000;
 
     /** A phone that is not unlocked within this is not going to be, as far as a boot start is concerned. */
     private static final long UNLOCK_SWEEP_GIVE_UP_MS = 30 * 60 * 1000;
@@ -330,6 +346,67 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
     private static final long MANAGER_APK_SETTLE_MS = 1500;
 
+    @SuppressWarnings("deprecation")
+    private static Set<String> readManagerCertDigests() {
+        int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                ? PackageManager.GET_SIGNING_CERTIFICATES
+                : PackageManager.GET_SIGNATURES;
+        PackageInfo pi = Android17Compat.getPackageInfo(MANAGER_APPLICATION_ID, flags, 0);
+        if (pi == null) {
+            return Collections.emptySet();
+        }
+        Signature[] signers = null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && pi.signingInfo != null) {
+            signers = pi.signingInfo.getApkContentsSigners();
+        }
+        if ((signers == null || signers.length == 0) && pi.signatures != null) {
+            signers = pi.signatures;
+        }
+        if (signers == null || signers.length == 0) {
+            return Collections.emptySet();
+        }
+        Set<String> digests = new HashSet<>();
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            for (Signature sig : signers) {
+                byte[] hash = md.digest(sig.toByteArray());
+                StringBuilder sb = new StringBuilder(hash.length * 2);
+                for (byte b : hash) {
+                    sb.append(String.format("%02x", b));
+                }
+                digests.add(sb.toString());
+            }
+        } catch (Throwable tr) {
+            LOGGER.w(tr, "failed to hash manager signing certificate");
+            return Collections.emptySet();
+        }
+        return digests;
+    }
+
+    /**
+     * Whether the manager installed now is signed as the one this server was started by.
+     *
+     * A server that could not read the certificate at start-up goes on serving the manager it
+     * started with, whose uid it knows, but it has nothing to compare a reinstalled one to, and
+     * that is a no: the package name alone is anyone's to take once the manager is uninstalled.
+     */
+    private boolean verifyManagerCertificate() {
+        if (pinnedManagerCertDigests.isEmpty()) {
+            LOGGER.w("no manager certificate was recorded at start-up; cannot verify a reinstalled manager");
+            return false;
+        }
+        Set<String> current = readManagerCertDigests();
+        if (current.isEmpty()) {
+            return false;
+        }
+        for (String digest : current) {
+            if (pinnedManagerCertDigests.contains(digest)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Updates the stored manager app id from the package manager.
      *
@@ -337,13 +414,22 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
      */
     private boolean updateManagerAppId(ApplicationInfo ai) {
         int appId = UserHandleCompat.getAppId(ai.uid);
-        if (appId != managerAppId) {
+        // Reached from the main looper and from any binder thread. The check and the write are one
+        // step, so that two callers cannot both find a change and both act on it.
+        synchronized (managerAppIdLock) {
+            if (appId == managerAppId) {
+                return false;
+            }
+            if (!verifyManagerCertificate()) {
+                LOGGER.w("manager signing certificate changed after reinstall; refusing uid %d and exiting", appId);
+                exitManagerMissing();
+                return false;
+            }
             LOGGER.i("manager app id changed from %d to %d", managerAppId, appId);
             managerAppId = appId;
             managerRecheckedAt.clear();
             return true;
         }
-        return false;
     }
 
     /**
@@ -411,6 +497,13 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         if (isManagerAppId(callingUid)) {
             return true;
         }
+        ShizukuConfig.PackageEntry entry = configManager.find(callingUid);
+        // A record without the allowed flag is a permission that was taken away: revoking in the
+        // manager clears both flags. The platform may still hold the permission when its own
+        // revoke failed, and must not answer for an app whose record says otherwise.
+        if (entry != null && !entry.isAllowed()) {
+            return false;
+        }
         if (clientRecord == null && checkCallingPermission() == PackageManager.PERMISSION_GRANTED) {
             return true;
         }
@@ -421,6 +514,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     public void exit() {
         enforceManagerPermission("exit");
         LOGGER.i("exit");
+        configManager.flush();
         // An exit somebody asked for is not a hang, and the monitor would otherwise be free to
         // report one in the moment between this call and the process going away.
         ServerWatchdog.stop();
@@ -445,7 +539,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             return;
         }
 
-        ServerLog.mark("attachApplication from " + requestPackageName);
+        ServerLog.markLater("attachApplication from " + requestPackageName);
         int apiVersion = args.getInt(ATTACH_APPLICATION_API_VERSION, -1);
 
         int callingPid = Binder.getCallingPid();
@@ -459,22 +553,28 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             throw new SecurityException("Request package " + requestPackageName + "does not belong to uid " + callingUid);
         }
 
-        isManager = MANAGER_APPLICATION_ID.equals(requestPackageName);
+        // The name and the uid, not the name alone: for a moment after the manager is replaced, an
+        // app with its package name and another signature is an app that owns that name. The uid
+        // check is the one that verifies the certificate.
+        isManager = Objects.equals(MANAGER_APPLICATION_ID, requestPackageName) && isManagerAppId(callingUid);
 
         // The existing client is taken, not just looked for: asking whether one is there and
         // adding one only when there is not left clientRecord null for a client that was already
         // registered, and the reply below dereferences it. A second attach from the same process
         // - a client that reconnected without its pid changing - threw that NPE before the
         // permission answer was written.
-        clientRecord = clientManager.findClient(callingUid, callingPid);
-        if (clientRecord == null) {
-            synchronized (this) {
+        //
+        // Looked for and added under one lock, or two attaches at once from one process would both
+        // find nothing and the second record would replace the first.
+        synchronized (this) {
+            clientRecord = clientManager.findClient(callingUid, callingPid);
+            if (clientRecord == null) {
                 clientRecord = clientManager.addClient(callingUid, callingPid, application, requestPackageName, apiVersion);
             }
-            if (clientRecord == null) {
-                LOGGER.w("Add client failed");
-                return;
-            }
+        }
+        if (clientRecord == null) {
+            LOGGER.w("Add client failed");
+            return;
         }
 
         LOGGER.d("attachApplication: %s %d %d", requestPackageName, callingUid, callingPid);
@@ -517,14 +617,17 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     public void showPermissionConfirmation(int requestCode, @NonNull ClientRecord clientRecord, int callingUid, int callingPid, int userId) {
         ApplicationInfo ai = Android17Compat.getApplicationInfo(clientRecord.packageName, 0, userId);
         if (ai == null) {
+            // Answered, or the app waits for a dialog that is not coming.
+            LOGGER.w("cannot find package %s of user %d to ask about", clientRecord.packageName, userId);
+            clientRecord.dispatchRequestPermissionResult(requestCode, false);
             return;
         }
 
         PackageInfo pi = Android17Compat.getPackageInfo(MANAGER_APPLICATION_ID, 0, userId);
         UserInfo userInfo = UserManagerApis.getUserInfo(userId);
-        boolean isWorkProfileUser = BuildUtils.atLeast30() ?
+        boolean isWorkProfileUser = userInfo != null && (BuildUtils.atLeast30() ?
                 "android.os.usertype.profile.MANAGED".equals(userInfo.userType) :
-                (userInfo.flags & UserInfo.FLAG_MANAGED_PROFILE) != 0;
+                (userInfo.flags & UserInfo.FLAG_MANAGED_PROFILE) != 0);
         if (pi == null && !isWorkProfileUser) {
             LOGGER.w("Manager not found in non work profile user %d. Revoke permission", userId);
             clientRecord.dispatchRequestPermissionResult(requestCode, false);
@@ -560,13 +663,26 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         LOGGER.i("dispatchPermissionConfirmationResult: uid=%d, pid=%d, requestCode=%d, allowed=%s, onetime=%s",
                 requestUid, requestPid, requestCode, Boolean.toString(allowed), Boolean.toString(onetime));
 
+        if (!onetime) {
+            // Written down before the attached processes are told: a process that attaches in
+            // between reads the record, and reads the answer instead of the state before it.
+            List<String> packages = new ArrayList<>();
+            for (ClientRecord record : clientManager.findClients(requestUid)) {
+                packages.add(record.packageName);
+            }
+            configManager.update(requestUid, packages, ConfigManager.MASK_PERMISSION, allowed ? ConfigManager.FLAG_ALLOWED : ConfigManager.FLAG_DENIED);
+            if (!allowed) {
+                // Saved now and not in a while: a server that died before would come back with the
+                // old record and give the permission back.
+                configManager.flush();
+            }
+        }
+
         List<ClientRecord> records = clientManager.findClients(requestUid);
-        List<String> packages = new ArrayList<>();
         if (records.isEmpty()) {
             LOGGER.w("dispatchPermissionConfirmationResult: no client for uid %d was found", requestUid);
         } else {
             for (ClientRecord record : records) {
-                packages.add(record.packageName);
                 if (record.pid == requestPid) {
                     record.allowed = allowed;
                     record.dispatchRequestPermissionResult(requestCode, allowed);
@@ -580,10 +696,6 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         }
 
         if (!onetime) {
-            configManager.update(requestUid, packages, ConfigManager.MASK_PERMISSION, allowed ? ConfigManager.FLAG_ALLOWED : ConfigManager.FLAG_DENIED);
-        }
-
-        if (!onetime && allowed) {
             int userId = UserHandleCompat.getUserId(requestUid);
 
             for (String packageName : PackageManagerApis.getPackagesForUidNoThrow(requestUid)) {
@@ -592,7 +704,6 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                     continue;
                 }
 
-                int deviceId = 0;//Context.DEVICE_ID_DEFAULT
                 // The answer is reported rather than assumed: a permission that was asked for
                 // and never changed has to say so, or the app that asked is told it worked.
                 if (allowed) {
@@ -603,6 +714,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                     if (!Android17Compat.revokeRuntimePermission(packageName, PERMISSION, userId)) {
                         LOGGER.w("could not revoke %s from %s", PERMISSION, packageName);
                     }
+                    onPermissionRevoked(userId, packageName);
                 }
             }
         }
@@ -655,7 +767,23 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
         if ((mask & ConfigManager.MASK_PERMISSION) != 0) {
             boolean allowed = (value & ConfigManager.FLAG_ALLOWED) != 0;
-            boolean denied = (value & ConfigManager.FLAG_DENIED) != 0;
+
+            // The record has to name the packages it covers: the app list and the start-up
+            // clean-up both read that list, and leaving it empty is what took a granted app
+            // off the list until the next server start.
+            for (String packageName : PackageManagerApis.getPackagesForUidNoThrow(uid)) {
+                PackageInfo pi = Android17Compat.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS, userId);
+                if (pi != null && pi.requestedPermissions != null && ArraysKt.contains(pi.requestedPermissions, PERMISSION)) {
+                    packages.add(packageName);
+                }
+            }
+
+            // Written down before anything acts on it: a process that attaches in between reads
+            // the record, and a revoked app that did so used to keep what it had.
+            configManager.update(uid, packages, mask, value);
+            if (!allowed) {
+                configManager.flush();
+            }
 
             List<ClientRecord> records = clientManager.findClients(uid);
             for (ClientRecord record : records) {
@@ -663,22 +791,12 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                     record.allowed = true;
                 } else {
                     record.allowed = false;
-                    ActivityManagerApis.forceStopPackageNoThrow(record.packageName, UserHandleCompat.getUserId(record.uid));
-                    onPermissionRevoked(record.packageName);
+                    ActivityManagerApis.forceStopPackageNoThrow(record.packageName, userId);
+                    onPermissionRevoked(userId, record.packageName);
                 }
             }
 
-            for (String packageName : PackageManagerApis.getPackagesForUidNoThrow(uid)) {
-                PackageInfo pi = Android17Compat.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS, userId);
-                if (pi == null || pi.requestedPermissions == null || !ArraysKt.contains(pi.requestedPermissions, PERMISSION)) {
-                    continue;
-                }
-
-                // The record has to name the packages it covers: the app list and the start-up
-                // clean-up both read that list, and leaving it empty is what took a granted app
-                // off the list until the next server start.
-                packages.add(packageName);
-
+            for (String packageName : packages) {
                 // Answered rather than assumed: a grant this could not make leaves the record
                 // saying allowed while the platform never heard about it, which is a permission
                 // that is there until the next restart and gone after it, with nothing said
@@ -687,20 +805,21 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                     if (!Android17Compat.grantRuntimePermission(packageName, PERMISSION, userId)) {
                         LOGGER.w("could not grant %s to %s", PERMISSION, packageName);
                     }
-                } else if (!Android17Compat.revokeRuntimePermission(packageName, PERMISSION, userId)) {
-                    LOGGER.w("could not revoke %s from %s", PERMISSION, packageName);
+                } else {
+                    onPermissionRevoked(userId, packageName);
+                    if (!Android17Compat.revokeRuntimePermission(packageName, PERMISSION, userId)) {
+                        LOGGER.w("could not revoke %s from %s", PERMISSION, packageName);
+                    }
                 }
-
-                // TODO kill user service using
             }
+        } else {
+            configManager.update(uid, packages, mask, value);
         }
-
-        configManager.update(uid, packages, mask, value);
     }
 
-    private void onPermissionRevoked(String packageName) {
+    private void onPermissionRevoked(int userId, String packageName) {
         // TODO add runtime permission listener
-        getUserServiceManager().removeUserServicesForPackage(packageName);
+        getUserServiceManager().removeUserServicesForPackage(userId, packageName);
     }
 
     private ParcelableListSlice<PackageInfo> getApplications(int userId) {
@@ -784,6 +903,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         //LOGGER.d("transact: code=%d, calling uid=%d", code, Binder.getCallingUid());
         if (code == ServerConstants.BINDER_TRANSACTION_getApplications) {
             data.enforceInterface(ShizukuApiConstants.BINDER_DESCRIPTOR);
+            enforceManagerPermission("getApplications");
             int userId = data.readInt();
             // The manager asks this to fill its app lists. Any other holder of the binder gets
             // an empty answer rather than every user's installed packages.
@@ -796,22 +916,24 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         }
         if (code == ServerConstants.BINDER_TRANSACTION_getClientProcesses) {
             data.enforceInterface(ShizukuApiConstants.BINDER_DESCRIPTOR);
+            enforceManagerPermission("getClientProcesses");
             int count = data.readInt();
+            if (count < 0 || count > data.dataAvail() / 4) {
+                throw new IllegalArgumentException("Invalid uid array count: " + count);
+            }
             int[] uids = new int[count];
             data.readIntArray(uids);
-            ParcelableListSlice<Bundle> result = isManagerAppId(Binder.getCallingUid())
-                    ? getClientProcesses(uids)
-                    : new ParcelableListSlice<>(new ArrayList<>());
+            ParcelableListSlice<Bundle> result = getClientProcesses(uids);
             reply.writeNoException();
             result.writeToParcel(reply, android.os.Parcelable.PARCELABLE_WRITE_RETURN_VALUE);
             return true;
         }
         if (code == ServerConstants.BINDER_TRANSACTION_stopClientProcess) {
             data.enforceInterface(ShizukuApiConstants.BINDER_DESCRIPTOR);
+            enforceManagerPermission("stopClientProcess");
             int uid = data.readInt();
             int pid = data.readInt();
-            boolean stopped = isManagerAppId(Binder.getCallingUid())
-                    && stopClientProcess(uid, pid);
+            boolean stopped = stopClientProcess(uid, pid);
             reply.writeNoException();
             reply.writeInt(stopped ? 1 : 0);
             return true;

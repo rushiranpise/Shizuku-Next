@@ -7,6 +7,9 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -159,7 +162,7 @@ object PackageInspect {
         ZipFile(bundle).use { zip ->
             val entry = baseEntry(zip) ?: return false
             zip.getInputStream(entry).use { input ->
-                FileOutputStream(into).use { output -> input.copyTo(output, COPY_CHUNK) }
+                FileOutputStream(into).use { output -> copyBounded(input, output) }
             }
             return true
         }
@@ -202,12 +205,33 @@ object PackageInspect {
     private fun copyThroughDescriptor(path: String, into: File) {
         PrivilegedFiles.openRead(path).use { descriptor ->
             ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
-                FileOutputStream(into).use { output -> input.copyTo(output, COPY_CHUNK) }
+                FileOutputStream(into).use { output -> copyBounded(input, output) }
             }
         }
     }
 
+    /**
+     * Copies a package into the cache, and gives up on one that is larger than any package is.
+     *
+     * The copy is temporary but the space is not somebody's to lose: a bundle's entry says how
+     * large it unpacks to only if whoever made it says so truthfully.
+     */
+    private fun copyBounded(input: InputStream, output: OutputStream) {
+        val buffer = ByteArray(COPY_CHUNK)
+        var total = 0L
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) return
+            total += read
+            if (total > MAX_PACKAGE_BYTES) throw IOException("larger than a package can be")
+            output.write(buffer, 0, read)
+        }
+    }
+
     private const val COPY_CHUNK = 256 * 1024
+
+    /** Above the largest game published, and still short of filling a phone. */
+    private const val MAX_PACKAGE_BYTES = 4L * 1024 * 1024 * 1024
 
     /** Android's version numbering beside the number itself, for the one line that wants both. */
     fun androidName(sdk: Int): String = when (sdk) {

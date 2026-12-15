@@ -121,7 +121,10 @@ class AdbStartRun(
         RETRY,
 
         /** Failed in a way another attempt will not get past. */
-        FAILURE
+        FAILURE,
+
+        /** The device rejected this app's key, which no start over ADB gets past. */
+        KEY_REJECTED
     }
 
     private val applicationContext: Context = context.applicationContext
@@ -843,6 +846,14 @@ class AdbStartRun(
             // Root was refused or adbd never came back as root. Retrying the same build
             // will not change that, so say so once instead of leaving work on a backoff.
             if (e is AdbRootUnavailableException) return Outcome.FAILURE
+            // Nor will it make the device trust a key it has rejected: that takes a pairing, which
+            // starts Shizuku itself when it is done. The app shows the reason with a Pair button,
+            // and the notification must not go on promising another attempt.
+            if (e is AdbPairingRequiredException && e.keyRejected) {
+                applicationContext.getSystemService(NotificationManager::class.java)
+                    ?.cancel(ShizukuReceiverStarter.NOTIFICATION_ID)
+                return Outcome.KEY_REJECTED
+            }
             notify(WorkerState.AWAITING_RETRY)
             return Outcome.RETRY
         } finally {

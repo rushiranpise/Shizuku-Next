@@ -3,6 +3,7 @@ package moe.shizuku.manager.ui.component
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.util.LruCache
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -520,13 +521,25 @@ fun CenteredMessage(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+private val iconCache = LruCache<String, ImageBitmap>(128)
+
+/** The icons of packages known by name only, each with when its app was last updated. */
+private val namedIconCache = LruCache<String, Pair<Long, ImageBitmap>>(64)
+
 @Composable
 fun AppIcon(pi: PackageInfo) {
     val context = LocalContext.current
-    val icon = remember(pi.packageName) {
-        runCatching { pi.applicationInfo!!.loadIcon(context.packageManager) }.getOrNull()
+    val cacheKey = "${pi.packageName}:${pi.lastUpdateTime}"
+    val bitmap by produceState<ImageBitmap?>(iconCache.get(cacheKey), cacheKey) {
+        value = iconCache.get(cacheKey) ?: withContext(Dispatchers.IO) {
+            runCatching {
+                pi.applicationInfo?.loadIcon(context.packageManager)
+                    ?.toBitmap(96, 96)
+                    ?.asImageBitmap()
+            }.getOrNull()?.also { iconCache.put(cacheKey, it) }
+        }
     }
-    AppIcon(icon)
+    AppIconBitmap(bitmap)
 }
 
 /**
@@ -536,21 +549,26 @@ fun AppIcon(pi: PackageInfo) {
 @Composable
 fun AppIcon(packageName: String) {
     val context = LocalContext.current
-    val icon = remember(packageName) {
-        runCatching { context.packageManager.getApplicationIcon(packageName) }.getOrNull()
+    val cached = namedIconCache.get(packageName)
+    val bitmap by produceState<ImageBitmap?>(cached?.second, packageName) {
+        // The one there is shows at once, and is replaced if the app was updated since.
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val pm = context.packageManager
+                val updated = pm.getPackageInfo(packageName, 0).lastUpdateTime
+                if (cached?.first == updated) return@runCatching cached.second
+                pm.getApplicationIcon(packageName).toBitmap(96, 96).asImageBitmap()
+                    .also { namedIconCache.put(packageName, updated to it) }
+            }.getOrNull() ?: cached?.second
+        }
     }
-    AppIcon(icon)
+    AppIconBitmap(bitmap)
 }
 
 @Composable
-private fun AppIcon(drawable: android.graphics.drawable.Drawable?) {
-    val bitmap by produceState<ImageBitmap?>(null, drawable) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { drawable?.toBitmap(96, 96)?.asImageBitmap() }.getOrNull()
-        }
-    }
+private fun AppIconBitmap(bitmap: ImageBitmap?) {
     if (bitmap != null) {
-        Image(bitmap = bitmap!!, contentDescription = null, modifier = Modifier.size(40.dp))
+        Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.size(40.dp))
     } else {
         Spacer(modifier = Modifier.size(40.dp))
     }

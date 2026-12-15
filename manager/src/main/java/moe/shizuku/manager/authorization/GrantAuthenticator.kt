@@ -26,12 +26,8 @@ object GrantAuthenticator {
         if (!ShizukuSettings.getRequireGrantAuthentication()) return true
         if (activity.isFinishing) return false
 
-        val allowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            BiometricManager.Authenticators.BIOMETRIC_WEAK or
-                BiometricManager.Authenticators.DEVICE_CREDENTIAL
-        } else {
-            BiometricManager.Authenticators.BIOMETRIC_WEAK
-        }
+        val allowed = BiometricManager.Authenticators.BIOMETRIC_WEAK or
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
 
         if (BiometricManager.from(activity).canAuthenticate(allowed) !=
             BiometricManager.BIOMETRIC_SUCCESS
@@ -64,13 +60,7 @@ object GrantAuthenticator {
             val info = BiometricPrompt.PromptInfo.Builder()
                 .setTitle(activity.getString(R.string.grant_auth_title))
                 .setSubtitle(activity.getString(R.string.grant_auth_subtitle))
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                info.setAllowedAuthenticators(allowed)
-            } else {
-                info.setAllowedAuthenticators(allowed)
-                info.setNegativeButtonText(activity.getString(android.R.string.cancel))
-            }
+                .setAllowedAuthenticators(allowed)
 
             prompt.authenticate(info.build())
             continuation.invokeOnCancellation { prompt.cancelAuthentication() }

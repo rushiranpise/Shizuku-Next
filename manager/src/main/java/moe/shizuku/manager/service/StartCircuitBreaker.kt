@@ -26,6 +26,7 @@ internal class StartCircuitBreaker(
     private val attempts = ArrayDeque<Long>()
 
     /** True once [maxAttempts] have landed inside one [windowMs], until [reset] says otherwise. */
+    @Volatile
     var open: Boolean = false
         private set
 
@@ -35,6 +36,7 @@ internal class StartCircuitBreaker(
      * @return true when this is the attempt that opened the breaker, so the caller can say so
      *   exactly once rather than on every attempt after it.
      */
+    @Synchronized
     fun record(now: Long): Boolean {
         if (open) return false
         while (attempts.isNotEmpty() && now - attempts.first() > windowMs) {
@@ -47,6 +49,7 @@ internal class StartCircuitBreaker(
     }
 
     /** A server that is running again proves the failures were not permanent, so the count goes. */
+    @Synchronized
     fun reset() {
         attempts.clear()
         open = false

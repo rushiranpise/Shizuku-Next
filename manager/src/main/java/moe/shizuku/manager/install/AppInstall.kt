@@ -105,11 +105,13 @@ object AppInstall {
         options: Options,
         onOutput: (String) -> Unit = {}
     ): Outcome = withContext(Dispatchers.IO) {
+        var unpacked = false
+        val work = "$ShellWorkspace/install-${System.currentTimeMillis()}"
         try {
             // One working directory per install, under the shell's own, because the package has to
             // be installed from there and from nowhere else. See [single].
-            val work = "$ShellWorkspace/install-${System.currentTimeMillis()}"
-            val apks = if (isContainer(target)) {
+            unpacked = isContainer(target)
+            val apks = if (unpacked) {
                 unpackInto(target, work, onOutput)
             } else {
                 listOf(target)
@@ -161,6 +163,10 @@ object AppInstall {
         } catch (t: Throwable) {
             Diag.warn(TAG, "installing ${name(target)} failed", t)
             Outcome.Failed(t.message ?: "the install failed")
+        } finally {
+            if (unpacked) {
+                runCatching { PrivilegedFiles.delete(work, true) }
+            }
         }
     }
 
@@ -236,7 +242,8 @@ object AppInstall {
             if (!staged) {
                 appendLine("cp ${quoted(apk)} \"\$W\"/ || { echo 'Failure: could not copy the package'; rm -rf \"\$W\"; exit 1; }")
             }
-            appendLine("pm install ${flags(options).joinToString(" ")} ${quoted(source)}")
+            val flagLine = flags(options).joinToString(" ") { quoted(it) }
+            appendLine("pm install $flagLine ${quoted(source)}")
             appendLine("rc=\$?")
             appendLine("rm -rf \"\$W\"")
             appendLine("exit \$rc")
@@ -258,14 +265,15 @@ object AppInstall {
     ): String {
         val sizes = apks.map { it to sizeOf(it) }
         val total = sizes.sumOf { it.second }
-        val flagLine = flags(options).joinToString(" ")
+        val flagLine = flags(options).joinToString(" ") { quoted(it) }
 
         return buildString {
             appendLine("W=${quoted(work)}")
             appendLine("S=\$(pm install-create $flagLine -S $total | sed -n 's/.*\\[\\([0-9]*\\)\\].*/\\1/p')")
             appendLine("if [ -z \"\$S\" ]; then echo 'Failure: could not open an install session'; rm -rf \"\$W\"; exit 1; fi")
-            sizes.forEach { (path, size) ->
-                appendLine("pm install-write -S $size \$S ${quoted(name(path))} ${quoted(path)}")
+            sizes.forEachIndexed { index, (path, size) ->
+                val splitName = "${index}_${name(path).replace(Regex("[^A-Za-z0-9._-]"), "_")}"
+                appendLine("pm install-write -S $size \$S ${quoted(splitName)} ${quoted(path)} || { rc=\$?; rm -rf \"\$W\"; exit \$rc; }")
             }
             appendLine("pm install-commit \$S")
             appendLine("rc=\$?")
@@ -275,6 +283,8 @@ object AppInstall {
     }
 
     private fun flags(options: Options): List<String> = buildList {
+        val user = options.user.trim()
+        require(USER_ARG_PATTERN.matches(user)) { "Invalid target user: ${options.user}" }
         if (options.replace) add("-r")
         if (options.downgrade) add("-d")
         if (options.grantAll) add("-g")
@@ -287,12 +297,13 @@ object AppInstall {
             add("--bypass-low-target-sdk-block")
         }
         add("--user")
-        add(options.user)
+        add(user)
         if (options.location in 1..2) {
             add("--install-location")
             add(options.location.toString())
         }
         options.installerPackage?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            require(!it.any { ch -> ch == '\u0000' || ch == '\n' || ch == '\r' }) { "Invalid installer package" }
             add("-i")
             add(it)
         }
@@ -302,11 +313,13 @@ object AppInstall {
         if (options.instant) add("--instant")
         if (options.rollback) add("--enable-rollback")
         if (options.ignoreDexoptProfile) add("--ignore-dexopt-profile")
-        options.dexoptFilter?.takeIf { it.isNotBlank() }?.let {
+        options.dexoptFilter?.trim()?.takeIf { it.isNotBlank() }?.let {
+            require(DEXOPT_FILTER_PATTERN.matches(it)) { "Invalid dexopt filter" }
             add("--dexopt-compiler-filter")
             add(it)
         }
         options.referrer?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            require(!it.any { ch -> ch == '\u0000' || ch == '\n' || ch == '\r' }) { "Invalid referrer" }
             add("--referrer")
             add(it)
         }
@@ -323,7 +336,8 @@ object AppInstall {
      */
     suspend fun stage(source: InputStream, name: String): String? = withContext(Dispatchers.IO) {
         runCatching {
-            val target = "$ShellWorkspace/${name.ifBlank { "package.apk" }}"
+            val safeName = sanitizeStageName(name)
+            val target = "$ShellWorkspace/staged-${System.currentTimeMillis()}-$safeName"
 
             ParcelFileDescriptor.AutoCloseOutputStream(PrivilegedFiles.openWrite(target)).use { sink ->
                 source.copyTo(sink)
@@ -332,6 +346,16 @@ object AppInstall {
             target
         }.getOrNull()
     }
+
+    private fun sanitizeStageName(raw: String): String {
+        val base = raw.substringAfterLast('/').substringAfterLast('\\')
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .trimStart('.')
+        return if (base.isBlank() || base == "." || base == "..") "package.apk" else base
+    }
+
+    private val USER_ARG_PATTERN = Regex("^(current|all|\\d+)$")
+    private val DEXOPT_FILTER_PATTERN = Regex("^[A-Za-z0-9_-]+$")
 
     /**
      * The apks inside a packaged bundle, unpacked where the shell can read them.

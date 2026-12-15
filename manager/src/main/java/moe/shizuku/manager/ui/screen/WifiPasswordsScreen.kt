@@ -1,11 +1,7 @@
 package moe.shizuku.manager.ui.screen
 
-import android.content.ClipData
-import android.content.ClipDescription
-import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
-import android.os.PersistableBundle
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -31,6 +28,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Wifi
+import moe.shizuku.manager.ktx.launchOrToast
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -53,6 +51,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -71,6 +71,8 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.WifiBackup
 import moe.shizuku.manager.manage.WifiControl
 import moe.shizuku.manager.utils.Diag
+import moe.shizuku.manager.utils.putSensitive
+import moe.shizuku.manager.utils.readAtMost
 import moe.shizuku.manager.manage.WifiPasswords
 import moe.shizuku.manager.ui.component.CenteredMessage
 import moe.shizuku.manager.ui.component.PillButton
@@ -279,7 +281,7 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             // files are json, gzip and ciphertext, and a phone that classifies a
                             // .json as nothing in particular leaves it unpickable when the picker
                             // is asked to show only the types we expect.
-                            openFile.launch(arrayOf("*/*"))
+                            openFile.launchOrToast(context, arrayOf("*/*"))
                         }
                     )
                     DropdownMenuItem(
@@ -338,19 +340,21 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     return@Column
                 }
 
-                val rows = current.items
-                    .filter { query.isBlank() || it.ssid.contains(query, ignoreCase = true) }
-                    // The joined network first, then by name: the order somebody reads a list in
-                    // when one row is the one they came for.
-                    .sortedWith(compareBy({ it.ssid != connected }, { it.ssid.lowercase() }))
-                    .map {
-                        WifiRow(
-                            ssid = it.ssid,
-                            password = it.password,
-                            security = it.security,
-                            id = ids[it.ssid.lowercase()]
-                        )
-                    }
+                val rows = remember(current.items, query, connected, ids) {
+                    current.items
+                        .filter { query.isBlank() || it.ssid.contains(query, ignoreCase = true) }
+                        // The joined network first, then by name: the order somebody reads a list in
+                        // when one row is the one they came for.
+                        .sortedWith(compareBy({ it.ssid != connected }, { it.ssid.lowercase() }))
+                        .map {
+                            WifiRow(
+                                ssid = it.ssid,
+                                password = it.password,
+                                security = it.security,
+                                id = ids[it.ssid.lowercase()]
+                            )
+                        }
+                }
 
                 SearchField(query = query, onQuery = { query = it })
 
@@ -446,7 +450,7 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
                                             IconButton(
                                                 onClick = {
-                                                    if (copyPassword(context, label, network.password)) {
+                                                    if (putSensitive(context, label, network.password)) {
                                                         toast(
                                                             context,
                                                             context.getString(R.string.toast_copied_to_clipboard)
@@ -635,6 +639,11 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         onValueChange = { exportPassword = it },
                         singleLine = true,
                         enabled = WifiBackup.canEncrypt(),
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            autoCorrectEnabled = false
+                        ),
                         label = { Text(stringResource(R.string.wifi_backup_password)) },
                         supportingText = {
                             Text(
@@ -655,7 +664,8 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 PillButton(onClick = {
                     choosingExport = false
                     val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
-                    createFile.launch(
+                    createFile.launchOrToast(
+                        context,
                         WifiBackup.fileName(exportFormat, exportPassword.isNotEmpty(), stamp)
                     )
                 }) { Text(stringResource(android.R.string.ok)) }
@@ -677,6 +687,11 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     value = importPassword,
                     onValueChange = { importPassword = it },
                     singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        autoCorrectEnabled = false
+                    ),
                     label = { Text(stringResource(R.string.wifi_backup_password)) },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -829,25 +844,5 @@ private fun writeFile(context: Context, uri: Uri, bytes: ByteArray): Boolean = r
 }.getOrDefault(false)
 
 private fun readFile(context: Context, uri: Uri): ByteArray? = runCatching {
-    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+    context.contentResolver.openInputStream(uri)?.use { it.readAtMost(WifiBackup.MAX_BYTES) }
 }.getOrNull()
-
-/**
- * Puts a key on the clipboard, marked sensitive.
- *
- * Written out rather than handed to a helper because of the flag: a plain text clip is previewed
- * by the system at the top of the screen and kept in the clipboard's history, and a wifi password
- * is the last thing that should be. The sensitive flag is the platform's own way of saying that,
- * and the one the Settings app marks its own copies with.
- */
-private fun copyPassword(context: Context, label: String, value: String): Boolean = runCatching {
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        ?: return false
-
-    val clip = ClipData.newPlainText(label, value)
-    clip.description.extras = PersistableBundle().apply {
-        putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
-    }
-    clipboard.setPrimaryClip(clip)
-    true
-}.getOrDefault(false)

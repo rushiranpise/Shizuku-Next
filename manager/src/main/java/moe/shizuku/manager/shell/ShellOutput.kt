@@ -48,16 +48,15 @@ object ShellOutput {
      */
     fun matchRangesOf(text: String, query: String): List<IntRange> {
         if (query.isEmpty() || text.isEmpty()) return emptyList()
-        val haystack = text.lowercase()
-        val needle = query.lowercase()
-
+        // Compared in place rather than through lowercase copies: lowercasing can change a string's
+        // length (a capital dotted I becomes two characters), and the ranges index [text] itself.
         val ranges = ArrayList<IntRange>()
         var from = 0
         while (true) {
-            val at = haystack.indexOf(needle, from)
+            val at = text.indexOf(query, from, ignoreCase = true)
             if (at < 0) break
-            ranges.add(at until at + needle.length)
-            from = at + needle.length
+            ranges.add(at until at + query.length)
+            from = at + query.length
         }
         return ranges
     }
@@ -65,8 +64,7 @@ object ShellOutput {
     /** The indices of the lines that contain [query]. */
     fun matchingLines(texts: List<String>, query: String): List<Int> {
         if (query.isEmpty()) return emptyList()
-        val needle = query.lowercase()
-        return texts.withIndex().filter { it.value.lowercase().contains(needle) }.map { it.index }
+        return texts.withIndex().filter { it.value.contains(query, ignoreCase = true) }.map { it.index }
     }
 
     /** How many times [query] occurs across all of [texts]. */

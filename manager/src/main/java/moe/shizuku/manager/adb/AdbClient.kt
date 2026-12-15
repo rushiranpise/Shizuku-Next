@@ -14,7 +14,9 @@ import moe.shizuku.manager.adb.AdbProtocol.A_STLS
 import moe.shizuku.manager.adb.AdbProtocol.A_STLS_VERSION
 import moe.shizuku.manager.adb.AdbProtocol.A_VERSION
 import moe.shizuku.manager.adb.AdbProtocol.A_WRTE
+import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ktx.logd
+import moe.shizuku.manager.utils.EnvironmentUtils
 import rikka.core.util.BuildUtils
 import java.io.Closeable
 import java.io.DataInputStream
@@ -26,20 +28,44 @@ import java.net.InetSocketAddress
 import javax.net.ssl.SSLSocket
 
 private const val TAG = "AdbClient"
-
 private const val CONNECT_TIMEOUT_MS = 5_000
+private const val MAX_PACKET_DATA = 1024 * 1024
 
 /** A peer that accepts and then says nothing must not hold the attempt forever. */
 private const val READ_TIMEOUT_MS = 30_000
 
-/** The largest data length the protocol can carry, so a bad header cannot ask for gigabytes. */
-private const val MAX_DATA_LENGTH = 1024 * 1024
+/** The size of the challenge adbd sends to be signed, which is the size of the digest it stands for. */
+private const val AUTH_TOKEN_SIZE = 20
 
-class AdbClient(private val host: String, private val port: Int, private val key: AdbKey) : Closeable {
+/**
+ * A connection to adbd on [port].
+ *
+ * With [requireTls] only a connection that upgrades to TLS is accepted. The older way of proving
+ * who is calling is to sign whatever the other side sends, with a key this phone's adbd trusts - so
+ * an app that got hold of a port this one expects the wireless server on could pass on adbd's own
+ * challenge and walk in with the answer. Over TLS there is nothing of use to pass on.
+ */
+class AdbClient(
+    private val host: String,
+    private val port: Int,
+    private val key: AdbKey,
+    private val requireTls: Boolean = isTlsPort(port)
+) : Closeable {
 
-    private lateinit var socket: Socket
-    private lateinit var plainInputStream: DataInputStream
-    private lateinit var plainOutputStream: DataOutputStream
+    companion object {
+        /**
+         * Whether adbd speaks TLS on [port]: every port but the classic one, on a phone that has
+         * wireless debugging. The classic port is the one the system says adbd is on, or the one
+         * the setting names, which is where this app has adbd listen and what is left to go by
+         * where the property cannot be read.
+         */
+        private fun isTlsPort(port: Int): Boolean = EnvironmentUtils.isTlsSupported() &&
+            port != EnvironmentUtils.getAdbTcpPort() && port != ShizukuSettings.getTcpPort()
+    }
+
+    private var socket: Socket? = null
+    private var plainInputStream: DataInputStream? = null
+    private var plainOutputStream: DataOutputStream? = null
 
     private var useTls = false
 
@@ -50,34 +76,32 @@ class AdbClient(private val host: String, private val port: Int, private val key
     private var tlsInputStream: DataInputStream? = null
     private var tlsOutputStream: DataOutputStream? = null
 
-    private val inputStream get() = if (useTls) tlsInputStream!! else plainInputStream
-    private val outputStream get() = if (useTls) tlsOutputStream!! else plainOutputStream
+    private val inputStream get() = checkNotNull(if (useTls) tlsInputStream else plainInputStream) { "Not connected" }
+    private val outputStream get() = checkNotNull(if (useTls) tlsOutputStream else plainOutputStream) { "Not connected" }
 
     fun connect() {
         // A retry starts from a plain socket. Left over from a failed TLS attempt, useTls and
         // the TLS streams would send the first command down the old, dead socket.
-        useTls = false
-        tlsSocket = null
-        tlsInputStream = null
-        tlsOutputStream = null
+        close()
 
-        // Assigned to the field, not a local: close() has to reach the same socket, and a
+        // Assigned to the field before it is used: close() has to reach the same socket, and a
         // connection that fails halfway must not leave it open.
-        socket = Socket()
+        val newSocket = Socket()
+        socket = newSocket
         try {
-            doConnect()
+            doConnect(newSocket)
         } catch (e: Throwable) {
             close()
             throw e
         }
     }
 
-    private fun doConnect() {
-        socket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
-        socket.soTimeout = READ_TIMEOUT_MS
-        socket.tcpNoDelay = true
-        plainInputStream = DataInputStream(socket.getInputStream())
-        plainOutputStream = DataOutputStream(socket.getOutputStream())
+    private fun doConnect(newSocket: Socket) {
+        newSocket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
+        newSocket.soTimeout = READ_TIMEOUT_MS
+        newSocket.tcpNoDelay = true
+        plainInputStream = DataInputStream(newSocket.getInputStream())
+        plainOutputStream = DataOutputStream(newSocket.getOutputStream())
 
         write(A_CNXN, A_VERSION, A_MAXDATA, "host::")
 
@@ -89,7 +113,7 @@ class AdbClient(private val host: String, private val port: Int, private val key
             write(A_STLS, A_STLS_VERSION, 0)
 
             val sslContext = key.sslContext
-            val tls = sslContext.socketFactory.createSocket(socket, host, port, true) as SSLSocket
+            val tls = sslContext.socketFactory.createSocket(newSocket, host, port, true) as SSLSocket
             // Saved before the handshake, so close() can reach it when the handshake fails.
             tlsSocket = tls
             tls.soTimeout = READ_TIMEOUT_MS
@@ -101,6 +125,8 @@ class AdbClient(private val host: String, private val port: Int, private val key
             useTls = true
 
             message = read()
+        } else if (requireTls) {
+            error("the wireless debugging port did not ask for TLS")
         } else if (message.command == A_AUTH) {
             // Only the auth type is worth asking about, because the command was answered by the
             // branch this sits in. The guard that was here asked about both, and joined them with
@@ -108,6 +134,8 @@ class AdbClient(private val host: String, private val port: Int, private val key
             // so the whole test was dead and any A_AUTH reply was signed - including one whose
             // arg0 was not the token request at all.
             if (message.arg0 != ADB_AUTH_TOKEN) error("not A_AUTH ADB_AUTH_TOKEN")
+            // Anything else is not a challenge, and this key does not sign things it cannot name.
+            if (message.data?.size != AUTH_TOKEN_SIZE) error("not an ADB auth token")
             write(A_AUTH, ADB_AUTH_SIGNATURE, 0, key.sign(message.data))
 
             message = read()
@@ -174,15 +202,15 @@ class AdbClient(private val host: String, private val port: Int, private val key
         val dataLength = buffer.int
         val checksum = buffer.int
         val magic = buffer.int
-        if (dataLength > MAX_DATA_LENGTH) {
-            error("message data length $dataLength is out of range")
+        require(command == (magic xor -0x1)) {
+            "bad message header: cmd=$command magic=$magic"
         }
-        val data: ByteArray?
-        if (dataLength >= 0) {
-            data = ByteArray(dataLength)
+        require(dataLength in 0..MAX_PACKET_DATA) {
+            "invalid adb payload length: $dataLength"
+        }
+        val data = ByteArray(dataLength)
+        if (dataLength > 0) {
             inputStream.readFully(data, 0, dataLength)
-        } else {
-            data = null
         }
         val message = AdbMessage(command, arg0, arg1, dataLength, checksum, magic, data)
         message.validateOrThrow()
@@ -191,32 +219,21 @@ class AdbClient(private val host: String, private val port: Int, private val key
     }
 
     override fun close() {
-        try {
-            plainInputStream.close()
-        } catch (e: Throwable) {
-        }
-        try {
-            plainOutputStream.close()
-        } catch (e: Throwable) {
-        }
-        try {
-            socket.close()
-        } catch (e: Exception) {
-        }
+        runCatching { plainInputStream?.close() }
+        plainInputStream = null
+        runCatching { plainOutputStream?.close() }
+        plainOutputStream = null
+        runCatching { socket?.close() }
+        socket = null
 
         // Not guarded by useTls: a socket created before a failed handshake never set the flag,
         // and it still has to be closed.
-        try {
-            tlsInputStream?.close()
-        } catch (e: Throwable) {
-        }
-        try {
-            tlsOutputStream?.close()
-        } catch (e: Throwable) {
-        }
-        try {
-            tlsSocket?.close()
-        } catch (e: Exception) {
-        }
+        runCatching { tlsInputStream?.close() }
+        tlsInputStream = null
+        runCatching { tlsOutputStream?.close() }
+        tlsOutputStream = null
+        runCatching { tlsSocket?.close() }
+        tlsSocket = null
+        useTls = false
     }
 }

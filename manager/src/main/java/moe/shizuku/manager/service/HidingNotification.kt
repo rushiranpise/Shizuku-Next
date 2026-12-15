@@ -7,17 +7,20 @@ internal enum class HidingChannel(val id: String, val notificationId: Int) {
     IDLE("hiding_idle", 1456)
 }
 
-/** Choose the message and its channel from the same pass of the shared watch. */
-internal class HidingNotification(
-    sdk: Int,
+/**
+ * Choose the message and its channel from the same pass of the shared watch. Two that are equal
+ * would look the same.
+ */
+internal data class HidingNotification(
+    private val sdk: Int,
     val hidingFor: String?,
     val paused: Boolean,
     val unavailable: Boolean,
-    hiding: Boolean,
+    private val hiding: Boolean,
     val rotatingFor: String?,
-    rotationWaiting: Boolean,
+    private val rotationWaiting: Boolean,
     val forcingDark: Boolean,
-    darkWaiting: Boolean
+    private val darkWaiting: Boolean
 ) {
     private val channels = sdk >= Build.VERSION_CODES.O
     private val applied = rotatingFor != null || forcingDark

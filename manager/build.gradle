@@ -272,3 +272,20 @@ dependencies {
 }
 
 apply from: rootProject.file("signing.gradle")
+
+// Who signs this build, for a hidden copy made before copies recorded whose updates to accept: the
+// code it runs came from here, so this is who it can go on trusting. Empty where it is not known.
+def signerDigest = ""
+try {
+    def signing = android.signingConfigs.sign
+    if (signing.storeFile?.canRead() && signing.storePassword) {
+        def certificate = java.security.KeyStore
+                .getInstance(signing.storeFile, signing.storePassword.toCharArray())
+                .getCertificate(signing.keyAlias)
+        signerDigest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(certificate.encoded).encodeHex().toString()
+    }
+} catch (Exception e) {
+    logger.warn("The signing certificate could not be read: ${e.message}")
+}
+android.defaultConfig.buildConfigField "String", "SIGNER_DIGEST", "\"$signerDigest\""

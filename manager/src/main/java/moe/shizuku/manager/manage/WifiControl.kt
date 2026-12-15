@@ -109,13 +109,20 @@ object WifiControl {
         }
 
         val type = type(security)
+        val hasSecret = password.isNotEmpty() && type != "open" && type != "owe"
         val command = buildString {
             append("cmd wifi connect-network ").append(quote(ssid)).append(' ').append(type)
-            if (password.isNotEmpty() && type != "open" && type != "owe") {
+            if (hasSecret) {
                 append(' ').append(quote(password))
             }
         }
-        val result = runCommand(command) ?: return Join.FAILED
+        val redactedCommand = buildString {
+            append("cmd wifi connect-network ").append(quote(ssid)).append(' ').append(type)
+            if (hasSecret) {
+                append(" <redacted>")
+            }
+        }
+        val result = runCommand(command, redactedCommand) ?: return Join.FAILED
 
         // Read back by name rather than by "something is connected", and by name is where the
         // platform's own exit code stops being an answer: it is 0 for a command that did nothing.
@@ -167,16 +174,25 @@ object WifiControl {
      */
     suspend fun add(network: WifiBackup.Network): Boolean {
         val type = type(network.security)
+        val hasSecret = network.password.isNotEmpty() && type != "open" && type != "owe"
         val command = buildString {
             append("cmd wifi add-network ").append(quote(network.ssid)).append(' ').append(type)
-            if (network.password.isNotEmpty() && type != "open" && type != "owe") {
+            if (hasSecret) {
                 append(' ').append(quote(network.password))
             }
             if (network.hidden) append(" -h")
             if (!network.autojoin) append(" -d")
         }
+        val redactedCommand = buildString {
+            append("cmd wifi add-network ").append(quote(network.ssid)).append(' ').append(type)
+            if (hasSecret) {
+                append(" <redacted>")
+            }
+            if (network.hidden) append(" -h")
+            if (!network.autojoin) append(" -d")
+        }
 
-        val result = runCommand(command)
+        val result = runCommand(command, redactedCommand)
         if (result?.first == 0) return true
 
         if (result != null) {
@@ -334,7 +350,10 @@ object WifiControl {
      * rooted phone should not need the server running; Shizuku otherwise. Null when there is
      * neither, which is the caller's way of saying "nothing was attempted".
      */
-    private suspend fun runCommand(command: String): Pair<Int, String>? =
+    private suspend fun runCommand(
+        command: String,
+        logLabel: String = command
+    ): Pair<Int, String>? =
         withContext(Dispatchers.IO) {
             val rooted = runCatching { EnvironmentUtils.isRooted() }.getOrDefault(false)
             if (!rooted && !ShizukuStateMachine.isRunning()) return@withContext null
@@ -350,11 +369,11 @@ object WifiControl {
                 // Both the stderr the command wrote and the reason it could not run are worth
                 // having in the on-device log: this is a screen where "it did nothing" is
                 // otherwise indistinguishable from a refusal.
-                Diag.warn(TAG, "$command did not run", throwable)
+                Diag.warn(TAG, "$logLabel did not run", throwable)
                 return@withContext null
             }
 
-            if (code != 0) Diag.warn(TAG, "$command exited $code: ${printed.toString().trim()}")
+            if (code != 0) Diag.warn(TAG, "$logLabel exited $code: ${printed.toString().trim()}")
             code to printed.toString()
         }
 

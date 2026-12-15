@@ -19,7 +19,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -42,6 +41,12 @@ import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.service.HidingNotification.Change
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.createChannelCompat
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.os.PowerManager
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
+import moe.shizuku.manager.ktx.registerNotExportedReceiver
 
 /**
  * The watch: while an app on one of the hiding lists is in front, the settings it objects to are
@@ -72,8 +77,14 @@ class HidingWatchService : Service() {
 
         private const val POLL_MS = 1200L
 
-        /** How often the state is looked at while hiding is paused and there is nothing to do. */
+        /** How often the state is looked at while hiding is paused and the other two are not. */
         private const val IDLE_MS = 1500L
+
+        /**
+         * The same when there is nothing else to do either. Resuming hiding, and every change to a
+         * list, wakes the watch by itself, so this is only for a change that did not.
+         */
+        private const val PAUSED_MS = 60_000L
 
         /**
          * How often a dead server is asked for, at most.
@@ -173,11 +184,38 @@ class HidingWatchService : Service() {
         private val holding = AtomicReference<String?>(null)
 
         private val running = AtomicBoolean(false)
+
+        /**
+         * Held while a watch that stopped puts things back, and passed by the next one before its
+         * first pass: whichever is in charge changes between the two and not in the middle.
+         */
+        private val handOver = Any()
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var watching: Job? = null
+
+    /** Ends a wait between two passes: a list changed, or the screen came on. */
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+
+    @Volatile
+    private var screenInteractive = true
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> screenInteractive = false
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                    screenInteractive = true
+                    wake.trySend(Unit)
+                }
+            }
+        }
+    }
+
+    /** Both belong to the main thread, as [show] does. */
     private var foregroundChannel: HidingChannel? = null
+    private var shown: HidingNotification? = null
 
     /** When a start was last asked for, so a server that cannot come back is not nagged. */
     private var lastStartAttempt = 0L
@@ -211,6 +249,15 @@ class HidingWatchService : Service() {
         super.onCreate()
         running.set(true)
         createChannels()
+        screenInteractive = getSystemService(PowerManager::class.java)?.isInteractive ?: true
+        registerNotExportedReceiver(
+            screenReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }
+        )
 
         // Asked for once, quietly, the first time the watch runs. Both are shell commands, so
         // there is no dialog to show and nothing for the user to decide: a list was switched on,
@@ -219,14 +266,19 @@ class HidingWatchService : Service() {
 
         // Posted before the first pass, because a foreground service that has not posted its
         // notification yet is one the platform will kill.
-        val initial = notification(
+        showCurrent()
+
+        watching = scope.launch { watch() }
+    }
+
+    /** Goes to the foreground with what is true now, which every start of the service owes. */
+    private fun showCurrent() {
+        val current = notification(
             hidingFor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) holdingFor() else null,
             paused = Hiding.isPaused(),
             forcingDark = ForceDark.isApplied()
         )
-        show(initial)
-
-        watching = scope.launch { watch() }
+        show(current, starting = true)
     }
 
     /**
@@ -236,17 +288,33 @@ class HidingWatchService : Service() {
      * that did not come back would leave it that way until somebody opened this app. Sticky is
      * the platform asking for it to be started again, which is exactly what is wanted here.
      */
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        showCurrent()
+        if (watching?.isActive != true) {
+            watching = scope.launch { watch() }
+        }
+        wake.trySend(Unit)
+        return START_STICKY
+    }
 
     override fun onDestroy() {
         running.set(false)
         watching?.cancel()
-        runCatching { Hiding.finishWatch() }
         holding.set(null)
+        runCatching { unregisterReceiver(screenReceiver) }
         // The display lock is device-wide, so a watch that goes away must put it back. If the
         // shell is already gone, restore keeps its saved base and the next watch tries again.
-        runCatching { RotationOverride.restore() }
-        runCatching { ForceDark.restore() }
+        // Off the main thread, because each of these runs shell commands and the first also waits
+        // for a pass that is under way. A watch that has been started meanwhile looks after all
+        // three itself, and must not have them put back under it.
+        thread(name = "hiding-watch-restore") {
+            synchronized(handOver) {
+                if (running.get()) return@synchronized
+                runCatching { Hiding.finishWatch() }
+                runCatching { RotationOverride.restore() }
+                runCatching { ForceDark.restore() }
+            }
+        }
         scope.cancel()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && foregroundChannel != null) {
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -256,6 +324,8 @@ class HidingWatchService : Service() {
 
     private suspend fun watch() {
         var paused = false
+        // Nothing is done in here: it waits for a watch before this one to finish putting back.
+        synchronized(handOver) { }
 
         while (scope.isActive) {
             if (!isArmed()) {
@@ -268,6 +338,13 @@ class HidingWatchService : Service() {
                 }
                 stopSelf()
                 return
+            }
+
+            // Nobody is using any app, so nothing changes until the screen is back. Except that
+            // a wait to put settings back goes on: it ends by the clock and not by an app.
+            if (!screenInteractive && !Hiding.waitingToRestore()) {
+                wake.receive()
+                continue
             }
 
             // Nothing can see the foreground, so nothing can know the app that made this
@@ -290,8 +367,13 @@ class HidingWatchService : Service() {
             // hiding is paused. Both need the same answer about the app in front, so it is asked
             // once here rather than twice.
             // Rotation and force dark accept the cached fallback. It cannot justify a wait.
+            //
+            // Not asked at all while hiding is paused and neither of them has work: the question
+            // costs a shell command, and nobody is left to use the answer.
+            val idle = Hiding.isPaused() &&
+                !RotationOverride.hasForceWork() && !ForceDark.hasWorkToDo()
             var observed = true
-            val foreground = runCatching {
+            val foreground = if (idle) null else runCatching {
                 Hiding.foregroundPackage { cached ->
                     observed = false
                     cached
@@ -325,7 +407,7 @@ class HidingWatchService : Service() {
                     notify(notification(hidingFor = null, paused = true))
                     paused = true
                 }
-                delay(IDLE_MS)
+                pause(if (idle) PAUSED_MS else IDLE_MS)
                 continue
             }
 
@@ -366,7 +448,7 @@ class HidingWatchService : Service() {
                 }.getOrNull().also { holding.set(it) }
             }
             if (attempted) {
-                delay(POLL_MS)
+                pause(POLL_MS)
                 continue
             }
 
@@ -383,8 +465,12 @@ class HidingWatchService : Service() {
             notify(notification(hidingFor, paused = false, forcingDark = ForceDark.isApplied()))
             logState(hidingFor)
             askForTheServerBack(hidingFor)
-            delay(POLL_MS)
+            pause(POLL_MS)
         }
+    }
+
+    private suspend fun pause(millis: Long) {
+        withTimeoutOrNull(millis) { wake.receive() }
     }
 
     /**
@@ -443,12 +529,27 @@ class HidingWatchService : Service() {
             .onFailure { Diag.warn(TAG, "could not update the hiding notification", it) }
     }
 
-    private fun show(state: HidingNotification) {
+    /**
+     * Posts [state], unless it is what is already there: a pass runs every second, and posting the
+     * same notification each time is work for the whole system. [starting] posts it regardless,
+     * because a start has to be answered by going to the foreground.
+     */
+    private fun show(state: HidingNotification, starting: Boolean = false) {
+        if (!starting && state == shown) return
         val manager = getSystemService(NotificationManager::class.java)
         val channel = state.channel
         val notification = buildNotification(state)
 
-        when (val change = state.changeFrom(foregroundChannel)) {
+        val change = state.changeFrom(foregroundChannel).let {
+            when {
+                it != Change.UPDATE -> it
+                starting -> Change.FOREGROUND
+                // Android 7 has one ID for everything, and the notice would go with the service.
+                state.unavailable -> Change.DETACH
+                else -> it
+            }
+        }
+        when (change) {
             Change.FOREGROUND -> {
                 ServiceCompat.startForeground(
                     this, channel.notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
@@ -469,6 +570,7 @@ class HidingWatchService : Service() {
                 manager?.notify(channel.notificationId, notification)
             }
         }
+        shown = state
     }
 
     private fun createChannels() {
