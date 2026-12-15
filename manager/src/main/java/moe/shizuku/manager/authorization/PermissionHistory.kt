@@ -1,6 +1,12 @@
 package moe.shizuku.manager.authorization
 
 import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What was decided about one app's access to Shizuku. */
 enum class PermissionAction(val code: String) {
@@ -97,7 +103,11 @@ object PermissionHistoryCodec {
 class PermissionHistoryStore(
     private val file: File,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val max: Int = PermissionHistoryCodec.MAX_EVENTS
+    private val max: Int = PermissionHistoryCodec.MAX_EVENTS,
+    // Moves the finished temporary file over the history. A rename replaces the old file in one
+    // step on Android's file systems, so the history is either the old one or the new one and
+    // never missing. It is a parameter so a test can make it fail.
+    private val replace: (from: File, to: File) -> Boolean = { from, to -> from.renameTo(to) }
 ) {
 
     @Synchronized
@@ -126,13 +136,49 @@ class PermissionHistoryStore(
             .getOrDefault(emptyList())
 
     // Written beside the file and renamed over it, so a crash half way leaves the old history
-    // whole instead of a truncated one.
+    // whole instead of a truncated one. If the rename fails the old file is left exactly as it
+    // was: it is never deleted to make room, because that would lose every earlier event, not
+    // only the new one. The temporary file is removed and the failure is thrown to the caller,
+    // which drops that one event.
     private fun write(events: List<PermissionEvent>) {
         val temp = File(file.parentFile, file.name + ".tmp")
-        temp.writeText(PermissionHistoryCodec.encode(events))
-        if (!temp.renameTo(file)) {
-            file.delete()
-            if (!temp.renameTo(file)) temp.delete()
+        try {
+            temp.writeText(PermissionHistoryCodec.encode(events))
+            if (!replace(temp, file)) throw IOException("could not replace ${file.name}")
+        } catch (e: Throwable) {
+            temp.delete()
+            throw e
         }
+    }
+}
+
+/**
+ * The history's file work, kept off the main thread and in the order it was asked for.
+ *
+ * Every call goes through [dispatcher], which must run one task at a time, first in first out
+ * (`Dispatchers.IO.limitedParallelism(1)` does). That gives two guarantees the screens rely on:
+ * a [record] is written before any [read] or [clear] asked for after it, and two [record]s are
+ * written in the order they were made, so a grant and a revoke a moment apart cannot swap.
+ *
+ * [record] returns at once and cannot fail the caller. [read] and [clear] suspend until their
+ * turn has come and gone, so a screen can reload exactly when a clear has finished.
+ */
+class AsyncPermissionHistory(
+    private val store: Lazy<PermissionHistoryStore?>,
+    private val dispatcher: CoroutineDispatcher
+) {
+    // The scope outlives any screen: a decision made in a dialog that closes at once is still
+    // written. A failure in one write is not allowed to stop the ones after it.
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+
+    fun record(uid: Int, packageName: String, action: PermissionAction) {
+        scope.launch { store.value?.record(uid, packageName, action) }
+    }
+
+    suspend fun read(): List<PermissionEvent> =
+        withContext(dispatcher) { store.value?.read().orEmpty() }
+
+    suspend fun clear() {
+        withContext(dispatcher) { store.value?.clear() }
     }
 }

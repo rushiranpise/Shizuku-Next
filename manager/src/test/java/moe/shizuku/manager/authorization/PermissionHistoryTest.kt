@@ -1,6 +1,9 @@
 package moe.shizuku.manager.authorization
 
 import java.io.File
+import java.util.concurrent.Executors
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -116,6 +119,36 @@ class PermissionHistoryTest {
     }
 
     @Test
+    fun `a failed replacement leaves the earlier history whole`() {
+        val file = tempFile()
+        val before = PermissionHistoryStore(file, clock = { 1000L })
+        before.record(1, "com.example.kept", PermissionAction.GRANTED)
+        val kept = file.readText()
+
+        val failing = PermissionHistoryStore(file, clock = { 2000L }, replace = { _, _ -> false })
+        failing.record(2, "com.example.lost", PermissionAction.REVOKED)
+
+        assertEquals(kept, file.readText())
+        assertEquals(listOf("com.example.kept"), failing.read().map { it.packageName })
+        assertFalse(File(file.parentFile, file.name + ".tmp").exists())
+        file.delete()
+    }
+
+    @Test
+    fun `a replacement that throws also leaves the earlier history whole`() {
+        val file = tempFile()
+        PermissionHistoryStore(file, clock = { 1000L }).record(1, "com.example.kept", PermissionAction.GRANTED)
+        val kept = file.readText()
+
+        val failing = PermissionHistoryStore(file, replace = { _, _ -> throw java.io.IOException("disk") })
+        failing.record(2, "com.example.lost", PermissionAction.REVOKED)
+
+        assertEquals(kept, file.readText())
+        assertFalse(File(file.parentFile, file.name + ".tmp").exists())
+        file.delete()
+    }
+
+    @Test
     fun `clearing removes the file and an unreadable path never throws`() {
         val file = tempFile()
         val store = PermissionHistoryStore(file)
@@ -127,5 +160,53 @@ class PermissionHistoryTest {
         val broken = PermissionHistoryStore(File("/nonexistent-dir/permission_history.log"))
         broken.record(1, "com.example.app", PermissionAction.GRANTED)
         assertEquals(emptyList<PermissionEvent>(), broken.read())
+    }
+
+    private fun asyncHistory(file: File): AsyncPermissionHistory {
+        var now = 0L
+        return AsyncPermissionHistory(
+            lazyOf(PermissionHistoryStore(file, clock = { now++ })),
+            daemonDispatcher()
+        )
+    }
+
+    // One thread that does not keep the test JVM alive, standing in for Dispatchers.IO.limitedParallelism(1).
+    private fun daemonDispatcher() =
+        Executors.newSingleThreadExecutor { r -> Thread(r).apply { isDaemon = true } }.asCoroutineDispatcher()
+
+    @Test
+    fun `records are written in the order they were made and a read waits for them`() {
+        runBlocking {
+            val file = tempFile()
+            val history = asyncHistory(file)
+            repeat(50) { history.record(it, "com.example.app$it", PermissionAction.GRANTED) }
+            // No waiting between the calls above and this read: it must still see all fifty.
+            assertEquals((49 downTo 0).map { "com.example.app$it" }, history.read().map { it.packageName })
+            file.delete()
+        }
+    }
+
+    @Test
+    fun `clear finishes before a later read and a record made after it survives`() {
+        runBlocking {
+            val file = tempFile()
+            val history = asyncHistory(file)
+            repeat(5) { history.record(it, "com.example.before", PermissionAction.REVOKED) }
+            history.clear()
+            assertEquals(emptyList<PermissionEvent>(), history.read())
+            history.record(1, "com.example.after", PermissionAction.DENIED)
+            assertEquals(listOf("com.example.after"), history.read().map { it.packageName })
+            file.delete()
+        }
+    }
+
+    @Test
+    fun `a store that cannot be opened makes every call do nothing`() {
+        runBlocking {
+            val history = AsyncPermissionHistory(lazyOf(null), daemonDispatcher())
+            history.record(1, "com.example.app", PermissionAction.GRANTED)
+            history.clear()
+            assertEquals(emptyList<PermissionEvent>(), history.read())
+        }
     }
 }

@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -32,7 +33,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.authorization.PermissionAction
@@ -43,6 +47,8 @@ import moe.shizuku.manager.ui.component.CenteredMessage
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.component.otherUserId
+import moe.shizuku.manager.utils.UserHandleCompat
 
 /**
  * Which apps were let into Shizuku, which were turned away and which had access taken back, and
@@ -60,6 +66,13 @@ fun PermissionHistoryScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var labels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var version by remember { mutableIntStateOf(0) }
     var confirmClear by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val myUserId = remember { UserHandleCompat.myUserId() }
+
+    // A decision can be made while this screen is out of sight, in the request dialog or after
+    // switching to another app, so the list is read again each time the screen comes back. The
+    // first resume is also what loads it the first time.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { version++ }
 
     LaunchedEffect(version) {
         withContext(Dispatchers.IO) {
@@ -134,12 +147,20 @@ fun PermissionHistoryScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                                 Text(labels[event.packageName] ?: event.packageName)
                                             },
                                             supportingContent = {
+                                                // The same app can be granted separately in a
+                                                // work profile, so a row says which user it is
+                                                // about whenever that is not the person's own,
+                                                // as the app rows do.
+                                                val user = otherUserId(event.uid, myUserId)
+                                                val who = if (user == null) event.packageName else
+                                                    event.packageName + "  ·  " +
+                                                        stringResource(R.string.app_row_user, user)
                                                 Text(
                                                     DateUtils.getRelativeTimeSpanString(
                                                         event.timeMillis,
                                                         System.currentTimeMillis(),
                                                         DateUtils.MINUTE_IN_MILLIS
-                                                    ).toString() + " · " + event.packageName
+                                                    ).toString() + " · " + who
                                                 )
                                             },
                                             trailingContent = {
@@ -169,8 +190,12 @@ fun PermissionHistoryScreen(bottomPadding: Dp, onBack: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     confirmClear = false
-                    PermissionHistoryLog.clear()
-                    version++
+                    // Cleared on the history's own thread, and the list is read again only once
+                    // that has finished, so it cannot show the entries that were just removed.
+                    scope.launch {
+                        PermissionHistoryLog.clear()
+                        version++
+                    }
                 }) { Text(stringResource(R.string.permission_history_clear)) }
             },
             dismissButton = {
