@@ -152,6 +152,8 @@ object AuthorizationManager {
         } else {
             Shizuku.updateFlagsForUid(uid, MASK_PERMISSION, FLAG_ALLOWED)
         }
+        // Only reached when the call above did not throw, so a refused grant leaves no line.
+        PermissionHistoryLog.record(uid, packageName, PermissionAction.GRANTED)
     }
 
     fun revoke(packageName: String, uid: Int) {
@@ -160,5 +162,6 @@ object AuthorizationManager {
         } else {
             Shizuku.updateFlagsForUid(uid, MASK_PERMISSION, 0)
         }
+        PermissionHistoryLog.record(uid, packageName, PermissionAction.REVOKED)
     }
 }
