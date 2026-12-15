@@ -959,7 +959,7 @@
     <string name="update_check_offline">無法連線 GitHub。請檢查網路後重試。</string>
     <string name="update_check_rate_limited">GitHub 正在限制更新檢查的頻率。請稍後重試。</string>
     <string name="update_check_rate_limited_minutes">GitHub 已限制更新檢查頻率，請在約 %1$d 分鐘後重試。</string>
-    <string name="update_check_http_error">無法檢查更新 (HTTP %1$d)</string>
+    <string name="update_check_http_error">無法檢查更新（HTTP %1$d）</string>
     <string name="update_check_no_release">還沒有可比較的已釋出版本</string>
     <string name="update_downloading">正在下載更新……</string>
     <string name="update_download_failed">無法下載更新</string>

@@ -199,6 +199,9 @@
     <string name="labs_bulk_result_title">Actualizare în grup terminată</string>
     <string name="labs_bulk_result_summary">Schimbat: %1$d, eșuat: %2$d.</string>
     <string name="labs_bulk_failed_hint">Unele aplicații nu au acceptat modificarea. Este posibil ca starea lor să nu se fi schimbat.</string>
+    <string name="labs_read_failed">Nu s-au putut citi stările curente ale aplicației.</string>
+    <string name="labs_autostart_unsupported">Funcția de pornire automată necesită Android 9 sau o versiune mai recentă.</string>
+    <string name="labs_autostart_uid_rule">O regulă UID controlează pornirea automată. Aici pot fi modificate doar regulile specifice fiecărei aplicații.</string>
     <string name="labs_bulk_apply">Aplică</string>
     <string name="labs_bulk_done">Finalizat</string>
     <string name="labs_pinned_note">Aplicațiile fixate rămân în partea de sus și sunt omise de modificările în bloc.</string>
@@ -236,6 +239,10 @@
     <string name="hiding_gate_disabled">Dezactivat</string>
     <string name="hiding_restart_on_open">Închide și redeschide la lansare</string>
     <string name="hiding_restart_on_open_summary">Aplicațiile din listă sunt închise și redeschise atunci când le pornești, astfel încât acestea citesc setările ascunse. O aplicație care se afla în mijlocul unei operațiuni de editare pierde ceea ce nu a fost salvat.</string>
+    <string name="hiding_restore_delay">Întârziere restaurare</string>
+    <string name="hiding_restore_delay_summary">Așteaptă înainte de a restabili setările atunci când ieși dintr-o aplicație. Revino în timpul perioadei de așteptare pentru a-ți păstra progresul. Setează valoarea la 0 pentru a restabili imediat.</string>
+    <string name="hiding_restore_delay_value">%1$d s</string>
+    <string name="hiding_restore_delay_range">Secunde (0–3600)</string>
     <string name="hiding_gate_kept">%1$d păstrat</string>
     <string name="hiding_filter_hidden">Ascuns</string>
     <string name="hiding_open_with_hiding">Deschide cu setările ascunse</string>
@@ -488,6 +495,7 @@
     <string name="home_hiding_active_note">Shizuku se poate opri în timp ce o aplicație ascunsă este deschisă, deoarece ascunderea poate opri conexiunea de depanare. Shizuku începe din nou când aplicația este închisă.</string>
     <string name="hiding_vpn_client_none">Nu este ales: selectează aplicația VPN</string>
     <string name="hiding_notification_channel">Ascuns</string>
+    <string name="hiding_notification_idle_channel">Se așteaptă aplicațiile listate</string>
     <string name="hiding_notification_title">Setările sunt ascunse</string>
     <string name="hiding_notification_text">Apasă pentru a le restaura.</string>
     <string name="hiding_notification_idle_title">Ascunderea este activă</string>
@@ -541,6 +549,7 @@
     <string name="catalog_filter_sort">Sortează</string>
     <string name="catalog_filter_category">Categorie</string>
     <string name="catalog_filter_updated">Actualizat</string>
+    <string name="catalog_filter_release_date">Data lansării</string>
     <string name="catalog_filter_all_categories">Toate categoriile</string>
     <string name="catalog_updated_any">Oricând</string>
     <string name="catalog_updated_last_7">Ultimele 7 zile</string>
@@ -761,6 +770,8 @@
     <string name="settings_use_system_color_summary">Urmează paleta sistemului</string>
     <string name="settings_always_show_navigation_bar">Arată întotdeauna bara de navigare</string>
     <string name="settings_always_show_navigation_bar_summary">Menține bara filelor vizibilă atunci când derulezi în jos.</string>
+    <string name="settings_compact_navigation_bar_summary">Când această opțiune este dezactivată, derularea micșorează bara de file la o bară compactă.</string>
+    <string name="settings_navigation_bar_touch_exploration_summary">Bara de file rămâne la dimensiunea maximă cât timp funcția de navigare tactilă este activată.</string>
     <string name="settings_show_scroll_to_top">Arată butonul de derulare sus</string>
     <string name="settings_show_scroll_to_top_summary">Afișează butonul plutitor care readuce listele lungi în partea de sus.</string>
     <string name="settings_secure_quick_tiles">Securizează dalele rapide</string>

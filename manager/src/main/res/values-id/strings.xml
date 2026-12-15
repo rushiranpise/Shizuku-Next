@@ -10,9 +10,9 @@
     <string name="home_status_adb_usb">adb</string>
     <!-- Home - Adb -->
     <!-- Home - Wireless Adb -->
-    <string name="home_wireless_adb_title"><![CDATA[Mulai melalui Debug Nirkabel]]></string>
+    <string name="home_wireless_adb_title"><![CDATA[Mulai via Debug Secara nirkabel]]></string>
     <string name="home_wireless_adb_starting_without_wifi">Memulai tanpa jaringan: perangkat diminta mengaktifkan debugging nirkabel berulang kali hingga fitur tersebut menyala stabil. Proses ini bisa memakan waktu hingga dua menit sebelum dimulai atau berhenti mencoba.</string>
-    <string name="home_usb_adb_needs_network">Menjalankan lewat USB menggunakan port ADB klasik, dan membukanya kembali membutuhkan jaringan. Hubungkan ke Wi-Fi sekali, atau pilih <b>Mulai tanpa Wi-Fi</b> sebagai metode mulai lalu jalankan lewat debugging nirkabel.</string>
+    <string name="home_usb_adb_needs_network">Menjalankan lewat USB menggunakan port ADB klasik, dan membukanya kembali membutuhkan jaringan. Hubungkan ke WLAN sekali, atau pilih <b>Mulai tanpa Wi-Fi</b> sebagai metode mulai lalu jalankan lewat debugging nirkabel.</string>
     <string name="home_usb_adb_needs_network_no_option">Menjalankan lewat USB menggunakan port ADB klasik, dan membukanya kembali membutuhkan jaringan. Hubungkan ke Wi-Fi sekali, atau mulai dari komputer dengan Perintah ADB di Metode lain.</string>
     <string name="home_usb_adb_needs_computer">Menjalankan lewat USB membutuhkan port ADB klasik. Di versi Android ini, hubungkan ke komputer dan mulai Shizuku dengan perintah ADB di Metode lain.</string>
     <string name="home_wireless_adb_summary">Mulai menggunakan debugging nirkabel.</string>
@@ -39,8 +39,8 @@
     <string name="diagnostics_hiding">Sembunyikan</string>
     <string name="diagnostics_phantom">Process killer</string>
     <string name="diagnostics_root">Root</string>
-    <string name="diagnostics_granted">diperoleh</string>
-    <string name="diagnostics_missing">missing</string>
+    <string name="diagnostics_granted">diizinkan</string>
+    <string name="diagnostics_missing">hilang</string>
     <string name="diagnostics_not_required">tidak diperlukan</string>
     <string name="diagnostics_connected">tersambung</string>
     <string name="diagnostics_not_connected">tidak tersambung</string>
@@ -197,6 +197,7 @@
     <string name="labs_bulk_result_title">Pembaharuan sekaligus telah selesai</string>
     <string name="labs_bulk_result_summary">Diubah: %1$d, gagal: %2$d.</string>
     <string name="labs_bulk_failed_hint">Beberapa aplikasi tidak menerima perubahan. Status aplikasi tersebut mungkin tidak berubah.</string>
+    <string name="labs_autostart_unsupported">Mulai otomatis memerlukan Android 9 atau yang lebih baru.</string>
     <string name="labs_bulk_apply">Terapkan</string>
     <string name="labs_bulk_done">Selesai</string>
     <string name="labs_pinned_note">Aplikasi yang disematkan akan tetap berada di bagian atas dan dilewati oleh perubahan massal.</string>
@@ -234,6 +235,7 @@
     <string name="hiding_gate_disabled">Nonaktif</string>
     <string name="hiding_restart_on_open">Tutup dan buka kembali saat diluncurkan</string>
     <string name="hiding_restart_on_open_summary">Aplikasi yang ada dalam daftar akan ditutup lalu dibuka kembali saat Anda menjalankannya, sehingga aplikasi tersebut dapat membaca pengaturan yang tersembunyi. Jika aplikasi sedang dalam proses penyuntingan, data yang belum disimpan akan hilang.</string>
+    <string name="hiding_restore_delay_range">Detik (0-3600)</string>
     <string name="hiding_gate_kept">%1$d disimpan</string>
     <string name="hiding_filter_hidden">Tersembunyi</string>
     <string name="hiding_open_with_hiding">Buka dengan pengaturan yang disembunyikan</string>
@@ -539,6 +541,7 @@
     <string name="catalog_filter_sort">Urutan</string>
     <string name="catalog_filter_category">Kategori</string>
     <string name="catalog_filter_updated">Diperbarui</string>
+    <string name="catalog_filter_release_date">Tanggal release</string>
     <string name="catalog_filter_all_categories">Semua kategori</string>
     <string name="catalog_updated_any">Kapan pun</string>
     <string name="catalog_updated_last_7">7 hari terakhir</string>
@@ -730,8 +733,11 @@
     <string name="stealth_warning_compatibility">Beberapa aplikasi yang menggunakan aplikasi ini mungkin tidak berfungsi saat aplikasi ini disembunyikan karena aplikasi tersebut mencoba menemukan apakah aplikasi ini terpasang.</string>
     <string name="stealth_error_invalid_characters">Hanya huruf, angka, dan titik yang diperbolehkan.</string>
     <string name="stealth_error_display_name_too_long">Batasi hingga %1$d karakter atau kurang.</string>
+    <string name="stealth_hide">Sembunyikan</string>
+    <string name="stealth_unhide">Jangan sembunyikan dengan stub</string>
     <!-- Settings -->
     <string name="settings_start_on_boot">Mulai saat boot</string>
+    <string name="settings_always_show_navigation_bar">Selalu tampilkan bar navigasi</string>
     <string name="settings_watchdog">Penjaga</string>
     <string name="settings_watchdog_summary">Mulai ulang Shizuku secara otomatis jika macet</string>
     <string name="settings_auto_disable_wireless_after_start_summary">Juga matikan debugging nirkabel setelah setiap kali memulai, bukan hanya saat memulai TCP. Tidak berlaku jika opsi \"Mulai tanpa Wi-Fi\" diaktifkan.</string>
@@ -741,6 +747,7 @@
     <string name="start_method_wireless_no_network">Tanpa Wi-Fi</string>
     <string name="start_method_wireless">Nirkabel</string>
     <string name="start_method_system">Sistem</string>
+    <string name="start_method_root">Akar</string>
     <string name="start_method_root_unavailable_detail">Root tidak tersedia: perangkat ini tidak memiliki akses root. Pilih metode lain, atau aktifkan pengalihan Izinkan ADB.</string>
     <string name="transport_adb">adb</string>
     <string name="settings_adb_without_developer_options">Nonaktifkan opsi pengembang</string>
@@ -782,16 +789,41 @@
     <string name="settings_restart_dialog_message">Shizuku perlu memulai ulang untuk menerapkan pengaturan ini.</string>
     <string name="settings_restart_dialog_message_wifi_required"><![CDATA[<br><br><b>Wi-Fi diperlukan. Shizuku akan terus berjalan dan menunggu koneksi Wi-Fi sebelum memulai ulang di latar belakang.</b>]]></string>
     <string name="settings_tcp_port">Port TCP</string>
+    <string name="settings_after_start">Setelah Shizuku dimulai</string>
     <string name="settings_language">Bahasa</string>
+    <string name="settings_language_system">Bawaan sistem</string>
     <string name="settings_black_night_theme">Tema hitam gelap</string>
     <string name="settings_black_night_theme_summary">Gunakan tema hitam gelap jika mode malam diaktifkan</string>
     <string name="settings_amoled_background_only">Hanya latar belakang hitam</string>
+    <string name="settings_accent_color">Warna aksen</string>
+    <string name="settings_palette_style">Gaya palet</string>
+    <string name="settings_accent_purple">Ungu</string>
+    <string name="settings_accent_blue">Biru</string>
+    <string name="settings_accent_teal">Biru kehijauan</string>
+    <string name="settings_accent_green">Hijau</string>
+    <string name="settings_accent_orange">Jingga</string>
+    <string name="settings_accent_pink">Merah muda</string>
+    <string name="settings_accent_custom_title">Warna aksen kustom</string>
+    <string name="settings_high_contrast">Kontras tinggi</string>
+    <string name="settings_update_stable">Stabil</string>
+    <string name="settings_update_beta">Beta</string>
+    <string name="settings_permissions">Perizinan</string>
+    <string name="permissions_allowed">Diizinkan</string>
+    <string name="permissions_action_allow">Izinkan</string>
     <string name="permissions_action_settings">Pengaturan</string>
+    <string name="permissions_notifications">Notifikasi</string>
+    <string name="permissions_hotspot">Hotspot lokal</string>
+    <string name="permissions_write_secure_settings">Tulis setelan aman</string>
     <!--
       The guided first run. Each page is one decision, and the sentences say what happens rather
       than what the app is worth: the app is Shizuku-Next, the service it manages is Shizuku.
     -->
+    <string name="setup_action_skip">Lewati</string>
     <string name="setup_action_continue">Lanjutkan</string>
+    <string name="setup_action_done">Selesai</string>
+    <string name="setup_welcome_title">Selamat datang ke Shizuku-Lanjutan</string>
+    <string name="setup_start_title">Bagaimana cara menjalankan Shizuku?</string>
+    <string name="setup_root_title">Akar</string>
     <string name="setup_wireless_title">Debugging nirkabel</string>
     <string name="setup_usb_title">Debugging USB</string>
     <string name="settings_help">Bantuan</string>
@@ -809,6 +841,7 @@
       person: a new contributor is described the moment the generator sees them, and %1$s/%2$s are
       filled with the area names above and with language names the platform already localises.
     -->
+    <string name="contributor_summary_default">Kontributor</string>
     <string name="settings_legacy_pairing">Pasangan warisan</string>
     <string name="settings_legacy_pairing_summary">Masukkan kode pemasangan dalam dialog, bukan notifikasi</string>
     <!-- Bug Report Dialog -->
@@ -818,10 +851,21 @@
     <string name="bug_report_dialog_wiki">Bacalah poin ^1 dan ikuti semua langkah pemecahan masalah yang relevan.</string>
     <string name="bug_report_dialog_issues">Telusuri semua ^1 untuk melihat apakah bug Anda sudah dilaporkan.</string>
     <string name="bug_report_dialog_link_issues">masalah yang ada</string>
+    <string name="bug_report_dialog_share_log">Bagikan catatan</string>
     <!-- Snackbar -->
     <string name="snackbar_battery_optimization_settings">Nonaktifkan pengoptimalan baterai untuk menggunakan fitur ini.</string>
     <string name="snackbar_action_fix">Perbaiki</string>
+    <string name="update_available_version">Versi %1$s tersedia</string>
+    <string name="update_whats_new_title">Apa yang baru di %1$s</string>
+    <string name="update_notification_channel">Pembaruan aplikasi</string>
+    <string name="update_notification_title">Pembaruan Shizuku tersedia</string>
+    <string name="snackbar_action_update">Pembaruan</string>
     <!-- Updates -->
+    <string name="check_for_updates">Cek pembaruan</string>
+    <string name="update_downloading">Mengunduh pembaruan...</string>
+    <string name="update_download_failed">Pembaruan tidak dapat diunduh</string>
+    <string name="update_success">Pembaruan berhasil</string>
+    <string name="update_failed">Pembaruan gagal</string>
     <!-- Toast -->
     <string name="toast_pairing_timeout">Layanan pemasangan Shizuku telah habis waktunya</string>
     <!-- Dark Mode Setting Override -->
@@ -833,6 +877,7 @@
     <!-- Start/Stop -->
     <string name="start">Mulai</string>
     <string name="action_stop">Berhenti</string>
+    <string name="action_restart">Mulai ulang</string>
     <!-- Notification -->
     <string name="notification_channel_adb_pairing">Pemasangan debug nirkabel</string>
     <string name="notification_adb_pairing_input_paring_code">Masukkan kode pemasangan</string>
@@ -849,6 +894,8 @@
     <string name="permission_description">Izinkan aplikasi menggunakan Shizuku.</string>
     <string name="permission_warning_template"><![CDATA[Izinkan <b>%1$s</b> untuk %2$s\?]]></string>
     <string name="grant_dialog_button_allow_always">Selalu izinkan</string>
+    <string name="grant_dialog_button_allow_once">Izinkan sekali</string>
+    <string name="grant_auth_title">Konfirmasikan bahwa itu anda</string>
     <string name="grant_dialog_button_deny">"Tolak"</string>
     <!-- Starter -->
     <string name="starter">Pemulaian</string>
@@ -863,9 +910,27 @@
     <string name="wadb_permission_error_notification_content">Shizuku membutuhkan WRITE_SECURE_SETTINGS untuk memulai saat boot. Ketuk untuk mempelajari cara memberikannya.</string>
     <!-- Shell -->
     <string name="shell_title">Shell</string>
+    <string name="shell_backend_root">Akar</string>
+    <string name="shell_search">Cari</string>
+    <string name="shell_search_hint">Temukan</string>
+    <string name="shell_search_position">%1$d dari %2$d</string>
+    <string name="shell_history_forget">Hapus dari histori</string>
+    <string name="shell_bookmarks">Tersimpan</string>
+    <string name="shell_bookmark_rename">Ganti nama</string>
+    <string name="shell_bookmark_delete">Hapus</string>
+    <string name="shell_bookmark_name_hint">Nama</string>
+    <string name="shell_bookmark_sort_newest">Terbaru</string>
+    <string name="shell_bookmark_sort_name">Nama</string>
+    <string name="shell_quick_battery">Baterai</string>
+    <string name="shell_quick_storage">Penyimpanan</string>
+    <string name="shell_quick_device">Perangkat</string>
+    <string name="shell_quick_apps">Aplikasi saya</string>
     <string name="shell_quick_grant">Izinkan perizinan</string>
     <string name="shell_quick_revoke">Cabut izin</string>
+    <string name="shell_quick_force_stop">Tutup paksa</string>
+    <string name="shell_run">Jalankan</string>
     <string name="shell_stop">Berhenti</string>
+    <string name="shell_clear">Bersihkan</string>
     <string name="shell_copy">Salin</string>
     <!-- Watchdog -->
     <string name="watchdog_running">Watchdog sedang berjalan</string>
@@ -889,10 +954,15 @@
     <!-- Manage tab -->
     <string name="manage_search_hint">Cari aplikasi</string>
     <string name="manage_filter_all">Semua</string>
+    <string name="manage_filter_user">Pengguna</string>
     <string name="manage_filter_system">Sistem</string>
     <string name="manage_filter_disabled">Nonaktif</string>
     <string name="manage_filter_hidden">Tersembunyi</string>
+    <string name="manage_filter_personal">Profil pribadi</string>
+    <string name="manage_filter_work">Profil kerja</string>
+    <string name="manage_empty">Aplikasi tidak ditemukan.</string>
     <string name="manage_status_system">Sistem</string>
+    <string name="manage_status_user">Pengguna</string>
     <string name="permissions_action_deny">Tolak</string>
     <string name="manage_status_disabled">Nonaktif</string>
     <string name="manage_status_hidden">Tersembunyi</string>
@@ -900,13 +970,29 @@
     <string name="manage_pin_app">Sematan aplikasi</string>
     <string name="manage_unpin_app">Lepas sematan aplikasi</string>
     <string name="manage_bulk_apply">Terapkan</string>
+    <string name="manage_bulk_confirm_mode">Mode: %1$s</string>
+    <string name="manage_bulk_confirm_targets">Aplikasi: %1$d</string>
     <string name="manage_bulk_progress">Mengubah %1$d dari %2$d...</string>
     <string name="manage_bulk_result_summary">Diubah: %1$d, gagal: %2$d.</string>
+    <string name="manage_bulk_result_failed">Kegagalan</string>
+    <string name="manage_bulk_failures_only">Hanya kegagalan</string>
+    <string name="manage_bulk_done_action">Selesai</string>
     <!-- One app, and what it may do on the device -->
+    <string name="app_section_permissions">Izin sistem</string>
     <string name="app_section_rotation">Rotasi</string>
+    <string name="app_section_actions">Aksi</string>
+    <string name="app_section_battery">Baterai</string>
+    <string name="app_permissions_none">Aplikasi ini tidak memiliki izin sistem.</string>
+    <string name="app_permission_granted">Izin diberikan</string>
+    <string name="app_permission_revoked">Izin dicabut</string>
+    <string name="app_grant_confirm_title">Izinkan %1$s ke %2$s?</string>
     <string name="app_grant_confirm_ok">Izinkan</string>
+    <string name="app_op_background">Berjalan di latar belakang</string>
+    <string name="app_op_any_background">Mulai otomatis saat boot</string>
     <string name="app_op_mode_default">Bawaan</string>
+    <string name="app_op_mode_allow">Izinkan</string>
     <string name="app_op_mode_deny">Tolak</string>
+    <string name="app_action_force_stop">Tutup paksa</string>
     <string name="app_action_enable">Aktif</string>
     <string name="app_bucket_default">Bawaan</string>
     <!-- The whole firewall as one switch: the tile in the shade and the widget on the home
@@ -948,10 +1034,14 @@
     <string name="wifi_backup_export_message">Menyimpan jaringan dan kata sandi Anda ke dalam sebuah berkas. Anda dapat melindungi berkas tersebut dengan kata sandi. Tanpa kata sandi, berkas tidak dapat dibuka.</string>
     <string name="files_root_app_data">Data</string>
     <string name="files_root_system">Sistem</string>
+    <string name="files_root_root">Akar</string>
     <string name="files_sort">Urutan</string>
     <string name="files_selected_count">%1$d dipilih</string>
     <string name="files_action_select_all">Pilih semua</string>
+    <string name="files_action_rename">Ganti nama</string>
     <string name="files_action_copy">Salin</string>
+    <string name="files_action_delete">Hapus</string>
+    <string name="files_field_name">Nama</string>
     <string name="install_details_target">SDK target</string>
     <string name="install_location_auto">Otomatis</string>
     <string name="install_source_shell">Shell</string>

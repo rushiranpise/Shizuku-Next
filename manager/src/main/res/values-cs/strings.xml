@@ -229,6 +229,10 @@
     <string name="hiding_gate_disabled">Zakázáno</string>
     <string name="hiding_restart_on_open">Zavřít a znovu otevřít po spuštění</string>
     <string name="hiding_restart_on_open_summary">Aplikace v seznamu jsou uzavřeny a znovu otevřeny při jejich spuštění, takže si přečtou skrytá nastavení. Aplikace, která byla upravována, ztratí to, co nebyla uloženo.</string>
+    <string name="hiding_restore_delay">Zpoždění obnovení</string>
+    <string name="hiding_restore_delay_summary">Při opuštění aplikace počkejte, než dojde k obnovení nastavení. Vraťte se během čekání, abyste si zachovali svůj pokrok. Chcete-li nastavení obnovit okamžitě, nastavte hodnotu na 0.</string>
+    <string name="hiding_restore_delay_value">%1$d s</string>
+    <string name="hiding_restore_delay_range">Sekundy (0–3600)</string>
     <string name="hiding_gate_kept">%1$d uloženo</string>
     <string name="hiding_filter_hidden">Skryto</string>
     <string name="hiding_open_with_hiding">Otevřít se skrytým nastavením</string>
@@ -481,6 +485,7 @@
     <string name="home_hiding_active_note">Shizuku se může zastavit, když je otevřena skrytá aplikace, protože skrytí může vypnout připojení k ladění. Shizuku se znovu spustí, když je aplikace uzavřena.</string>
     <string name="hiding_vpn_client_none">Nevybráno: vyberte VPN aplikaci</string>
     <string name="hiding_notification_channel">Skrytí</string>
+    <string name="hiding_notification_idle_channel">Čekání na uvedené aplikace</string>
     <string name="hiding_notification_title">Nastavení jsou skrytá</string>
     <string name="hiding_notification_text">Klepnutím je obnovíte.</string>
     <string name="hiding_notification_idle_title">Skrývání je zapnuto</string>
