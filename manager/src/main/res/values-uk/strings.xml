@@ -229,6 +229,10 @@
     <string name="hiding_gate_disabled">Вимкнено</string>
     <string name="hiding_restart_on_open">Закрити та повторно відкрити при запуску</string>
     <string name="hiding_restart_on_open_summary">Застосунки зі списку закриваються й знову відкриваються, коли ви їх запускаєте, тож вони зчитують приховані налаштування. Якщо застосунок закрили під час редагування, усі незбережені зміни буде втрачено.</string>
+    <string name="hiding_restore_delay">Відновити затримку</string>
+    <string name="hiding_restore_delay_summary">Зачекайте, перш ніж відновлювати налаштування, коли ви залишаєте застосунок. Поверніться під час очікування, щоб зберегти свій прогрес. Встановіть значення 0 для негайного відновлення.</string>
+    <string name="hiding_restore_delay_value">%1$d сек</string>
+    <string name="hiding_restore_delay_range">Секунди (0–3600)</string>
     <string name="hiding_gate_kept">Збережено: %1$d</string>
     <string name="hiding_filter_hidden">Приховано</string>
     <string name="hiding_open_with_hiding">Відкрити, приховавши налаштування</string>
@@ -481,6 +485,7 @@
     <string name="home_hiding_active_note">Shizuku може зупинятися, коли відкрито прихований застосунок, оскільки його приховування може вимкнути налагоджувальне з’єднання. Shizuku запускається знову, коли застосунок закривають.</string>
     <string name="hiding_vpn_client_none">Не вибрано: виберіть VPN-застосунок</string>
     <string name="hiding_notification_channel">Приховування</string>
+    <string name="hiding_notification_idle_channel">Очікування на застосунки зі списку</string>
     <string name="hiding_notification_title">Налаштування приховані</string>
     <string name="hiding_notification_text">Торкніться, щоб відновити їх.</string>
     <string name="hiding_notification_idle_title">Приховування увімкнено</string>

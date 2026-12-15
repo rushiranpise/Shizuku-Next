@@ -223,6 +223,10 @@
     <string name="hiding_gate_disabled">無効</string>
     <string name="hiding_restart_on_open">起動時にアプリを閉じて再起動</string>
     <string name="hiding_restart_on_open_summary">一覧に登録されたアプリは、起動時に一度閉じてから再起動され、非表示の設定が読み込まれます。編集中のアプリでは、保存していない変更が失われます。</string>
+    <string name="hiding_restore_delay">復元までの待機時間</string>
+    <string name="hiding_restore_delay_summary">アプリから離れたときに、設定を復元するまで待機します。待機時間内にアプリに戻ると、途中から続けることができます。0に設定すると、すぐに復元します。</string>
+    <string name="hiding_restore_delay_value">%1$d秒</string>
+    <string name="hiding_restore_delay_range">秒 (0–3600)</string>
     <string name="hiding_gate_kept">%1$d件保持</string>
     <string name="hiding_filter_hidden">非表示</string>
     <string name="hiding_open_with_hiding">設定を非表示にした状態で開く</string>
@@ -475,6 +479,7 @@
     <string name="home_hiding_active_note">非表示機能によってデバッグ接続が切断される場合があるため、非表示の対象となるアプリを開いている間はShizukuが停止することがあります。そのアプリを閉じると、Shizukuが再び起動します。</string>
     <string name="hiding_vpn_client_none">選択されていません: VPN アプリを選択してください</string>
     <string name="hiding_notification_channel">非表示</string>
+    <string name="hiding_notification_idle_channel">リストに登録されたアプリの起動待ち</string>
     <string name="hiding_notification_title">設定は非表示です</string>
     <string name="hiding_notification_text">タップして復元します。</string>
     <string name="hiding_notification_idle_title">非表示機能がオンです</string>

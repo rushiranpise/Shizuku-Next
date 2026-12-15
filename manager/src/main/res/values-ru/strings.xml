@@ -229,6 +229,10 @@
     <string name="hiding_gate_disabled">Отключён</string>
     <string name="hiding_restart_on_open">Закрывать и открывать заново при запуске</string>
     <string name="hiding_restart_on_open_summary">Приложения из списка при запуске закрываются и открываются заново, чтобы они прочитали скрытые настройки. Приложение, которое что-то редактировало, потеряет несохранённое.</string>
+    <string name="hiding_restore_delay">Восстановить задержку</string>
+    <string name="hiding_restore_delay_summary">Подождите, прежде чем восстанавливать настройки после выхода из приложения. Чтобы сохранить достигнутый прогресс, вернитесь во время ожидания. Установите значение 0 для немедленного восстановления.</string>
+    <string name="hiding_restore_delay_value">%1$d сек</string>
+    <string name="hiding_restore_delay_range">Секунды (0–3600)</string>
     <string name="hiding_gate_kept">Удерживается: %1$d</string>
     <string name="hiding_filter_hidden">hide</string>
     <string name="hiding_open_with_hiding">Открывать со скрытыми настройками</string>
@@ -481,6 +485,7 @@
     <string name="home_hiding_active_note">Shizuku может остановиться при открытии приложения из списка скрытия, поскольку скрытие способно отключить соединение отладки. Когда приложение закроется, Shizuku запустится снова.</string>
     <string name="hiding_vpn_client_none">Не выбрано: укажите приложение VPN</string>
     <string name="hiding_notification_channel">Скрытие</string>
+    <string name="hiding_notification_idle_channel">Ожидание появления приложений в списке</string>
     <string name="hiding_notification_title">Настройки скрыты</string>
     <string name="hiding_notification_text">Нажмите, чтобы восстановить их.</string>
     <string name="hiding_notification_idle_title">Скрытие включено</string>
