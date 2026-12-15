@@ -461,6 +461,15 @@
     <string name="device_load_average">Load average</string>
     <string name="device_cpu_note">The kernel accounting over the window named in its dump. Load is the one, five and fifteen minute average; each row is the processor time that process used, and kernel workers appear because they do the work, not only apps.</string>
     <string name="tab_log">Log</string>
+    <string name="tab_permission_history">Permission history</string>
+    <string name="permission_history_empty">No decisions yet. Grants, refusals and revokes will appear here.</string>
+    <string name="permission_history_note">A record of the last decisions about app access. It stays on this device, is not backed up, and does not change what any app is allowed to do.</string>
+    <string name="permission_history_clear">Clear history</string>
+    <string name="permission_history_clear_message">This only removes the record. It does not change which apps have access.</string>
+    <string name="permission_history_granted">Allowed</string>
+    <string name="permission_history_granted_once">Allowed once</string>
+    <string name="permission_history_denied">Denied</string>
+    <string name="permission_history_revoked">Revoked</string>
     <string name="log_count">%1$d lines, last 24 hours</string>
     <string name="log_search_hint">Search the log</string>
     <string name="log_empty">Nothing has been logged in the last 24 hours.</string>

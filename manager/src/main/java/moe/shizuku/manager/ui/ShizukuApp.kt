@@ -142,6 +142,7 @@ import moe.shizuku.manager.ui.screen.DeviceInfoScreen
 import moe.shizuku.manager.ui.screen.DisplayScreen
 import moe.shizuku.manager.ui.screen.LabsScreen
 import moe.shizuku.manager.ui.screen.LogScreen
+import moe.shizuku.manager.ui.screen.PermissionHistoryScreen
 import moe.shizuku.manager.ui.screen.LabsToggleScreen
 import moe.shizuku.manager.ui.screen.ManageScreen
 import moe.shizuku.manager.ui.screen.CatalogKind
@@ -196,6 +197,9 @@ enum class Detail(
     HIDE_PRIVATE_DNS(AppToggleFeature.HIDE_PRIVATE_DNS, HIDING),
     HIDE_VPN(AppToggleFeature.HIDE_VPN, HIDING),
     LOG,
+
+    /** A local record of which apps were allowed, denied or revoked, and when. */
+    PERMISSION_HISTORY,
     DEVICE_INFO,
     FORCE_DARK,
 
@@ -408,6 +412,11 @@ fun ShizukuApp(
                                 feature = requireNotNull(current.feature),
                                 bottomPadding = 0.dp,
                                 onBack = { detail = current.backTo }
+                            )
+
+                            Detail.PERMISSION_HISTORY -> PermissionHistoryScreen(
+                                bottomPadding = 0.dp,
+                                onBack = { detail = null }
                             )
 
                             Detail.DEVICE_INFO -> DeviceInfoScreen(

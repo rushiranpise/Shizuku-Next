@@ -147,18 +147,25 @@ object AuthorizationManager {
     }
 
     fun grant(packageName: String, uid: Int) {
-        if (Shizuku.isPreV11()) {
+        // Before Shizuku 11 the change goes through a helper that does nothing when the server is
+        // not running. The history records a change only when it was actually made, so a grant
+        // that never reached the system leaves no line. The newer path throws on failure.
+        val ran = if (Shizuku.isPreV11()) {
             ShizukuSystemApis.grantRuntimePermission(packageName, Manifest.permission.API_V23, uid / 100000)
         } else {
             Shizuku.updateFlagsForUid(uid, MASK_PERMISSION, FLAG_ALLOWED)
+            true
         }
+        if (ran) PermissionHistoryLog.record(uid, packageName, PermissionAction.GRANTED)
     }
 
     fun revoke(packageName: String, uid: Int) {
-        if (Shizuku.isPreV11()) {
+        val ran = if (Shizuku.isPreV11()) {
             ShizukuSystemApis.revokeRuntimePermission(packageName, Manifest.permission.API_V23, uid / 100000)
         } else {
             Shizuku.updateFlagsForUid(uid, MASK_PERMISSION, 0)
+            true
         }
+        if (ran) PermissionHistoryLog.record(uid, packageName, PermissionAction.REVOKED)
     }
 }

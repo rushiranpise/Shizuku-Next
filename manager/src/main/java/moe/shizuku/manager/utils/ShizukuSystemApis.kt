@@ -161,25 +161,29 @@ object ShizukuSystemApis {
         }
     }
 
-    fun grantRuntimePermission(packageName: String, permissionName: String, userId: Int) {
+    /** True when the grant was sent to the system, false when Shizuku is not running and nothing was. */
+    fun grantRuntimePermission(packageName: String, permissionName: String, userId: Int): Boolean {
         if (!ShizukuStateMachine.isRunning()) {
-            return
+            return false
         }
         try {
             PermissionManagerApis.grantRuntimePermission(packageName, permissionName, userId)
         } catch (tr: RemoteException) {
             throw RuntimeException(tr.message, tr)
         }
+        return true
     }
 
-    fun revokeRuntimePermission(packageName: String, permissionName: String, userId: Int) {
+    /** True when the revoke was sent to the system, false when Shizuku is not running and nothing was. */
+    fun revokeRuntimePermission(packageName: String, permissionName: String, userId: Int): Boolean {
         if (!ShizukuStateMachine.isRunning()) {
-            return
+            return false
         }
         try {
             PermissionManagerApis.revokeRuntimePermission(packageName, permissionName, userId)
         } catch (tr: RemoteException) {
             throw RuntimeException(tr.message, tr)
         }
+        return true
     }
 }
