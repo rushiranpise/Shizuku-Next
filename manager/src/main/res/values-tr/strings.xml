@@ -439,6 +439,8 @@
     <string name="device_load_average">Ortalama yük</string>
     <string name="device_cpu_note">Çekirdeğin dökümünde belirtilen zaman dilimi boyunca yaptığı işlemler. Yük; bir, beş ve on beş dakikalık ortalamadır; her satır, o işlemin kullandığı işlemci süresini gösterir; yalnızca uygulamalar değil, çekirdek çalışanları da iş yaptığı için gözükür.</string>
     <string name="tab_log">Günlük</string>
+    <string name="permission_history_granted">İzin verilenler</string>
+    <string name="permission_history_revoked">İzin geri alındı</string>
     <string name="log_count">%1$d satır, son 24 saat</string>
     <string name="log_search_hint">Günlükte ara</string>
     <string name="log_empty">Son 24 saatte günlüğe hiçbir şey işlenmedi.</string>

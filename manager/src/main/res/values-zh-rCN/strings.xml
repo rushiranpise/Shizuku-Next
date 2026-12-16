@@ -415,6 +415,8 @@
     <string name="device_load_average">平均负载</string>
     <string name="device_cpu_note">内核在其 dump 所示时间窗口内的统计。负载是一、五、十五分钟的平均值；每一行是该进程使用的处理器时间，内核工作线程也会出现，因为干活的是它们，不只是应用。</string>
     <string name="tab_log">日志</string>
+    <string name="permission_history_granted">已允许</string>
+    <string name="permission_history_revoked">已撤销</string>
     <string name="log_count">%1$d 行，过去 24 小时</string>
     <string name="log_search_hint">搜索日志</string>
     <string name="log_empty">最近 24 小时没有记录任何日志。</string>

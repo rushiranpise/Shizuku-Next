@@ -197,6 +197,7 @@
     <string name="labs_bulk_result_title">Pembaharuan sekaligus telah selesai</string>
     <string name="labs_bulk_result_summary">Diubah: %1$d, gagal: %2$d.</string>
     <string name="labs_bulk_failed_hint">Beberapa aplikasi tidak menerima perubahan. Status aplikasi tersebut mungkin tidak berubah.</string>
+    <string name="labs_read_failed"></string>
     <string name="labs_autostart_unsupported">Mulai otomatis memerlukan Android 9 atau yang lebih baru.</string>
     <string name="labs_bulk_apply">Terapkan</string>
     <string name="labs_bulk_done">Selesai</string>
@@ -443,6 +444,8 @@
     <string name="device_load_average">Rata-rata beban</string>
     <string name="device_cpu_note">Kernel melakukan pencatatan selama periode waktu yang tercantum dalam dump-nya. Beban kerja ditampilkan sebagai rata-rata untuk durasi satu, lima, dan lima belas menit; setiap baris menunjukkan waktu prosesor yang digunakan oleh suatu proses. Selain itu, terdapat pula pekerja kernel yang muncul dalam daftar karena mereka turut menjalankan tugas—bukan hanya aplikasi saja.</string>
     <string name="tab_log">Catatan</string>
+    <string name="permission_history_granted">Diizinkan</string>
+    <string name="permission_history_revoked">Revoked</string>
     <string name="log_count">%1$d baris, 24 jam terakhir</string>
     <string name="log_search_hint">Mencari catatan</string>
     <string name="log_empty">Tidak ada yang dicatat dalam 24 jam terakhir.</string>

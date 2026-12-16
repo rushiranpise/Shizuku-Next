@@ -434,6 +434,15 @@
     <string name="device_load_average">平均負載</string>
     <string name="device_cpu_note">核心在其 dump 所示時間視窗內的統計。負載是一、五、十五分鐘的平均值；每一行是該程序使用的處理器時間，核心工作執行緒也會出現，因為幹活的是它們，不只是應用程式。</string>
     <string name="tab_log">日誌</string>
+    <string name="tab_permission_history">權限紀錄</string>
+    <string name="permission_history_empty">尚無任何授權決定。允許、拒絕與撤銷的紀錄將會顯示於此。</string>
+    <string name="permission_history_note">應用程式存取權限的近期決定紀錄。此紀錄僅儲存在本機裝置上，不會進行備份，也不會變更任何應用程式的現有權限。</string>
+    <string name="permission_history_clear">清除歷史紀錄</string>
+    <string name="permission_history_clear_message">此操作僅會移除紀錄，不會變更任何應用程式的存取權限。</string>
+    <string name="permission_history_granted">已允許</string>
+    <string name="permission_history_granted_once">允許一次</string>
+    <string name="permission_history_denied">拒絕</string>
+    <string name="permission_history_revoked">已撤銷</string>
     <string name="log_count">%1$d 行，過去 24 小時</string>
     <string name="log_search_hint">搜尋日誌</string>
     <string name="log_empty">最近 24 小時沒有記錄任何日誌。</string>

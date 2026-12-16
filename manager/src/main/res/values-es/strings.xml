@@ -436,6 +436,8 @@
     <string name="device_load_average">Carga promedio</string>
     <string name="device_cpu_note">La contabilidad del kernel durante el intervalo indicado en su volcado. La carga es el promedio de uno, cinco y quince minutos; cada fila corresponde al tiempo de procesador que utilizó ese proceso, y aparecen trabajadores del kernel (kernel workers) porque ellos realizan el trabajo, no solo las aplicaciones.</string>
     <string name="tab_log">Registro</string>
+    <string name="permission_history_granted">Permitido</string>
+    <string name="permission_history_revoked">Revocadas</string>
     <string name="log_count">%1$d líneas, últimas 24 horas</string>
     <string name="log_search_hint">Buscar en el registro</string>
     <string name="log_empty">No se ha registrado nada en las últimas 24 horas.</string>

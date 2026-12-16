@@ -225,6 +225,10 @@
     <string name="hiding_gate_disabled">Disabilitato</string>
     <string name="hiding_restart_on_open">Chiudi e riapri all\'avvio</string>
     <string name="hiding_restart_on_open_summary">Le app presenti in un elenco vengono chiuse e riaperte quando le avvii, così leggono le impostazioni nascoste. Un\'app in fase di modifica perde ciò che non aveva salvato.</string>
+    <string name="hiding_restore_delay">Ritardo ripristino</string>
+    <string name="hiding_restore_delay_summary">Attendi prima di ripristinare le impostazioni quando lasci un\'app. Ritorna durante l\'attesa per mantenere i tuoi progressi. Imposta a 0 per ripristinare immediatamente.</string>
+    <string name="hiding_restore_delay_value">%1$d s</string>
+    <string name="hiding_restore_delay_range">Secondi (0–3600)</string>
     <string name="hiding_gate_kept">%1$d mantenuti</string>
     <string name="hiding_filter_hidden">Nascosto</string>
     <string name="hiding_open_with_hiding">Apri con le impostazioni nascoste</string>
@@ -432,6 +436,8 @@
     <string name="device_load_average">Carico medio</string>
     <string name="device_cpu_note">Il conteggio del kernel sull\'intervallo indicato nel suo dump. Il carico è la media a uno, cinque e quindici minuti; ogni riga è il tempo di processore usato da quel processo, e i kernel worker compaiono perché svolgono il lavoro, non solo le app.</string>
     <string name="tab_log">Log</string>
+    <string name="permission_history_granted">Consentito</string>
+    <string name="permission_history_revoked">Revocate</string>
     <string name="log_count">%1$d righe, ultime 24 ore</string>
     <string name="log_search_hint">Cerca nel log</string>
     <string name="log_empty">Non è stato registrato nulla nelle ultime 24 ore.</string>
@@ -477,6 +483,7 @@
     <string name="home_hiding_active_note">Shizuku potrebbe interrompersi quando è aperta un\'app nascosta, in quanto la modalità nascosta può disattivare la connessione di debug. Shizuku riparte quando l\'app viene chiusa.</string>
     <string name="hiding_vpn_client_none">Non selezionato: seleziona un\'app VPN</string>
     <string name="hiding_notification_channel">Modalità nascosta</string>
+    <string name="hiding_notification_idle_channel">In attesa di app elencate</string>
     <string name="hiding_notification_title">Le impostazioni sono nascoste</string>
     <string name="hiding_notification_text">Tocca per ripristinarle.</string>
     <string name="hiding_notification_idle_title">Modalità nascosta attiva</string>

@@ -434,6 +434,8 @@
     <string name="device_load_average">平均負荷</string>
     <string name="device_cpu_note">カーネルのダンプに記載された計測期間内の使用状況です。負荷は1分、5分、15分間の平均値で示されます。各行はそのプロセスが使用したCPU時間を示しており、アプリだけでなく、処理を実行するカーネルワーカーも表示されます。</string>
     <string name="tab_log">ログ</string>
+    <string name="permission_history_granted">許可済み</string>
+    <string name="permission_history_revoked">未付与</string>
     <string name="log_count">%1$d 行、過去 24 時間</string>
     <string name="log_search_hint">ログを検索</string>
     <string name="log_empty">過去24時間に記録されたログはありません。</string>

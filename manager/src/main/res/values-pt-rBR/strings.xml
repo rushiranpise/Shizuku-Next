@@ -429,6 +429,8 @@
     <string name="device_load_average">Média de carga</string>
     <string name="device_cpu_note">Contabilidade do kernel na janela indicada no dump. A carga representa a média de um, cinco e quinze minutos; cada linha mostra o tempo de processador usado pelo processo, e os processos do kernel aparecem porque também executam tarefas, não apenas os aplicativos.</string>
     <string name="tab_log">Registro</string>
+    <string name="permission_history_granted">Permitido</string>
+    <string name="permission_history_revoked">Revogados</string>
     <string name="log_count">%1$d Linhas das últimas 24 horas</string>
     <string name="log_search_hint">Procurar no log</string>
     <string name="log_empty">Nada foi logado nas últimas 24 horas.</string>

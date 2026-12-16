@@ -299,6 +299,8 @@
     <string name="device_load_average">Średnie obciążenie</string>
     <string name="device_cpu_note">Księgowanie jądra w oknie określonym w jego zrzucie. Obciążenie jest średnią z pięciu i piętnastu minut; każdy wiersz jest czasem procesora używanego procesora, a pracownicy jądra pojawiają się, ponieważ wykonują pracę, a nie tylko aplikacje.</string>
     <string name="tab_log">Logi</string>
+    <string name="permission_history_granted">Dozwolone</string>
+    <string name="permission_history_revoked">Dostęp Odwołany</string>
     <string name="log_count">%1$d Wierszy, ostatnie 24 godziny</string>
     <string name="log_search_hint">Szukaj w dzienniku</string>
     <string name="log_empty">Nic nie zostało zalogowane w ciągu ostatnich 24 godzin.</string>

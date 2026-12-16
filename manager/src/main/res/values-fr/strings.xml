@@ -209,6 +209,7 @@
     <string name="activities_apps_section">Application</string>
     <string name="intent_start">Démarrer</string>
     <string name="device_watchdog">Chien de garde</string>
+    <string name="permission_history_revoked">Révoqué</string>
     <string name="log_filter_all">Tous</string>
     <string name="log_capture_start">Démarrer</string>
     <string name="log_capture_choose_hint">Recherche applications</string>
