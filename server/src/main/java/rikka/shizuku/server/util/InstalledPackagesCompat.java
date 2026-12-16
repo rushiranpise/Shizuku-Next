@@ -28,6 +28,25 @@ public final class InstalledPackagesCompat {
         }
     }
 
+    /**
+     * Installed packages from the package manager service itself, or null when it could not be
+     * asked, so a caller can tell a failure from an empty list.
+     *
+     * For the manager process, where the service binder is wrapped by Shizuku and has to answer
+     * as the shell. It skips the caller's package manager because in the app that is the filtered
+     * one, and it reads the returned list from whichever slice type the platform gave: Android 17
+     * changed the return type of `getInstalledPackages`, which makes the compiled method call in
+     * hidden-compat fail with NoSuchMethodError.
+     */
+    public static List<PackageInfo> getInstalledPackagesFromService(long flags, int userId) {
+        try {
+            return viaHiddenService(flags, userId);
+        } catch (Throwable e) {
+            Log.w(TAG, "getInstalledPackages from the package manager service failed", e);
+            return null;
+        }
+    }
+
     @SuppressWarnings("unchecked")
     public static List<PackageInfo> getInstalledPackages(long flags, int userId) throws ReflectiveOperationException {
         // A process with an Application has a context and so a package manager of its own, and that

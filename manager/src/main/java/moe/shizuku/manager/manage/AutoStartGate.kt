@@ -183,7 +183,9 @@ object AutoStartGate {
     // Both AOSP checking services dump package rows under their UID. query-op alone cannot do
     // this join, and older appops get commands omit UID overrides.
     internal fun parseDump(output: String): Map<Pair<String, String?>, String>? {
-        if (output.lineSequence().first() != "Current AppOps Service state:") return null
+        // One UI 9 prints the same dump without the leading "Current".
+        val first = output.lineSequence().firstOrNull()
+        if (first != "Current AppOps Service state:" && first != "AppOps Service state:") return null
         if (output.lineSequence().none { it.trim() == "Settings:" }) return null
         val entries = mutableMapOf<Pair<String, String?>, String>()
         var uid = ""

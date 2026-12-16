@@ -32,6 +32,16 @@ class OpDeniedParseTest {
     }
 
     @Test
+    fun `one ui appops dump header is accepted`() {
+        val dump = "AppOps Service state:\n  Settings:\n  Uid u0a25:\n" +
+            "    Package com.example.one:\n      RUN_ANY_IN_BACKGROUND (deny):\n"
+        assertEquals(
+            mapOf(("u0a25" to "com.example.one") to "deny"),
+            AutoStartGate.parseDump(dump)
+        )
+    }
+
+    @Test
     fun `only allow or an absent mode permits background autostart`() {
         assertTrue(AutoStartGate.Mode("foreground", uidWide = true).blocked)
         assertTrue(AutoStartGate.Mode("foreground", uidWide = false).blocked)
