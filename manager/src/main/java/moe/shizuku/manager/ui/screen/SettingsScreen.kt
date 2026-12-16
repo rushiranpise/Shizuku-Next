@@ -133,20 +133,15 @@ import moe.shizuku.manager.start.startMethodLabelRes
 import moe.shizuku.manager.utils.AppLocale
 import moe.shizuku.manager.utils.CustomTabsHelper
 import moe.shizuku.manager.utils.EnvironmentUtils
-import moe.shizuku.manager.utils.SelinuxMode
 import moe.shizuku.manager.utils.SettingsHelper
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.UpdateHelper
-import moe.shizuku.manager.utils.readSelinuxMode
 import moe.shizuku.manager.worker.UpdateCheckWorker
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import rikka.shizuku.manager.ShizukuLocales
-
-/** The agent a system uid start goes through, checked for when it is not running yet. */
-private const val FOTA_AGENT_PACKAGE = "com.sdet.fotaagent"
 
 /** The value the accent dialog uses to open the free-form HEX entry. */
 private const val CUSTOM_ACCENT = "custom"
@@ -249,15 +244,6 @@ fun SettingsScreen(
     var waitForWifi by remember { mutableStateOf(ShizukuSettings.getWaitForWifi()) }
     var forceWireless by remember { mutableStateOf(ShizukuSettings.getForceWirelessDebugging()) }
     val forceWirelessActive = wirelessSupported && forceWireless
-    var persistAdbPort by remember { mutableStateOf(ShizukuSettings.getPersistAdbPort()) }
-    // Read off the main thread: finding out runs commands.
-    val selinuxPermissive by produceState(initialValue = false) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { readSelinuxMode() }.getOrNull().let {
-                it == SelinuxMode.PERMISSIVE || it == SelinuxMode.DISABLED
-            }
-        }
-    }
     var tcpMode by remember { mutableStateOf(ShizukuSettings.getTcpMode()) }
     // Whether this device's start without Wi-Fi rests on the classic port (a radio that drops Wi-Fi
     // for a hotspot, or SELinux not enforced); off the main thread, it reads selinuxfs.
@@ -270,18 +256,6 @@ fun SettingsScreen(
     // stays the user's after that. The warning in the row says what turning it off costs.
     val forceWirelessNeedsTcp =
         forceWireless && (EnvironmentUtils.isAdbWifiOverhauled() || classicPortFallback)
-    // The persistent ADB port follows the start method and TCP mode as they change: written where
-    // the start without Wi-Fi needs it (switching to that method while the server runs must not wait
-    // for the next start with a network), taken back when the fallback wrote it and the start no
-    // longer needs it. Through the server, so only while it runs; otherwise the next start that gets
-    // through does the same. Sends nothing on a device the fallback is not for.
-    LaunchedEffect(startMethod, tcpMode) {
-        if (!ShizukuStateMachine.isRunning()) return@LaunchedEffect
-        withContext(Dispatchers.IO) {
-            runCatching { AdbPortPersistence.reconcile(context.applicationContext, startMethod) }
-        }
-        persistAdbPort = ShizukuSettings.getPersistAdbPort()
-    }
     var tcpPort by remember { mutableStateOf(ShizukuSettings.getTcpPort().toString()) }
     var systemStartMethod by remember { mutableStateOf(ShizukuSettings.getSystemStartMethod()) }
     var updateMode by remember { mutableStateOf(ShizukuSettings.getUpdateMode()) }
@@ -365,33 +339,6 @@ fun SettingsScreen(
         mutableStateOf(ShizukuSettings.getAdbWithoutDeveloperOptionsAfterStart())
     }
     var adbWithoutDeveloperOptionsPrompt by remember { mutableStateOf(false) }
-
-    /**
-     * Whether the persistent ADB port can be written here at all.
-     *
-     * The property belongs to adbd, so root or a server running as the system uid is the
-     * only thing allowed to write it, and on a shell-only server the platform refuses it
-     * outright. Offering a switch that can only fail is worse than not offering it, so the
-     * row appears when one of those is running, or when the device has what it takes to
-     * reach one: root as the chosen start method, or the agent a system start goes through.
-     *
-     * Nothing here prompts for root the way checking for a root shell would, and the row
-     * stays visible while the setting is on, so it can always be turned off again.
-     *
-     * A policy that is not enforced lets the shell write it too (the FYT 7870 head unit runs
-     * SELinux permissive), so the row is offered there as well: [selinuxPermissive] below.
-     */
-    val canPersistAdbPort = remember {
-        val running = ShizukuSettings.getRunningStartMethod()
-        val agent = runCatching {
-            context.packageManager.getPackageInfo(FOTA_AGENT_PACKAGE, 0)
-        }.isSuccess
-
-        startMethod == ShizukuSettings.StartMethod.ROOT ||
-            running == ShizukuSettings.StartMethod.ROOT ||
-            running == ShizukuSettings.StartMethod.SYSTEM ||
-            agent
-    }
 
     /**
      * Applies the setting and keeps the switch honest: if the writes were refused (no
@@ -1006,42 +953,10 @@ fun SettingsScreen(
                                 }
                         )
                     }
-                    if (persistAdbPort || canPersistAdbPort || selinuxPermissive) item {
-                        SegmentedListItem(
-                            centerSlots = true,
-                            leadingContent = { SettingsIcon(Icons.Outlined.PushPin) },
-                            headlineContent = { Text(stringResource(R.string.settings_persist_adb_port)) },
-                            supportingContent = {
-                                Text(stringResource(R.string.settings_persist_adb_port_summary))
-                            },
-                            switchState = persistAdbPort,
-                            onSwitchChange =
-                                { checked ->
-                                    // The write is the platform's to allow or refuse, so the
-                                    // switch follows what actually happened rather than
-                                    // what was asked for.
-                                    scope.launch {
-                                        val outcome = AdbPortPersistence.setByUser(checked)
-                                        persistAdbPort = ShizukuSettings.getPersistAdbPort()
-                                        val message = when (outcome) {
-                                            // Switched off and done: the switch says so itself,
-                                            // and "will stay open" would be the opposite.
-                                            AdbPortPersistence.Outcome.APPLIED ->
-                                                if (checked) R.string.settings_persist_adb_port_ok else null
-
-                                            AdbPortPersistence.Outcome.REFUSED ->
-                                                R.string.settings_persist_adb_port_refused
-
-                                            AdbPortPersistence.Outcome.UNKNOWN,
-                                            AdbPortPersistence.Outcome.UNAVAILABLE ->
-                                                R.string.settings_persist_adb_port_unavailable
-                                        }
-                                        message?.let {
-                                            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
-                                        }
-                                    }
-                                }
-                        )
+                    item {
+                        PersistentAdbPortItem(tcpPort.toIntOrNull()) {
+                            SettingsIcon(Icons.Outlined.PushPin)
+                        }
                     }
                     item {
                         SegmentedListItem(

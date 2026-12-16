@@ -285,7 +285,7 @@ class AdbStartRun(
                 // The same holds on a device whose start without Wi-Fi rests on the classic port
                 // (see [AdbPortPersistence.needsClassicPortFallback]): a head unit whose one radio
                 // drops Wi-Fi for a hotspot, or whose SELinux is not enforced. The port kept across
-                // reboots there (see [AdbPortPersistence.reconcile]) needs TCP mode to stay open.
+                // reboots by the user needs TCP mode to stay open.
                 // Selecting Start without Wi-Fi switches it on; turning it back off afterwards is
                 // the user's override and is left alone here.
                 // One line that says why the boot start goes the way it does, for the next log.
@@ -671,23 +671,6 @@ class AdbStartRun(
             nm.cancel(ShizukuReceiverStarter.NOTIFICATION_ID)
 
             StartStatusReporter.succeeded()
-
-            // The port that lets the next cold boot start without any network, on a device where a
-            // hotspot cannot (see [AdbPortPersistence.reconcile]). Once the server has settled: the
-            // write goes through it, and a server that went away again has the check below to deal
-            // with first. Does nothing, and sends no command, on any other device.
-            settleScope.launch {
-                delay(START_SETTLE_MS + SETTLE_RECHECK_MS)
-                if (!Shizuku.pingBinder()) return@launch
-                // Read when the work runs: the method may have changed during the settle window,
-                // and reconciling against the old one would undo the new choice.
-                val method = ShizukuSettings.getStartMethod()
-                runCatching { AdbPortPersistence.reconcile(applicationContext, method) }
-                    .onFailure {
-                        if (it is CancellationException) throw it
-                        Diag.warn(AppConstants.TAG, "Could not settle the ADB port after a reboot", it)
-                    }
-            }
 
             // A start reports success the moment the binder appears, and the case worth cover is
             // the one that appears and then goes away again within seconds: the platform settles a
