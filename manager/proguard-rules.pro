@@ -17,6 +17,13 @@
 
 -keepnames class moe.shizuku.api.BinderContainer
 
+# The manager reads hidden-compat's binders by name on Android 17, so the class and its
+# fields must keep their names. SystemServiceBinder.get() is called by name as well.
+-keep class rikka.hidden.compat.Services { *; }
+-keepclassmembers class rikka.hidden.compat.util.SystemServiceBinder {
+    public *** get();
+}
+
 # Missing class android.app.IProcessObserver$Stub
 # Missing class android.app.IUidObserver$Stub
 -keepclassmembers class rikka.hidden.compat.adapter.ProcessObserverAdapter {
