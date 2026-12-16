@@ -276,10 +276,9 @@ fun LabsScreen(bottomPadding: Dp, onOpenDetail: (Detail) -> Unit) {
  * and the list is what it acts on, so either without the other is a setting rather than a state -
  * and a dot that lit up for an empty list would say a phone was hiding something it was not.
  *
- * Every answer here but one is this app's own record, which is a preference read. Autostart is the
- * exception: its list belongs to the platform, and the platform is asked one command for all of
- * it. That, and the size of the hiding lists, is why this is worked out off the main thread once
- * when the tab is shown rather than inside each row.
+ * Every answer here is this app's own record, which is a preference read. That, and the size of
+ * the hiding lists, is why this is worked out off the main thread once when the tab is shown
+ * rather than inside each row.
  *
  * Two features are left out on purpose, and not because they were forgotten. App ops is a browser
  * rather than a mode: nothing about it is on or off, and the one change it can make that is
@@ -305,8 +304,10 @@ private fun activeFeatures(context: Context): Set<Detail> = buildSet {
                 if (Hiding.isSignalEnabled(feature.signal)) Hiding.appsFor(feature.signal).size
                 else 0
 
+            // The autostart switch, tile and widget all read On as allowing autostart, so its
+            // dot follows that gate instead of counting apps the platform blocks on its own.
             feature == AppToggleFeature.AUTOSTART ->
-                AutoStartGate.restrictions()?.blocked?.size ?: 0
+                if (AutoStartGate.supported && !AutoStartGate.isOn()) 1 else 0
             else -> PackageTools.readFirewallBlockedInstalled(context).size
         }
 
