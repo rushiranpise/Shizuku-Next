@@ -298,6 +298,8 @@
     <string name="device_load_average">Laste gjennomsnitt</string>
     <string name="device_cpu_note">Kjerneregnskapet i vinduet som kalles i sin deponi. Lasten er den én, fem og femten minutters gjennomsnitt; Hver rad er prosessortiden som brukes, og kjerne dukker opp fordi de gjør arbeidet, ikke bare programmer.</string>
     <string name="tab_log">Logg</string>
+    <string name="permission_history_granted">Tillatt</string>
+    <string name="permission_history_revoked">Revoked</string>
     <string name="log_count">%1$d linjer, siste 24 timer</string>
     <string name="log_search_hint">Søk i loggen</string>
     <string name="log_empty">Ingenting ble logget inn de siste 24 timene.</string>

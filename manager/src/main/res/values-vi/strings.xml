@@ -427,6 +427,8 @@
     <string name="device_load_average">Tải trung bình</string>
     <string name="device_cpu_note">Dữ liệu thống kê của nhân trong khung thời gian được chỉ định trong tệp nhật ký dump của nó. Mức tải là giá trị trung bình của một, năm và mười lăm phút; mỗi hàng là thời gian bộ xử lý mà tiến trình đó đã sử dụng, và các kernel worker xuất hiện vì chúng thực hiện công việc, không chỉ riêng các ứng dụng.</string>
     <string name="tab_log">Nhật ký</string>
+    <string name="permission_history_granted">Được phép</string>
+    <string name="permission_history_revoked">Đã thu hồi</string>
     <string name="log_count">%1$d dòng, 24 giờ qua</string>
     <string name="log_search_hint">Tìm trong nhật ký</string>
     <string name="log_empty">Không có gì được ghi lại trong 24 giờ qua.</string>

@@ -186,6 +186,7 @@
     <string name="activities_save">I-save</string>
     <string name="intent_start">Simulan</string>
     <string name="device_watchdog">Watchdog</string>
+    <string name="permission_history_revoked">Dî-pinayagan</string>
     <string name="log_filter_all">Lahát</string>
     <string name="log_save">I-save</string>
     <string name="log_tab_saved">Naka-save</string>

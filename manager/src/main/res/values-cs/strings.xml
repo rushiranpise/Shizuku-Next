@@ -440,6 +440,8 @@
     <string name="device_load_average">Průměr zatížení</string>
     <string name="device_cpu_note">Účtování jádra přes okno pojmenované v jeho dump. Zatížení je jeden, pět a patnáct minut průměru; každý řádek je čas procesoru, který se používá a pracovníci jádra se objeví proto, že pracují, nejen aplikací.</string>
     <string name="tab_log">Záznamy</string>
+    <string name="permission_history_granted">Povoleno</string>
+    <string name="permission_history_revoked">Odebráno</string>
     <string name="log_count">%1$d řádků, posledních 24 hodin</string>
     <string name="log_search_hint">Hledat v protokolu</string>
     <string name="log_empty">Nic nebylo přihlášeno za posledních 24 hodin.</string>

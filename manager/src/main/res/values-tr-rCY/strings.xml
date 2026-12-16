@@ -209,6 +209,8 @@
     <string name="device_storage">Depolama</string>
     <string name="device_transport">Aktarım</string>
     <string name="device_watchdog">Bekçi köpeği</string>
+    <string name="permission_history_granted">İzin verilenler</string>
+    <string name="permission_history_revoked">İzin geri alındı</string>
     <string name="log_filter_all">Tümü</string>
     <string name="log_filter_problems">Hata</string>
     <string name="log_save">Kaydet</string>

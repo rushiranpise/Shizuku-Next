@@ -450,6 +450,8 @@
     <string name="device_load_average">Media încărcării</string>
     <string name="device_cpu_note">Kernel-ul contează peste fereastra numită în depozitul său. Sarcina este cea medie, de cinci şi cincisprezece minute; fiecare rând este timpul de procesare utilizat şi angajaţii nucleului apar pentru că fac treaba, nu doar aplicaţii.</string>
     <string name="tab_log">Jurnal</string>
+    <string name="permission_history_granted">Permis</string>
+    <string name="permission_history_revoked">Revocat</string>
     <string name="log_count">Liniile %1$d durează 24 de ore</string>
     <string name="log_search_hint">Caută în jurnal</string>
     <string name="log_empty">Nimic nu a fost logat în ultimele 24 de ore.</string>

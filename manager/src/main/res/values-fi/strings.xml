@@ -326,6 +326,8 @@
     <string name="device_load_average">Lataa keskiarvo</string>
     <string name="device_cpu_note">Kernel kirjanpito ikkunan nimetty sen kaatopaikalla. Kuormitus on keskiarvo, viisi ja viisitoista minuuttia. jokainen rivi on prosessorin aika, että prosessi käytetty, ja ytimen työntekijät näkyvät, koska he tekevät työtä, ei vain sovelluksia.</string>
     <string name="tab_log">Loki</string>
+    <string name="permission_history_granted">Sallittu</string>
+    <string name="permission_history_revoked">Revoked</string>
     <string name="log_count">%1$d riviä, viimeisen 24 tunnin aikana</string>
     <string name="log_search_hint">Etsi lokista</string>
     <string name="log_empty">Mitään ei ole kirjautunut viimeisen 24 tunnin aikana.</string>

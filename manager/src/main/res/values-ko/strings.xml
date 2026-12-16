@@ -393,6 +393,7 @@
     <string name="device_cpu">CPU</string>
     <string name="device_load_average">부하 평균</string>
     <string name="tab_log">로그</string>
+    <string name="permission_history_revoked">거부됨</string>
     <string name="log_filter_all">전체</string>
     <string name="log_filter_problems">오류</string>
     <string name="log_save">저장</string>

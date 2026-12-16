@@ -484,6 +484,9 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
 </string>
     <string name="tab_log">سجل الأحداث
 </string>
+    <string name="permission_history_granted">مسموح</string>
+    <string name="permission_history_revoked">تم إلغاؤه
+</string>
     <string name="log_count">%1$d سطرًا خلال آخر 24 ساعة
 </string>
     <string name="log_search_hint">البحث في السجل

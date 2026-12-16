@@ -190,6 +190,9 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="labs_bulk_result_title">A csoportos frissítés befejeződött</string>
     <string name="labs_bulk_result_summary">Módosítva: %1$d, sikertelen: %2$d.</string>
     <string name="labs_bulk_failed_hint">Néhány alkalmazás nem fogadta el a módosítást. Lehet, hogy az állapotuk nem változott meg.</string>
+    <string name="labs_read_failed">Nem sikerült beolvasni az alkalmazás aktuális állapotát.</string>
+    <string name="labs_autostart_unsupported">Az automatikus indításhoz Android 9 vagy újabb rendszer szükséges.</string>
+    <string name="labs_autostart_uid_rule">Az UID szabály szabályozza az automatikus indítást. Itt csak az alkalmazásonkénti szabályok módosíthatók.</string>
     <string name="labs_bulk_apply">Alkalmaz</string>
     <string name="labs_bulk_done">Kész</string>
     <string name="labs_pinned_note">A rögzített alkalmazások a lista tetején maradnak, és a csoportos módosítások kihagyják őket.</string>
@@ -227,6 +230,10 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="hiding_gate_disabled">Letiltva</string>
     <string name="hiding_restart_on_open">Bezárás és újranyitás indításkor</string>
     <string name="hiding_restart_on_open_summary">A listán szereplő alkalmazások indításkor bezáródnak és újranyílnak, így beolvassák a rejtett beállításokat. A félbehagyott szerkesztésben lévő alkalmazásban elveszik mindaz, amit nem mentettél el.</string>
+    <string name="hiding_restore_delay">Visszaállítás késleltetése</string>
+    <string name="hiding_restore_delay_summary">Várakozási időt állít be, mielőtt visszaállítaná a beállításokat, amikor kilép egy alkalmazásból. Ha a várakozási időn belül visszatér az alkalmazásba, megmarad az aktuális állapot/folyamat. Állítsa 0-ra az azonnali visszaállításhoz.</string>
+    <string name="hiding_restore_delay_value">%1$d mp</string>
+    <string name="hiding_restore_delay_range">Másodperc (0–3600)</string>
     <string name="hiding_gate_kept">%1$d maradt</string>
     <string name="hiding_filter_hidden">Rejtett</string>
     <string name="hiding_open_with_hiding">Nyissa meg rejtett beállításokkal</string>
@@ -434,6 +441,8 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="device_load_average">Átlagos terhelés</string>
     <string name="device_cpu_note">A kernel elszámolása a kiíratásában megnevezett időablakon át. A terhelés az egy-, öt- és tizenöt perces átlag; minden sor azt a processzoridőt mutatja, amelyet az adott folyamat felhasznált, a kernel-munkaszálak pedig azért jelennek meg, mert ők végzik a munkát, nem csupán az appok.</string>
     <string name="tab_log">Napló</string>
+    <string name="permission_history_granted">Engedélyezve</string>
+    <string name="permission_history_revoked">Visszavonva</string>
     <string name="log_count">%1$d sor, elmúlt 24 óra</string>
     <string name="log_search_hint">Keresés a naplóban</string>
     <string name="log_empty">Az elmúlt 24 órában nem történt naplózás.</string>
@@ -479,6 +488,7 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="home_hiding_active_note">A Shizuku leállhat egy rejtett alkalmazás megnyitásakor, mert az elrejtés megszüntetheti a hibakeresési kapcsolatot. A Shizuku újraindul az alkalmazás bezárásakor.</string>
     <string name="hiding_vpn_client_none">Nincs kiválasztva: válassz VPN-appot</string>
     <string name="hiding_notification_channel">Elrejtés</string>
+    <string name="hiding_notification_idle_channel">Várakozás az ​​alkalmazások listájára</string>
     <string name="hiding_notification_title">A beállítások el vannak rejtve</string>
     <string name="hiding_notification_text">Érintse meg a visszaállításukhoz.</string>
     <string name="hiding_notification_idle_title">Elrejtés bekapcsolva</string>
@@ -532,6 +542,7 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="catalog_filter_sort">Rendezés</string>
     <string name="catalog_filter_category">Kategória</string>
     <string name="catalog_filter_updated">Frissítve</string>
+    <string name="catalog_filter_release_date">Kiadási dátum</string>
     <string name="catalog_filter_all_categories">Minden kategória</string>
     <string name="catalog_updated_any">Bármikor</string>
     <string name="catalog_updated_last_7">Utolsó 7 nap</string>
@@ -756,6 +767,8 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="settings_use_system_color_summary">Kövesse a rendszer színkészletét</string>
     <string name="settings_always_show_navigation_bar">Navigációs sáv mindig látható</string>
     <string name="settings_always_show_navigation_bar_summary">A lapsáv látható marad lefelé görgetéskor.</string>
+    <string name="settings_compact_navigation_bar_summary">Ha ez ki van kapcsolva, görgetéskor a lapsáv kompakt méretűre zsugorodik.</string>
+    <string name="settings_navigation_bar_touch_exploration_summary">A lapsáv teljes méretű marad, amíg az érintéssel történő navigáció be van kapcsolva.</string>
     <string name="settings_show_scroll_to_top">Tetejére ugrás gomb megjelenítése</string>
     <string name="settings_show_scroll_to_top_summary">Megjeleníti a lebegő gombot, amellyel a hosszú listák tetejére ugorhatsz.</string>
     <string name="settings_secure_quick_tiles">Biztonságos gyorsbeállítás-csempék</string>
@@ -949,6 +962,7 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="snackbar_battery_optimization_settings">Kérjük, kapcsolja ki az
         akkumulátoroptimalizálást a funkció használatához.</string>
     <string name="snackbar_action_fix">Javítás</string>
+    <string name="update_available_version">A(z) %1$s verzió elérhető</string>
     <string name="update_whats_new_title">Újdonságok a %1$s verzióban</string>
     <string name="update_notification_channel">Alkalmazásfrissítések</string>
     <string name="update_notification_title">Shizuku-frissítés érhető el</string>

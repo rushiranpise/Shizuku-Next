@@ -281,6 +281,8 @@
     <string name="device_load_average">Durchschnittliche Last</string>
     <string name="device_cpu_note">Die Auswertung des Kernels über den Zeitraum, der in seinem Dump angegeben ist. Die Last ist der Durchschnitt über eine, fünf und fünfzehn Minuten; jede Zeile zeigt die Prozessorzeit, die dieser Prozess verbraucht hat. Kernel-Worker erscheinen, weil sie die Arbeit erledigen – es sind nicht nur Apps.</string>
     <string name="tab_log">Protokoll</string>
+    <string name="permission_history_granted">Zugelassen</string>
+    <string name="permission_history_revoked">Entzogen</string>
     <string name="log_count">%1$d Zeilen, letzte 24 Stunden</string>
     <string name="log_search_hint">Protokoll durchsuchen</string>
     <string name="log_empty">In den letzten 24 Stunden wurde nichts protokolliert.</string>

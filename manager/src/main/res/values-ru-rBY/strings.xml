@@ -125,6 +125,8 @@
     <string name="device_storage">Хранилище</string>
     <string name="device_transport">Транспорт</string>
     <string name="device_watchdog">Сторожевой таймер</string>
+    <string name="permission_history_granted">Разрешено</string>
+    <string name="permission_history_revoked">Отозвано</string>
     <string name="log_filter_all">Все</string>
     <string name="log_filter_problems">Ошибка</string>
     <string name="log_save">Сохранить</string>
