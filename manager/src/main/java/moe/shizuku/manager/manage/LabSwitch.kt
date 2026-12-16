@@ -1,5 +1,6 @@
 package moe.shizuku.manager.manage
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -380,6 +381,8 @@ enum class LabSwitch(
 
         /** Tells the widget for [switch] that the tile changed it. */
         fun notifyChanged(context: Context, switch: LabSwitch) {
+            // No widget service means no widget can be listening, as on Wear OS.
+            if (AppWidgetManager.getInstance(context) == null) return
             context.sendBroadcast(
                 android.content.Intent(ACTION_CHANGED)
                     .setPackage(context.packageName)

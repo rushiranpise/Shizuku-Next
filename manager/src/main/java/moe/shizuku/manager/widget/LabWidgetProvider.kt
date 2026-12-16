@@ -52,6 +52,9 @@ abstract class LabWidgetProvider(private val switch: LabSwitch) : AppWidgetProvi
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        // Wear OS has no app widget service, so a broadcast sent to these receivers must not
+        // reach the lookups below: getInstance returns null there.
+        if (AppWidgetManager.getInstance(context) == null) return
         when (intent.action) {
             ACTION_TOGGLE -> toggle(context)
             LabSwitch.ACTION_CHANGED ->
@@ -119,7 +122,7 @@ abstract class LabWidgetProvider(private val switch: LabSwitch) : AppWidgetProvi
 
     private fun drawNow(context: Context, ids: IntArray, on: Boolean?) {
         if (ids.isEmpty()) return
-        val manager = AppWidgetManager.getInstance(context)
+        val manager = AppWidgetManager.getInstance(context) ?: return
         fun publish(state: Boolean?) {
             for (id in ids) {
                 manager.updateAppWidget(id, views(context, state, compact = isCompact(context, id)))
@@ -140,7 +143,7 @@ abstract class LabWidgetProvider(private val switch: LabSwitch) : AppWidgetProvi
      * instances of the same switch can be different sizes.
      */
     private fun isCompact(context: Context, id: Int): Boolean {
-        val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(id)
+        val options = AppWidgetManager.getInstance(context)?.getAppWidgetOptions(id) ?: return false
         return isCompact(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH))
     }
 
@@ -191,7 +194,7 @@ abstract class LabWidgetProvider(private val switch: LabSwitch) : AppWidgetProvi
 
     private fun widgetIds(context: Context): IntArray =
         AppWidgetManager.getInstance(context)
-            .getAppWidgetIds(ComponentName(context, this::class.java))
+            ?.getAppWidgetIds(ComponentName(context, this::class.java)) ?: intArrayOf()
 
     companion object {
         private val autostartDrawLock = Any()
