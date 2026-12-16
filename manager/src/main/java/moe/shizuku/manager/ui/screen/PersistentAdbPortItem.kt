@@ -3,6 +3,8 @@ package moe.shizuku.manager.ui.screen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
@@ -28,6 +30,7 @@ import moe.shizuku.manager.ui.component.AppAlertDialog
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.theme.LocalWatch
 
 @Composable
 private fun portDescription(port: Int?): String = when (port) {
@@ -143,7 +146,10 @@ internal fun PersistentAdbPortItem(configuredPort: Int?, icon: @Composable () ->
         onDismissRequest = ::dismiss,
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = if (LocalWatch.current) Modifier else Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 if (busy) {
                     Text(stringResource(R.string.adb_persist_busy))
                 } else {
