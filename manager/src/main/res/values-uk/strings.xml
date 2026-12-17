@@ -440,7 +440,14 @@
     <string name="device_load_average">Середнє навантаження</string>
     <string name="device_cpu_note">Облік ядра за період, зазначений у його дампі. Завантаження — це середнє навантаження за одну, п’ять і п’ятнадцять хвилин; кожен рядок показує процесорний час, використаний відповідним процесом, а робочі потоки ядра показуються, бо вони виконують роботу, а не лише застосунки.</string>
     <string name="tab_log">Журнал</string>
+    <string name="tab_permission_history">Історія дозволів</string>
+    <string name="permission_history_empty">Поки що жодних рішень. Тут будуть показуватися надання, відмов та скасування дозволів.</string>
+    <string name="permission_history_note">Запис останніх рішень щодо доступу до додатків. Він залишається на цьому пристрої, не резервується та не змінює дозволені дії будь-яких застосунків.</string>
+    <string name="permission_history_clear">Очистити історію</string>
+    <string name="permission_history_clear_message">Це лише видаляє запис. Це не змінює, які застосунки мають доступ.</string>
     <string name="permission_history_granted">Дозволено</string>
+    <string name="permission_history_granted_once">Дозволено один раз</string>
+    <string name="permission_history_denied">Відмовлено</string>
     <string name="permission_history_revoked">Відкликано</string>
     <string name="log_count">Рядків за 24 години: %1$d</string>
     <string name="log_search_hint">Шукати в журналі</string>

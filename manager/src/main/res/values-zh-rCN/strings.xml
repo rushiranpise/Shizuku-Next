@@ -140,6 +140,7 @@
     <string name="app_management_sort_last_added">最近添加</string>
     <string name="app_management_sort_updated">最近更新</string>
     <string name="app_management_sort_alphabetical">A-Z</string>
+    <string name="apps_sort_keep_in_place">​保持应用位置不变</string>
     <string name="apps_processes_show">显示%1$d个进程（多个进程）</string>
     <string name="apps_processes_hide">隐藏%1$d个进程（多个进程）</string>
     <string name="apps_process_pid">应用进程PID%1$d</string>
@@ -183,6 +184,9 @@
     <string name="labs_bulk_result_title">批量更新完成</string>
     <string name="labs_bulk_result_summary">操作成功：%1$d，操作失败：%2$d。</string>
     <string name="labs_bulk_failed_hint">某些应用未同意更改，其状态可能未保存。</string>
+    <string name="labs_read_failed">​无法读取当前应用状态。</string>
+    <string name="labs_autostart_unsupported">自启动需要 Android 9 或更高版本。</string>
+    <string name="labs_autostart_uid_rule">当前由 UID 规则控制自启动。此处仅可更改单个应用的规则。</string>
     <string name="labs_bulk_apply">应用</string>
     <string name="labs_bulk_done">完成</string>
     <string name="labs_pinned_note">已固定的应用将保持在顶部，且在批量修改时会被跳过。</string>
@@ -220,6 +224,10 @@
     <string name="hiding_gate_disabled">已停用</string>
     <string name="hiding_restart_on_open">启动时关闭再打开</string>
     <string name="hiding_restart_on_open_summary">启动列表中的应用时会先将其关闭再重新打开，使其读取到已隐藏的设置。正在编辑但未保存的内容会丢失。</string>
+    <string name="hiding_restore_delay">恢复延迟</string>
+    <string name="hiding_restore_delay_summary">​离开应用后等待一段时间再恢复设置。在等待期间返回可保留进度。设为 0 则立即恢复。</string>
+    <string name="hiding_restore_delay_value">​%1$d 秒</string>
+    <string name="hiding_restore_delay_range">秒（0–3600）</string>
     <string name="hiding_gate_kept">保留 %1$d 项</string>
     <string name="hiding_filter_hidden">已隐藏</string>
     <string name="hiding_open_with_hiding">打开时保持设置隐藏</string>
@@ -233,7 +241,19 @@
     <string name="hiding_signal_private_dns">私人 DNS</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">要隐藏的 VPN 客户端</string>
+    <string name="tab_sound_lock">声音锁</string>
+    <string name="ringer_lock_summary">保持设备锁屏前的响铃模式。</string>
+    <string name="ringer_lock_switch">锁屏时锁定响铃模式</string>
+    <string name="ringer_lock_on_summary">​在锁屏界面所做的更改将被还原。</string>
+    <string name="ringer_lock_off_summary">可在锁屏界面更改响铃模式。</string>
+    <string name="ringer_lock_requirements">使用 Shizuku shell，因此 Shizuku 必须处于运行状态。更改不会被直接拦截，而是在发生后片刻自动还原。需要 Android 15 或更高版本。</string>
+    <string name="ringer_lock_notification_channel">声音锁</string>
+    <string name="ringer_lock_notification_title">声音模式已锁定</string>
+    <string name="ringer_lock_notification_text">设备锁屏期间保持为 %1$s。</string>
+    <string name="ringer_lock_notification_watching">​正在等待设备锁屏。</string>
+    <string name="ringer_lock_mode_normal">响铃</string>
     <string name="ringer_lock_mode_vibrate">振动</string>
+    <string name="ringer_lock_mode_silent">静音</string>
     <string name="tab_force_dark">强制深色模式</string>
     <string name="force_dark_gate">强制深色模式</string>
     <string name="force_dark_gate_disabled">强制深色模式已关闭</string>
@@ -415,7 +435,14 @@
     <string name="device_load_average">平均负载</string>
     <string name="device_cpu_note">内核在其 dump 所示时间窗口内的统计。负载是一、五、十五分钟的平均值；每一行是该进程使用的处理器时间，内核工作线程也会出现，因为干活的是它们，不只是应用。</string>
     <string name="tab_log">日志</string>
+    <string name="tab_permission_history">权限历史记录</string>
+    <string name="permission_history_empty">​暂无记录。授权、拒绝和撤销操作将显示在此处。</string>
+    <string name="permission_history_note">记录近期关于应用访问权限的操作。仅保存在此设备上，不会被备份，也不会更改任何应用的现有权限。</string>
+    <string name="permission_history_clear">清除历史</string>
+    <string name="permission_history_clear_message">​此操作仅清除记录，不会更改各应用的访问权限。</string>
     <string name="permission_history_granted">已允许</string>
+    <string name="permission_history_granted_once">允许一次</string>
+    <string name="permission_history_denied">拒绝</string>
     <string name="permission_history_revoked">已撤销</string>
     <string name="log_count">%1$d 行，过去 24 小时</string>
     <string name="log_search_hint">搜索日志</string>
@@ -462,6 +489,7 @@
     <string name="home_hiding_active_note">打开已隐藏的应用时 Shizuku 可能会停止，因为隐藏可能会关闭调试连接。应用关闭后 Shizuku 会再次启动。</string>
     <string name="hiding_vpn_client_none">未选择：请选择 VPN 应用</string>
     <string name="hiding_notification_channel">隐藏</string>
+    <string name="hiding_notification_idle_channel">正在等待列表中的应用</string>
     <string name="hiding_notification_title">设置已隐藏</string>
     <string name="hiding_notification_text">点击还原设置。</string>
     <string name="hiding_notification_idle_title">隐藏已开启</string>
@@ -515,6 +543,7 @@
     <string name="catalog_filter_sort">排序</string>
     <string name="catalog_filter_category">分类</string>
     <string name="catalog_filter_updated">更新时间</string>
+    <string name="catalog_filter_release_date">发布日期</string>
     <string name="catalog_filter_all_categories">全部分类</string>
     <string name="catalog_updated_any">不限</string>
     <string name="catalog_updated_last_7">最近 7 天</string>
@@ -542,6 +571,7 @@
     <string name="modules_install_from_file">从文件安装</string>
     <string name="modules_install_title">安装模块</string>
     <string name="modules_settings">模块</string>
+    <string name="modules_settings_item">模块设置</string>
     <string name="modules_settings_summary">模块的权限和确认级别</string>
     <string name="modules_access_full_summary_short">服务和 WebUI shell 桥接</string>
     <string name="modules_allow_background_summary_short">无人监督的服务脚本</string>
@@ -629,6 +659,7 @@
     <string name="start_failed_usb_no_port">没有已打开的本地 ADB 端口——Android 每次重启都会清除它，重新打开需要借用一次连接。连接 Wi-Fi 后 Shizuku 会通过无线调试重新打开；也可以在电脑上运行 <b>adb tcpip 5555</b>，或将启动方式设为 <b>无 Wi-Fi 启动</b> 改由无线调试启动。</string>
     <string name="start_failed_usb_no_port_no_option">未检测到已开放的本地 ADB 端口。Android 会在每次重启后关闭该端口，重新开放需要借助网络连接。请先连接一次 Wi-Fi，或在电脑上运行 <b>adb tcpip 5555</b>。</string>
     <string name="start_failed_root_unavailable">此设备不再有 root，Shizuku 无法通过 root 启动。请选择其他启动方式。</string>
+    <string name="start_failed_root_no_fallback">Root 不可用，且“允许 ADB 回退”已关闭。请在“设置 &gt; 启动”中开启此项，或选择其他启动方式。</string>
     <string name="start_failed_adb_root">ADB root 不可用。请在可调试版本的系统中启用 USB 调试，或选择其他启动方式。</string>
     <string name="start_failed_system_needs_app">系统启动方式必须在应用内使用。</string>
     <string name="start_failed_system_no_exploit">该设备未预装三星 FOTA 代理（com.sdet.fotaagent），而这是“系统启动”方式唯一能调用的组件，因此无法通过此途径提权。请将“系统启动”方式切换为“自定义命令”：随后应用会显示具体需要执行的命令，你可以利用设备当前已有的提权方式来运行它。</string>
@@ -639,7 +670,7 @@
     <string name="start_system_custom_copied">命令已复制到剪贴板。</string>
     <string name="start_system_custom_copy_failed">请手动复制上方命令。</string>
     <string name="settings_section_startup">启动</string>
-    <string name="settings_section_startup_summary">开机启，看门狗与启动方式</string>
+    <string name="settings_section_startup_summary">开机自启，看门狗与启动方式</string>
     <string name="settings_section_wireless">无线调试</string>
     <string name="settings_section_wireless_summary">无线调试、TCP 模式与 ADB 端口</string>
     <string name="settings_section_tools">工具</string>
@@ -733,6 +764,10 @@
     <string name="settings_use_system_color_summary">跟随系统配色</string>
     <string name="settings_always_show_navigation_bar">总是显示导航栏</string>
     <string name="settings_always_show_navigation_bar_summary">当你下滑时保持导航栏可见。</string>
+    <string name="settings_compact_navigation_bar_summary">​关闭此项时，滚动页面会将标签栏缩小为紧凑样式。</string>
+    <string name="settings_navigation_bar_touch_exploration_summary">​开启触摸浏览时，标签栏将保持完整尺寸。</string>
+    <string name="settings_show_scroll_to_top">​显示返回顶部按钮</string>
+    <string name="settings_show_scroll_to_top_summary">显示可将长列表返回顶部的悬浮按钮。</string>
     <string name="settings_secure_quick_tiles">保护快捷磁贴</string>
     <string name="settings_secure_quick_tiles_summary">手机锁定时阻止更改快捷磁贴。</string>
     <string name="settings_require_grant_authentication">应用授权验证</string>
@@ -741,7 +776,10 @@
     <string name="settings_watchdog_summary">如果 Shizuku 崩溃，则自动重启</string>
     <string name="settings_auto_disable_wireless_debugging">关闭无线调试</string>
     <string name="settings_auto_disable_wireless_debugging_summary">Shizuku 停止时关闭无线调试。</string>
+    <string name="settings_auto_disable_wireless_after_start_summary">每次启动后均关闭无线调试，而不仅限于 TCP 启动。开启“无 Wi-Fi 启动”时此项不生效。</string>
     <string name="settings_start_method">默认启动方式</string>
+    <string name="settings_adb_fallback">允许 ADB 回退</string>
+    <string name="settings_adb_fallback_summary">当 Root 不可用时，改用无线调试或 USB 调试启动。关闭后启动将直接失败，且不会更改 ADB 设置。</string>
     <string name="settings_start_method_root_unavailable">此设备无法使用 root，将改用无线调试启动。</string>
     <string name="settings_start_method_root_unavailable_usb">本设备未 Root，已回退至 USB 启动方式。</string>
     <string name="start_method_wireless_no_network">无 Wi-Fi</string>
@@ -749,9 +787,11 @@
     <string name="start_method_usb">USB</string>
     <string name="start_method_system">系统</string>
     <string name="start_method_root">Root</string>
+    <string name="start_method_root_unavailable_detail">​Root 不可用：此设备未获取 Root 权限。请选择其他方式，或开启“允许 ADB 回退”。</string>
     <string name="transport_adb">adb</string>
     <string name="settings_adb_without_developer_options">关闭开发者选项</string>
     <string name="settings_adb_without_developer_options_summary">关闭开发者选项，但保留 Shizuku 需要的 ADB 设置。Shizuku 会继续工作，这些设置在每次重启后还原。</string>
+    <string name="settings_adb_without_developer_options_after_start_summary">Shizuku 启动后再次隐藏开发者选项。</string>
     <string name="start_failed_developer_options_off">开发者选项已关闭，因为启用了无开发者选项的 ADB</string>
     <string name="action_turn_on_developer_options">打开开发者选项</string>
     <string name="toast_developer_options_required">关闭无开发者选项的 ADB</string>
@@ -761,6 +801,8 @@
     <string name="settings_adb_without_developer_options_failed">Shizuku 无法更改设置。请先在权限页面授予 WRITE_SECURE_SETTINGS。</string>
     <string name="settings_wait_for_wifi">等待 Wi-Fi</string>
     <string name="settings_wait_for_wifi_summary">Shizuku 自动重启时会等待不按流量计费的 Wi-Fi 连接。</string>
+    <string name="settings_forced_off_override">“无 Wi-Fi 启动”通常会关闭此项。你可以更改它，但该启动方式可能会失效。</string>
+    <string name="settings_forced_on_override">​“无 Wi-Fi 启动”需要在此开启此项。你可以关闭它，但该启动方式将会失效。</string>
     <string name="settings_force_wireless_debugging">不使用 Wi-Fi 启动（实验性）</string>
     <string name="settings_force_wireless_debugging_summary">尝试在没有 Wi-Fi 或 USB 调试的情况下启动 Shizuku。在安卓 11 到 16 支持。这也会关闭 Wi-Fi 等候和自动无线调试功能。</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the
@@ -791,6 +833,8 @@
     <string name="settings_tcp_port">TCP 端口</string>
     <string name="settings_auto_disable_usb_debugging">关闭 USB 调试</string>
     <string name="settings_auto_disable_usb_debugging_summary">停止 Shizuku 时关闭 USB 调试</string>
+    <string name="settings_after_start">​Shizuku 启动后</string>
+    <string name="settings_auto_disable_usb_after_start_summary">Shizuku 启动后关闭 USB 调试。开启“无 Wi-Fi 启动”时此项不生效。</string>
     <string name="settings_language">语言</string>
     <string name="settings_language_system">系统默认</string>
     <string name="settings_black_night_theme">Amoled 纯黑主题</string>
@@ -912,6 +956,11 @@
     <!-- Snackbar -->
     <string name="snackbar_battery_optimization_settings">请先关闭电池优化，再使用此功能。</string>
     <string name="snackbar_action_fix">修复</string>
+    <string name="update_available_version">版本 %1$s 可用</string>
+    <string name="update_whats_new_title">​%1$s 更新内容</string>
+    <string name="update_notification_channel">应用更新</string>
+    <string name="update_notification_title">Shizuku有可用更新</string>
+    <string name="update_notification_text">​有新版本 %1$s 可用。点按打开 Shizuku。</string>
     <string name="snackbar_action_update">更新</string>
     <!-- Updates -->
     <string name="check_for_updates">检查更新</string>
@@ -983,8 +1032,10 @@
     <string name="shell_backend_shizuku">Shizuku</string>
     <string name="shell_backend_root">Root</string>
     <string name="shell_backend_shizuku_status">Shizuku，uid %1$d</string>
+    <string name="shell_backend_shizuku_status_short">uid %1$d</string>
     <string name="shell_backend_root_status">Root，uid 0</string>
     <string name="shell_backend_offline">没有可用的命令执行器</string>
+    <string name="shell_backend_offline_short">无运行器</string>
     <string name="shell_needs_a_backend">启动 Shizuku，或在已 root 的设备上选择 Root：两者之一负责运行命令。Shizuku 停止时 Root 也能用。</string>
     <string name="shell_intro">以 Shizuku 运行时的 uid 运行（adb 下是 2000，root 下是 0），所以它能触及该 uid 能触及的一切：/sdcard、/system，以及 root 下的应用数据。它打开在 /sdcard，一次执行一条命令；背后没有 tty，需要终端的程序（nano、ssh 交互提示）在这里无法运行。</string>
     <string name="shell_root_granted">Root 可用：以 uid 0 运行命令。</string>
@@ -1085,6 +1136,8 @@
     <string name="manage_filter_system">系统</string>
     <string name="manage_filter_disabled">已停用</string>
     <string name="manage_filter_hidden">已隐藏</string>
+    <string name="manage_filter_personal">个人档案</string>
+    <string name="manage_filter_work">工作档案</string>
     <string name="manage_filter_empty">没有符合筛选条件的应用。</string>
     <string name="manage_empty">未找到应用。</string>
     <string name="manage_status_system">系统</string>
@@ -1250,7 +1303,20 @@
     <string name="firewall_mobile_only_on">仅使用移动数据</string>
     <string name="firewall_mobile_only_off">全部网络</string>
     <string name="firewall_mobile_only_failed">无法更改移动数据规则</string>
+    <string name="firewall_smart_title">智能前台</string>
+    <string name="firewall_smart_summary">​屏幕解锁时，临时放行当前处于前台的已选应用。如果监控中断，上一次的放行状态可能会保留至 Shizuku 重新连接。</string>
+    <string name="firewall_smart_running">Shizuku 运行期间正在应用动态防火墙规则</string>
+    <string name="firewall_smart_unavailable">​正在等待防火墙访问权限或前台应用检测</string>
+    <string name="firewall_smart_restoring">​正在等待恢复网络拦截</string>
+    <string name="firewall_smart_stop">停止动态防火墙规则</string>
+    <string name="firewall_smart_change_failed">无法更改防火墙模式</string>
+    <string name="firewall_mode_title">防火墙模式</string>
+    <string name="firewall_mode_summary">选择如何拦截选定的应用</string>
     <string name="firewall_default_title">默认</string>
+    <string name="firewall_hybrid_title">混合</string>
+    <string name="firewall_hybrid_summary">为每个已选应用选择策略。如果监控中断，临时放行状态可能会保留至 Shizuku 重新连接。</string>
+    <string name="firewall_app_always_block">始终拦截</string>
+    <string name="firewall_app_foreground_only">仅限前台</string>
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->
     <string name="lab_state_on">开</string>
@@ -1282,6 +1348,8 @@
     <string name="lab_switch_locked">解锁手机以更改该磁贴。</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
+    <string name="labs_quick_tiles">快捷磁贴</string>
+    <string name="quick_tiles_summary">​选择要在快捷设置面板中显示的 Shizuku 磁贴。关闭后，若下拉栏中已有该磁贴，也会将其一并移除。</string>
     <string name="app_info_version">版本</string>
     <string name="app_info_uid">UID</string>
     <string name="app_info_target_sdk">目标 SDK</string>

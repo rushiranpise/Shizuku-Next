@@ -441,7 +441,14 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="device_load_average">Átlagos terhelés</string>
     <string name="device_cpu_note">A kernel elszámolása a kiíratásában megnevezett időablakon át. A terhelés az egy-, öt- és tizenöt perces átlag; minden sor azt a processzoridőt mutatja, amelyet az adott folyamat felhasznált, a kernel-munkaszálak pedig azért jelennek meg, mert ők végzik a munkát, nem csupán az appok.</string>
     <string name="tab_log">Napló</string>
+    <string name="tab_permission_history">Engedélyelőzmények</string>
+    <string name="permission_history_empty">Egyelőre nincs döntés. A jóváhagyások, elutasítások és visszavonások itt fognak megjelenni.</string>
+    <string name="permission_history_note">Az alkalmazások hozzáférésével kapcsolatos legutóbbi döntések nyilvántartása. Ez az eszközön marad, nem kerül biztonsági mentésre, és nem változtatja meg az egyes alkalmazások számára engedélyezett műveleteket.</string>
+    <string name="permission_history_clear">Előzmények törlése</string>
+    <string name="permission_history_clear_message">Ezzel csupán a bejegyzés törlődik. Nem változtatja meg, hogy mely alkalmazásoknak van hozzáférésük.</string>
     <string name="permission_history_granted">Engedélyezve</string>
+    <string name="permission_history_granted_once">Egyszeri engedélyezés</string>
+    <string name="permission_history_denied">Elutasítva</string>
     <string name="permission_history_revoked">Visszavonva</string>
     <string name="log_count">%1$d sor, elmúlt 24 óra</string>
     <string name="log_search_hint">Keresés a naplóban</string>

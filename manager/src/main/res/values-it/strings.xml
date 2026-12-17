@@ -436,6 +436,7 @@
     <string name="device_load_average">Carico medio</string>
     <string name="device_cpu_note">Il conteggio del kernel sull\'intervallo indicato nel suo dump. Il carico è la media a uno, cinque e quindici minuti; ogni riga è il tempo di processore usato da quel processo, e i kernel worker compaiono perché svolgono il lavoro, non solo le app.</string>
     <string name="tab_log">Log</string>
+    <string name="tab_permission_history">Cronologia autorizzazioni</string>
     <string name="permission_history_granted">Consentito</string>
     <string name="permission_history_revoked">Revocate</string>
     <string name="log_count">%1$d righe, ultime 24 ore</string>
