@@ -1,5 +1,6 @@
 package moe.shizuku.manager.start
 
+import moe.shizuku.manager.ShizukuSettings.StartMethod
 import moe.shizuku.manager.shell.ShellBackend
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -144,6 +145,40 @@ class AdbPortPersistenceDecisionTest {
         // The head unit whose platform claims its radio does both, or will not say.
         assertTrue(classicPortFallback(hotspotDisplacesClient = false, selinuxNotEnforced = true))
         assertTrue(classicPortFallback(hotspotDisplacesClient = null, selinuxNotEnforced = true))
+    }
+
+    @Test
+    fun `a shell server on an enforcing phone cannot write or show the persistent port`() {
+        assertFalse(canShizukuWritePersistPort(2000, selinuxNotEnforced = false))
+        assertFalse(
+            canOfferPersistAdbPort(
+                rootAvailable = false,
+                runningStartMethod = StartMethod.WIRELESS,
+                shizukuUid = 2000,
+                selinuxNotEnforced = false,
+                lastVerifiedPort = -1
+            )
+        )
+        assertFalse(
+            canOfferPersistAdbPort(
+                rootAvailable = false,
+                runningStartMethod = StartMethod.USB,
+                shizukuUid = 2000,
+                selinuxNotEnforced = false,
+                lastVerifiedPort = 0
+            )
+        )
+    }
+
+    @Test
+    fun `root, a privileged server, permissive selinux, or a saved port offers the row`() {
+        assertTrue(canOfferPersistAdbPort(true, StartMethod.WIRELESS, 2000, false, -1))
+        assertTrue(canOfferPersistAdbPort(false, StartMethod.ROOT, 2000, false, -1))
+        assertTrue(canOfferPersistAdbPort(false, StartMethod.SYSTEM, 2000, false, -1))
+        assertTrue(canOfferPersistAdbPort(false, StartMethod.WIRELESS, 0, false, -1))
+        assertTrue(canOfferPersistAdbPort(false, StartMethod.WIRELESS, 1000, false, -1))
+        assertTrue(canOfferPersistAdbPort(false, StartMethod.WIRELESS, 2000, true, -1))
+        assertTrue(canOfferPersistAdbPort(false, StartMethod.WIRELESS, 2000, false, 5555))
     }
 
     @Test

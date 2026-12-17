@@ -128,6 +128,7 @@ import moe.shizuku.manager.start.StartMethodGuard
 import moe.shizuku.manager.start.canWriteSecureSettings
 import moe.shizuku.manager.start.AdbPortPersistence
 import moe.shizuku.manager.start.applyAdbWithoutDeveloperOptions
+import moe.shizuku.manager.start.canOfferPersistAdbPort
 import moe.shizuku.manager.start.restoreDeveloperOptions
 import moe.shizuku.manager.start.startMethodLabelRes
 import moe.shizuku.manager.utils.AppLocale
@@ -141,6 +142,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import rikka.shizuku.Shizuku
 import rikka.shizuku.manager.ShizukuLocales
 
 /** The value the accent dialog uses to open the free-form HEX entry. */
@@ -250,6 +252,19 @@ fun SettingsScreen(
     val classicPortFallback by produceState(initialValue = false) {
         value = withContext(Dispatchers.IO) {
             runCatching { AdbPortPersistence.needsClassicPortFallback(context) }.getOrDefault(false)
+        }
+    }
+    // Read off the main thread: the policy and the server uid decide who can write the property.
+    val selinuxNotEnforced by produceState(initialValue = false) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { AdbPortPersistence.selinuxNotEnforced() }.getOrDefault(false)
+        }
+    }
+    val shizukuUid by produceState<Int?>(initialValue = null) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                if (Shizuku.pingBinder()) Shizuku.getUid() else null
+            }.getOrNull()
         }
     }
     // Start without Wi-Fi switches TCP mode on where it needs the classic port, but the switch
@@ -465,6 +480,17 @@ fun SettingsScreen(
             startMethod = resolved
         }
     }
+
+    // Keep the row off devices where the property cannot be written: a shell-only Shizuku server
+    // on an enforcing phone is refused by the platform. A saved port keeps the row visible so it
+    // can still be turned off.
+    val canOfferPersistentPort = canOfferPersistAdbPort(
+        rootAvailable = rootAvailable,
+        runningStartMethod = ShizukuSettings.getRunningStartMethod(),
+        shizukuUid = shizukuUid,
+        selinuxNotEnforced = selinuxNotEnforced,
+        lastVerifiedPort = ShizukuSettings.getLastVerifiedAdbPort()
+    )
 
     val currentSection = section
 
@@ -953,7 +979,7 @@ fun SettingsScreen(
                                 }
                         )
                     }
-                    item {
+                    if (canOfferPersistentPort) item {
                         PersistentAdbPortItem(tcpPort.toIntOrNull()) {
                             SettingsIcon(Icons.Outlined.PushPin)
                         }

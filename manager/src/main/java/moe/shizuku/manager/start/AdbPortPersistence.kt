@@ -14,6 +14,7 @@ import moe.shizuku.manager.shell.ShellLine
 import moe.shizuku.manager.shell.ShellSession
 import moe.shizuku.manager.utils.EnvironmentUtils
 import moe.shizuku.manager.utils.ShizukuStateMachine
+import rikka.shizuku.Shizuku
 import java.io.File
 
 /** Only an explicit user transaction may modify the persistent property. */
@@ -35,6 +36,11 @@ object AdbPortPersistence {
         operations.withLock {
             if (backend == ShellBackend.ROOT && !runCatching { EnvironmentUtils.isRooted() }.getOrDefault(false)) {
                 return@withLock null
+            }
+            if (backend == ShellBackend.SHIZUKU) {
+                if (!ShizukuStateMachine.isRunning()) return@withLock null
+                val uid = runCatching { Shizuku.getUid() }.getOrNull()
+                if (!canShizukuWritePersistPort(uid, selinuxNotEnforced())) return@withLock null
             }
             val access = connection(backend) ?: return@withLock null
             val reading = access.read() ?: return@withLock null
@@ -120,6 +126,28 @@ object AdbPortPersistence {
  */
 internal fun classicPortFallback(hotspotDisplacesClient: Boolean?, selinuxNotEnforced: Boolean): Boolean =
     hotspotDisplacesClient == true || selinuxNotEnforced
+
+/** Whether a Shizuku server with [uid] may write the persistent port on this policy. */
+internal fun canShizukuWritePersistPort(uid: Int?, selinuxNotEnforced: Boolean): Boolean =
+    selinuxNotEnforced || uid == 0 || uid == 1000
+
+/**
+ * Whether the settings screen should show the persistent port. It stays visible while a verified
+ * port is saved so it can be turned off, and otherwise only where root, a privileged Shizuku
+ * server, or a policy that lets the shell write the property can change it.
+ */
+internal fun canOfferPersistAdbPort(
+    rootAvailable: Boolean,
+    runningStartMethod: Int,
+    shizukuUid: Int?,
+    selinuxNotEnforced: Boolean,
+    lastVerifiedPort: Int
+): Boolean =
+    lastVerifiedPort > 0 ||
+        rootAvailable ||
+        runningStartMethod == ShizukuSettings.StartMethod.ROOT ||
+        runningStartMethod == ShizukuSettings.StartMethod.SYSTEM ||
+        canShizukuWritePersistPort(shizukuUid, selinuxNotEnforced)
 
 internal fun parsePort(text: String): Int? = text.trim().toIntOrNull()?.takeIf { it in 0..65535 }
 
