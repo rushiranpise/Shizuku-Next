@@ -440,7 +440,14 @@
     <string name="device_load_average">Средняя нагрузка</string>
     <string name="device_cpu_note">Учёт ядра за интервал, названный в его дампе. Load — средние значения за одну, пять и пятнадцать минут; каждая строка — процессорное время, израсходованное данным процессом, а рабочие потоки ядра присутствуют потому, что работу выполняют не только приложения.</string>
     <string name="tab_log">Журнал</string>
+    <string name="tab_permission_history">История разрешений</string>
+    <string name="permission_history_empty">Решений пока нет. Здесь будут отображаться предоставление, отказ и отмена разрешений.</string>
+    <string name="permission_history_note">Запись последних решений о доступе к приложениям. Он остается на этом устройстве, не резервируется и не изменяет разрешенные действия любых приложений.</string>
+    <string name="permission_history_clear">Очистить историю</string>
+    <string name="permission_history_clear_message">Это только удаляет запись. Это не изменяет, какие приложения имеют доступ.</string>
     <string name="permission_history_granted">Разрешено</string>
+    <string name="permission_history_granted_once">Разрешено один раз</string>
+    <string name="permission_history_denied">Отказано</string>
     <string name="permission_history_revoked">Отозваны</string>
     <string name="log_count">Строк за последние 24 часа: %1$d</string>
     <string name="log_search_hint">Поиск в журнале</string>

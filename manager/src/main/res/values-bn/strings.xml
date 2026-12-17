@@ -15,7 +15,10 @@
     <string name="home_usb_adb_needs_network">A USB start uses the classic ADB port, and reopening it needs a network. Connect to Wi-Fi once, or choose <b>Start without Wi-Fi</b> as the start method and start over wireless debugging instead.</string>
     <string name="home_usb_adb_needs_network_no_option">ইউএসবি দিয়ে চালু করতে ক্লাসিক এডিবি পোর্ট ব্যবহৃত হয়, এবং এটি পুনরায় খুলতে নেটওয়ার্কের প্রয়োজন হয়। একবার ওয়াই-ফাই-এর সাথে সংযোগ করুন, অথবা অন্যান্য পদ্ধতির মধ্যে থাকা এডিবি কমান্ড ব্যবহার করে কম্পিউটার থেকে চালু করুন।</string>
     <string name="home_usb_adb_needs_computer">ইউএসবি দিয়ে চালু করার জন্য ক্লাসিক এডিবি পোর্ট প্রয়োজন। এই অ্যান্ড্রয়েড সংস্করণে, কম্পিউটারের সাথে সংযোগ করুন এবং অন্যান্য পদ্ধতির মধ্যে থাকা এডিবি কমান্ড ব্যবহার করে শিজুকু চালু করুন।</string>
+    <string name="home_wireless_adb_summary">হোম ওয়্যারলেস এডিবি সারাংশ।</string>
     <string name="home_usb_adb_title"><![CDATA[ইউএসবি ডিবাগিং এর মাধ্যমে শুরু করুন]]></string>
+    <string name="home_usb_adb_summary">হোম_ইউএসবি_এডিবি_সারসংক্ষেপ।</string>
+    <string name="home_support_body">বাড়ি_সমর্থন_দেহ।</string>
     <string name="diagnostics_title">ডায়াগনস্টিকস</string>
     <string name="diagnostics_copy">ডায়াগনস্টিকস কপি করুন</string>
     <string name="diagnostics_copied">ডায়াগনস্টিকস করি হয়েছে</string>
@@ -51,6 +54,9 @@
     <string name="diagnostics_closed">বন্ধ</string>
     <!-- Adb -->
     <string name="dialog_adb_port">পোর্ট</string>
+    <string name="dialog_adb_invalid_port">এডিবি পোর্টটি ১ থেকে ৬৫৫৩৫ সঠিক না।</string>
+    <string name="adb_pairing">এডিবি পেয়ারিং</string>
+    <string name="dialog_adb_pairing_title">এডিবি পেয়ারিং শিরোনাম</string>
     <!-- The in-app dialog's steps differ from the notification flow's, so they get their own key:
          a translation of dialog_adb_pairing_message would still tell the user to type the code
          into a notification that this flow never shows. Untranslated locales fall back here. -->
