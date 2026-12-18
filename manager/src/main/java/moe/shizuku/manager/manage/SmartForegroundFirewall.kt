@@ -160,6 +160,14 @@ object SmartForegroundFirewall {
         }
     }
 
+    /** True while a recorded exception may still be open, or when the record cannot be read. */
+    fun hasOpenException(context: Context): Boolean = try {
+        read(journal(context)).isNotEmpty()
+    } catch (e: IOException) {
+        Diag.warn("Firewall", "Could not read the firewall recovery record", e)
+        true
+    }
+
     /** Must be called under the firewall lock when invoked immediately before a static edit. */
     fun restoreBlock(context: Context, key: String? = null): Boolean =
         synchronized(PackageTools.firewallBlockedLock) {
