@@ -15,6 +15,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import moe.shizuku.manager.home.showAccessibilityDialog
+import moe.shizuku.manager.receiver.ManualStartReceiver
+import moe.shizuku.manager.receiver.ManualStopReceiver
+import moe.shizuku.manager.receiver.authenticateIntent
 import moe.shizuku.manager.ui.ShizukuApp
 import moe.shizuku.manager.ui.screen.SetupScreen
 import moe.shizuku.manager.ui.theme.ShizukuTheme
@@ -68,6 +71,14 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A start or stop intent sent to the activity instead of a receiver is handled here.
+        // An automation tool that targets MainActivity never reaches the broadcast receivers,
+        // so without this the intent opened the app and did nothing. The activity is not needed
+        // for an automated start or stop, so it closes again straight away.
+        if (savedInstanceState == null && handleAutomationIntent(intent)) {
+            finish()
+            return
+        }
         enableEdgeToEdge()
         handleIntent(intent)
 
@@ -106,8 +117,26 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (handleAutomationIntent(intent)) return
         setIntent(intent)
         handleIntent(intent)
+    }
+
+    /**
+     * Runs a start or stop intent that arrived at this activity instead of a broadcast receiver,
+     * with the same token check and the same start and stop as the receivers. Returns true when
+     * [intent] is one of those actions, including one refused for its token.
+     */
+    private fun handleAutomationIntent(intent: Intent?): Boolean {
+        if (intent == null) return false
+        val isStart = ManualStartReceiver.isStartAction(this, intent.action)
+        val isStop = ManualStopReceiver.isStopAction(this, intent.action)
+        if (!isStart && !isStop) return false
+
+        if (authenticateIntent(this, intent)) {
+            if (isStart) ManualStartReceiver.start(this) else ManualStopReceiver.stop(this)
+        }
+        return true
     }
 
     /**
