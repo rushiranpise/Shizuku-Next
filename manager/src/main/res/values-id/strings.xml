@@ -197,6 +197,7 @@
     <string name="labs_bulk_result_title">Pembaharuan sekaligus telah selesai</string>
     <string name="labs_bulk_result_summary">Diubah: %1$d, gagal: %2$d.</string>
     <string name="labs_bulk_failed_hint">Beberapa aplikasi tidak menerima perubahan. Status aplikasi tersebut mungkin tidak berubah.</string>
+    <string name="labs_read_failed">Tidak dapat membaca status aplikasi terkini.</string>
     <string name="labs_autostart_unsupported">Mulai otomatis memerlukan Android 9 atau yang lebih baru.</string>
     <string name="labs_autostart_uid_rule">Indonesia.</string>
     <string name="labs_bulk_apply">Terapkan</string>
@@ -444,7 +445,11 @@
     <string name="device_load_average">Rata-rata beban</string>
     <string name="device_cpu_note">Kernel melakukan pencatatan selama periode waktu yang tercantum dalam dump-nya. Beban kerja ditampilkan sebagai rata-rata untuk durasi satu, lima, dan lima belas menit; setiap baris menunjukkan waktu prosesor yang digunakan oleh suatu proses. Selain itu, terdapat pula pekerja kernel yang muncul dalam daftar karena mereka turut menjalankan tugas—bukan hanya aplikasi saja.</string>
     <string name="tab_log">Catatan</string>
+    <string name="tab_permission_history">Riwayat izin</string>
+    <string name="permission_history_clear">Bersihkan riwayat</string>
     <string name="permission_history_granted">Diizinkan</string>
+    <string name="permission_history_granted_once">Diizinkan sekali</string>
+    <string name="permission_history_denied">Ditolak</string>
     <string name="permission_history_revoked">Revoked</string>
     <string name="log_count">%1$d baris, 24 jam terakhir</string>
     <string name="log_search_hint">Mencari catatan</string>
@@ -720,6 +725,7 @@
     <string name="app_management_action_revoke">Cabut</string>
     <string name="app_management_batch_grant_title">Izinkan perizinan</string>
     <string name="app_management_batch_revoke_title">Cabut izin</string>
+    <string name="app_management_batch_message">Terapkan ke %1$d aplikasi terpilih?</string>
     <string name="app_management_batch_granted">Akses diberikan ke aplikasi %1$d</string>
     <string name="app_management_batch_revoked">Akses dicabut dari aplikasi %1$d</string>
     <string name="action_undo">Urungkan</string>
