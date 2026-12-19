@@ -273,37 +273,16 @@ fun StealthScreen(onBack: () -> Unit) {
             }
 
             if (action == Action.HIDE) {
-                item {
-                    OutlinedTextField(
-                        value = packageName,
-                        onValueChange = { packageName = it },
-                        modifier = Modifier.fillMaxWidth().televisionTextInput(OutlinedTextFieldDefaults.shape),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Ascii,
-                            autoCorrectEnabled = false,
-                            capitalization = KeyboardCapitalization.None,
-                            imeAction = ImeAction.Next
-                        ),
-                        label = { Text(stringResource(R.string.stealth_package_name)) },
-                        supportingText = {
-                            Text(
-                                packageNameError?.let { stringResource(it) }
-                                    ?: stringResource(R.string.stealth_package_name_helper_text)
-                            )
-                        },
-                        isError = packageNameError != null,
-                        singleLine = true
-                    )
-                }
-
-                // The package name is what other apps address the copy by; this is what a person
-                // sees it called. Both are the copy's, so both are asked for before it is built -
-                // the APK carries the name, and changing it afterwards means hiding again.
+                // This is what a person sees the copy called. It comes first because it is the
+                // name most people have in mind; the package name below is what other apps
+                // address the copy by. Both are the copy's, so both are asked for before it is
+                // built - the APK carries the name, and changing it afterwards means hiding again.
                 item {
                     OutlinedTextField(
                         value = displayName,
                         onValueChange = { displayName = it },
                         modifier = Modifier.fillMaxWidth().televisionTextInput(OutlinedTextFieldDefaults.shape),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         label = { Text(stringResource(R.string.stealth_display_name)) },
                         supportingText = {
                             Text(
@@ -313,6 +292,29 @@ fun StealthScreen(onBack: () -> Unit) {
                             )
                         },
                         isError = displayNameError != null,
+                        singleLine = true
+                    )
+                }
+
+                item {
+                    OutlinedTextField(
+                        value = packageName,
+                        onValueChange = { packageName = it },
+                        modifier = Modifier.fillMaxWidth().televisionTextInput(OutlinedTextFieldDefaults.shape),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Ascii,
+                            autoCorrectEnabled = false,
+                            capitalization = KeyboardCapitalization.None,
+                            imeAction = ImeAction.Done
+                        ),
+                        label = { Text(stringResource(R.string.stealth_package_name)) },
+                        supportingText = {
+                            Text(
+                                packageNameError?.let { stringResource(it) }
+                                    ?: stringResource(R.string.stealth_package_name_helper_text)
+                            )
+                        },
+                        isError = packageNameError != null,
                         singleLine = true
                     )
                 }
