@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class
+)
 
 package moe.shizuku.manager.ui.screen
 
@@ -16,9 +19,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imeNestedScroll
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import moe.shizuku.manager.ui.component.AppAlertDialog
@@ -44,6 +50,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import moe.shizuku.manager.ui.component.televisionTextInput
@@ -153,7 +162,7 @@ fun StealthScreen(onBack: () -> Unit) {
     val packageNameError = packageName.validatePackageName()
     val displayNameError = displayName.validateDisplayName()
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().imePadding()) {
         TopAppBar(
             title = { Text(stringResource(R.string.tools_stealth)) },
             windowInsets = watchTopAppBarInsets(),
@@ -178,6 +187,7 @@ fun StealthScreen(onBack: () -> Unit) {
             val listState = rememberLazyListState()
             LazyColumn(
                 state = listState,
+                modifier = Modifier.fillMaxSize().imeNestedScroll(),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
@@ -268,6 +278,12 @@ fun StealthScreen(onBack: () -> Unit) {
                         value = packageName,
                         onValueChange = { packageName = it },
                         modifier = Modifier.fillMaxWidth().televisionTextInput(OutlinedTextFieldDefaults.shape),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Ascii,
+                            autoCorrectEnabled = false,
+                            capitalization = KeyboardCapitalization.None,
+                            imeAction = ImeAction.Next
+                        ),
                         label = { Text(stringResource(R.string.stealth_package_name)) },
                         supportingText = {
                             Text(

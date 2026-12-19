@@ -71,12 +71,12 @@ class StealthTutorialViewModel(
     }
 
     fun setPackageName(packageName: String? = null) {
-        _packageName = packageName ?: app.packageName.appendRandomSuffix()
+        _packageName = packageName?.trim().orEmpty().ifEmpty { app.packageName.appendRandomSuffix() }
     }
 
     /** The name the copy is listed under, or null for the one it already has. */
     fun setDisplayName(displayName: String? = null) {
-        _displayName = displayName
+        _displayName = displayName?.trim()?.ifEmpty { null }
     }
 
     fun createApk(apkType: ApkType) {
@@ -131,24 +131,27 @@ fun String.validateDisplayName(): Int? = when {
     else -> null
 }
 
-fun String.validatePackageName(): Int? =
-    when {
-        this.isBlank() -> null
+fun String.validatePackageName(): Int? {
+    // A keyboard or a paste can leave spaces at the ends; they are not part of the name.
+    val name = trim()
+    return when {
+        name.isEmpty() -> null
 
-        !this.matches(Regex("^[a-zA-Z0-9.]+$")) ->
+        !name.matches(Regex("^[a-zA-Z0-9.]+$")) ->
             R.string.stealth_error_invalid_characters
 
-        this.split('.').any { it.firstOrNull()?.isDigit() == true } ->
+        name.split('.').any { it.firstOrNull()?.isDigit() == true } ->
             R.string.stealth_error_segment_starts_with_number
 
-        this.split('.').size < 2 ->
+        name.split('.').size < 2 ->
             R.string.stealth_error_needs_two_segments
 
-        this.endsWith('.') ->
+        name.endsWith('.') ->
             R.string.stealth_error_ends_with_period
 
         else -> null
     }
+}
 
 private fun String.appendRandomSuffix(): String {
     val letters = ('a'..'z')
