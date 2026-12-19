@@ -19,6 +19,10 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 
+/** The `pm install` command the server runs, limited to the user the app runs as. */
+internal fun updateInstallCommand(apkSize: Long, userId: Int): String =
+    "pm install --user $userId -r -d -S $apkSize"
+
 object UpdateHelper {
     private val app = ShizukuApplication.application
     private val appContext = ShizukuApplication.appContext
@@ -246,11 +250,15 @@ object UpdateHelper {
      * of the same APK sitting in the app's directory after every update. `-d` is there because a
      * downgrade is a legitimate update on a phone that has moved back to a release.
      *
+     * `--user` keeps the install in the user this copy runs as. Without it `pm install` defaults
+     * to all users, which adds a copy in every secondary profile on the phone - Dual Messenger or
+     * Secure Folder on Samsung, for example - after every update (issue #398).
+     *
      * False on any failure - no server, no permission, a refused install - and the caller falls
      * back to the session installer, which asks the user instead.
      */
     private suspend fun installWithShizuku(apk: File): Boolean = withContext(Dispatchers.IO) {
-        val process = newShellProcess("pm install -r -d -S ${apk.length()}")
+        val process = newShellProcess(updateInstallCommand(apk.length(), UserHandleCompat.myUserId()))
             ?: return@withContext false
 
         try {
