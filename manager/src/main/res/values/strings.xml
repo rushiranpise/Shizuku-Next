@@ -783,6 +783,7 @@
     <string name="stealth_info_update">You must update Shizuku through the app when using the hidden version because it has a different signature.</string>
     <string name="stealth_package_name">Package name (optional)</string>
     <string name="stealth_package_name_helper_text">If left empty, a random suffix will be added to the package name.</string>
+    <string name="stealth_error_empty_segment">Package name cannot contain empty segments.</string>
     <string name="stealth_error_ends_with_period">Package name cannot end with a period.</string>
     <string name="stealth_error_invalid_characters">Only letters, numbers, and periods are allowed.</string>
     <string name="stealth_error_needs_two_segments">Package name must have at least two segments.</string>

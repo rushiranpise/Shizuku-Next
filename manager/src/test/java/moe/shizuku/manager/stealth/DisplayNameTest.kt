@@ -92,4 +92,13 @@ class DisplayNameTest {
         assertNull("".validateDisplayName())
         assertNull("   ".validateDisplayName())
     }
+
+    @Test
+    fun `spaces at the ends do not make a display name too long`() {
+        assertNull("  My Shizuku  ".validateDisplayName())
+        assertEquals(
+            R.string.stealth_error_display_name_too_long,
+            "  ${"a".repeat(MAX_DISPLAY_NAME_LENGTH + 1)}  ".validateDisplayName()
+        )
+    }
 }

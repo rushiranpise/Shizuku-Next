@@ -134,20 +134,25 @@ fun String.validateDisplayName(): Int? = when {
 fun String.validatePackageName(): Int? {
     // A keyboard or a paste can leave spaces at the ends; they are not part of the name.
     val name = trim()
+    if (name.isEmpty()) return null
+
+    if (!name.matches(Regex("^[a-zA-Z0-9.]+$"))) {
+        return R.string.stealth_error_invalid_characters
+    }
+
+    val segments = name.split('.')
     return when {
-        name.isEmpty() -> null
-
-        !name.matches(Regex("^[a-zA-Z0-9.]+$")) ->
-            R.string.stealth_error_invalid_characters
-
-        name.split('.').any { it.firstOrNull()?.isDigit() == true } ->
+        segments.any { it.firstOrNull()?.isDigit() == true } ->
             R.string.stealth_error_segment_starts_with_number
 
-        name.split('.').size < 2 ->
+        segments.size < 2 ->
             R.string.stealth_error_needs_two_segments
 
         name.endsWith('.') ->
             R.string.stealth_error_ends_with_period
+
+        segments.any { it.isEmpty() } ->
+            R.string.stealth_error_empty_segment
 
         else -> null
     }
