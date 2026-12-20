@@ -225,6 +225,9 @@
     <string name="labs_bulk_result_title">الانتهاء من التحديث بالجملة</string>
     <string name="labs_bulk_result_summary">تغيير: %1$d، فشل: %2$d.</string>
     <string name="labs_bulk_failed_hint">بعض التطبيقات لم تقبل التغيير. ربما لم تتغير حالتها.</string>
+    <string name="labs_read_failed">لا يمكن قراءة حالة التطبيق الحالية.</string>
+    <string name="labs_autostart_unsupported">التشغيل التلقائي يتطلب أندرويد 9 أو أحدث.</string>
+    <string name="labs_autostart_uid_rule">قاعدة UID تحكم التشغيل التلقائي. يمكن تغيير قواعد التطبيق فقط هنا.</string>
     <string name="labs_bulk_apply">تطبيق</string>
     <string name="labs_bulk_done">انجز</string>
     <string name="labs_pinned_note">التطبيقات المثبتة تبقى في الجزء العلوي ويتم تخطيها بواسطة التغييرات السائبة.</string>
@@ -262,6 +265,10 @@
     <string name="hiding_gate_disabled">معطّل</string>
     <string name="hiding_restart_on_open">إغلاق وإعادة الفتح عند الإطلاق</string>
     <string name="hiding_restart_on_open_summary">التطبيقات الموجودة في القائمة تُغلق وتُفتح من جديد عند تشغيلها، وذلك لكي تتمكن من قراءة الإعدادات الخفية. ولذلك، فإن أي تطبيق كان قيد التعديل سيفقد البيانات التي لم يتم حفظها.</string>
+    <string name="hiding_restore_delay">تأخير الاستعادة</string>
+    <string name="hiding_restore_delay_summary">انتظر قبل استعادة الإعدادات عند مغادرة التطبيق. العودة أثناء الانتظار للحفاظ على تقدمك. تعيين إلى 0 للاستعادة على الفور.</string>
+    <string name="hiding_restore_delay_value">%1$d ث</string>
+    <string name="hiding_restore_delay_range">ثوان (0-3600)</string>
     <string name="hiding_gate_kept">تم الإبقاء على %1$d</string>
     <string name="hiding_filter_hidden">مخفي</string>
     <string name="hiding_open_with_hiding">فتح مع الاعدادات المخفية</string>
@@ -274,6 +281,7 @@
     <string name="hiding_signal_accessibility">Accessibility services</string>
     <string name="hiding_signal_private_dns">Private DNS</string>
     <string name="hiding_signal_vpn">VPN</string>
+    <string name="hiding_vpn_client">عميل VPN للإخفاء</string>
     <string name="tab_sound_lock">Sound lock</string>
     <string name="ringer_lock_summary">Keeps the ringer mode at the value it had before the device locked.</string>
     <string name="ringer_lock_switch">Lock the ringer while locked</string>
@@ -484,7 +492,14 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
 </string>
     <string name="tab_log">سجل الأحداث
 </string>
+    <string name="tab_permission_history">سجل الأذونات</string>
+    <string name="permission_history_empty">ولا توجد قرارات حتى الآن، وستظهر هنا المنح والرفض والإلغاء.</string>
+    <string name="permission_history_note">سجل للقرارات الأخيرة حول الوصول إلى التطبيقات. يبقى على هذا الجهاز، ليس نسخة احتياطية، ولا يغير ما يسمح لأي تطبيق بالقيام به.</string>
+    <string name="permission_history_clear">مسح السجل</string>
+    <string name="permission_history_clear_message">هذا فقط يزيل السجل. لا يغير أي تطبيقات لديها حق الوصول.</string>
     <string name="permission_history_granted">مسموح</string>
+    <string name="permission_history_granted_once">مسموح مرة واحدة</string>
+    <string name="permission_history_denied">مرفوض</string>
     <string name="permission_history_revoked">تم إلغاؤه
 </string>
     <string name="log_count">%1$d سطرًا خلال آخر 24 ساعة
@@ -563,6 +578,7 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
 </string>
     <string name="hiding_vpn_client_none">لم يتم الاختيار: اختر تطبيق vpn</string>
     <string name="hiding_notification_channel">اخفاء</string>
+    <string name="hiding_notification_idle_channel">بانتظار التطبيقات المدرجة</string>
     <string name="hiding_notification_title">الاعدادات مخفية</string>
     <string name="hiding_notification_text">اضغط ل استعداهم.</string>
     <string name="hiding_notification_idle_title">الاخفاء يعمل</string>
@@ -616,6 +632,7 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
     <string name="catalog_filter_sort">ترتيب</string>
     <string name="catalog_filter_category">الفئة</string>
     <string name="catalog_filter_updated">تم التحديث</string>
+    <string name="catalog_filter_release_date">تاريخ الإصدار</string>
     <string name="catalog_filter_all_categories">جميع الفئات</string>
     <string name="catalog_updated_any">أي وقت</string>
     <string name="catalog_updated_last_7">آخر ٧ أيام</string>
@@ -843,6 +860,8 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
     <string name="settings_use_system_color_summary">اتبع لوحة النظام</string>
     <string name="settings_always_show_navigation_bar">إظهار شريط التنقل دائماً</string>
     <string name="settings_always_show_navigation_bar_summary">إبقاء شريط التبويب مرئي عند التمرير للأسفل.</string>
+    <string name="settings_compact_navigation_bar_summary">عندما يتم إيقاف هذا، يقلص التمرير شريط التبويب إلى شريط مدمج.</string>
+    <string name="settings_navigation_bar_touch_exploration_summary">شريط التبويب يبقى كامل الحجم أثناء تشغيل استكشاف اللمس.</string>
     <string name="settings_show_scroll_to_top">إظهار التمرير إلى أعلى الزر</string>
     <string name="settings_show_scroll_to_top_summary">إظهار الزر العائم الذي يرجع القوائم الطويلة إلى الأعلى.</string>
     <string name="settings_secure_quick_tiles">مربعات سريعة آمنة</string>
@@ -888,6 +907,29 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
     <string name="state_on">On</string>
     <string name="state_off">Off</string>
     <string name="settings_persist_adb_port">الحفاظ على منفذ ADB بعد إعادة التشغيل</string>
+    <string name="adb_persist_unknown">لا يمكن التحقق من منفذ ثابت</string>
+    <string name="adb_persist_off">المنفذ الثابث معطل</string>
+    <string name="adb_persist_value">منفذ ADB الثابت · %1$d</string>
+    <string name="adb_persist_target">منفذ TCP المحدد · %1$d</string>
+    <string name="adb_persist_previous">آخر إعدادات مؤكدة · %1$s</string>
+    <string name="adb_persist_busy">التحقق من إعدادات ADB…</string>
+    <string name="adb_persist_choose">منفذ ثابت يمكن أن يسمح لشيزوكو بالبدء دون اتصال بعد إعادة التشغيل. اختر كيفية التحقق من الإعدادات. سوف تؤكد أي تغييرات بشكل منفصل.</string>
+    <string name="adb_persist_root">التحقق باستخدام الروت</string>
+    <string name="adb_persist_server">التحقق بواسطة شيزوكو</string>
+    <string name="adb_persist_via_root">الأسلوب المحدد · الجذر</string>
+    <string name="adb_persist_via_server">الأسلوب المحدد · خادم شيزوكو</string>
+    <string name="adb_persist_warning">يمكن الوصول إلى ADB من الشبكة بعد كل إعادة تشغيل. التراجع عن ذلك قد يتطلب الجذر مرة أخرى. تعطيل الثبات لا يغلق منفذ جلسة نشط.</string>
+    <string name="adb_persist_overwrite">الإعداد الحالي غير معروف. هذا قد يكتب فوق تكوين موجود.\n\nإعداد جديد · %1$s</string>
+    <string name="adb_persist_save">احفظ المنفذ %1$d</string>
+    <string name="adb_persist_disable">تعطيل الثبات</string>
+    <string name="adb_persist_anyway">حفظ على أي حال</string>
+    <string name="adb_persist_refresh">تحقق مرة أخرى</string>
+    <string name="adb_persist_verified">تم التحقق من الإعدادات. لم يتم اختبار الاستماع بعد إعادة التشغيل.</string>
+    <string name="adb_persist_refused">فشل التغيير. تحقق من الصلاحيات للطريقة المحددة.</string>
+    <string name="adb_persist_unverified">تعذر تأكيد الكتابة. تحقق من القيمة قبل المحاولة مرة أخرى.</string>
+    <string name="adb_persist_changed">تغيرت القيمة قبل الحفظ. راجع الإعداد الحالي وحاول مرة أخرى.</string>
+    <string name="adb_persist_unavailable">الطريقة المحددة غير متوفرة. تحقق من وصول الجذر للمدير أو بدء تشغيل Shizuku.</string>
+    <string name="adb_persist_cancelled">ولم يحدث أي تغيير.</string>
     <string name="settings_persist_adb_port_summary">يبقي منفذ ADB مفتوحاً بعد كل إعادة تشغيل، حتى يمكن لـ Shizuku أن يبدأ بدون Wi-Fi أو نقطة ساخنة.</string>
     <string name="settings_persist_adb_port_ok">سيبقى ADB Port مفتوحًا بعد اعادة التشغيل</string>
     <string name="settings_persist_adb_port_refused">لم يسمح اندوريد بذلك، يجب تشغيل شيزوكو كـ \"روت\" أو \"مستخدم نظام\".</string>
@@ -1043,6 +1085,8 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
     <string name="snackbar_battery_optimization_settings">يرجى تعطيل تحسين البطارية لاستخدام هذه
         الميزة.</string>
     <string name="snackbar_action_fix">اصلاح</string>
+    <string name="update_available_version">الإصدار %1$s متاح</string>
+    <string name="update_whats_new_title">ما هو الجديد في %1$s</string>
     <string name="update_notification_channel">تحديثات التطبيق</string>
     <string name="update_notification_title">يتوفر تحديث شيزوكو</string>
     <string name="update_notification_text">الإصدار %1$s متوفر. انقر لفتح شيزوكو.</string>
@@ -1227,6 +1271,8 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
     <string name="manage_filter_system">System</string>
     <string name="manage_filter_disabled">غير مفعل</string>
     <string name="manage_filter_hidden">مخفي</string>
+    <string name="manage_filter_personal">الملف الشخصي</string>
+    <string name="manage_filter_work">ملف العمل</string>
     <string name="manage_filter_empty">لا يوجد شيء في هذا الفلتر.</string>
     <string name="manage_empty">لم يتم العثور على تطبيقات.</string>
     <string name="manage_status_system">System</string>
@@ -1392,7 +1438,20 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
     <string name="firewall_mobile_only_on">بيانات الجوال فقط</string>
     <string name="firewall_mobile_only_off">جميع الشبكات</string>
     <string name="firewall_mobile_only_failed">تعذّر تغيير قاعدة بيانات الجوال</string>
+    <string name="firewall_smart_title">تمهيد ذكي</string>
+    <string name="firewall_smart_summary">يسمح مؤقتا للتطبيق المحدد في التركيز أثناء فتح الشاشة. إذا تم قطع المراقبة، يمكن أن يبقى الاستثناء الأخير حتى إعادة الاتصال بشيزوكو.</string>
+    <string name="firewall_smart_running">تطبيق قواعد جدار الحماية الديناميكية أثناء تشغيل شيزوكو</string>
+    <string name="firewall_smart_unavailable">في انتظار الوصول إلى جدار الحماية أو اكتشاف التطبيق في المقدمة</string>
+    <string name="firewall_smart_restoring">انتظار استعادة كتل الشبكة</string>
+    <string name="firewall_smart_stop">إيقاف قواعد جدار الحماية الديناميكية</string>
+    <string name="firewall_smart_change_failed">لا يمكن تغيير وضع جدار الحماية</string>
+    <string name="firewall_mode_title">وضع جدار الحماية</string>
+    <string name="firewall_mode_summary">اختر كيف يتم حظر التطبيقات المحددة.</string>
     <string name="firewall_default_title">تلقائي</string>
+    <string name="firewall_hybrid_title">هجين</string>
+    <string name="firewall_hybrid_summary">اختر سياسة لكل تطبيق محدد. إذا تم قطع الرصد، يمكن أن يبقى الوصول المؤقت حتى إعادة الاتصال بشيزوكو.</string>
+    <string name="firewall_app_always_block">حظر دائماً</string>
+    <string name="firewall_app_foreground_only">خدمات الخلفية فقط</string>
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->
     <string name="lab_state_on">On</string>

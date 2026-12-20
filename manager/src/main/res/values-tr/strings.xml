@@ -853,6 +853,15 @@
     <string name="adb_persist_warning">ADB her yeniden başlatmada ağ tarafından erişilebilir olabilir. Bunu geri almak yine root gerektirebilir. Kalıcılığı devre dışı bırakmak aktif bir oturum port\'unu kapatmaz.</string>
     <string name="adb_persist_overwrite">Mevcut ayar bilinmiyor. Bu, zaten var olan bir yapılandırmanın üzerine yazabilir.\n\nYeni ayar · %1$s</string>
     <string name="adb_persist_save">%1$d port\'unu kaydet</string>
+    <string name="adb_persist_disable">Kalıcılığı devre dışı bırak</string>
+    <string name="adb_persist_anyway">Yine de kaydet</string>
+    <string name="adb_persist_refresh">Tekrar kontrol et</string>
+    <string name="adb_persist_verified">Ayar onaylandı. Yeniden başlatmadan sonra dinleme test edilmedi.</string>
+    <string name="adb_persist_refused">Değişiklik başarısız oldu. Seçili yöntem için izinleri kontrol edin.</string>
+    <string name="adb_persist_unverified">Yazma onaylanamadı. Tekrar denemeden önce değeri kontrol edin.</string>
+    <string name="adb_persist_changed">Değer kaydedilmeden önce değişti. Şu anki ayarı gözden geçirin ve tekrar deneyin.</string>
+    <string name="adb_persist_unavailable">Seçili yöntem kullanılabilir değil. Yönetici için root erişimini kontrol edin veya Shizuku\'yu başlatın.</string>
+    <string name="adb_persist_cancelled">Değişiklik yapılmadı.</string>
     <string name="settings_persist_adb_port_summary">Her yeniden başlatmadan sonra ADB portunu açık tutar, böylece Shizuku Wi-Fi veya kişisel erişim noktası olmadan başlatılabilir.</string>
     <string name="settings_persist_adb_port_ok">Yeniden başlatma sonrasında ADB portu açık kalır</string>
     <string name="settings_persist_adb_port_refused">Android bu eylemi reddetti. Shizuku, root veya sistem kullanıcısı olarak çalışmalıdır.</string>
@@ -876,6 +885,8 @@
     <string name="settings_tcp_port">TCP portu</string>
     <string name="settings_auto_disable_usb_debugging">USB hata ayıklamayı devre dışı bırak</string>
     <string name="settings_auto_disable_usb_debugging_summary">Shizuku durdurulduğunda USB hata ayıklamasını devre dışı bırak</string>
+    <string name="settings_after_start">Shizuku başladıktan sonra</string>
+    <string name="settings_auto_disable_usb_after_start_summary">Shizuku başladıktan sonra USB hata ayıklamayı kapat. Wi-Fi olmadan başlatma açıkken uygulanmaz.</string>
     <string name="settings_language">Dil</string>
     <string name="settings_language_system">Sistem varsayılanı</string>
     <string name="settings_black_night_theme">Siyah gece teması</string>
@@ -1000,6 +1011,8 @@
     <string name="snackbar_battery_optimization_settings">Bu özelliği kullanmak için lütfen pil
         optimizasyonunu devre dışı bırakın.</string>
     <string name="snackbar_action_fix">Düzeltmek</string>
+    <string name="update_available_version">%1$s sürümü mevcut</string>
+    <string name="update_whats_new_title">%1$s sürümündeki yenilikler</string>
     <string name="update_notification_channel">Uygulama güncellemeleri</string>
     <string name="update_notification_title">Shizuku güncellemesi mevcut</string>
     <string name="update_notification_text">%1$s sürümü mevcut. Shizuku\'yu açmak için dokunun.</string>
@@ -1183,6 +1196,8 @@
     <string name="manage_filter_system">Sistem</string>
     <string name="manage_filter_disabled">Devre dışı</string>
     <string name="manage_filter_hidden">Gizli</string>
+    <string name="manage_filter_personal">Kişisel profil</string>
+    <string name="manage_filter_work">İş profili</string>
     <string name="manage_filter_empty">Bu filtreyle eşleşen bir şey bulunamadı.</string>
     <string name="manage_empty">Hiçbir uygulama bulunamadı.</string>
     <string name="manage_status_system">Sistem</string>
@@ -1348,7 +1363,20 @@
     <string name="firewall_mobile_only_on">Sadece mobil veri</string>
     <string name="firewall_mobile_only_off">Tüm ağlar</string>
     <string name="firewall_mobile_only_failed">Mobil veri kuralı değiştirilemedi</string>
+    <string name="firewall_smart_title">Akıllı Ön Plan</string>
+    <string name="firewall_smart_summary">Ekran kilidi açıkken odaklanılmış seçili uygulamaya geçici olarak izin verir. İzleme kesintiye uğrarsa, son istisna Shizuku yeniden bağlanana kadar kalabilir.</string>
+    <string name="firewall_smart_running">Shizuku çalışırken dinamik güvenlik duvarı kuralları uygulanıyor</string>
+    <string name="firewall_smart_unavailable">Güvenlik duvarı erişimi veya ön plan uygulama algılama için bekleniyor</string>
+    <string name="firewall_smart_restoring">Ağ engellerini geri yüklemek için bekleniyor</string>
+    <string name="firewall_smart_stop">Dinamik güvenlik duvarı kurallarını durdur</string>
+    <string name="firewall_smart_change_failed">Güvenlik duvarı modu değiştirilemedi</string>
+    <string name="firewall_mode_title">Güvenlik duvarı modu</string>
+    <string name="firewall_mode_summary">Seçili uygulamaların nasıl engelleneceğini seçin.</string>
     <string name="firewall_default_title">Varsayılan</string>
+    <string name="firewall_hybrid_title">Hibrit</string>
+    <string name="firewall_hybrid_summary">Her bir seçili uygulama için bir kural belirleyin. İzleme kesintiye uğrarsa geçici izin Shizuku yeniden bağlanana kadar kalabilir.</string>
+    <string name="firewall_app_always_block">Her zaman engelle</string>
+    <string name="firewall_app_foreground_only">Yalnızca ön planda</string>
     <!-- The three answers every switch outside the app can give. Unknown is its own word: a
          state that could not be read is not the same thing as a feature that is off. -->
     <string name="lab_state_on">Açık</string>

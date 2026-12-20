@@ -744,6 +744,7 @@
     <string name="stealth_info_update">非表示バージョンを使用する場合は、署名が異なるため、アプリ経由で Shizuku を更新する必要があります。</string>
     <string name="stealth_package_name">パッケージ名 (任意)</string>
     <string name="stealth_package_name_helper_text">空欄の場合、パッケージ名の末尾にランダムな文字列が追加されます。</string>
+    <string name="stealth_error_empty_segment">パッケージ名に空のセグメントを含めることはできません。</string>
     <string name="stealth_error_ends_with_period">パッケージ名はピリオドで終わることはできません。</string>
     <string name="stealth_error_invalid_characters">アルファベット、数字、およびピリオドのみが使えます。</string>
     <string name="stealth_error_needs_two_segments">パッケージ名には少なくとも2つのセグメントが必要です。</string>

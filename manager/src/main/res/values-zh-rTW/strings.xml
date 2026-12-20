@@ -744,6 +744,7 @@
     <string name="stealth_info_update">使用隱藏版本時，必須透過應用程式內更新 Shizuku。</string>
     <string name="stealth_package_name">應用包名（可選）</string>
     <string name="stealth_package_name_helper_text">如果留空，隨機字尾將新增到套件名稱中。</string>
+    <string name="stealth_error_empty_segment">套件名稱不能包含空白區段。</string>
     <string name="stealth_error_ends_with_period">套件名稱不能以句點結尾。</string>
     <string name="stealth_error_invalid_characters">只允許字母、數字和句點。</string>
     <string name="stealth_error_needs_two_segments">套件名稱至少要有兩段。</string>
