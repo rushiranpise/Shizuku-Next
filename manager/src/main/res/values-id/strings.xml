@@ -237,6 +237,8 @@
     <string name="hiding_gate_disabled">Nonaktif</string>
     <string name="hiding_restart_on_open">Tutup dan buka kembali saat diluncurkan</string>
     <string name="hiding_restart_on_open_summary">Aplikasi yang ada dalam daftar akan ditutup lalu dibuka kembali saat Anda menjalankannya, sehingga aplikasi tersebut dapat membaca pengaturan yang tersembunyi. Jika aplikasi sedang dalam proses penyuntingan, data yang belum disimpan akan hilang.</string>
+    <string name="hiding_restore_delay">Indonesia</string>
+    <string name="hiding_restore_delay_summary">P</string>
     <string name="hiding_restore_delay_range">Detik (0-3600)</string>
     <string name="hiding_gate_kept">%1$d disimpan</string>
     <string name="hiding_filter_hidden">Tersembunyi</string>
