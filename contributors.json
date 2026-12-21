@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-14",
+  "generated": "2026-12-21",
   "contributors": [
     {
       "name": "Rikka",
@@ -17,7 +17,7 @@
       "name": "Rushi Ranpise",
       "login": "rushiranpise",
       "avatarUrl": "https://avatars.githubusercontent.com/u/37355997?v=4",
-      "commits": 738,
+      "commits": 752,
       "areas": [
         "APP",
         "I18N",
@@ -439,6 +439,18 @@
       ]
     },
     {
+      "name": "Hubert",
+      "login": "vasyl91",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/42324650?v=4",
+      "commits": 2,
+      "areas": [
+        "APP",
+        "ADB",
+        "I18N"
+      ],
+      "languages": []
+    },
+    {
       "name": "Ilamparithi M",
       "login": "pseudoforceyt",
       "avatarUrl": "https://avatars.githubusercontent.com/u/70620481?v=4",
@@ -692,6 +704,16 @@
         "APP",
         "I18N",
         "DOCS"
+      ],
+      "languages": []
+    },
+    {
+      "name": "pranjalgupt98",
+      "login": "ShelledDawn",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/76610022?v=4",
+      "commits": 2,
+      "areas": [
+        "APP"
       ],
       "languages": []
     },
@@ -1617,6 +1639,14 @@
       "languages": [
         "de"
       ]
+    },
+    {
+      "name": "ignoramous",
+      "login": "ignoramous",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/852289?v=4",
+      "commits": 1,
+      "areas": [],
+      "languages": []
     },
     {
       "name": "igor",
