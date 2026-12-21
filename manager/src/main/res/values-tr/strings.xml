@@ -773,6 +773,7 @@
     <string name="stealth_info_update">Gizli sürümü kullanırken Shizuku\'yu uygulama içinden güncellemeniz gerekir; çünkü farklı bir imzaya sahiptir.</string>
     <string name="stealth_package_name">Paket adı (isteğe bağlı)</string>
     <string name="stealth_package_name_helper_text">Boş bırakılırsa, paket adına rastgele bir sonek eklenir.</string>
+    <string name="stealth_error_empty_segment">Paket adı boş bölümler içeremez.</string>
     <string name="stealth_error_ends_with_period">Paket adı noktayla bitemez.</string>
     <string name="stealth_error_invalid_characters">Yalnızca harf, sayı ve nokta kullanılabilir.</string>
     <string name="stealth_error_needs_two_segments">Paket adı en az iki bölümden oluşmalı.</string>
@@ -794,7 +795,7 @@
     <string name="settings_always_show_navigation_bar_summary">Aşağıya kaydırdığınızda gezinme çubuğunu görünür halde tutun.</string>
     <string name="settings_compact_navigation_bar_summary">Bu kapalıyken kaydırma, sekme çubuğunu küçülterek daha kompakt bir çubuğa dönüştürür.</string>
     <string name="settings_navigation_bar_touch_exploration_summary">Dokunarak keşfetme özelliği açıkken sekme çubuğu tam boyutta kalır.</string>
-    <string name="settings_show_scroll_to_top">En üste kaydırma düğmesini göster</string>
+    <string name="settings_show_scroll_to_top">En üste kaydır düğmesini göster</string>
     <string name="settings_show_scroll_to_top_summary">Uzun listelerde en üste götüren kayan düğmeyi gösterir.</string>
     <string name="settings_secure_quick_tiles">Güvenli hızlı ayarlar kutuları</string>
     <string name="settings_secure_quick_tiles_summary">Telefon kilitlendiğinde hızlı ayarlar kutularının değiştirilmesini önle.</string>

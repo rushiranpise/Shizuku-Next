@@ -750,6 +750,7 @@
     <string name="stealth_info_update">Při používání skryté verze musíte aktualizovat Shizuku přes aplikaci, protože má jiný podpis.</string>
     <string name="stealth_package_name">Název balíčku (volitelné)</string>
     <string name="stealth_package_name_helper_text">Ponecháte-li prázdné, bude do názvu balíčku přidána náhodná přípona.</string>
+    <string name="stealth_error_empty_segment">Název balíčku nemůže obsahovat prázdné segmenty.</string>
     <string name="stealth_error_ends_with_period">Název balíčku nemůže končit s určitým obdobím.</string>
     <string name="stealth_error_invalid_characters">Povolena jsou pouze písmena, čísla a časy.</string>
     <string name="stealth_error_needs_two_segments">Název balíčku musí mít alespoň dva segmenty.</string>
