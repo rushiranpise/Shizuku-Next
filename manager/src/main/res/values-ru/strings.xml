@@ -750,6 +750,7 @@
     <string name="stealth_info_update">При использовании скрытой версии обновлять Shizuku можно только через само приложение, поскольку подпись у неё другая.</string>
     <string name="stealth_package_name">Имя пакета (необязательно)</string>
     <string name="stealth_package_name_helper_text">Если оставить пустым, к имени пакета будет добавлен случайный суффикс.</string>
+    <string name="stealth_error_empty_segment">Имя пакета не может содержать пустые сегменты.</string>
     <string name="stealth_error_ends_with_period">Имя пакета не может заканчиваться точкой.</string>
     <string name="stealth_error_invalid_characters">Допустимы только буквы, цифры и точки.</string>
     <string name="stealth_error_needs_two_segments">Имя пакета должно состоять как минимум из двух частей.</string>

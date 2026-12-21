@@ -746,6 +746,7 @@
     <string name="stealth_info_update">Debe actualizar Shizuku a través de la aplicación cuando utilice la versión oculta porque tiene una firma diferente.</string>
     <string name="stealth_package_name">Nombre del paquete (opcional)</string>
     <string name="stealth_package_name_helper_text">Si se deja vacío, se añadirá un sufijo aleatorio al nombre del paquete.</string>
+    <string name="stealth_error_empty_segment">El nombre del paquete no puede contener segmentos vacíos.</string>
     <string name="stealth_error_ends_with_period">El nombre de paquete no puede terminar con un punto.</string>
     <string name="stealth_error_invalid_characters">Solo se permiten letras, números y puntos.</string>
     <string name="stealth_error_needs_two_segments">El nombre del paquete debe tener al menos dos segmentos.</string>

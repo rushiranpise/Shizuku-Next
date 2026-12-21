@@ -826,6 +826,7 @@
     <string name="adb_persist_server">Verifica tramite Shizuku</string>
     <string name="adb_persist_via_root">Metodo selezionato · Root</string>
     <string name="adb_persist_via_server">Metodo selezionato · Server Shizuku</string>
+    <string name="adb_persist_warning">L\'ADB potrebbe essere accessibile dalla rete dopo ogni riavvio. L\'annullamento di questo potrebbe richiedere nuovamente l\'accesso root. La disattivazione della persistenza non chiude una porta di sessione attiva.</string>
     <string name="adb_persist_overwrite">L\'impostazione attuale non è nota. Questa operazione potrebbe sovrascrivere una configurazione esistente.\n\nNuova impostazione · %1$s</string>
     <string name="adb_persist_save">Salva la porta %1$d</string>
     <string name="adb_persist_disable">Disattiva persistenza</string>

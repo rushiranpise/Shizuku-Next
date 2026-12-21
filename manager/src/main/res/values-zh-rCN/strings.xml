@@ -23,9 +23,9 @@
     <string name="diagnostics_copy">复制诊断信息</string>
     <string name="diagnostics_copied">诊断信息已复制</string>
     <string name="diagnostics_service">服务</string>
-    <string name="diagnostics_server_uid">服务器 uid</string>
-    <string name="diagnostics_server_api">服务器 API</string>
-    <string name="diagnostics_server_context">服务器上下文</string>
+    <string name="diagnostics_server_uid">服务 uid</string>
+    <string name="diagnostics_server_api">服务 API</string>
+    <string name="diagnostics_server_context">服务上下文</string>
     <string name="diagnostics_wireless_debugging">无线调试</string>
     <string name="diagnostics_adb_port">ADB 端口</string>
     <string name="diagnostics_wifi">Wi-Fi</string>
@@ -423,7 +423,7 @@
     <string name="device_memory">内存</string>
     <string name="device_storage">存储</string>
     <string name="device_shizuku">Shizuku</string>
-    <string name="device_server">服务器</string>
+    <string name="device_server">服务</string>
     <string name="device_start_method">启动方式</string>
     <string name="device_transport">连接方式</string>
     <string name="device_watchdog">看门狗</string>
@@ -647,7 +647,7 @@
     <string name="action_open_wireless_debugging">无线调试</string>
     <string name="start_failed_unsupported">此设备不支持在后台启动 Shizuku</string>
     <string name="start_failed_wifi_required">请连接 Wi-Fi 网络，否则系统会关闭无线调试。也可以用下面的 ADB 命令从电脑启动。</string>
-    <string name="start_failed_binder_went_away">服务启动后随即停止，现在还无法使用。当服务器随着启动所经过的那个应用一起被撤下时会发生这种情况——负载启动它之后就是这么做的。请重试启动。</string>
+    <string name="start_failed_binder_went_away">服务已启动，然后又停止了，因此现在没有应用能使用本服务。当服务随着启动程序一起被杀死时就会发生这种情况。这正是启动脚本所做的事。请稍后再试。</string>
     <string name="start_failed_no_port">未找到无线调试端口。请确保启用无线调试并连接 Wi-Fi。</string>
     <string name="start_failed_no_port_no_permission">未找到无线调试端口，且缺少 WRITE_SECURE_SETTINGS 权限时 Shizuku 无法开启无线调试：<b>adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS</b>。您也可以通过 USB 调试启动 Shizuku，后续它会自行获取该权限。</string>
     <string name="start_failed_no_auth">在此网络上不允许进行无线调试。再次配对设备。</string>
@@ -663,7 +663,7 @@
     <string name="start_failed_adb_root">ADB root 不可用。请在可调试版本的系统中启用 USB 调试，或选择其他启动方式。</string>
     <string name="start_failed_system_needs_app">系统启动方式必须在应用内使用。</string>
     <string name="start_failed_system_no_exploit">该设备未预装三星 FOTA 代理（com.sdet.fotaagent），而这是“系统启动”方式唯一能调用的组件，因此无法通过此途径提权。请将“系统启动”方式切换为“自定义命令”：随后应用会显示具体需要执行的命令，你可以利用设备当前已有的提权方式来运行它。</string>
-    <string name="start_failed_no_binder">服务在一分钟内没有出现。前后两段各有一份日志：启动器记在 ShizukuServiceStarter 下，交接记在 BinderSender 下。用只过滤这两个标签的 logcat 阅读器，可以看出启动器是否 fork 出了服务器、服务器是否请求过 binder。</string>
+    <string name="start_failed_no_binder">服务在一分钟内没有启动成功。这里有两段日志：启动程序在 ShizukuServiceStarter 下的日志与 BinderSender 模块移交的日志。当你使用logcat 阅读器过滤出这两个来源的日志时，就可以看到启动程序是否 fork 出了新的服务，以及服务是否请求过 binder。</string>
     <string name="start_system_custom_intro">用你能做到的任何方式提权——你自己的漏洞利用、自动化工具或 root shell——运行这条命令：它会以 system uid 启动服务。应用正在等待它出现。</string>
     <string name="start_system_custom_lookup">在 shell 可以询问包管理器的环境中运行这一条。它在运行时解析可执行文件的位置，所以就算更新挪走了文件，命令也不会失效：</string>
     <string name="start_system_custom_plain">在不可以询问的环境中运行这一条，它是本应用此刻知道的绝对路径：</string>
@@ -745,6 +745,7 @@
     <string name="stealth_info_update">使用隐藏版本时，必须通过应用内更新 Shizuku。</string>
     <string name="stealth_package_name">应用包名（可选）</string>
     <string name="stealth_package_name_helper_text">如果留空，随机后缀将添加到包名中。</string>
+    <string name="stealth_error_empty_segment">包名不能包含空段。</string>
     <string name="stealth_error_ends_with_period">包名不能以句点结尾。</string>
     <string name="stealth_error_invalid_characters">只允许字母、数字和句点。</string>
     <string name="stealth_error_needs_two_segments">包名至少要有两段。</string>
@@ -779,7 +780,7 @@
     <string name="settings_auto_disable_wireless_after_start_summary">每次启动后均关闭无线调试，而不仅限于 TCP 启动。开启“无 Wi-Fi 启动”时此项不生效。</string>
     <string name="settings_start_method">默认启动方式</string>
     <string name="settings_adb_fallback">允许 ADB 回退</string>
-    <string name="settings_adb_fallback_summary">当 Root 不可用时，改用无线调试或 USB 调试启动。关闭后启动将直接失败，且不会更改 ADB 设置。</string>
+    <string name="settings_adb_fallback_summary">当 Root 不可用时，将改用无线调试或 USB 调试启动。关闭后如果Root不可用，启动将直接失败，且不会更改 ADB 设置。</string>
     <string name="settings_start_method_root_unavailable">此设备无法使用 root，将改用无线调试启动。</string>
     <string name="settings_start_method_root_unavailable_usb">本设备未 Root，已回退至 USB 启动方式。</string>
     <string name="start_method_wireless_no_network">无 Wi-Fi</string>
@@ -804,13 +805,36 @@
     <string name="settings_forced_off_override">“无 Wi-Fi 启动”通常会关闭此项。你可以更改它，但该启动方式可能会失效。</string>
     <string name="settings_forced_on_override">​“无 Wi-Fi 启动”需要在此开启此项。你可以关闭它，但该启动方式将会失效。</string>
     <string name="settings_force_wireless_debugging">不使用 Wi-Fi 启动（实验性）</string>
-    <string name="settings_force_wireless_debugging_summary">尝试在没有 Wi-Fi 或 USB 调试的情况下启动 Shizuku。在安卓 11 到 16 支持。这也会关闭 Wi-Fi 等候和自动无线调试功能。</string>
+    <string name="settings_force_wireless_debugging_summary">尝试在没有 Wi-Fi 或 USB 调试的情况下启动 Shizuku。支持安卓 11 到 安卓 16。这也会关闭 Wi-Fi 等候和自动无线调试功能。但你可以手动重新打开。</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the
          same thing about the permission the write needs. -->
     <string name="settings_needs_write_secure_settings">需要 WRITE_SECURE_SETTINGS 权限。先启动一次 Shizuku，它会自行取得该权限，然后再回来。</string>
     <string name="state_on">开启</string>
     <string name="state_off">关闭</string>
     <string name="settings_persist_adb_port">重启后保留 ADB 端口</string>
+    <string name="adb_persist_unknown">无法确认持久端口状态</string>
+    <string name="adb_persist_off">持久端口已关闭</string>
+    <string name="adb_persist_value">ADB 持久端口：%1$d</string>
+    <string name="adb_persist_target">选中的 TCP 端口：%1$d</string>
+    <string name="adb_persist_previous">上次设定：%1$s</string>
+    <string name="adb_persist_busy">正在检查ADB设置…</string>
+    <string name="adb_persist_choose">持久端口可使 Shizuku 在重启后冷启动。选择如何检查该设定。做出任何更改前都会单独确认。</string>
+    <string name="adb_persist_root">使用 Root 检查</string>
+    <string name="adb_persist_server">使用 Shizuku 检查</string>
+    <string name="adb_persist_via_root">选中的方法：Root</string>
+    <string name="adb_persist_via_server">选中的方法：Shizuku 服务</string>
+    <string name="adb_persist_warning">每次重启后，ADB 可能可以通过局域网访问。撤销此设置可能需要再次获取 Root 权限。关闭持久化不会关闭当前处于活动状态的会话端口。</string>
+    <string name="adb_persist_overwrite">当前设置未知。这可能覆盖当前配置。\n\n新设置：%1$s</string>
+    <string name="adb_persist_save">保存端口 %1$d</string>
+    <string name="adb_persist_disable">关闭持久化</string>
+    <string name="adb_persist_anyway">仍要保存</string>
+    <string name="adb_persist_refresh">再次检查</string>
+    <string name="adb_persist_verified">已确认设置。重启后的监听还未测试。</string>
+    <string name="adb_persist_refused">更改失败。请检查选中的方法的权限。</string>
+    <string name="adb_persist_unverified">无法确认是否成功写入。请在重试前检查该值。</string>
+    <string name="adb_persist_changed">该值在保存前被更改了。请确认当前值才重试。</string>
+    <string name="adb_persist_unavailable">选中的方法无法使用。请检查管理器的root权限或启动Shizuku。</string>
+    <string name="adb_persist_cancelled">未进行任何更改。</string>
     <string name="settings_persist_adb_port_summary">每次重启后保持 ADB 端口开启，让 Shizuku 无需 Wi-Fi 或热点即可启动。</string>
     <string name="settings_persist_adb_port_ok">ADB 端口将在重启后保持打开</string>
     <string name="settings_persist_adb_port_refused">Android 拒绝了此操作。Shizuku 必须以 root 或 system 用户运行。</string>
@@ -1144,7 +1168,7 @@
     <string name="manage_status_user">用户</string>
     <string name="app_row_user">用户 %1$d</string>
     <string name="permissions_phantom">后台进程</string>
-    <string name="permissions_phantom_summary">Android 12 及以上版本可能会在应用关闭后停止该应用启动的进程，开机启动的服务端也可能因此停止。此设置影响整个设备，可能需要重启才能生效。</string>
+    <string name="permissions_phantom_summary">Android 12 及以上版本可能会在应用关闭后停止该应用启动的进程，开机启动的服务也可能因此停止。此设置影响整个设备，可能需要重启才能生效。</string>
     <string name="permissions_action_deny">拒绝</string>
     <string name="permissions_phantom_failed">无法更改。需要 Shizuku 或 WRITE_SECURE_SETTINGS 权限。</string>
     <string name="manage_status_removed">已移除，数据保留</string>

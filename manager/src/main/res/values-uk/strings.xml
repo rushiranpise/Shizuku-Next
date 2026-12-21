@@ -750,6 +750,7 @@
     <string name="stealth_info_update">Під час використання прихованої версії Shizuku потрібно оновлювати через застосунок, оскільки він має інший цифровий підпис.</string>
     <string name="stealth_package_name">Назва пакету (необов\'язково)</string>
     <string name="stealth_package_name_helper_text">Якщо залишити порожнім, то випадковий суфікс буде додано до назви пакету.</string>
+    <string name="stealth_error_empty_segment">Ім\'я пакета не може містити порожні сегменти.</string>
     <string name="stealth_error_ends_with_period">Назва пакету не може закінчуватися крапкою.</string>
     <string name="stealth_error_invalid_characters">Дозволені лише літери, цифри й крапки.</string>
     <string name="stealth_error_needs_two_segments">Назва пакету повинна мати принаймні два сегменти.</string>
