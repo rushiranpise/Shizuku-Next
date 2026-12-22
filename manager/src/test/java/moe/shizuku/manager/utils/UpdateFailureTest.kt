@@ -3,7 +3,9 @@ package moe.shizuku.manager.utils
 import moe.shizuku.manager.R
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The process-scoped failure the root of the UI collects. */
@@ -18,21 +20,21 @@ class UpdateFailureTest {
     fun `a failure keeps its message and release page until consumed`() {
         val page = "https://github.com/rushiranpise/Shizuku-Next/releases/tag/v14.0.47-next"
         UpdateFailures.report(R.string.update_failed, page)
-        assertEquals(
-            UpdateFailure(R.string.update_failed, page),
-            UpdateFailures.current.value
-        )
+        val stored = UpdateFailures.current.value!!
+        assertEquals(R.string.update_failed, stored.messageRes)
+        assertEquals(page, stored.releasePageUrl)
+        assertTrue(stored.id > 0)
 
-        UpdateFailures.consume(UpdateFailure(R.string.update_failed, page))
+        UpdateFailures.consume(stored)
         assertNull(UpdateFailures.current.value)
     }
 
     @Test
     fun `dismissing an older dialog does not clear a newer failure`() {
-        val older = UpdateFailure(R.string.update_download_failed, "https://example.test/old")
-        val newer = UpdateFailure(R.string.update_failed, "https://example.test/new")
-        UpdateFailures.report(older)
-        UpdateFailures.report(newer)
+        UpdateFailures.report(R.string.update_download_failed, "https://example.test/old")
+        val older = UpdateFailures.current.value!!
+        UpdateFailures.report(R.string.update_failed, "https://example.test/new")
+        val newer = UpdateFailures.current.value!!
 
         UpdateFailures.consume(older)
 
@@ -44,9 +46,24 @@ class UpdateFailureTest {
         UpdateFailures.report(R.string.update_download_failed, "https://example.test/old")
         UpdateFailures.report(R.string.update_failed, "https://example.test/new")
         assertEquals(
-            UpdateFailure(R.string.update_failed, "https://example.test/new"),
-            UpdateFailures.current.value
+            "https://example.test/new",
+            UpdateFailures.current.value?.releasePageUrl
         )
+    }
+
+    @Test
+    fun `dismissing one of two identical failures keeps the newer one`() {
+        val page = "https://example.test/same"
+        UpdateFailures.report(R.string.update_failed, page)
+        val first = UpdateFailures.current.value!!
+        UpdateFailures.report(R.string.update_failed, page)
+        val second = UpdateFailures.current.value!!
+
+        assertNotEquals(first, second)
+        assertNotEquals(first.id, second.id)
+
+        UpdateFailures.consume(first)
+        assertEquals(second, UpdateFailures.current.value)
     }
 
     @Test
