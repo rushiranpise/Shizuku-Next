@@ -31,3 +31,37 @@ internal fun privateDnsSummary(state: PrivateDns.State?, profiles: List<PrivateD
         }
     }
 }
+
+/** All transient state of the add/edit dialog. A new state resets the whole dialog. */
+internal data class PrivateDnsEditorState(
+    val editing: PrivateDns.Profile? = null,
+    val name: String = "",
+    val hostname: String = "",
+    val showErrors: Boolean = false,
+    val presetMenuOpen: Boolean = false,
+    val testing: Boolean = false,
+    val testResult: Boolean? = null,
+    val session: Any = Any()
+)
+
+internal data class PrivateDnsHostCheck(
+    val problem: PrivateDns.HostnameProblem,
+    val duplicate: Boolean
+) {
+    val ok: Boolean get() = problem == PrivateDns.HostnameProblem.NONE && !duplicate
+}
+
+internal fun checkPrivateDnsHost(
+    profiles: List<PrivateDns.Profile>,
+    hostname: String,
+    exceptId: String? = null
+): PrivateDnsHostCheck {
+    val problem = PrivateDns.hostnameProblem(hostname)
+    val duplicate = problem == PrivateDns.HostnameProblem.NONE &&
+        PrivateDns.hasHostname(
+            profiles,
+            PrivateDns.normalizeHostname(hostname),
+            exceptId = exceptId
+        )
+    return PrivateDnsHostCheck(problem, duplicate)
+}

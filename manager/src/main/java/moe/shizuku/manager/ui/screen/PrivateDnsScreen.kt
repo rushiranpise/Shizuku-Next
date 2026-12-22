@@ -2,34 +2,12 @@ package moe.shizuku.manager.ui.screen
 
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.annotation.StringRes
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,12 +16,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import java.text.SimpleDateFormat
@@ -56,16 +32,8 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.manage.PrivateDns
 import moe.shizuku.manager.manage.PrivateDnsBackup
-import moe.shizuku.manager.manage.PrivateDnsPresets
 import moe.shizuku.manager.start.canWriteSecureSettings
-import moe.shizuku.manager.ui.component.AppAlertDialog
 import moe.shizuku.manager.ui.component.CenteredMessage
-import moe.shizuku.manager.ui.component.ChoiceRow
-import moe.shizuku.manager.ui.component.PillButton
-import moe.shizuku.manager.ui.component.PillButtonQuiet
-import moe.shizuku.manager.ui.component.SegmentedColumn
-import moe.shizuku.manager.ui.component.SegmentedListItem
-import moe.shizuku.manager.ui.component.televisionTextInput
 
 /**
  * The Private DNS screen in Labs.
@@ -79,7 +47,6 @@ import moe.shizuku.manager.ui.component.televisionTextInput
  * QuickTile Settings uses. The list itself is kept in the app's preferences, so the general
  * settings backup already carries it as well.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PrivateDnsScreen(bottomPadding: Dp, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -92,19 +59,10 @@ fun PrivateDnsScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var profiles by remember { mutableStateOf(emptyList<PrivateDns.Profile>()) }
     var canWrite by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
-    var actionsMenu by remember { mutableStateOf(false) }
     var profileMenuFor by remember { mutableStateOf<String?>(null) }
-
-    var adding by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<PrivateDns.Profile?>(null) }
+    var editor by remember { mutableStateOf<PrivateDnsEditorState?>(null) }
     var deleting by remember { mutableStateOf<PrivateDns.Profile?>(null) }
     var pendingReplace by remember { mutableStateOf<PrivateDnsBackup.Decoded?>(null) }
-    var nameField by remember { mutableStateOf("") }
-    var hostField by remember { mutableStateOf("") }
-    var showErrors by remember { mutableStateOf(false) }
-    var presetMenuOpen by remember { mutableStateOf(false) }
-    var dialogTesting by remember { mutableStateOf(false) }
-    var dialogTestResult by remember { mutableStateOf<Boolean?>(null) }
     var testingId by remember { mutableStateOf<String?>(null) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -127,6 +85,25 @@ fun PrivateDnsScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
     fun toast(message: String) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+
+    fun openEditor(
+        profile: PrivateDns.Profile? = null,
+        hostname: String = profile?.hostname.orEmpty()
+    ) {
+        editor = PrivateDnsEditorState(
+            editing = profile,
+            name = profile?.name.orEmpty(),
+            hostname = hostname
+        )
+    }
+
+    fun closeEditor() {
+        editor = null
+    }
+
+    fun updateEditor(change: (PrivateDnsEditorState) -> PrivateDnsEditorState) {
+        editor = editor?.let(change)
     }
 
     fun applyTarget(target: PrivateDns.State, label: String) {
@@ -162,32 +139,43 @@ fun PrivateDnsScreen(bottomPadding: Dp, onBack: () -> Unit) {
     }
 
     fun testEditorHost() {
-        val host = PrivateDns.normalizeHostname(hostField)
-        val problem = PrivateDns.hostnameProblem(hostField)
-        if (problem != PrivateDns.HostnameProblem.NONE ||
-            PrivateDns.hasHostname(profiles, host, exceptId = editing?.id)
+        val current = editor ?: return
+        if (!checkPrivateDnsHost(
+                profiles,
+                current.hostname,
+                exceptId = current.editing?.id
+            ).ok
         ) {
-            showErrors = true
+            updateEditor { it.copy(showErrors = true) }
             return
         }
-        val testedHost = host
+        val testedHost = PrivateDns.normalizeHostname(current.hostname)
+        val session = current.session
         scope.launch {
-            dialogTesting = true
-            dialogTestResult = null
+            val started = editor?.takeIf { it.session === session } ?: return@launch
+            editor = started.copy(testing = true, testResult = null)
             val reachable = PrivateDns.isReachable(testedHost)
-            dialogTesting = false
-            if (PrivateDns.normalizeHostname(hostField) == testedHost) {
-                dialogTestResult = reachable
-            }
+            val latest = editor?.takeIf { it.session === session } ?: return@launch
+            editor = latest.copy(
+                testing = false,
+                testResult = if (PrivateDns.normalizeHostname(latest.hostname) == testedHost) {
+                    reachable
+                } else {
+                    latest.testResult
+                }
+            )
         }
     }
 
-    fun saveEditor() {
-        val name = nameField.trim()
-        val host = PrivateDns.normalizeHostname(hostField)
-        if (name.isEmpty() || !PrivateDns.isValidHostname(host)) return
-        val old = editing
-        if (PrivateDns.hasHostname(profiles, host, exceptId = old?.id)) return
+    fun saveEditor(current: PrivateDnsEditorState) {
+        val name = current.name.trim()
+        val host = PrivateDns.normalizeHostname(current.hostname)
+        val old = current.editing
+        if (name.isEmpty() ||
+            !checkPrivateDnsHost(profiles, host, exceptId = old?.id).ok
+        ) {
+            return
+        }
         val wasActive = old != null && PrivateDns.isActive(state, old)
         val creatingCustom = old == null || old.isPredefined
         if (creatingCustom &&
@@ -223,8 +211,7 @@ fun PrivateDnsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 return@launch
             }
             val (saved, applied) = outcome
-            adding = false
-            editing = null
+            closeEditor()
             toast(
                 if (applied) context.getString(R.string.private_dns_saved, saved.name)
                 else context.getString(R.string.private_dns_apply_failed)
@@ -322,57 +309,19 @@ fun PrivateDnsScreen(bottomPadding: Dp, onBack: () -> Unit) {
     }
 
     val sortedProfiles = remember(profiles) { PrivateDns.sortedProfiles(profiles) }
-    val currentState = state
-    val activeHost = currentState?.takeIf { it.mode == PrivateDns.Mode.HOSTNAME }
-        ?.hostname.orEmpty()
-    val unsavedCurrent = activeHost.isNotEmpty() &&
-        PrivateDns.activeProfile(currentState, profiles) == null
+    val activeHost = state
+        ?.takeIf { it.mode == PrivateDns.Mode.HOSTNAME }
+        ?.hostname
+        .orEmpty()
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.tab_private_dns)) },
-            windowInsets = watchTopAppBarInsets(),
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                }
-            },
-            actions = {
-                IconButton(onClick = { version++ }) {
-                    Icon(
-                        Icons.Outlined.Refresh,
-                        contentDescription = stringResource(R.string.device_refresh)
-                    )
-                }
-                Box {
-                    IconButton(onClick = { actionsMenu = true }) {
-                        Icon(
-                            Icons.Outlined.MoreVert,
-                            contentDescription = stringResource(R.string.private_dns_actions)
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = actionsMenu,
-                        onDismissRequest = { actionsMenu = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.private_dns_import)) },
-                            onClick = {
-                                actionsMenu = false
-                                openFile.launch(arrayOf("*/*"))
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.private_dns_export)) },
-                            onClick = {
-                                actionsMenu = false
-                                val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US)
-                                    .format(Date())
-                                createFile.launch("shizuku-private-dns-$stamp.json")
-                            }
-                        )
-                    }
-                }
+        PrivateDnsTopBar(
+            onBack = onBack,
+            onRefresh = { version++ },
+            onImport = { openFile.launch(arrayOf("*/*")) },
+            onExport = {
+                val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+                createFile.launch("shizuku-private-dns-$stamp.json")
             }
         )
 
@@ -389,514 +338,108 @@ fun PrivateDnsScreen(bottomPadding: Dp, onBack: () -> Unit) {
         if (!loaded) {
             CenteredMessage { LoadingIndicator() }
         } else {
-            val listState = rememberLazyListState()
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    top = 8.dp,
-                    end = 16.dp,
-                    bottom = bottomPadding
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                item {
-                    Text(
-                        text = privateDnsSummary(state, profiles),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 4.dp)
+            PrivateDnsScreenList(
+                state = state,
+                profiles = profiles,
+                sortedProfiles = sortedProfiles,
+                activeHost = activeHost,
+                busy = busy,
+                canWrite = canWrite,
+                testingId = testingId,
+                profileMenuFor = profileMenuFor,
+                bottomPadding = bottomPadding,
+                onSelectMode = { mode ->
+                    val label = context.getString(
+                        if (mode == PrivateDns.Mode.OFF) R.string.private_dns_off
+                        else R.string.private_dns_auto
                     )
-                }
-
-                if (unsavedCurrent) {
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = stringResource(R.string.private_dns_current_unsaved),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 4.dp)
-                            )
-                            PillButtonQuiet(
-                                onClick = {
-                                    editing = null
-                                    adding = true
-                                    nameField = ""
-                                    hostField = activeHost
-                                    showErrors = false
-                                    presetMenuOpen = false
-                                    dialogTesting = false
-                                    dialogTestResult = null
-                                },
-                                enabled = !busy
-                            ) {
-                                Text(stringResource(R.string.private_dns_save_current))
-                            }
-                        }
-                    }
-                }
-
-                if (!canWrite) {
-                    item {
-                        Text(
-                            text = stringResource(R.string.private_dns_needs_permission),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        )
-                    }
-                }
-
-                item {
-                    Text(
-                        text = stringResource(R.string.private_dns_mode_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.padding(horizontal = 4.dp)
+                    applyTarget(PrivateDns.State(mode), label)
+                },
+                onSaveCurrent = { openEditor(hostname = activeHost) },
+                onAdd = { openEditor() },
+                onSelectProfile = { profile ->
+                    applyTarget(
+                        PrivateDns.State(PrivateDns.Mode.HOSTNAME, profile.hostname),
+                        profile.name
                     )
+                },
+                onMenuOpen = { profileMenuFor = it },
+                onMenuDismiss = { profileMenuFor = null },
+                onEditProfile = { profile ->
+                    profileMenuFor = null
+                    openEditor(profile)
+                },
+                onTestProfile = { profile ->
+                    profileMenuFor = null
+                    testProfile(profile)
+                },
+                onDeleteProfile = { profile ->
+                    profileMenuFor = null
+                    deleting = profile
                 }
-
-                item {
-                    SegmentedColumn {
-                        item {
-                            ChoiceRow(
-                                selected = state?.mode == PrivateDns.Mode.OFF,
-                                label = stringResource(R.string.private_dns_off),
-                                supporting = stringResource(R.string.private_dns_off_summary),
-                                enabled = !busy,
-                                onClick = {
-                                    applyTarget(
-                                        PrivateDns.State(PrivateDns.Mode.OFF),
-                                        context.getString(R.string.private_dns_off)
-                                    )
-                                }
-                            )
-                        }
-                        item {
-                            ChoiceRow(
-                                selected = state?.mode == PrivateDns.Mode.AUTO,
-                                label = stringResource(R.string.private_dns_auto),
-                                supporting = stringResource(R.string.private_dns_auto_summary),
-                                enabled = !busy,
-                                onClick = {
-                                    applyTarget(
-                                        PrivateDns.State(PrivateDns.Mode.AUTO),
-                                        context.getString(R.string.private_dns_auto)
-                                    )
-                                }
-                            )
-                        }
-                    }
-                }
-
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
-                            Text(
-                                text = stringResource(R.string.private_dns_profiles),
-                                style = MaterialTheme.typography.titleSmall
-                            )
-                            Text(
-                                text = stringResource(R.string.private_dns_profiles_summary),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        PillButton(
-                            onClick = {
-                                editing = null
-                                adding = true
-                                nameField = ""
-                                hostField = ""
-                                showErrors = false
-                                presetMenuOpen = false
-                                dialogTesting = false
-                                dialogTestResult = null
-                            },
-                            enabled = !busy
-                        ) {
-                            Text(stringResource(R.string.private_dns_add))
-                        }
-                    }
-                }
-
-                if (sortedProfiles.isEmpty()) {
-                    item {
-                        Text(
-                            text = stringResource(R.string.private_dns_profiles_empty),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        )
-                    }
-                } else {
-                    item {
-                        SegmentedColumn {
-                            sortedProfiles.forEach { profile ->
-                                item {
-                                    ProfileRow(
-                                        profile = profile,
-                                        active = PrivateDns.isActive(state, profile),
-                                        busy = busy,
-                                        testing = testingId == profile.id,
-                                        testEnabled = testingId == null,
-                                        menuOpen = profileMenuFor == profile.id,
-                                        onSelect = {
-                                            applyTarget(
-                                                PrivateDns.State(
-                                                    PrivateDns.Mode.HOSTNAME,
-                                                    profile.hostname
-                                                ),
-                                                profile.name
-                                            )
-                                        },
-                                        onMenuOpen = { profileMenuFor = profile.id },
-                                        onMenuDismiss = { profileMenuFor = null },
-                                        onEdit = {
-                                            profileMenuFor = null
-                                            editing = profile
-                                            adding = false
-                                            nameField = profile.name
-                                            hostField = profile.hostname
-                                            showErrors = false
-                                            presetMenuOpen = false
-                                            dialogTesting = false
-                                            dialogTestResult = null
-                                        },
-                                        onTest = {
-                                            profileMenuFor = null
-                                            testProfile(profile)
-                                        },
-                                        onDelete = {
-                                            profileMenuFor = null
-                                            deleting = profile
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            )
         }
     }
 
-    if (adding || editing != null) {
-        val isEdit = editing != null
-        val nameOk = nameField.trim().isNotEmpty()
-        val hostProblem = PrivateDns.hostnameProblem(hostField)
-        val duplicateHost = hostProblem == PrivateDns.HostnameProblem.NONE &&
-            PrivateDns.hasHostname(
-                profiles,
-                PrivateDns.normalizeHostname(hostField),
-                exceptId = editing?.id
-            )
-        val hostOk = hostProblem == PrivateDns.HostnameProblem.NONE && !duplicateHost
-
-        AppAlertDialog(
-            onDismissRequest = {
-                if (!busy) {
-                    adding = false
-                    editing = null
-                    presetMenuOpen = false
-                    dialogTesting = false
-                    dialogTestResult = null
+    editor?.let { current ->
+        PrivateDnsEditorDialog(
+            editor = current,
+            profiles = profiles,
+            busy = busy,
+            onNameChange = { value ->
+                updateEditor {
+                    it.copy(name = value.take(PrivateDns.MAX_PROFILE_NAME_LENGTH))
                 }
             },
-            title = {
-                Text(
-                    stringResource(
-                        if (isEdit) R.string.private_dns_edit else R.string.private_dns_add
+            onHostnameChange = { value ->
+                updateEditor { it.copy(hostname = value, testResult = null) }
+            },
+            onPresetMenuOpen = {
+                updateEditor { it.copy(presetMenuOpen = true) }
+            },
+            onPresetMenuDismiss = {
+                updateEditor { it.copy(presetMenuOpen = false) }
+            },
+            onPresetPick = { preset ->
+                updateEditor {
+                    it.copy(
+                        name = preset.name,
+                        hostname = preset.hostname,
+                        showErrors = false,
+                        presetMenuOpen = false,
+                        testing = false,
+                        testResult = null
                     )
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        PillButtonQuiet(
-                            onClick = { presetMenuOpen = true },
-                            enabled = !busy,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(R.string.private_dns_choose_preset))
-                        }
-                        DropdownMenu(
-                            expanded = presetMenuOpen,
-                            onDismissRequest = { presetMenuOpen = false }
-                        ) {
-                            PrivateDnsPresets.all.forEach { preset ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(preset.name)
-                                            Text(
-                                                preset.hostname,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    },
-                                    onClick = {
-                                        nameField = preset.name
-                                        hostField = preset.hostname
-                                        showErrors = false
-                                        presetMenuOpen = false
-                                        dialogTesting = false
-                                        dialogTestResult = null
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    OutlinedTextField(
-                        value = nameField,
-                        onValueChange = {
-                            nameField = it.take(PrivateDns.MAX_PROFILE_NAME_LENGTH)
-                        },
-                        singleLine = true,
-                        enabled = !busy,
-                        label = { Text(stringResource(R.string.private_dns_name)) },
-                        isError = showErrors && !nameOk,
-                        supportingText = if (showErrors && !nameOk) {
-                            { Text(stringResource(R.string.private_dns_name_required)) }
-                        } else {
-                            null
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .televisionTextInput()
-                    )
-                    OutlinedTextField(
-                        value = hostField,
-                        onValueChange = {
-                            hostField = it
-                            dialogTestResult = null
-                        },
-                        singleLine = true,
-                        enabled = !busy,
-                        label = { Text(stringResource(R.string.private_dns_hostname)) },
-                        isError = showErrors && !hostOk,
-                        supportingText = {
-                            Text(
-                                when {
-                                    showErrors && duplicateHost -> stringResource(
-                                        R.string.private_dns_hostname_duplicate
-                                    )
-
-                                    showErrors && hostProblem != PrivateDns.HostnameProblem.NONE ->
-                                        stringResource(hostnameProblemRes(hostProblem))
-
-                                    else -> stringResource(R.string.private_dns_hostname_hint)
-                                }
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .televisionTextInput()
-                    )
-                    PillButtonQuiet(
-                        onClick = { testEditorHost() },
-                        enabled = !busy && !dialogTesting && hostOk,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.private_dns_test))
-                    }
-                    when {
-                        dialogTesting -> Text(
-                            text = stringResource(R.string.private_dns_testing),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        dialogTestResult != null -> Text(
-                            text = stringResource(
-                                if (dialogTestResult == true) {
-                                    R.string.private_dns_test_reachable
-                                } else {
-                                    R.string.private_dns_test_unreachable
-                                }
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (dialogTestResult == true) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.error
-                            }
-                        )
-                    }
                 }
             },
-            confirmButton = {
-                PillButton(
-                    enabled = !busy,
-                    onClick = {
-                        showErrors = true
-                        if (nameOk && hostOk) saveEditor()
-                    }
-                ) {
-                    Text(stringResource(R.string.private_dns_save))
-                }
-            },
-            dismissButton = {
-                PillButtonQuiet(
-                    enabled = !busy,
-                    onClick = {
-                        adding = false
-                        editing = null
-                        presetMenuOpen = false
-                        dialogTesting = false
-                        dialogTestResult = null
-                    }
-                ) {
-                    Text(stringResource(android.R.string.cancel))
-                }
+            onTest = { testEditorHost() },
+            onClose = { if (!busy) closeEditor() },
+            onSave = {
+                val latest = editor ?: current
+                editor = latest.copy(showErrors = true)
+                saveEditor(latest)
             }
         )
     }
 
     deleting?.let { profile ->
-        AppAlertDialog(
-            onDismissRequest = { if (!busy) deleting = null },
-            title = { Text(stringResource(R.string.private_dns_delete)) },
-            text = {
-                Text(
-                    stringResource(R.string.private_dns_delete_message, profile.name),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            },
-            confirmButton = {
-                PillButton(
-                    enabled = !busy,
-                    onClick = { deleteProfile(profile) }
-                ) {
-                    Text(stringResource(R.string.private_dns_delete))
-                }
-            },
-            dismissButton = {
-                PillButtonQuiet(
-                    enabled = !busy,
-                    onClick = { deleting = null }
-                ) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            }
+        PrivateDnsDeleteDialog(
+            profile = profile,
+            busy = busy,
+            onConfirm = { deleteProfile(profile) },
+            onDismiss = { deleting = null }
         )
     }
 
     pendingReplace?.let { decoded ->
-        AppAlertDialog(
-            onDismissRequest = { pendingReplace = null },
-            title = { Text(stringResource(R.string.private_dns_import_replace_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.private_dns_import_replace_message,
-                        profiles.size,
-                        decoded.profiles.size
-                    ),
-                    style = MaterialTheme.typography.bodyMedium
-                )
+        PrivateDnsReplaceDialog(
+            currentCount = profiles.size,
+            replacementCount = decoded.profiles.size,
+            onConfirm = {
+                pendingReplace = null
+                commitImport(decoded)
             },
-            confirmButton = {
-                PillButton(onClick = {
-                    pendingReplace = null
-                    commitImport(decoded)
-                }) {
-                    Text(stringResource(R.string.private_dns_import))
-                }
-            },
-            dismissButton = {
-                PillButtonQuiet(onClick = { pendingReplace = null }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            }
+            onDismiss = { pendingReplace = null }
         )
     }
-}
-
-/** One saved profile: tapping the row switches to it, and its menu edits or deletes it. */
-@Composable
-private fun ProfileRow(
-    profile: PrivateDns.Profile,
-    active: Boolean,
-    busy: Boolean,
-    testing: Boolean,
-    testEnabled: Boolean,
-    menuOpen: Boolean,
-    onSelect: () -> Unit,
-    onMenuOpen: () -> Unit,
-    onMenuDismiss: () -> Unit,
-    onEdit: () -> Unit,
-    onTest: () -> Unit,
-    onDelete: () -> Unit
-) {
-    SegmentedListItem(
-        leadingContent = {
-            RadioButton(selected = active, onClick = null, enabled = !busy)
-        },
-        headlineContent = { Text(profile.name) },
-        supportingContent = { Text(profile.hostname) },
-        trailingContent = {
-            if (testing) {
-                Box(
-                    modifier = Modifier.size(48.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    LoadingIndicator(modifier = Modifier.size(24.dp))
-                }
-            } else {
-                Box {
-                    IconButton(
-                        onClick = onMenuOpen,
-                        enabled = !busy
-                    ) {
-                        Icon(
-                            Icons.Outlined.MoreVert,
-                            contentDescription = stringResource(
-                                R.string.private_dns_profile_actions,
-                                profile.name
-                            )
-                        )
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = onMenuDismiss) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.private_dns_edit)) },
-                            onClick = onEdit
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.private_dns_test)) },
-                            enabled = testEnabled,
-                            onClick = onTest
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.private_dns_delete)) },
-                            onClick = onDelete
-                        )
-                    }
-                }
-            }
-        },
-        enabled = !busy,
-        onClick = if (testing) null else onSelect
-    )
-}
-
-@StringRes
-private fun hostnameProblemRes(problem: PrivateDns.HostnameProblem): Int = when (problem) {
-    PrivateDns.HostnameProblem.EMPTY -> R.string.private_dns_hostname_empty
-    PrivateDns.HostnameProblem.IP_ADDRESS -> R.string.private_dns_hostname_ip
-    PrivateDns.HostnameProblem.URL_SCHEME -> R.string.private_dns_hostname_scheme
-    PrivateDns.HostnameProblem.URL_PATH -> R.string.private_dns_hostname_path
-    PrivateDns.HostnameProblem.PORT -> R.string.private_dns_hostname_port
-    PrivateDns.HostnameProblem.INVALID, PrivateDns.HostnameProblem.NONE ->
-        R.string.private_dns_hostname_invalid
 }
