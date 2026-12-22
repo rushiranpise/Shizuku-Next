@@ -148,6 +148,7 @@ import moe.shizuku.manager.ui.screen.ManageScreen
 import moe.shizuku.manager.ui.screen.CatalogKind
 import moe.shizuku.manager.ui.screen.CatalogScreen
 import moe.shizuku.manager.ui.screen.PermissionsScreen
+import moe.shizuku.manager.ui.screen.PrivateDnsScreen
 import moe.shizuku.manager.ui.screen.SettingsScreen
 import moe.shizuku.manager.ui.screen.ShellScreen
 import moe.shizuku.manager.ui.screen.ModulesScreen
@@ -235,6 +236,9 @@ enum class Detail(
     /** Which of the app's quick settings tiles the system's tile picker offers. */
     QUICK_TILES,
 
+    /** Private DNS mode and saved hostname profiles, with the matching quick settings tile. */
+    PRIVATE_DNS,
+
     /** The community's module index, shown here only when there was no browser to open it in. */
     MORE_APPS;
 
@@ -286,7 +290,9 @@ private val tabs = listOf(
 fun ShizukuApp(
     onRunSetup: () -> Unit,
     openShell: Boolean = false,
-    onShellOpened: () -> Unit = {}
+    onShellOpened: () -> Unit = {},
+    openPrivateDns: Boolean = false,
+    onPrivateDnsOpened: () -> Unit = {}
 ) {
     ShizukuTheme {
         var alwaysShowNavigationBar by remember {
@@ -320,6 +326,12 @@ fun ShizukuApp(
                     if (openShell) {
                         detail = Detail.SHELL
                         onShellOpened()
+                    }
+                }
+                LaunchedEffect(openPrivateDns) {
+                    if (openPrivateDns) {
+                        detail = Detail.PRIVATE_DNS
+                        onPrivateDnsOpened()
                     }
                 }
                 val pagerState = rememberPagerState(pageCount = { tabs.size })
@@ -440,6 +452,11 @@ fun ShizukuApp(
                             )
 
                             Detail.QUICK_TILES -> QuickTilesScreen(
+                                bottomPadding = 0.dp,
+                                onBack = { detail = null }
+                            )
+
+                            Detail.PRIVATE_DNS -> PrivateDnsScreen(
                                 bottomPadding = 0.dp,
                                 onBack = { detail = null }
                             )

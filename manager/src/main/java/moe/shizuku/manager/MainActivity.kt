@@ -42,6 +42,9 @@ class MainActivity : FragmentActivity() {
     /** Set when the shade's shell tile starts this activity, so the app can open that screen. */
     private var openShell by mutableStateOf(false)
 
+    /** Set when the Private DNS picker's Manage profiles button opens the app. */
+    private var openPrivateDns by mutableStateOf(false)
+
     private fun requestNotificationPermission() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
@@ -120,7 +123,9 @@ class MainActivity : FragmentActivity() {
                 ShizukuApp(
                     onRunSetup = { setup = true },
                     openShell = openShell,
-                    onShellOpened = { openShell = false }
+                    onShellOpened = { openShell = false },
+                    openPrivateDns = openPrivateDns,
+                    onPrivateDnsOpened = { openPrivateDns = false }
                 )
             }
         }
@@ -159,6 +164,10 @@ class MainActivity : FragmentActivity() {
 
         if (intent.getBooleanExtra(AppConstants.EXTRA_OPEN_SHELL, false)) {
             openShell = true
+        }
+
+        if (intent.getBooleanExtra(AppConstants.EXTRA_OPEN_PRIVATE_DNS, false)) {
+            openPrivateDns = true
         }
 
         if (intent.getBooleanExtra(AppConstants.EXTRA_SHOW_PAIRING_DIALOG, false)) {

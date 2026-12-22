@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.material.icons.outlined.Extension
@@ -68,6 +69,7 @@ import moe.shizuku.manager.manage.ForceDark
 import moe.shizuku.manager.manage.Hiding
 import moe.shizuku.manager.manage.AutoStartGate
 import moe.shizuku.manager.manage.PackageTools
+import moe.shizuku.manager.manage.PrivateDns
 import moe.shizuku.manager.manage.RingerLock
 import moe.shizuku.manager.manage.RotationOverride
 import moe.shizuku.manager.ui.Detail
@@ -176,6 +178,13 @@ fun LabsScreen(bottomPadding: Dp, onOpenDetail: (Detail) -> Unit) {
         // nothing to apply, so a row whose switches could only fail is not offered.
         if (RotationOverride.isSupported()) {
             LabEntry(R.string.tab_rotation, Icons.Outlined.ScreenRotation, Detail.ROTATION)
+        } else {
+            null
+        },
+        // Private DNS is a system setting from Android 9 (API 28). On an older phone the
+        // row would only open a screen that cannot change anything.
+        if (PrivateDns.isSupported()) {
+            LabEntry(R.string.tab_private_dns, Icons.Outlined.Dns, Detail.PRIVATE_DNS)
         } else {
             null
         },
@@ -325,6 +334,14 @@ private fun activeFeatures(context: Context): Set<Detail> = buildSet {
     // The rotation row is doing something when its switch is on and any app has a mode.
     if (RotationOverride.isSupported() && RotationOverride.hasWorkToDo()) {
         add(Detail.ROTATION)
+    }
+
+    // Private DNS is worth a dot when a custom hostname is in force. Automatic and Off are the
+    // system defaults, which a row that lit up for either would never stop doing.
+    if (PrivateDns.isSupported() &&
+        PrivateDns.readState(context)?.mode == PrivateDns.Mode.HOSTNAME
+    ) {
+        add(Detail.PRIVATE_DNS)
     }
 
     // The accessibility manager is doing something when it is armed and at least one service is

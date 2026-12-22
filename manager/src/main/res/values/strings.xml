@@ -1446,6 +1446,57 @@
     <string name="lab_switch_could_not_change">%1$s could not be changed</string>
     <string name="lab_switch_locked">Unlock the phone to change this tile.</string>
 
+    <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
+    <string name="tab_private_dns">Private DNS</string>
+    <string name="private_dns_tile_picker_title">Choose Private DNS</string>
+    <string name="private_dns_state_on">On</string>
+    <string name="private_dns_mode_title">Private DNS mode</string>
+    <string name="private_dns_off">Off</string>
+    <string name="private_dns_off_summary">Private DNS is not used.</string>
+    <string name="private_dns_auto">Automatic</string>
+    <string name="private_dns_auto_summary">Uses the network DNS server, with encryption when the network supports it.</string>
+    <string name="private_dns_profiles">Saved DNS profiles</string>
+    <string name="private_dns_profiles_summary">Tap a profile to use it, or choose one from the quick settings tile.</string>
+    <string name="private_dns_profiles_empty">No saved DNS profiles. Add one to choose a hostname.</string>
+    <string name="private_dns_current_off">Current: Off</string>
+    <string name="private_dns_current_auto">Current: Automatic</string>
+    <string name="private_dns_current_profile">Current: %1$s (%2$s)</string>
+    <string name="private_dns_current_custom">Current: %1$s</string>
+    <string name="private_dns_current_on">Current: On</string>
+    <string name="private_dns_add">Add DNS</string>
+    <string name="private_dns_edit">Edit DNS</string>
+    <string name="private_dns_delete">Delete DNS</string>
+    <string name="private_dns_name">Name</string>
+    <string name="private_dns_hostname">DNS hostname</string>
+    <string name="private_dns_hostname_hint">For example: dns.example.com</string>
+    <string name="private_dns_name_required">Enter a name.</string>
+    <string name="private_dns_hostname_invalid">Enter a valid hostname, such as dns.example.com.</string>
+    <string name="private_dns_save">Save</string>
+    <string name="private_dns_delete_message">%1$s will be removed from the saved profiles. The phone keeps its current DNS setting.</string>
+    <string name="private_dns_deleted">%1$s deleted</string>
+    <string name="private_dns_saved">%1$s saved</string>
+    <string name="private_dns_applied">Private DNS set to %1$s</string>
+    <string name="private_dns_apply_failed">Could not change Private DNS. Start Shizuku or grant WRITE_SECURE_SETTINGS to this app.</string>
+    <string name="private_dns_needs_permission">To change Private DNS, start Shizuku or grant WRITE_SECURE_SETTINGS to this app.</string>
+    <string name="private_dns_unsupported">Private DNS needs Android 9 or later.</string>
+    <string name="private_dns_actions">Private DNS actions</string>
+    <string name="private_dns_profile_actions">Actions for %1$s</string>
+    <string name="private_dns_import">Import profiles</string>
+    <string name="private_dns_export">Export profiles</string>
+    <string name="private_dns_import_unreadable">Could not read this file as DNS profiles.</string>
+    <string name="private_dns_import_empty">The file has no valid DNS profiles. Nothing was changed.</string>
+    <string name="private_dns_import_replace_title">Replace saved profiles?</string>
+    <string name="private_dns_import_replace_message">%1$d profiles are saved here. Importing replaces them with %2$d profiles from the file.</string>
+    <string name="private_dns_imported">%1$d profiles imported</string>
+    <string name="private_dns_imported_skipped">%1$d profiles imported, %2$d entries skipped</string>
+    <string name="private_dns_exported">%1$d profiles written</string>
+    <string name="private_dns_unwritable">Could not write the file. Check the log for details.</string>
+    <string name="private_dns_action_failed">Could not change the saved profiles.</string>
+    <string name="private_dns_profiles_full">You can save up to 250 DNS profiles.</string>
+    <string name="private_dns_picker_manage">Manage profiles</string>
+    <string name="private_dns_picker_manage_summary">Add, edit, import or export DNS profiles</string>
+    <string name="private_dns_picker_empty">No saved profiles. Use Manage profiles to add one.</string>
+
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="labs_quick_tiles">Quick tiles</string>
