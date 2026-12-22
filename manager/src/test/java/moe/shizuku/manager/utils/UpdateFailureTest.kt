@@ -11,7 +11,7 @@ class UpdateFailureTest {
 
     @After
     fun clear() {
-        UpdateFailures.consume()
+        UpdateFailures.current.value?.let { UpdateFailures.consume(it) }
     }
 
     @Test
@@ -23,8 +23,20 @@ class UpdateFailureTest {
             UpdateFailures.current.value
         )
 
-        UpdateFailures.consume()
+        UpdateFailures.consume(UpdateFailure(R.string.update_failed, page))
         assertNull(UpdateFailures.current.value)
+    }
+
+    @Test
+    fun `dismissing an older dialog does not clear a newer failure`() {
+        val older = UpdateFailure(R.string.update_download_failed, "https://example.test/old")
+        val newer = UpdateFailure(R.string.update_failed, "https://example.test/new")
+        UpdateFailures.report(older)
+        UpdateFailures.report(newer)
+
+        UpdateFailures.consume(older)
+
+        assertEquals(newer, UpdateFailures.current.value)
     }
 
     @Test

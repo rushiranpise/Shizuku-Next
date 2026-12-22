@@ -37,7 +37,13 @@ object UpdateFailures {
         report(UpdateFailure(messageRes, releasePageUrl))
     }
 
-    fun consume() {
-        _current.value = null
+    /**
+     * Clears [failure] only if it is still the one stored.
+     *
+     * A newer failure may arrive between the dialog rendering and the dismiss tap; clearing the
+     * flow unconditionally would swallow that newer failure before it was ever shown.
+     */
+    fun consume(failure: UpdateFailure) {
+        _current.compareAndSet(failure, null)
     }
 }

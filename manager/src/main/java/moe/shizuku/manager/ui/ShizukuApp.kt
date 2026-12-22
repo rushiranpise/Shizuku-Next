@@ -568,7 +568,7 @@ fun ShizukuApp(
             UpdateFailureDialog(
                 messageRes = failure.messageRes,
                 releasePageUrl = failure.releasePageUrl,
-                onDismiss = UpdateFailures::consume
+                onDismiss = { UpdateFailures.consume(failure) }
             )
         }
     }
