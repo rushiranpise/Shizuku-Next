@@ -10,6 +10,7 @@ import android.provider.Settings
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
@@ -67,6 +68,20 @@ object SettingsHelper {
         launcher: ActivityResultLauncher<Intent>? = null,
         onComplete: ((Boolean) -> Unit)? = null
     ) {
+        CoroutineScope(Dispatchers.Main).launch {
+            when {
+                tryGrantBatteryExemption(context) -> onComplete?.invoke(true)
+                // Let the provided launcher deliver the dialog result.
+                launcher != null -> requestIgnoreBatteryOptimizations(context, launcher)
+                else -> {
+                    requestIgnoreBatteryOptimizations(context)
+                    onComplete?.invoke(false)
+                }
+            }
+        }
+    }
+
+    internal suspend fun tryGrantBatteryExemption(context: Context): Boolean {
         val pkg = context.packageName
         val cmds = listOf(
             "cmd deviceidle whitelist +$pkg",
@@ -77,7 +92,7 @@ object SettingsHelper {
             "cmd appops set $pkg AUTO_START allow"
         )
 
-        CoroutineScope(Dispatchers.IO).launch {
+        return withContext(Dispatchers.IO) {
             var success = false
 
             if (Shizuku.pingBinder()) {
@@ -91,36 +106,30 @@ object SettingsHelper {
                     ).apply { isAccessible = true }
 
                     for (cmd in cmds) {
+                        ensureActive()
                         val process = newProcess.invoke(null, arrayOf("sh", "-c", cmd), null, null) as? Process
                         process?.waitFor()
                     }
                     success = isIgnoringBatteryOptimizations(context)
                 } catch (e: Throwable) {
+                    ensureActive()
                     Log.w(TAG, "Privileged battery whitelist via Shizuku failed", e)
                 }
             }
 
             if (!success && Shell.isAppGrantedRoot() == true) {
                 try {
-                    for (cmd in cmds) Shell.cmd(cmd).exec()
+                    for (cmd in cmds) {
+                        ensureActive()
+                        Shell.cmd(cmd).exec()
+                    }
                     success = isIgnoringBatteryOptimizations(context)
                 } catch (e: Throwable) {
+                    ensureActive()
                     Log.w(TAG, "Privileged battery whitelist via root failed", e)
                 }
             }
-
-            withContext(Dispatchers.Main) {
-                when {
-                    success -> onComplete?.invoke(true)
-                    // Let the provided launcher deliver the dialog result.
-                    launcher != null -> requestIgnoreBatteryOptimizations(context, launcher)
-                    else -> {
-                        requestIgnoreBatteryOptimizations(context)
-                        onComplete?.invoke(false)
-                    }
-                }
-            }
+            success
         }
     }
-
 }

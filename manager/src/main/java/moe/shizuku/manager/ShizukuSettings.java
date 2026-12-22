@@ -229,30 +229,34 @@ public class ShizukuSettings {
         int ROOT = 3;
 
         /**
-         * Wireless debugging with the no-network experiment pinned on.
-         *
-         * The experiment used to be a setting somebody had to remember to switch on beside
-         * the method, which is two settings that can disagree about how a start should work.
-         * As a method it says what it does, and it is offered only while that experiment is
-         * enabled, since without it there is nothing to choose.
+         * Wireless debugging with the no-network experiment pinned on for this attempt.
+         * Older builds also saved it as a distinct method, offered only while the experiment
+         * was enabled. That kept two settings from disagreeing, but turning on the experiment
+         * could replace an unrelated default. Keep the pin for queued work and derive it from
+         * the wireless option for new requests, leaving ordinary wireless fallback available.
          */
         int WIRELESS_NO_NETWORK = 4;
     }
 
     @StartMethod
-    public static int getStartMethod() {
+    public static synchronized int getStartMethod() {
         SharedPreferences prefs = getPreferences();
         if (prefs.contains(Keys.KEY_START_METHOD)) {
-            int method = prefs.getInt(Keys.KEY_START_METHOD, StartMethod.WIRELESS);
+            int stored = prefs.getInt(Keys.KEY_START_METHOD, StartMethod.WIRELESS);
+            int method = stored == StartMethod.WIRELESS_NO_NETWORK ? StartMethod.WIRELESS : stored;
             // Wireless debugging is Android 11 and newer. A setting carried over from a newer
             // device, or stored before this check existed, would otherwise send every start to
             // a method this Android version cannot run. Android never becomes older, so the
             // stored choice can be moved to USB for good.
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R
-                    && (method == StartMethod.WIRELESS
-                    || method == StartMethod.WIRELESS_NO_NETWORK)) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && method == StartMethod.WIRELESS) {
                 method = StartMethod.USB;
-                prefs.edit().putInt(Keys.KEY_START_METHOD, method).apply();
+            }
+            if (method != stored) {
+                SharedPreferences.Editor editor = prefs.edit().putInt(Keys.KEY_START_METHOD, method);
+                if (method == StartMethod.WIRELESS && !prefs.contains(Keys.KEY_FORCE_WIRELESS_DEBUGGING)) {
+                    editor.putBoolean(Keys.KEY_FORCE_WIRELESS_DEBUGGING, true);
+                }
+                editor.apply();
             }
             return method;
         }
@@ -274,7 +278,7 @@ public class ShizukuSettings {
         return method;
     }
 
-    public static void setStartMethod(@StartMethod int method) {
+    public static synchronized void setStartMethod(@StartMethod int method) {
         getPreferences().edit().putInt(Keys.KEY_START_METHOD, method).apply();
     }
 
@@ -626,6 +630,11 @@ public class ShizukuSettings {
      * normally refuse to grant. Nothing relies on it, so a start that cannot use it simply
      * behaves as it did before.
      */
+    public static boolean startsWithoutWifi(@StartMethod int method) {
+        return method == StartMethod.WIRELESS_NO_NETWORK
+                || (method == StartMethod.WIRELESS && getForceWirelessDebugging());
+    }
+
     public static boolean getForceWirelessDebugging() {
         return getPreferences().getBoolean(Keys.KEY_FORCE_WIRELESS_DEBUGGING, false);
     }

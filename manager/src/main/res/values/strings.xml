@@ -742,6 +742,11 @@
     <string name="intents_watchdog_on">Watchdog on</string>
     <string name="intents_watchdog_off">Watchdog off</string>
     <string name="intents_watchdog_toggle">Watchdog toggle</string>
+    <string name="home_choose_start_method">Choose startup method</string>
+    <string name="home_next_start_method">Next startup: %1$s</string>
+    <string name="home_root_not_detected">Root access has not been detected</string>
+    <string name="home_set_default_start_method">Set as default</string>
+    <string name="home_start_via_adb_command">Start with ADB command</string>
     <string name="intents_adb_command">Start via Computer</string>
     <string name="intents_status_broadcast">Status broadcast</string>
     <string name="intents_status_broadcast_extra">status extra: 1 = running, 0 = not</string>
@@ -844,7 +849,7 @@
     <string name="settings_forced_off_override">Start without Wi-Fi normally turns this off. You can change it, but that start may stop working.</string>
     <string name="settings_forced_on_override">Start without Wi-Fi needs this on here. You can turn it off, but that start will stop working.</string>
     <string name="settings_force_wireless_debugging">Start without Wi-Fi (experimental)</string>
-    <string name="settings_force_wireless_debugging_summary">Tries to start Shizuku without Wi-Fi or USB debugging. Supported on Android 11 to 16. It turns off the Wi-Fi wait and automatic wireless debugging once; you can switch them back on.</string>
+    <string name="settings_force_wireless_debugging_summary">Try without Wi-Fi first. Repeated connection failures trigger normal wireless debugging. Retries stop if the device rejects pairing or the start command was sent. Android 17 uses the classic ADB port. Enabling this turns off the Wi-Fi wait and stops Shizuku from automatically disabling wireless debugging. You can turn both options back on.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the
          same thing about the permission the write needs. -->
     <string name="settings_needs_write_secure_settings">Needs the WRITE_SECURE_SETTINGS permission. Start Shizuku once to grant it, then come back.</string>

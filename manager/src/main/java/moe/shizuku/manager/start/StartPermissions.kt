@@ -51,6 +51,7 @@ fun Context.needsLocalNetworkPermissionFor(@ShizukuSettings.StartMethod method: 
     val permission = localNetworkPermission() ?: return false
     if (hasPermission(permission)) return false
     return method == ShizukuSettings.StartMethod.WIRELESS ||
+        method == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK ||
         EnvironmentUtils.getAdbTcpPort() <= 0
 }
 
@@ -265,9 +266,7 @@ fun localHotspotPermission(): String? =
 fun Context.needsLocalHotspotPermissionFor(@ShizukuSettings.StartMethod method: Int): Boolean {
     val permission = localHotspotPermission() ?: return false
     if (hasPermission(permission)) return false
-    return method == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK ||
-        (method == ShizukuSettings.StartMethod.WIRELESS &&
-            ShizukuSettings.getForceWirelessDebugging())
+    return ShizukuSettings.startsWithoutWifi(method)
 }
 
 /**

@@ -2,6 +2,7 @@ package moe.shizuku.manager.ui.screen
 
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -86,6 +87,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
 import androidx.lifecycle.Lifecycle
@@ -93,6 +95,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -240,7 +243,7 @@ fun SettingsScreen(
     }
     var startMethod by remember { mutableStateOf(ShizukuSettings.getStartMethod()) }
     var adbFallback by remember { mutableStateOf(ShizukuSettings.getAdbFallback()) }
-    // Wireless debugging starts at Android 11. On older devices the wireless methods and the
+    // Wireless debugging starts at Android 11. On older devices the wireless method and the
     // rows that only exist to manage wireless debugging are not offered at all.
     val wirelessSupported = remember { StartMethodGuard.supportsWirelessDebugging() }
     var waitForWifi by remember { mutableStateOf(ShizukuSettings.getWaitForWifi()) }
@@ -249,11 +252,7 @@ fun SettingsScreen(
     var tcpMode by remember { mutableStateOf(ShizukuSettings.getTcpMode()) }
     // Whether this device's start without Wi-Fi rests on the classic port (a radio that drops Wi-Fi
     // for a hotspot, or SELinux not enforced); off the main thread, it reads selinuxfs.
-    val classicPortFallback by produceState(initialValue = false) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { AdbPortPersistence.needsClassicPortFallback(context) }.getOrDefault(false)
-        }
-    }
+    val classicPortFallback by classicPortFallbackState(context)
     // Read off the main thread: the policy and the server uid decide who can write the property.
     val selinuxNotEnforced by produceState(initialValue = false) {
         value = withContext(Dispatchers.IO) {
@@ -269,8 +268,7 @@ fun SettingsScreen(
     }
     // Start without Wi-Fi switches TCP mode on where it needs the classic port, but the switch
     // stays the user's after that. The warning in the row says what turning it off costs.
-    val forceWirelessNeedsTcp =
-        forceWireless && (EnvironmentUtils.isAdbWifiOverhauled() || classicPortFallback)
+    val forceWirelessNeedsTcp = forceWireless && classicPortFallback == true
     var tcpPort by remember { mutableStateOf(ShizukuSettings.getTcpPort().toString()) }
     var systemStartMethod by remember { mutableStateOf(ShizukuSettings.getSystemStartMethod()) }
     var updateMode by remember { mutableStateOf(ShizukuSettings.getUpdateMode()) }
@@ -385,7 +383,8 @@ fun SettingsScreen(
     var closeTcpDialog by remember { mutableStateOf(false) }
     var restartAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var restartWifiNote by remember { mutableStateOf(false) }
-    var batteryPrompt by remember { mutableStateOf<(() -> Unit)?>(null) }
+    // Save the target key rather than a lambda so configuration changes keep the pending toggle.
+    var batteryPrompt by rememberSaveable { mutableStateOf<String?>(null) }
     var restorePending by remember { mutableStateOf<SettingsBackup.Backup?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -458,34 +457,40 @@ fun SettingsScreen(
         writeSecureSettings = context.canWriteSecureSettings()
     }
 
-    // Root can be gone since the method was chosen (an OTA, root switched off in the
-    // manager), and the resolver then uses Wireless debugging for this start while keeping
-    // Root as the choice: root coming back restores it. Root is left out of the list below
-    // only while it cannot run. Both probes spawn a shell, hence off the main thread.
-    var rootAvailable by remember { mutableStateOf(false) }
-    var rootMethodDropped by remember { mutableStateOf(false) }
-    // Keyed on the switch as well as the screen: flipping ADB fallback changes whether Root is
-    // available (adbd root counts only while the fallback is allowed) and whether resolve()
-    // falls back at all, so the row and the dialog have to be worked out again right there
-    // rather than when the screen is next opened.
-    LaunchedEffect(adbFallback) {
-        withContext(Dispatchers.IO) {
-            StartMethodGuard.isAvailable(ShizukuSettings.StartMethod.ROOT) to
-                StartMethodGuard.resolve()
-        }.let { (available, resolved) ->
-            rootAvailable = available
-            // Read after resolving: the drop may have happened on the home screen
-            // already, and it is still worth explaining here.
-            rootMethodDropped = StartMethodGuard.droppedRoot
-            startMethod = resolved
+    DisposableEffect(context) {
+        val preferences = ShizukuSettings.getPreferences()
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            when (key) {
+                ShizukuSettings.Keys.KEY_START_ON_BOOT -> startOnBoot = ShizukuSettings.getStartOnBoot(context)
+                ShizukuSettings.Keys.KEY_START_METHOD -> startMethod = ShizukuSettings.getStartMethod()
+                ShizukuSettings.Keys.KEY_FORCE_WIRELESS_DEBUGGING ->
+                    forceWireless = ShizukuSettings.getForceWirelessDebugging()
+                ShizukuSettings.Keys.KEY_WAIT_FOR_WIFI -> waitForWifi = ShizukuSettings.getWaitForWifi()
+                ShizukuSettings.Keys.KEY_AUTO_DISABLE_WIRELESS_DEBUGGING ->
+                    autoDisableWireless = ShizukuSettings.getAutoDisableWirelessDebugging()
+                ShizukuSettings.Keys.KEY_TCP_MODE -> tcpMode = ShizukuSettings.getTcpMode()
+            }
+        }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    // Root can be gone since the method was chosen. The probe spawns a shell, hence off the main
+    // thread. The same answer controls the persistent-port row and the explanation on the method
+    // row, so the two screens do not disagree while ADB fallback is being toggled.
+    val rootAvailable by produceState<Boolean?>(null, adbFallback) {
+        value = null
+        value = withContext(Dispatchers.IO) {
+            StartMethodGuard.isAvailable(ShizukuSettings.StartMethod.ROOT)
         }
     }
+    val rootMethodDropped = startMethod == ShizukuSettings.StartMethod.ROOT && adbFallback && rootAvailable == false
 
     // Keep the row off devices where the property cannot be written: a shell-only Shizuku server
     // on an enforcing phone is refused by the platform. A saved port keeps the row visible so it
     // can still be turned off.
     val canOfferPersistentPort = canOfferPersistAdbPort(
-        rootAvailable = rootAvailable,
+        rootAvailable = rootAvailable == true,
         runningStartMethod = ShizukuSettings.getRunningStartMethod(),
         shizukuUid = shizukuUid,
         selinuxNotEnforced = selinuxNotEnforced,
@@ -562,10 +567,7 @@ fun SettingsScreen(
                             onSwitchChange =
                                 { checked ->
                                     if (checked && needsBatteryPrompt(context)) {
-                                        batteryPrompt = {
-                                            ShizukuSettings.setStartOnBoot(context, true)
-                                            startOnBoot = ShizukuSettings.getStartOnBoot(context)
-                                        }
+                                        batteryPrompt = ShizukuSettings.Keys.KEY_START_ON_BOOT
                                         startOnBoot = false
                                     } else {
                                         ShizukuSettings.setStartOnBoot(context, checked)
@@ -584,10 +586,7 @@ fun SettingsScreen(
                             onSwitchChange =
                                 { checked ->
                                     if (checked && needsBatteryPrompt(context)) {
-                                        batteryPrompt = {
-                                            ShizukuSettings.setWatchdog(context, true)
-                                            watchdog = true
-                                        }
+                                        batteryPrompt = ShizukuSettings.Keys.KEY_WATCHDOG
                                     } else {
                                         ShizukuSettings.setWatchdog(context, checked)
                                         watchdog = checked
@@ -707,10 +706,8 @@ fun SettingsScreen(
                             leadingContent = { SettingsIcon(Icons.Outlined.RocketLaunch) },
                             headlineContent = { Text(stringResource(R.string.settings_start_method)) },
                             supportingContent = {
-                                // Say why the row no longer reads Root, rather than changing
-                                // the setting behind the user's back without a word.
                                 Text(
-                                    stringResource(startMethodLabelRes(startMethod)) +
+                                    stringResource(startMethodLabelRes(startMethod, full = true)) +
                                         if (rootMethodDropped) {
                                             "\n" + stringResource(
                                                 if (wirelessSupported) {
@@ -827,91 +824,6 @@ fun SettingsScreen(
                                 }
                         )
                     }
-                    if (wirelessSupported) {
-                    item {
-                        // The experiment is a write to the settings provider, and a fresh
-                        // install has no WRITE_SECURE_SETTINGS to make it with: switching it
-                        // on there asks for a start that cannot happen, from a screen whose
-                        // own warning is then the only way out. So it is offered only once
-                        // the permission is there, which a running Shizuku grants itself - and
-                        // a switch that is already on stays operable, because a device that
-                        // reached that state has to be able to leave it.
-                        SegmentedListItem(
-                            centerSlots = true,
-                            leadingContent = { SettingsIcon(Icons.Outlined.WifiTethering) },
-                            headlineContent = { Text(stringResource(R.string.settings_force_wireless_debugging)) },
-                            supportingContent = {
-                                Text(
-                                    stringResource(
-                                        if (writeSecureSettings)
-                                            R.string.settings_force_wireless_debugging_summary
-                                        else R.string.settings_needs_write_secure_settings
-                                    )
-                                )
-                            },
-                            switchState = forceWireless,
-                            // On stays on offer so it can be turned back off: the state it
-                            // describes is the one that cannot start anything.
-                            switchEnabled = forceWireless || writeSecureSettings,
-                            onSwitchChange =
-                                { checked ->
-                                    // The two settings this one normally turns off are still
-                                    // turned off here, and both are rows in this same list,
-                                    // so the user can put them back: waiting for a network
-                                    // is the thing the attempt is trying to start without,
-                                    // and turning wireless debugging off when Shizuku stops
-                                    // would undo it on the way out.
-                                    if (checked) {
-                                        ShizukuSettings.setWaitForWifi(false)
-                                        waitForWifi = false
-                                        ShizukuSettings.getPreferences().edit()
-                                            .putBoolean(
-                                                ShizukuSettings.Keys.KEY_AUTO_DISABLE_WIRELESS_DEBUGGING,
-                                                false
-                                            ).apply()
-                                        autoDisableWireless = false
-                                        // Android 17 only, and the reason is the platform: it refuses
-                                        // to run adbd's wireless server without a wireless network,
-                                        // so there the classic port is this mode's only transport
-                                        // rather than the faster one. TCP mode is switched on with
-                                        // it, and the row below refuses to switch it off while this
-                                        // is on. Everywhere else the hotspot route still works and
-                                        // the two settings stay the user's to choose.
-                                        // The same on a device whose start without Wi-Fi
-                                        // rests on the classic port (a head unit whose radio
-                                        // drops Wi-Fi for a hotspot, or SELinux not enforced).
-                                        if (EnvironmentUtils.isAdbWifiOverhauled() || classicPortFallback) {
-                                            ShizukuSettings.setTcpMode(true)
-                                            tcpMode = true
-                                        }
-                                    }
-                                    ShizukuSettings.setForceWirelessDebugging(checked)
-                                    forceWireless = checked
-
-                                    // It is a start method as well as a setting, so switching
-                                    // it on makes that the default and switching it off takes
-                                    // the default back to plain wireless debugging. The two
-                                    // cannot then disagree about how a start should work, and
-                                    // nothing is left pointing at a method that is no longer
-                                    // offered.
-                                    if (checked) {
-                                        ShizukuSettings.setStartMethod(
-                                            ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK
-                                        )
-                                        startMethod =
-                                            ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK
-                                    } else if (startMethod ==
-                                        ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK
-                                    ) {
-                                        ShizukuSettings.setStartMethod(
-                                            ShizukuSettings.StartMethod.WIRELESS
-                                        )
-                                        startMethod = ShizukuSettings.StartMethod.WIRELESS
-                                    }
-                                }
-                        )
-                    }
-                    }
                     item {
                         SegmentedListItem(
                             centerSlots = true,
@@ -939,6 +851,36 @@ fun SettingsScreen(
             if (currentSection == SettingsSection.WIRELESS) {
             item {
                 SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
+                    if (wirelessSupported) {
+                    item {
+                        // The experiment is a write to the settings provider, and a fresh
+                        // install has no WRITE_SECURE_SETTINGS to make it with: switching it
+                        // on there asks for a start that cannot happen, from a screen whose
+                        // own warning is then the only way out. So it is offered only once
+                        // the permission is there, which a running Shizuku grants itself - and
+                        // a switch that is already on stays operable, because a device that
+                        // reached that state has to be able to leave it.
+                        SegmentedListItem(
+                            centerSlots = true,
+                            leadingContent = { SettingsIcon(Icons.Outlined.WifiTethering) },
+                            headlineContent = { Text(stringResource(R.string.settings_force_wireless_debugging)) },
+                            supportingContent = {
+                                Text(
+                                    stringResource(
+                                        if (writeSecureSettings)
+                                            R.string.settings_force_wireless_debugging_summary
+                                        else R.string.settings_needs_write_secure_settings
+                                    )
+                                )
+                            },
+                            switchState = forceWireless,
+                            // On stays on offer so it can be turned back off: the state it
+                            // describes is the one that cannot start anything.
+                            switchEnabled = forceWireless || (writeSecureSettings && classicPortFallback != null),
+                            onSwitchChange = { checked -> setNoWifiStart(checked, classicPortFallback == true) }
+                        )
+                    }
+                    }
                     item {
                         SegmentedListItem(
                             centerSlots = true,
@@ -1629,23 +1571,18 @@ fun SettingsScreen(
         )
     }
 
-    batteryPrompt?.let { action ->
-        AppAlertDialog(
-            onDismissRequest = { batteryPrompt = null },
-            title = { Text(stringResource(R.string.tools_battery)) },
-            text = { Text(stringResource(R.string.snackbar_battery_optimization_settings)) },
-            confirmButton = {
-                PillButton(onClick = {
-                    SettingsHelper.requestIgnoreBatteryOptimizationsPrivileged(context)
-                    action()
-                    batteryPrompt = null
-                }) { Text(stringResource(R.string.snackbar_action_fix)) }
-            },
-            dismissButton = {
-                PillButtonQuiet(onClick = { batteryPrompt = null }) {
-                    Text(stringResource(android.R.string.cancel))
+    batteryPrompt?.let { target ->
+        BatteryPrompt(
+            action = {
+                if (target == ShizukuSettings.Keys.KEY_START_ON_BOOT) {
+                    ShizukuSettings.setStartOnBoot(context, true)
+                    startOnBoot = ShizukuSettings.getStartOnBoot(context)
+                } else {
+                    ShizukuSettings.setWatchdog(context, true)
+                    watchdog = true
                 }
-            }
+            },
+            dismiss = { batteryPrompt = null }
         )
     }
 
@@ -1875,44 +1812,17 @@ fun SettingsScreen(
     }
 
     if (startMethodDialog) {
-        val rootValue = ShizukuSettings.StartMethod.ROOT.toString()
-        // The row shows the method resolve() picked, which is Root when fallback is off and
-        // there is no root. The list has to show the same choice, even though it cannot run,
-        // rather than opening with nothing selected.
-        val rootUnavailable = startMethod == ShizukuSettings.StartMethod.ROOT && !rootAvailable
         ChoiceDialog(
             title = stringResource(R.string.settings_start_method),
             options = buildList {
-                // Wireless debugging starts at Android 11, so the two wireless methods are
-                // offered only where the platform has something for them to connect to.
                 if (wirelessSupported) {
-                    add(ShizukuSettings.StartMethod.WIRELESS.toString() to stringResource(R.string.start_method_wireless))
+                    add(ShizukuSettings.StartMethod.WIRELESS.toString() to stringResource(R.string.home_switch_wireless))
                 }
-                add(ShizukuSettings.StartMethod.USB.toString() to stringResource(R.string.start_method_usb))
-                add(ShizukuSettings.StartMethod.SYSTEM.toString() to stringResource(R.string.start_method_system))
-                // Offered only where it can work the same rule the home screen's root
-                // row follows.
-                if (rootAvailable || rootUnavailable) {
-                    add(rootValue to stringResource(R.string.start_method_root))
-                }
-                // Offered only while the experiment behind it is on, which is what it is: the
-                // wireless start with that fight switched on. Turning the experiment off takes
-                // the default back to wireless debugging, so this cannot be chosen and then
-                // left meaning something else.
-                if (wirelessSupported && forceWireless) {
-                    add(
-                        ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK.toString() to
-                            stringResource(R.string.start_method_wireless_no_network)
-                    )
-                }
+                add(ShizukuSettings.StartMethod.USB.toString() to stringResource(R.string.home_switch_usb))
+                add(ShizukuSettings.StartMethod.ROOT.toString() to stringResource(R.string.start_method_root))
+                add(ShizukuSettings.StartMethod.SYSTEM.toString() to stringResource(R.string.home_system_title))
             },
             selected = startMethod.toString(),
-            unavailable = if (rootUnavailable) setOf(rootValue) else emptySet(),
-            supporting = if (rootUnavailable) {
-                mapOf(rootValue to stringResource(R.string.start_method_root_unavailable_detail))
-            } else {
-                emptyMap()
-            },
             onDismiss = { startMethodDialog = false },
             onSelect = {
                 val value = it.toIntOrNull() ?: ShizukuSettings.StartMethod.USB
@@ -2141,8 +2051,83 @@ private fun rememberContributors(): List<Contributor> {
     return contributors
 }
 
-private fun needsBatteryPrompt(context: android.content.Context): Boolean =
+// Whether this device's start without Wi-Fi rests on the classic port (a radio that drops Wi-Fi
+// for a hotspot, or SELinux not enforced); off the main thread, it reads selinuxfs.
+// Until the answer arrives, allow disabling the experiment but don't commit an incomplete setup.
+@Composable
+internal fun classicPortFallbackState(context: Context) = produceState<Boolean?>(null, context) {
+    value = EnvironmentUtils.isAdbWifiOverhauled() || withContext(Dispatchers.IO) {
+        runCatching { AdbPortPersistence.needsClassicPortFallback(context) }.getOrDefault(false)
+    }
+}
+
+internal fun setNoWifiStart(checked: Boolean, classicPortFallback: Boolean) {
+    val editor = ShizukuSettings.getPreferences().edit()
+        .putBoolean(ShizukuSettings.Keys.KEY_FORCE_WIRELESS_DEBUGGING, checked)
+    if (checked) {
+        // Waiting for a network is the thing the attempt is trying to start without,
+        // and turning wireless debugging off when Shizuku stops would undo it on the way out.
+        editor.putBoolean(ShizukuSettings.Keys.KEY_WAIT_FOR_WIFI, false)
+        editor.putBoolean(ShizukuSettings.Keys.KEY_AUTO_DISABLE_WIRELESS_DEBUGGING, false)
+        // Android 17 refuses to run adbd's wireless server without a wireless network,
+        // so the classic port is this mode's only transport. The same on a head unit
+        // whose radio drops Wi-Fi for a hotspot, or with SELinux not enforced.
+        // Everywhere else the hotspot route still works and TCP stays the user's choice.
+        // The other switches remain available so users can restore them after enabling this.
+        if (classicPortFallback) {
+            editor.putBoolean(ShizukuSettings.Keys.KEY_TCP_MODE, true)
+        }
+    }
+    editor.apply()
+}
+
+internal fun needsBatteryPrompt(context: Context): Boolean =
     !EnvironmentUtils.isTelevision() && !SettingsHelper.isIgnoringBatteryOptimizations(context)
+
+@Composable
+internal fun BatteryPrompt(action: () -> Unit, dismiss: () -> Unit) {
+    val context = LocalContext.current
+    var requesting by rememberSaveable { mutableStateOf(false) }
+    var dialogLaunched by rememberSaveable { mutableStateOf(false) }
+    val currentAction by rememberUpdatedState(action)
+    val currentDismiss by rememberUpdatedState(dismiss)
+    // Opening Android's confirmation dialog is not a grant. Check the actual exemption
+    // when it returns, since some devices do not report a useful result code.
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (SettingsHelper.isIgnoringBatteryOptimizations(context)) currentAction()
+        currentDismiss()
+    }
+    LaunchedEffect(requesting, dialogLaunched) {
+        if (!requesting || dialogLaunched) return@LaunchedEffect
+        // Run in the composition scope so configuration changes cancel the old callback
+        // and the new composition invokes its own registered launcher instead.
+        if (SettingsHelper.tryGrantBatteryExemption(context)) {
+            currentAction()
+            currentDismiss()
+        } else {
+            dialogLaunched = true
+            if (runCatching { SettingsHelper.requestIgnoreBatteryOptimizations(context, permission) }.isFailure) {
+                currentDismiss()
+            }
+        }
+    }
+    if (requesting) return
+    AppAlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(R.string.tools_battery)) },
+        text = { Text(stringResource(R.string.snackbar_battery_optimization_settings)) },
+        confirmButton = {
+            PillButton(onClick = {
+                requesting = true
+            }) { Text(stringResource(R.string.snackbar_action_fix)) }
+        },
+        dismissButton = {
+            PillButtonQuiet(onClick = dismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        }
+    )
+}
 
 @Composable
 private fun ChoiceDialog(
@@ -2151,9 +2136,7 @@ private fun ChoiceDialog(
     selected: String,
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit,
-    confirmButton: (@Composable () -> Unit)? = null,
-    unavailable: Set<String> = emptySet(),
-    supporting: Map<String, String> = emptyMap()
+    confirmButton: (@Composable () -> Unit)? = null
 ) {
     if (LocalWatch.current) {
         Dialog(
@@ -2190,8 +2173,6 @@ private fun ChoiceDialog(
                             ChoiceRow(
                                 selected = value == selected,
                                 label = label,
-                                supporting = supporting[value],
-                                enabled = value !in unavailable,
                                 onClick = { onSelect(value) }
                             )
                         }
@@ -2232,8 +2213,6 @@ private fun ChoiceDialog(
                     ChoiceRow(
                         selected = value == selected,
                         label = label,
-                        supporting = supporting[value],
-                        enabled = value !in unavailable,
                         onClick = { onSelect(value) }
                     )
                 }

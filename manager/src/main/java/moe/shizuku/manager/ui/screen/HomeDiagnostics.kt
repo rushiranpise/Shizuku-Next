@@ -3,6 +3,7 @@ package moe.shizuku.manager.ui.screen
 import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -238,6 +241,7 @@ internal fun uidName(context: Context, uid: Int): String? {
  */
 @Composable
 internal fun DiagnosticsCard(text: String, onCopy: () -> Unit) {
+    val (expanded, setExpanded) = rememberSaveable { mutableStateOf(false) }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -259,7 +263,10 @@ internal fun DiagnosticsCard(text: String, onCopy: () -> Unit) {
             modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.clickable { setExpanded(!expanded) },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Surface(
                     modifier = Modifier.size(44.dp),
                     shape = RoundedCornerShape(14.dp),
@@ -279,12 +286,14 @@ internal fun DiagnosticsCard(text: String, onCopy: () -> Unit) {
 
                 Text(
                     text = stringResource(R.string.diagnostics_title),
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
+                Text(stringResource(if (expanded) R.string.shell_collapse else R.string.shell_expand))
             }
 
-            Text(
+            if (expanded) Text(
                 text = text,
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,

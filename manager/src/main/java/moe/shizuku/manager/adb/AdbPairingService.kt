@@ -212,6 +212,7 @@ class AdbPairingService : Service() {
             ShizukuReceiverStarter.start(
                 this,
                 reason = "pairing-notification",
+                startMethod = ShizukuSettings.StartMethod.WIRELESS,
                 replaceInFlight = true
             )
         } else {

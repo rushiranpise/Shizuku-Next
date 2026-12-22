@@ -64,11 +64,8 @@ object EnvironmentUtils {
     }
 
     /** Whether a start has to wait for a network before it can reach the TLS port. */
-    fun isWifiRequired(): Boolean = StartTransport.wifiRequired(
-        getAdbTcpPort(),
-        ShizukuSettings.getTcpMode(),
-        ShizukuSettings.getForceWirelessDebugging()
-    )
+    fun isWifiRequired(forceWireless: Boolean = ShizukuSettings.getForceWirelessDebugging()): Boolean =
+        StartTransport.wifiRequired(getAdbTcpPort(), ShizukuSettings.getTcpMode(), forceWireless)
 
     /** When root was last asked for, -1 before it ever was. See [isRooted]. */
     @Volatile
@@ -97,6 +94,7 @@ object EnvironmentUtils {
      * the bug. A cached shell that is not root is therefore dropped before the question is asked
      * again, at most once per [ROOT_REPROBE_MS].
      */
+    @Synchronized // A concurrent Start must wait for the probe before applying its cooldown.
     fun isRooted(): Boolean {
         val cached = Shell.getCachedShell()
         if (cached != null && cached.isRoot) return true
