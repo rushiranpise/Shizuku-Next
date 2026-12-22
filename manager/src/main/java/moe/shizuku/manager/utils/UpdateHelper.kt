@@ -28,7 +28,19 @@ import java.security.MessageDigest
 internal fun updateInstallCommand(apkSize: Long, userId: Int): String =
     "pm install --user $userId -r -d -S $apkSize"
 
+/**
+ * The page for a release, falling back to the latest release when GitHub did not return one.
+ *
+ * This is where a manual download lives when the in-app update cannot finish, so it has to be an
+ * address that can be opened in a browser rather than the API or asset URL.
+ */
+internal fun releasePageUrlFrom(htmlUrl: String): String =
+    htmlUrl.ifBlank { UpdateHelper.LATEST_RELEASE_URL }
+
 object UpdateHelper {
+    const val LATEST_RELEASE_URL =
+        "https://github.com/rushiranpise/Shizuku-Next/releases/latest"
+
     private val app = ShizukuApplication.application
     private val appContext = ShizukuApplication.appContext
 
@@ -76,7 +88,8 @@ object UpdateHelper {
         val filename: String,
         val url: String,
         val digest: String,
-        val notes: String = ""
+        val notes: String = "",
+        val releasePageUrl: String = LATEST_RELEASE_URL
     )
 
     @Serializable
@@ -84,7 +97,8 @@ object UpdateHelper {
         val tag_name: String,
         val prerelease: Boolean,
         val assets: List<GitHubAsset>,
-        val body: String = ""
+        val body: String = "",
+        val html_url: String = ""
     )
 
     @Serializable
@@ -96,6 +110,10 @@ object UpdateHelper {
 
     private lateinit var latestRelease: Release
     private var fetchedAt = 0L
+
+    /** The release page for the build on offer, or the latest release before a check. */
+    val releasePageUrl: String
+        get() = if (::latestRelease.isInitialized) latestRelease.releasePageUrl else LATEST_RELEASE_URL
 
     /**
      * The outcome of one check. Keeping the failure separate from "nothing newer" is what
@@ -368,7 +386,8 @@ object UpdateHelper {
                         filename = asset.name,
                         url = asset.browser_download_url,
                         digest = asset.digest,
-                        notes = release.body
+                        notes = release.body,
+                        releasePageUrl = releasePageUrlFrom(release.html_url)
                     )
                 }.maxByOrNull { it.version }
                 ?: throw UpdateCheckException(
