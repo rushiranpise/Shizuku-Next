@@ -58,12 +58,26 @@ object ShizukuReceiverStarter {
     /** Root starts probe a shell and may wait for adbd to come back; never on the caller's thread. */
     private val rootScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val probeGeneration = AtomicLong()
-    private var pendingRootStop: Pair<Long, Int>? = null
+    @Volatile private var pendingRootStop: Pair<Long, Int>? = null
+    @Volatile private var activeRootPid: Pair<Long, Int>? = null
     @Volatile private var cancelledGeneration = -1L
 
     // Opening a port and checking Root can both finish after Stop or a replacement.
-    internal fun beginRequest() = probeGeneration.incrementAndGet()
-    internal fun cancelRequest() { cancelledGeneration = probeGeneration.get() }
+    internal fun beginRequest(): Long {
+        val generation = probeGeneration.incrementAndGet()
+        // A new permitted request supersedes a stop kept for a root server not up yet.
+        pendingRootStop = null
+        activeRootPid = null
+        return generation
+    }
+
+    internal fun cancelRequest() {
+        val generation = probeGeneration.get()
+        cancelledGeneration = generation
+        // The starter may already be running. Keep its child so a late binder is stopped.
+        activeRootPid?.takeIf { it.first == generation }?.let { pendingRootStop = it }
+    }
+
     internal fun isCurrentRequest(generation: Long) =
         probeGeneration.get() == generation && cancelledGeneration != generation
 
@@ -441,10 +455,16 @@ object ShizukuReceiverStarter {
     // Consume the cancellation once on the main thread, only for the child the starter forked.
     private fun stopCancelledRoot(context: Context) {
         val (generation, pid) = pendingRootStop ?: return
+        if (probeGeneration.get() != generation) {
+            pendingRootStop = null
+            return
+        }
         if (!ShizukuStateMachine.isRunning()) return
-        pendingRootStop = null
+        // Keep the marker until the provider has recorded the sender; a later RUNNING
+        // transition can still match it.
         val (sender, binder) = ShizukuManagerProvider.rootSender ?: return
-        if (probeGeneration.get() == generation && sender == pid && binder === Shizuku.getBinder()) {
+        pendingRootStop = null
+        if (sender == pid && binder === Shizuku.getBinder()) {
             stopShizuku(context)
         }
     }
@@ -572,11 +592,19 @@ object ShizukuReceiverStarter {
                     pid = result.out.firstNotNullOfOrNull {
                         it.substringAfter("shizuku_server pid is ", "").trim().toIntOrNull()
                     }
+                    if (pid != null && probeGeneration.get() == generation) {
+                        activeRootPid = generation to pid
+                    }
                     val state = withTimeoutOrNull(deadline - SystemClock.elapsedRealtime()) {
                         ShizukuStateMachine.asFlow().first { it != ShizukuStateMachine.State.STARTING }
                     }
-                    if (state == ShizukuStateMachine.State.STOPPING) return@launch
-                    check(state == ShizukuStateMachine.State.RUNNING) { "Root service ended in $state" }
+                    // STOPPING falls through to the pending stop below when this request was
+                    // cancelled; a binder that still arrives is stopped on the RUNNING change.
+                    if (state != ShizukuStateMachine.State.RUNNING &&
+                        state != ShizukuStateMachine.State.STOPPING
+                    ) {
+                        error("Root service ended in $state")
+                    }
                 } catch (e: Exception) {
                     if (probeGeneration.get() != generation) return@launch
                     if (ShizukuStateMachine.get() == ShizukuStateMachine.State.STARTING) ShizukuStateMachine.markStartFailed()
