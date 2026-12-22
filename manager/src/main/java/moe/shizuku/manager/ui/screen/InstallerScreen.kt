@@ -5,7 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.CancellationSignal
 import android.provider.OpenableColumns
+import android.system.Os
+import android.system.OsConstants
+import android.system.StructPollfd
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -60,12 +64,24 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.R
-import moe.shizuku.manager.files.PrivilegedFiles
+import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.install.AppInstall
 import moe.shizuku.manager.install.PackageInspect
 import moe.shizuku.manager.ui.component.PillButton
@@ -73,6 +89,7 @@ import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.utils.ExternalApkInstaller
 
 /** Where a package may be put, as `pm` numbers it. */
 private val Locations = listOf(
@@ -114,7 +131,7 @@ private val InstallSources: List<Pair<Int, String?>> = listOf(
 /**
  * Installing a package with the flags a terminal would need a cable for.
  *
- * Everything on this screen exists to become a word in one command line - see [AppInstall] for
+ * With the default handler off, everything here becomes a word in one command line - see [AppInstall] for
  * what runs - so it is a form and a log, and deliberately not a package installer: the system is
  * never asked what to do, and this app never becomes the thing Android routes installs through.
  *
@@ -122,20 +139,21 @@ private val InstallSources: List<Pair<Int, String?>> = listOf(
  * verify, that a newer build is already installed, that a signature does not match the one on the
  * device. A line reading "install failed" would throw all of that away.
  *
- * [path] comes from a file already on disk, which is how the file browser gets here; with none,
+ * [initial] comes from a file already on disk, which is how the file browser gets here; with none,
  * the screen asks for one and puts a copy where the shell can read it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
+internal fun InstallerScreen(initial: ExternalApkInstaller.Source?, bottomPadding: Dp, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var target by remember(path) { mutableStateOf(path) }
     // A picked file has no path of its own, so a copy of it is made here and it is this screen's
     // to remove. The copy outlives the install - installing it again with different flags is a
     // thing somebody does - and goes when the screen does.
-    var staged by remember { mutableStateOf<String?>(null) }
+    var picked by remember(initial) { mutableStateOf(initial) }
+    val target = picked?.target
+    var refresh by remember { mutableStateOf(0) }
     var options by remember { mutableStateOf(AppInstall.Options()) }
     var sourceMenu by remember { mutableStateOf(false) }
     // The options as they were when the install was started, not as they are now: a switch moved
@@ -161,14 +179,16 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(target) {
+    // ACTION_VIEW provides no installation result. Read the installed version again on return.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (picked?.cached != null) refresh++ }
+    LaunchedEffect(target, picked, refresh) {
         val file = target
         details = null
         installed = null
         unreadable = false
         if (file == null) return@LaunchedEffect
         reading = true
-        val read = withContext(Dispatchers.IO) { PackageInspect.read(context, file) }
+        val read = PackageInspect.read(context, file, picked?.cached)
         // Only once the package has a name is there anything to look up, and a package that cannot
         // be read at all has nothing to look up.
         val there = read?.let { withContext(Dispatchers.IO) { PackageInspect.installed(it.packageName) } }
@@ -178,18 +198,29 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
         unreadable = read == null
     }
 
-    suspend fun perform(file: String) {
+    // Files already tried the external handler before opening this fallback.
+    fun useDefault(source: ExternalApkInstaller.Source?) =
+        source !== initial && source?.eligible == true && options == AppInstall.Options()
+
+    suspend fun perform(source: ExternalApkInstaller.Source) {
+        if (running) return
         running = true
         output = ""
         result = null
-        lastOptions = options
-        val (outcome, text) = withContext(Dispatchers.IO) {
-            var collected = ""
-            AppInstall.install(file, options) { collected += it } to collected
+        val request = options
+        lastOptions = null
+        try {
+            if (useDefault(source) && source.dispatch()) return
+            lastOptions = request
+            val log = StringBuilder()
+            result = source.install(request) { log.append(it) }
+            output = log.toString()
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            result = AppInstall.Outcome.Failed(e.message ?: context.getString(R.string.catalog_install_failed))
+        } finally {
+            running = false
         }
-        output = text
-        result = outcome
-        running = false
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -201,39 +232,35 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
 
             // A picked file has a uri and no path, and the shell needs a path. The copy is what
             // turns one into the other, into the one directory both processes can reach.
-            val copied = withContext(Dispatchers.IO) { stage(context, chosen) }
-            running = false
-            if (copied == null) {
-                result = AppInstall.Outcome.Failed(
-                    context.getString(R.string.install_could_not_read)
-                )
+            var source: ExternalApkInstaller.Source? = null
+            try {
+                withContext(Dispatchers.IO) {
+                    val name = displayName(context, chosen)?.takeIf { it.isNotBlank() } ?: "package"
+                    val selection = ExternalApkInstaller.Source(name)
+                    source = selection
+                    selection.prepare(context) { read -> readDocument(context, chosen, read) }
+                }
+            } catch (_: Exception) {
+                source?.release()
+                currentCoroutineContext().ensureActive()
+                result = AppInstall.Outcome.Failed(context.getString(R.string.install_could_not_read))
                 return@launch
-            }
-
-            // Choosing a second package replaces the first: the old copy is nobody's now.
-            val previous = staged
-            if (previous != null && previous != copied) {
-                withContext(Dispatchers.IO) { runCatching { PrivilegedFiles.delete(previous) } }
+            } finally {
+                running = false
             }
 
             // Chosen, not installed. Picking a file and pressing Install are two decisions, and
             // running the install from the picker's callback is what made a second press fail on
             // a copy that had already been cleaned up.
-            staged = copied
-            target = copied
+            // Choosing a second package replaces the first: the old copy is nobody's now.
+            picked?.release()
+            picked = source
         }
     }
 
     // The staged copy is left until the screen is, which is what keeps a second press working.
-    DisposableEffect(Unit) {
-        onDispose {
-            val leftover = staged
-            if (leftover != null) {
-                // A plain thread rather than the screen's scope: that scope is cancelled on the
-                // way out, which is exactly when this has to run.
-                Thread { runCatching { PrivilegedFiles.delete(leftover) } }.start()
-            }
-        }
+    DisposableEffect(initial) {
+        onDispose { picked?.release() }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -269,7 +296,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                     SegmentedListItem(
                         headlineContent = {
                             Text(
-                                target?.substringAfterLast('/')
+                                picked?.name?.substringAfterLast('/')
                                     ?: stringResource(R.string.install_no_file),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -444,8 +471,14 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                 PillButton(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = target != null && !running,
-                    onClick = { target?.let { file -> scope.launch { perform(file) } } }
-                ) { Text(stringResource(R.string.install_action)) }
+                    onClick = { picked?.let { source -> scope.launch { perform(source) } } }
+                ) {
+                    Text(stringResource(when {
+                        useDefault(picked) -> R.string.install_action_default
+                        ShizukuSettings.getUseDefaultPackageHandler() -> R.string.install_action_shizuku
+                        else -> R.string.install_action
+                    }))
+                }
             }
 
             if (running) {
@@ -654,6 +687,8 @@ private fun PackageDetailsCard(
                             installed == null ->
                                 stringResource(R.string.install_details_not_installed_note)
 
+                            installedVersion == null -> stringResource(R.string.install_details_unknown_note)
+
                             details.versionCode > 0 && installed.versionCode != null &&
                                 details.versionCode > installed.versionCode ->
                                 stringResource(R.string.install_details_update)
@@ -673,8 +708,10 @@ private fun PackageDetailsCard(
                             supportingContent = { Text(comparison) },
                             trailingContent = {
                                 Text(
-                                    installedVersion
-                                        ?: stringResource(R.string.install_details_not_installed),
+                                    installedVersion ?: stringResource(
+                                        if (installed == null) R.string.install_details_not_installed
+                                        else R.string.install_details_unknown
+                                    ),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -964,19 +1001,75 @@ private fun launcherIntent(context: Context, packageName: String): Intent? = run
  * the copy goes through the same descriptor route the rest of the file work uses, so a file from
  * any provider lands somewhere the install command can name.
  *
- * Returns the path, or null when the file could not be read at all.
+ * A provider may also return a pipe. Poll in short intervals so leaving the screen can
+ * cancel a read even if the writer has gone silent without closing its end.
  */
-private suspend fun stage(context: Context, uri: Uri): String? = runCatching {
-    val name = displayName(context, uri) ?: "package.apk"
-
-    val input = context.contentResolver.openInputStream(uri) ?: return null
-    input.use { source -> AppInstall.stage(source, name) }
-}.getOrNull()
-
-private fun displayName(context: Context, uri: Uri): String? = runCatching {
-    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-        ?.use { cursor ->
-            val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            if (column >= 0 && cursor.moveToFirst()) cursor.getString(column) else null
+private suspend fun readDocument(context: Context, uri: Uri, read: suspend (InputStream) -> Unit) {
+    val job = currentCoroutineContext()
+    val descriptor = withTimeoutOrNull(15_000L) {
+        Dispatchers.IO.providerCall { signal ->
+            // Hold this slot until the provider returns, even if the caller has timed out.
+            val authority = uri.authority.orEmpty()
+            if (!opening.add(authority)) throw IOException("Document provider is busy")
+            try {
+                context.contentResolver.openAssetFileDescriptor(uri, "r", signal)
+            } finally {
+                opening.remove(authority)
+            }
         }
-}.getOrNull()
+    } ?: throw IOException("Could not open document")
+    descriptor.use {
+        val poll = arrayOf(StructPollfd().apply {
+            fd = descriptor.fileDescriptor
+            events = (OsConstants.POLLIN or OsConstants.POLLHUP or OsConstants.POLLERR).toShort()
+        })
+        val input = object : FilterInputStream(descriptor.createInputStream()) {
+            private var remaining = descriptor.declaredLength
+
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                // A pipe writer can stay open after the last byte of a fixed-length asset.
+                if (length == 0) return 0
+                if (remaining == 0L) return -1
+                while (Os.poll(poll, 100) == 0) job.ensureActive()
+                val count = super.read(buffer, offset, length)
+                if (remaining > 0 && count > 0) remaining -= count
+                return count
+            }
+        }
+        input.use { read(it) }
+    }
+}
+
+// A provider may block during query or open. Signal it as soon as the waiting job is
+// cancelled, and close any descriptor returned after cancellation.
+// A provider can ignore CancellationSignal after a name lookup times out. Those calls
+// must not occupy the workers that open documents from other providers.
+private val nameQueries = Dispatchers.IO.limitedParallelism(2)
+private val opening = ConcurrentHashMap.newKeySet<String>()
+
+private suspend fun <T> CoroutineDispatcher.providerCall(call: (CancellationSignal) -> T): T =
+    suspendCancellableCoroutine { continuation ->
+        val signal = CancellationSignal()
+        continuation.invokeOnCancellation { signal.cancel() }
+        dispatch(continuation.context) {
+            if (!continuation.isActive) return@dispatch
+            val value = try {
+                call(signal)
+            } catch (e: Exception) {
+                continuation.resumeWithException(e)
+                return@dispatch
+            }
+            continuation.resume(value) { _, late, _ -> runCatching { (late as? AutoCloseable)?.close() } }
+        }
+    }
+
+private suspend fun displayName(context: Context, uri: Uri): String? = withTimeoutOrNull(1500L) {
+    nameQueries.providerCall { signal ->
+        runCatching {
+            val column = OpenableColumns.DISPLAY_NAME
+            context.contentResolver.query(uri, arrayOf(column), null, null, null, signal)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(cursor.getColumnIndexOrThrow(column)) else null
+            }
+        }.getOrNull()
+    }
+}

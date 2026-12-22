@@ -1490,6 +1490,8 @@
     <string name="install_choose">选择</string>
     <string name="install_choose_hint">APK、APKS 或 XAPK 文件</string>
     <string name="install_action">安装</string>
+    <string name="install_action_default">用默认安装器打开</string>
+    <string name="install_action_shizuku">通过 Shizuku 安装</string>
     <string name="install_running">正在安装\u2026</string>
     <string name="install_done">安装完成。</string>
     <string name="install_open">打开应用</string>
@@ -1518,6 +1520,8 @@
     <string name="install_details_installed">已安装</string>
     <string name="install_details_not_installed">未安装</string>
     <string name="install_details_not_installed_note">没有已安装的应用可替换。</string>
+    <string name="install_details_unknown">未知</string>
+    <string name="install_details_unknown_note">无法查询当前已安装的版本。</string>
     <string name="install_details_update">比已安装的版本新。</string>
     <string name="install_details_downgrade">版本低于已安装的 %1$s，需要允许降级。</string>
     <string name="install_details_same">与已安装的应用版本相同。</string>
@@ -1553,4 +1557,8 @@
     <string name="install_source_shell">终端</string>
     <string name="install_source_google_package_installer">Google 包安装器</string>
     <string name="install_source_aosp_package_installer">AOSP 包安装器</string>
+    <string name="settings_use_default_package_handler">使用默认安装器与卸载器</string>
+    <string name="settings_use_default_package_handler_summary">用默认安装器打开单个 APK，用默认卸载器处理“隐身模式”页的手动卸载。在文件管理中点按支持的安装包后，安装器在确认安装前即可读取该文件。指定额外安装选项时使用 Shizuku。</string>
+    <string name="settings_use_default_handler_for_splits">拆分包也使用默认安装器</string>
+    <string name="settings_use_default_handler_for_splits_summary">用支持对应格式的安装器打开 APKS、APKM 和 XAPK。找不到兼容的安装器时使用 Shizuku。</string>
 </resources>

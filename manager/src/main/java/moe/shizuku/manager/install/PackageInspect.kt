@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -67,7 +68,7 @@ object PackageInspect {
                 "dumpsys package ${quoted(packageName)} 2>/dev/null | " +
                     "grep -E 'versionName=|versionCode=' | head -2"
             )
-        }.getOrNull() ?: return@withContext null
+        }.getOrNull() ?: return@withContext Installed(null, null)
 
         val code = Regex("versionCode=(\\d+)").find(output)?.groupValues?.get(1)?.toLongOrNull()
         val name = Regex("versionName=(\\S+)").find(output)?.groupValues?.get(1)
@@ -78,21 +79,21 @@ object PackageInspect {
     private fun quoted(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
     /** Reads [path], or null when it cannot be read as a package at all. */
-    suspend fun read(context: Context, path: String): Details? = withContext(Dispatchers.IO) {
+    suspend fun read(context: Context, path: String, snapshot: File? = null): Details? = withContext(Dispatchers.IO) {
         val manager = context.packageManager
         val flags = PackageManager.GET_PERMISSIONS
 
         // Named for the file rather than the package: a name that is the same for every read would
         // be a collision if two packages were ever looked at at once, and this is called from a
         // screen that can be left mid-read.
-        val copy = File(context.cacheDir, "inspect-${System.nanoTime()}.apk")
+        val copy = snapshot ?: File(context.cacheDir, "inspect-${System.nanoTime()}.apk")
         val base = File(context.cacheDir, "inspect-${System.nanoTime()}-base.apk")
 
         try {
-            copyThroughDescriptor(path, copy)
+            if (snapshot == null) copyThroughDescriptor(path, copy)
             // A split bundle is a zip of apks, not an apk itself. The platform cannot read one as
             // a package, so the base module is taken out and read on its own.
-            val packageFile = if (isBundle(copy)) {
+            val packageFile = if (!path.endsWith(".apk", true) && isBundle(copy)) {
                 if (!extractBase(copy, base)) return@withContext null
                 base
             } else {
@@ -124,7 +125,7 @@ object PackageInspect {
         } finally {
             // The copies exist to be parsed and nothing else; a cache full of other people's
             // packages is a cache that is never cleaned by anybody.
-            runCatching { copy.delete() }
+            if (snapshot == null) runCatching { copy.delete() }
             runCatching { base.delete() }
         }
     }
@@ -133,7 +134,7 @@ object PackageInspect {
     private fun isBundle(file: File): Boolean = runCatching {
         ZipFile(file).use { zip ->
             // An apk has its own manifest at the root. A bundle does not: its apks do.
-            if (zip.getEntry("AndroidManifest.xml") != null) return false
+            if (zip.getEntry("AndroidManifest.xml")?.isDirectory == false) return false
 
             val entries = zip.entries()
             var found = false
@@ -158,6 +159,7 @@ object PackageInspect {
     private fun extractBase(bundle: File, into: File): Boolean {
         ZipFile(bundle).use { zip ->
             val entry = baseEntry(zip) ?: return false
+            if (entry.size <= 0 || entry.size >= into.parentFile!!.usableSpace) return false
             zip.getInputStream(entry).use { input ->
                 FileOutputStream(into).use { output -> input.copyTo(output, COPY_CHUNK) }
             }
@@ -201,6 +203,10 @@ object PackageInspect {
     /** Streams the package from its own path, wherever that path can only be read as the shell. */
     private fun copyThroughDescriptor(path: String, into: File) {
         PrivilegedFiles.openRead(path).use { descriptor ->
+            // The file browser can fall back here when the handoff would exhaust the cache.
+            if (descriptor.statSize !in 1L until into.parentFile!!.usableSpace) {
+                throw IOException("Insufficient cache space")
+            }
             ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
                 FileOutputStream(into).use { output -> input.copyTo(output, COPY_CHUNK) }
             }
