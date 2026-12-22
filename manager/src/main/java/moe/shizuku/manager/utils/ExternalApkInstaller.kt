@@ -125,6 +125,7 @@ internal object ExternalApkInstaller {
         private var staged: String? = null
         private var format: String? = null
         private var handedOff = false
+        private var localArchive = false
         var cached: File? = null
             private set
         val target get() = staged ?: name
@@ -179,6 +180,7 @@ internal object ExternalApkInstaller {
                 try {
                     if (!temp.renameTo(file)) throw CacheFailure(IOException("Could not name the cached package"))
                     cached = file
+                    localArchive = shellFileSize != null
                 } finally {
                     if (cached !== file) retained.remove(file)
                 }
@@ -194,8 +196,9 @@ internal object ExternalApkInstaller {
             val activity = awaitResumedActivity()
             // Settings can change while an in-app update waits for the foreground.
             if (!eligible) return false
+            val file = cached ?: return false
             return try {
-                open(activity, checkNotNull(cached))
+                open(activity, file)
                 handedOff = true
                 true
             } catch (_: ActivityNotFoundException) {
@@ -210,9 +213,18 @@ internal object ExternalApkInstaller {
         suspend fun install(options: AppInstall.Options, onOutput: (String) -> Unit = {}) =
             withContext(Dispatchers.IO) {
                 val file = cached ?: return@withContext AppInstall.install(target, options, onOutput)
-                // Extract directly from the preview copy. Only the resulting APKs need
-                // shell paths, and another complete archive can exhaust the data volume.
-                if (file.extension in splitTypes || (format == "apk" && file.usableSpace <= file.length())) {
+                if (file.extension in splitTypes) {
+                    // After a failed handoff the built-in installer extracts the bundle. A
+                    // local archive can stay in its shell path when the cache copy plus
+                    // extraction would not fit, freeing that copy for extraction.
+                    if (localArchive && !splitFits(file)) {
+                        discardCache()
+                        return@withContext AppInstall.install(target, options, onOutput)
+                    }
+                    return@withContext AppInstall.install(file.path, options, onOutput, file)
+                }
+                // Extract directly from the preview copy when a second copy would not fit.
+                if (format == "apk" && file.usableSpace <= file.length()) {
                     return@withContext AppInstall.install(file.path, options, onOutput, file)
                 }
                 val path = file.inputStream().use { AppInstall.stage(it, file.name) }
@@ -223,10 +235,21 @@ internal object ExternalApkInstaller {
                 }
             }
 
-        fun release() {
+        private suspend fun splitFits(file: File): Boolean = try {
+            ZipFile(file).use { format(it, file.extension, file.usableSpace) != null }
+        } catch (_: IOException) {
+            false
+        }
+
+        private fun discardCache() {
             cached?.let { file ->
                 if (retained.remove(file) && !handedOff) file.delete()
             }
+            cached = null
+        }
+
+        fun release() {
+            discardCache()
             staged?.let(AppInstall::removeStaged)
         }
     }
