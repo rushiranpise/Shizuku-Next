@@ -1723,4 +1723,54 @@
 <string name="settings_use_default_handler_for_splits">Also use default installer for split packages</string>
 <string name="settings_use_default_handler_for_splits_summary">Open APKS, APKM and XAPK files with a compatible installer. If none is available, use Shizuku.</string>
 
+    <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <string name="tab_network_mode">Network mode</string>
+    <string name="network_mode_four_g_only">4G only</string>
+    <string name="network_mode_five_g_only">5G only</string>
+    <string name="network_mode_preferred_5g">Preferred 5G</string>
+    <string name="network_mode_preferred_4g">Preferred 4G</string>
+    <string name="network_mode_preferred_3g">Preferred 3G</string>
+    <string name="network_mode_two_g_only">2G only</string>
+    <string name="network_mode_four_g_only_summary">Uses LTE only. Calls may stop on some networks.</string>
+    <string name="network_mode_five_g_only_summary">Uses 5G only. Calls may stop on some networks.</string>
+    <string name="network_mode_preferred_5g_summary">Uses 5G when available. Falls back to 4G and older networks.</string>
+    <string name="network_mode_preferred_4g_summary">Uses 4G and disables 5G.</string>
+    <string name="network_mode_preferred_3g_summary">Uses 3G and older networks.</string>
+    <string name="network_mode_two_g_only_summary">Uses 2G only.</string>
+    <string name="network_mode_summary">Switch the phone between 4G and 5G from a quick settings tile. Shizuku must run to use this feature.</string>
+    <string name="network_mode_current_with_sim">Current: %1$s on %2$s</string>
+    <string name="network_mode_current_unknown">Current: not available</string>
+    <string name="network_mode_on_both">both SIMs</string>
+    <string name="network_mode_on_sim">SIM %1$d</string>
+    <string name="network_mode_on_active_sim">the active data SIM</string>
+    <string name="network_mode_read_failed">Could not read the current network mode.</string>
+    <string name="network_mode_shizuku_unavailable">Start Shizuku to change the network mode.</string>
+    <string name="network_mode_no_sim">No SIM card was found in the target slot.</string>
+    <string name="network_mode_both_sims_required">Both SIM cards are required for this target.</string>
+    <string name="network_mode_apply_failed">Could not change the network mode.</string>
+    <string name="network_mode_switch_now">Switch now</string>
+    <string name="network_mode_switching">Switching...</string>
+    <string name="network_mode_switched">Network mode set to %1$s</string>
+    <string name="network_mode_cycle">Tile cycle</string>
+    <string name="network_mode_cycle_summary">Choose 2 or 3 modes. Each tap on the tile moves down this list, then starts again at the top.</string>
+    <string name="network_mode_min_modes">Select at least 2 modes.</string>
+    <string name="network_mode_max_modes">You can select up to 3 modes.</string>
+    <string name="network_mode_target_sim">Target SIM</string>
+    <string name="network_mode_target_summary">Choose which SIM the tile and Switch now use.</string>
+    <string name="network_mode_target_auto">Auto</string>
+    <string name="network_mode_target_auto_summary">Uses the SIM that carries mobile data.</string>
+    <string name="network_mode_target_sim_1">SIM 1</string>
+    <string name="network_mode_target_sim_2">SIM 2</string>
+    <string name="network_mode_target_both">Both SIMs</string>
+    <string name="network_mode_target_both_summary">Changes both SIM slots. Both SIM cards must be present.</string>
+    <string name="network_mode_note">A mode change can briefly drop mobile data. Some carriers block these settings.</string>
+    <string name="network_mode_tile_switching">Switching...</string>
+    <string name="network_mode_tile_shizuku_off">Shizuku off</string>
+    <string name="network_mode_tile_no_sim">No SIM</string>
+    <string name="network_mode_tile_both_sims">Both SIMs</string>
+    <string name="network_mode_tile_sim">SIM %1$d</string>
+    <string name="network_mode_tile_auto_sim">Auto SIM</string>
+    <string name="network_mode_tile_set">Set mode</string>
+    <string name="network_mode_tile_cd">Network mode: %1$s, %2$s</string>
+
 </resources>

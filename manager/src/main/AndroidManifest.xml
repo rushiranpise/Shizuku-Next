@@ -510,6 +510,23 @@
             </intent-filter>
         </service>
 
+        <!-- Steps the phone's cellular network mode through the cycle chosen in Labs. Based on
+             NetToggle by Dhangofa (https://github.com/Dhangofa/NetToggle). -->
+        <service
+            android:name=".service.NetworkModeTileService"
+            android:enabled="true"
+            android:exported="true"
+            android:label="@string/tab_network_mode"
+            android:icon="@drawable/ic_tile_network_mode"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <meta-data
+                android:name="android.service.quicksettings.TILE_CATEGORY"
+                android:value="android.service.quicksettings.CATEGORY_CONNECTIVITY" />
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".service.DeveloperOptionsTileService"
             android:enabled="true"

@@ -145,6 +145,7 @@ import moe.shizuku.manager.ui.screen.LogScreen
 import moe.shizuku.manager.ui.screen.PermissionHistoryScreen
 import moe.shizuku.manager.ui.screen.LabsToggleScreen
 import moe.shizuku.manager.ui.screen.ManageScreen
+import moe.shizuku.manager.ui.screen.NetworkModeScreen
 import moe.shizuku.manager.ui.screen.CatalogKind
 import moe.shizuku.manager.ui.screen.CatalogScreen
 import moe.shizuku.manager.ui.screen.PermissionsScreen
@@ -238,6 +239,9 @@ enum class Detail(
 
     /** Private DNS mode and saved hostname profiles, with the matching quick settings tile. */
     PRIVATE_DNS,
+
+    /** Cellular network mode and the quick settings tile that cycles it, ported from NetToggle. */
+    NETWORK_MODE,
 
     /** The community's module index, shown here only when there was no browser to open it in. */
     MORE_APPS;
@@ -457,6 +461,11 @@ fun ShizukuApp(
                             )
 
                             Detail.PRIVATE_DNS -> PrivateDnsScreen(
+                                bottomPadding = 0.dp,
+                                onBack = { detail = null }
+                            )
+
+                            Detail.NETWORK_MODE -> NetworkModeScreen(
                                 bottomPadding = 0.dp,
                                 onBack = { detail = null }
                             )
