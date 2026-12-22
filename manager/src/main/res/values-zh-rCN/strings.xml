@@ -11,7 +11,7 @@
     <!-- Home - Adb -->
     <!-- Home - Wireless Adb -->
     <string name="home_wireless_adb_title"><![CDATA[通过无线调试启动]]></string>
-    <string name="home_wireless_adb_starting_without_wifi">无网络启动：会反复请求设备开启无线调试，直到它保持开启为止。启动或放弃前最多可能需要两分钟。</string>
+    <string name="home_wireless_adb_starting_without_wifi">无网络启动：反复请求设备开启无线调试直到开启为止。最多尝试两分钟。</string>
     <string name="home_usb_adb_needs_network">通过 USB 启动用的是经典 ADB 端口，而重新打开端口需要联网。请连接一次 Wi-Fi，或将启动方式设为<b>不使用 Wi-Fi 启动</b>，改用无线调试启动。</string>
     <string name="home_usb_adb_needs_network_no_option">USB启动使用经典的ADB端口，重新打开需要网络。只需连接一次Wi-Fi，或通过其他方法从带有ADB命令的电脑启动。</string>
     <string name="home_usb_adb_needs_computer">USB启动需要经典的ADB端口。在此Android版本中，请连接电脑，并通过“其他方法”中的ADB命令启动Shizuku。</string>
@@ -222,8 +222,8 @@
     <string name="hiding_hidden_count">已隐藏 %1$d 项</string>
     <string name="hiding_gate">已启用</string>
     <string name="hiding_gate_disabled">已停用</string>
-    <string name="hiding_restart_on_open">启动时关闭再打开</string>
-    <string name="hiding_restart_on_open_summary">启动列表中的应用时会先将其关闭再重新打开，使其读取到已隐藏的设置。正在编辑但未保存的内容会丢失。</string>
+    <string name="hiding_restart_on_open">启动时重启应用</string>
+    <string name="hiding_restart_on_open_summary">打开列表中的应用会重启一次，使其读取到已隐藏的设置。正在编辑但未保存的内容会丢失。</string>
     <string name="hiding_restore_delay">恢复延迟</string>
     <string name="hiding_restore_delay_summary">​离开应用后等待一段时间再恢复设置。在等待期间返回可保留进度。设为 0 则立即恢复。</string>
     <string name="hiding_restore_delay_value">​%1$d 秒</string>
@@ -706,11 +706,6 @@
     <string name="intents_watchdog_on">看门狗开启</string>
     <string name="intents_watchdog_off">看门狗关闭</string>
     <string name="intents_watchdog_toggle">切换看门狗</string>
-    <string name="home_choose_start_method">选择启动方式</string>
-    <string name="home_next_start_method">下次启动：%1$s</string>
-    <string name="home_root_not_detected">尚未检测到 Root 权限</string>
-    <string name="home_set_default_start_method">设为默认</string>
-    <string name="home_start_via_adb_command">ADB 命令启动</string>
     <string name="intents_adb_command">通过电脑启动</string>
     <string name="intents_status_broadcast">状态广播</string>
     <string name="intents_status_broadcast_extra">status extra：1 = 运行中，0 = 未运行</string>
@@ -810,7 +805,7 @@
     <string name="settings_forced_off_override">“无 Wi-Fi 启动”通常会关闭此项。你可以更改它，但该启动方式可能会失效。</string>
     <string name="settings_forced_on_override">​“无 Wi-Fi 启动”需要在此开启此项。你可以关闭它，但该启动方式将会失效。</string>
     <string name="settings_force_wireless_debugging">不使用 Wi-Fi 启动（实验性）</string>
-    <string name="settings_force_wireless_debugging_summary">无 Wi-Fi 启动多次连接失败后，回退到普通无线调试。设备拒绝配对或已发送启动命令时停止重试。Android 17 使用传统 ADB 端口。开启时会停用“等待 Wi-Fi”和“自动关闭无线调试”，之后可重新开启这两项。</string>
+    <string name="settings_force_wireless_debugging_summary">尝试在没有 Wi-Fi 或 USB 调试的情况下启动 Shizuku。支持安卓 11 到 安卓 16。这也会关闭 Wi-Fi 等候和自动无线调试功能。但你可以手动重新打开。</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the
          same thing about the permission the write needs. -->
     <string name="settings_needs_write_secure_settings">需要 WRITE_SECURE_SETTINGS 权限。先启动一次 Shizuku，它会自行取得该权限，然后再回来。</string>
@@ -1490,8 +1485,6 @@
     <string name="install_choose">选择</string>
     <string name="install_choose_hint">APK、APKS 或 XAPK 文件</string>
     <string name="install_action">安装</string>
-    <string name="install_action_default">用默认安装器打开</string>
-    <string name="install_action_shizuku">通过 Shizuku 安装</string>
     <string name="install_running">正在安装\u2026</string>
     <string name="install_done">安装完成。</string>
     <string name="install_open">打开应用</string>
@@ -1520,8 +1513,6 @@
     <string name="install_details_installed">已安装</string>
     <string name="install_details_not_installed">未安装</string>
     <string name="install_details_not_installed_note">没有已安装的应用可替换。</string>
-    <string name="install_details_unknown">未知</string>
-    <string name="install_details_unknown_note">无法查询当前已安装的版本。</string>
     <string name="install_details_update">比已安装的版本新。</string>
     <string name="install_details_downgrade">版本低于已安装的 %1$s，需要允许降级。</string>
     <string name="install_details_same">与已安装的应用版本相同。</string>
@@ -1557,8 +1548,4 @@
     <string name="install_source_shell">终端</string>
     <string name="install_source_google_package_installer">Google 包安装器</string>
     <string name="install_source_aosp_package_installer">AOSP 包安装器</string>
-    <string name="settings_use_default_package_handler">使用默认安装器与卸载器</string>
-    <string name="settings_use_default_package_handler_summary">用默认安装器打开单个 APK，用默认卸载器处理“隐身模式”页的手动卸载。在文件管理中点按支持的安装包后，安装器在确认安装前即可读取该文件。指定额外安装选项时使用 Shizuku。</string>
-    <string name="settings_use_default_handler_for_splits">拆分包也使用默认安装器</string>
-    <string name="settings_use_default_handler_for_splits_summary">用支持对应格式的安装器打开 APKS、APKM 和 XAPK。找不到兼容的安装器时使用 Shizuku。</string>
 </resources>
