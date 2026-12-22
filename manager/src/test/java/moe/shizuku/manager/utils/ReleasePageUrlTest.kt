@@ -29,5 +29,9 @@ class ReleasePageUrlTest {
             UpdateHelper.LATEST_RELEASE_URL,
             releasePageUrlFrom("javascript:alert(1)")
         )
+        assertEquals(
+            "https://github.com/rushiranpise/Shizuku-Next/releases/tag/v14.0.47-next",
+            releasePageUrlFrom("  https://github.com/rushiranpise/Shizuku-Next/releases/tag/v14.0.47-next  ")
+        )
     }
 }

@@ -37,8 +37,31 @@ private const val REPOSITORY = "rushiranpise/Shizuku-Next"
  * This is where a manual download lives when the in-app update cannot finish, so it has to be an
  * address that can be opened in a browser rather than the API or asset URL.
  */
-internal fun releasePageUrlFrom(htmlUrl: String?): String =
-    htmlUrl?.takeIf { it.startsWith("https://") } ?: UpdateHelper.LATEST_RELEASE_URL
+internal fun releasePageUrlFrom(htmlUrl: String?): String {
+    val candidate = htmlUrl?.trim().orEmpty()
+    return if (candidate.startsWith("https://") && candidate.length > "https://".length) {
+        candidate
+    } else {
+        UpdateHelper.LATEST_RELEASE_URL
+    }
+}
+
+/**
+ * Delivers a failure to the UI when there is one, or to the fallback (a Toast) otherwise.
+ *
+ * Kept separate from [UpdateHelper] so the headless fallback is covered by a plain JVM test.
+ */
+internal fun reportUpdateFailure(
+    failure: UpdateFailure,
+    onFailure: ((UpdateFailure) -> Unit)?,
+    fallback: (UpdateFailure) -> Unit
+) {
+    if (onFailure != null) {
+        onFailure(failure)
+    } else {
+        fallback(failure)
+    }
+}
 
 object UpdateHelper {
     const val LATEST_RELEASE_URL =
@@ -197,7 +220,10 @@ object UpdateHelper {
         }
 
     // Closing the notes dialog or rotating the device must not cancel a confirmed update.
-    suspend fun update(release: Release? = null) {
+    suspend fun update(
+        release: Release? = null,
+        onFailure: ((UpdateFailure) -> Unit)? = null
+    ) {
         val target = release ?: run {
             if (!::latestRelease.isInitialized && !isUpdateAvailable()) return
             latestRelease
@@ -217,13 +243,13 @@ object UpdateHelper {
                 downloaded = target.download(source)
                 val apk = downloaded.prepareUpdate(patchDir)
                 if (apk == downloaded && app.packageName == ORIGINAL_PACKAGE_NAME && source.dispatch()) return@launch
-                install(apk, target.releasePageUrl, request)
+                install(apk, target.releasePageUrl, request, onFailure)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Diag.warn("UpdateHelper", "could not update the app", e)
                 val message = if (downloaded == null) R.string.update_download_failed else R.string.update_failed
-                UpdateFailures.report(message, target.releasePageUrl)
+                reportFailure(UpdateFailure(message, target.releasePageUrl), onFailure)
             } finally {
                 try {
                     withContext(Dispatchers.IO) {
@@ -256,7 +282,12 @@ object UpdateHelper {
         )
     }
 
-    private suspend fun install(apk: File, releasePageUrl: String, request: Long) {
+    private suspend fun install(
+        apk: File,
+        releasePageUrl: String,
+        request: Long,
+        onFailure: ((UpdateFailure) -> Unit)?
+    ) {
         // The server first: it installs the same file with no confirmation, because it runs as
         // shell. The session installer below is what a phone without a running server gets, and
         // for an app that cannot hold INSTALL_PACKAGES that one always stops at the system's
@@ -269,13 +300,27 @@ object UpdateHelper {
         }
 
         appContext.installPackage(apk) { isSuccess, _ ->
-            if (request != updateRequest.get()) return@installPackage
             if (isSuccess) {
                 Toast.makeText(appContext, R.string.update_success, Toast.LENGTH_SHORT).show()
                 UpdateNotifier.cancel(appContext)
-            } else {
-                UpdateFailures.report(R.string.update_failed, releasePageUrl)
+            } else if (request == updateRequest.get()) {
+                reportFailure(UpdateFailure(R.string.update_failed, releasePageUrl), onFailure)
             }
+        }
+    }
+
+    /**
+     * Tells the user an update did not happen.
+     *
+     * A UI caller passes [onFailure], which stores the failure at process scope so it survives a
+     * rotation or a detail screen; a headless caller keeps the plain Toast.
+     */
+    private fun reportFailure(
+        failure: UpdateFailure,
+        onFailure: ((UpdateFailure) -> Unit)?
+    ) {
+        reportUpdateFailure(failure, onFailure) {
+            Toast.makeText(appContext, it.messageRes, Toast.LENGTH_SHORT).show()
         }
     }
 

@@ -36,4 +36,26 @@ class UpdateFailureTest {
             UpdateFailures.current.value
         )
     }
+
+    @Test
+    fun `a UI reporter receives the failure instead of the fallback`() {
+        val failure = UpdateFailure(R.string.update_failed, "https://example.test/release")
+        val reported = mutableListOf<UpdateFailure>()
+        val fallback = mutableListOf<UpdateFailure>()
+
+        reportUpdateFailure(failure, { reported += it }, { fallback += it })
+
+        assertEquals(listOf(failure), reported)
+        assertEquals(emptyList<UpdateFailure>(), fallback)
+    }
+
+    @Test
+    fun `without a UI reporter the fallback still shows the failure`() {
+        val failure = UpdateFailure(R.string.update_failed, "https://example.test/release")
+        val fallback = mutableListOf<UpdateFailure>()
+
+        reportUpdateFailure(failure, null) { fallback += it }
+
+        assertEquals(listOf(failure), fallback)
+    }
 }

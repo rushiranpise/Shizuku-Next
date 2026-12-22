@@ -1,5 +1,6 @@
 package moe.shizuku.manager.utils
 
+import androidx.annotation.StringRes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,7 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * meantime, and the dialog has to describe the update the person actually started.
  */
 data class UpdateFailure(
-    val messageRes: Int,
+    @param:StringRes val messageRes: Int,
     val releasePageUrl: String,
 )
 
@@ -28,8 +29,12 @@ object UpdateFailures {
     private val _current = MutableStateFlow<UpdateFailure?>(null)
     val current: StateFlow<UpdateFailure?> = _current.asStateFlow()
 
-    fun report(messageRes: Int, releasePageUrl: String) {
-        _current.value = UpdateFailure(messageRes, releasePageUrl)
+    fun report(failure: UpdateFailure) {
+        _current.value = failure
+    }
+
+    fun report(@StringRes messageRes: Int, releasePageUrl: String) {
+        report(UpdateFailure(messageRes, releasePageUrl))
     }
 
     fun consume() {
