@@ -67,6 +67,7 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.WifiTethering
 import moe.shizuku.manager.ui.component.AppAlertDialog
+import moe.shizuku.manager.ui.component.UpdateFailureDialog
 import moe.shizuku.manager.ui.component.UpdateNotesDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -438,6 +439,8 @@ fun SettingsScreen(
     var updateDialog by remember { mutableStateOf(false) }
     // The release the check found, kept so its notes can be read before the download starts.
     var pendingUpdate by remember { mutableStateOf<UpdateHelper.Release?>(null) }
+    // The string resource of the last update failure, shown with the manual download action.
+    var updateFailure by remember { mutableStateOf<Int?>(null) }
     var selectedContributor by remember { mutableStateOf<Contributor?>(null) }
     // The wall is folded away until somebody asks for it. It is a credit rather than a setting, and
     // it is heavier than everything else on this screen put together - a hundred and forty faces,
@@ -1931,7 +1934,19 @@ fun SettingsScreen(
         UpdateNotesDialog(
             release = release,
             onDismiss = { pendingUpdate = null },
-            onUpdate = { scope.launch { runCatching { UpdateHelper.update() } } }
+            onUpdate = {
+                scope.launch {
+                    runCatching { UpdateHelper.update { updateFailure = it } }
+                }
+            }
+        )
+    }
+
+    updateFailure?.let { messageRes ->
+        UpdateFailureDialog(
+            messageRes = messageRes,
+            releasePageUrl = UpdateHelper.releasePageUrl,
+            onDismiss = { updateFailure = null }
         )
     }
 }

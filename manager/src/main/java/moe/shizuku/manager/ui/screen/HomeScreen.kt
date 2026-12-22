@@ -150,6 +150,7 @@ import moe.shizuku.manager.ui.component.ExpressiveCard
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.component.UpdateFailureDialog
 import moe.shizuku.manager.ui.component.UpdateNotesDialog
 import moe.shizuku.manager.ui.component.stripHtmlTags
 import moe.shizuku.manager.utils.CustomTabsHelper
@@ -188,6 +189,8 @@ fun HomeScreen(bottomPadding: Dp) {
     // The release the card offers, notes included: null when there is nothing newer.
     var pendingUpdate by remember { mutableStateOf<UpdateHelper.Release?>(null) }
     var showChangelog by remember { mutableStateOf(false) }
+    // The string resource of the last update failure, shown with the manual download action.
+    var updateFailure by remember { mutableStateOf<Int?>(null) }
     var rooted by remember { mutableStateOf<Boolean?>(null) }
     // Debuggable builds can give adbd root without a root manager. The Root card, the
     // configured Root method and Settings share this availability hint. Root stays selectable.
@@ -1101,9 +1104,21 @@ fun HomeScreen(bottomPadding: Dp) {
             UpdateNotesDialog(
                 release = release,
                 onDismiss = { showChangelog = false },
-                onUpdate = { scope.launch { runCatching { UpdateHelper.update() } } }
+                onUpdate = {
+                    scope.launch {
+                        runCatching { UpdateHelper.update { updateFailure = it } }
+                    }
+                }
             )
         }
+    }
+
+    updateFailure?.let { messageRes ->
+        UpdateFailureDialog(
+            messageRes = messageRes,
+            releasePageUrl = UpdateHelper.releasePageUrl,
+            onDismiss = { updateFailure = null }
+        )
     }
 }
 
@@ -1650,5 +1665,4 @@ private fun readPermissionOwnership(context: Context): PermissionOwnership {
 
     return permissionOwnership(context.packageName, owner, groupResolved)
 }
-
 

@@ -195,7 +195,7 @@ object UpdateHelper {
         }
 
     // Closing the notes dialog or rotating the device must not cancel a confirmed update.
-    suspend fun update() {
+    suspend fun update(onFailure: ((Int) -> Unit)? = null) {
         if (!::latestRelease.isInitialized && !isUpdateAvailable()) return
 
         // Keep one confirmed update through the foreground handoff, including across rotation.
@@ -210,13 +210,13 @@ object UpdateHelper {
                 downloaded = release.download(source)
                 val apk = downloaded.prepareUpdate(patchDir)
                 if (apk == downloaded && app.packageName == ORIGINAL_PACKAGE_NAME && source.dispatch()) return@launch
-                install(apk)
+                install(apk, onFailure)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Diag.warn("UpdateHelper", "could not update the app", e)
                 val message = if (downloaded == null) R.string.update_download_failed else R.string.update_failed
-                Toast.makeText(appContext, appContext.getString(message), Toast.LENGTH_SHORT).show()
+                reportFailure(message, onFailure)
             } finally {
                 try {
                     withContext(Dispatchers.IO) {
@@ -249,7 +249,7 @@ object UpdateHelper {
         )
     }
 
-    private suspend fun install(apk: File) {
+    private suspend fun install(apk: File, onFailure: ((Int) -> Unit)?) {
         // The server first: it installs the same file with no confirmation, because it runs as
         // shell. The session installer below is what a phone without a running server gets, and
         // for an app that cannot hold INSTALL_PACKAGES that one always stops at the system's
@@ -262,11 +262,26 @@ object UpdateHelper {
         }
 
         appContext.installPackage(apk) { isSuccess, _ ->
-            val toastMsg =
-                if (isSuccess) appContext.getString(R.string.update_success)
-                else appContext.getString(R.string.update_failed)
-            Toast.makeText(appContext, toastMsg, Toast.LENGTH_SHORT).show()
-            if (isSuccess) UpdateNotifier.cancel(appContext)
+            if (isSuccess) {
+                Toast.makeText(appContext, R.string.update_success, Toast.LENGTH_SHORT).show()
+                UpdateNotifier.cancel(appContext)
+            } else {
+                reportFailure(R.string.update_failed, onFailure)
+            }
+        }
+    }
+
+    /**
+     * Tells the user an update did not happen.
+     *
+     * A caller in the foreground passes [onFailure] to show a dialog with the manual download
+     * action; a background or headless caller keeps the plain Toast.
+     */
+    private fun reportFailure(messageRes: Int, onFailure: ((Int) -> Unit)?) {
+        if (onFailure != null) {
+            onFailure(messageRes)
+        } else {
+            Toast.makeText(appContext, appContext.getString(messageRes), Toast.LENGTH_SHORT).show()
         }
     }
 
