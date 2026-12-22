@@ -75,6 +75,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -123,7 +124,9 @@ import kotlin.math.roundToInt
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ui.component.TelevisionFocusOutline
+import moe.shizuku.manager.ui.component.UpdateFailureDialog
 import moe.shizuku.manager.ui.component.televisionFocusShape
+import moe.shizuku.manager.utils.UpdateFailures
 import moe.shizuku.manager.ui.screen.AccessibilityScreen
 import moe.shizuku.manager.ui.screen.AppsScreen
 import moe.shizuku.manager.ui.screen.ActivitiesScreen
@@ -299,6 +302,10 @@ fun ShizukuApp(
     onPrivateDnsOpened: () -> Unit = {}
 ) {
     ShizukuTheme {
+        // Kept at the root rather than in HomeScreen or SettingsScreen: the update runs in
+        // UpdateHelper's own scope and the install can answer after a rotation or after a detail
+        // screen has replaced the tabs. Whoever started it, the failure is shown exactly once.
+        val updateFailure by UpdateFailures.current.collectAsState()
         var alwaysShowNavigationBar by remember {
             mutableStateOf(ShizukuSettings.getAlwaysShowNavigationBar())
         }
@@ -556,6 +563,13 @@ fun ShizukuApp(
                 }
             }
             }
+        }
+        updateFailure?.let { failure ->
+            UpdateFailureDialog(
+                messageRes = failure.messageRes,
+                releasePageUrl = failure.releasePageUrl,
+                onDismiss = UpdateFailures::consume
+            )
         }
     }
 }

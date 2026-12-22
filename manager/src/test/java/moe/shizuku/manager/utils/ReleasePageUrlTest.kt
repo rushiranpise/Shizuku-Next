@@ -14,7 +14,20 @@ class ReleasePageUrlTest {
 
     @Test
     fun `a release without a page falls back to the latest release`() {
+        assertEquals(UpdateHelper.LATEST_RELEASE_URL, releasePageUrlFrom(null))
         assertEquals(UpdateHelper.LATEST_RELEASE_URL, releasePageUrlFrom(""))
         assertEquals(UpdateHelper.LATEST_RELEASE_URL, releasePageUrlFrom("   "))
+    }
+
+    @Test
+    fun `only an https page is followed`() {
+        assertEquals(
+            UpdateHelper.LATEST_RELEASE_URL,
+            releasePageUrlFrom("http://github.com/rushiranpise/Shizuku-Next/releases/latest")
+        )
+        assertEquals(
+            UpdateHelper.LATEST_RELEASE_URL,
+            releasePageUrlFrom("javascript:alert(1)")
+        )
     }
 }

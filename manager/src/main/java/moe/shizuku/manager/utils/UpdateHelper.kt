@@ -23,10 +23,13 @@ import okhttp3.Response
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicLong
 
 /** The `pm install` command the server runs, limited to the user the app runs as. */
 internal fun updateInstallCommand(apkSize: Long, userId: Int): String =
     "pm install --user $userId -r -d -S $apkSize"
+
+private const val REPOSITORY = "rushiranpise/Shizuku-Next"
 
 /**
  * The page for a release, falling back to the latest release when GitHub did not return one.
@@ -34,12 +37,14 @@ internal fun updateInstallCommand(apkSize: Long, userId: Int): String =
  * This is where a manual download lives when the in-app update cannot finish, so it has to be an
  * address that can be opened in a browser rather than the API or asset URL.
  */
-internal fun releasePageUrlFrom(htmlUrl: String): String =
-    htmlUrl.ifBlank { UpdateHelper.LATEST_RELEASE_URL }
+internal fun releasePageUrlFrom(htmlUrl: String?): String =
+    htmlUrl?.takeIf { it.startsWith("https://") } ?: UpdateHelper.LATEST_RELEASE_URL
 
 object UpdateHelper {
     const val LATEST_RELEASE_URL =
-        "https://github.com/rushiranpise/Shizuku-Next/releases/latest"
+        "https://github.com/$REPOSITORY/releases/latest"
+    private const val RELEASES_API_URL =
+        "https://api.github.com/repos/$REPOSITORY/releases"
 
     private val app = ShizukuApplication.application
     private val appContext = ShizukuApplication.appContext
@@ -48,6 +53,7 @@ object UpdateHelper {
     private val json = Json { ignoreUnknownKeys = true }
     private val updateLock = Mutex()
     private val updateScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val updateRequest = AtomicLong()
 
     data class Version(
         val major: Int,
@@ -98,7 +104,7 @@ object UpdateHelper {
         val prerelease: Boolean,
         val assets: List<GitHubAsset>,
         val body: String = "",
-        val html_url: String = ""
+        val html_url: String? = null
     )
 
     @Serializable
@@ -110,10 +116,6 @@ object UpdateHelper {
 
     private lateinit var latestRelease: Release
     private var fetchedAt = 0L
-
-    /** The release page for the build on offer, or the latest release before a check. */
-    val releasePageUrl: String
-        get() = if (::latestRelease.isInitialized) latestRelease.releasePageUrl else LATEST_RELEASE_URL
 
     /**
      * The outcome of one check. Keeping the failure separate from "nothing newer" is what
@@ -195,28 +197,33 @@ object UpdateHelper {
         }
 
     // Closing the notes dialog or rotating the device must not cancel a confirmed update.
-    suspend fun update(onFailure: ((Int) -> Unit)? = null) {
-        if (!::latestRelease.isInitialized && !isUpdateAvailable()) return
+    suspend fun update(release: Release? = null) {
+        val target = release ?: run {
+            if (!::latestRelease.isInitialized && !isUpdateAvailable()) return
+            latestRelease
+        }
 
         // Keep one confirmed update through the foreground handoff, including across rotation.
         if (!updateLock.tryLock()) return
-        val release = latestRelease
+        // The asynchronous installer can answer after this call has returned and the lock has been
+        // released. Tag the request so a later update never receives an older request's result.
+        val request = updateRequest.incrementAndGet()
         updateScope.launch {
-            val source = ExternalApkInstaller.Source(release.filename)
+            val source = ExternalApkInstaller.Source(target.filename)
             val patchDir = File(appContext.cacheDir, "patcher-update")
             var downloaded: File? = null
             try {
                 Toast.makeText(appContext, R.string.update_downloading, Toast.LENGTH_SHORT).show()
-                downloaded = release.download(source)
+                downloaded = target.download(source)
                 val apk = downloaded.prepareUpdate(patchDir)
                 if (apk == downloaded && app.packageName == ORIGINAL_PACKAGE_NAME && source.dispatch()) return@launch
-                install(apk, onFailure)
+                install(apk, target.releasePageUrl, request)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Diag.warn("UpdateHelper", "could not update the app", e)
                 val message = if (downloaded == null) R.string.update_download_failed else R.string.update_failed
-                reportFailure(message, onFailure)
+                UpdateFailures.report(message, target.releasePageUrl)
             } finally {
                 try {
                     withContext(Dispatchers.IO) {
@@ -249,7 +256,7 @@ object UpdateHelper {
         )
     }
 
-    private suspend fun install(apk: File, onFailure: ((Int) -> Unit)?) {
+    private suspend fun install(apk: File, releasePageUrl: String, request: Long) {
         // The server first: it installs the same file with no confirmation, because it runs as
         // shell. The session installer below is what a phone without a running server gets, and
         // for an app that cannot hold INSTALL_PACKAGES that one always stops at the system's
@@ -262,26 +269,13 @@ object UpdateHelper {
         }
 
         appContext.installPackage(apk) { isSuccess, _ ->
+            if (request != updateRequest.get()) return@installPackage
             if (isSuccess) {
                 Toast.makeText(appContext, R.string.update_success, Toast.LENGTH_SHORT).show()
                 UpdateNotifier.cancel(appContext)
             } else {
-                reportFailure(R.string.update_failed, onFailure)
+                UpdateFailures.report(R.string.update_failed, releasePageUrl)
             }
-        }
-    }
-
-    /**
-     * Tells the user an update did not happen.
-     *
-     * A caller in the foreground passes [onFailure] to show a dialog with the manual download
-     * action; a background or headless caller keeps the plain Toast.
-     */
-    private fun reportFailure(messageRes: Int, onFailure: ((Int) -> Unit)?) {
-        if (onFailure != null) {
-            onFailure(messageRes)
-        } else {
-            Toast.makeText(appContext, appContext.getString(messageRes), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -344,10 +338,9 @@ object UpdateHelper {
         }
 
     private fun requestLatestRelease(): Release {
-        val url = "https://api.github.com/repos/rushiranpise/Shizuku-Next/releases"
         val request =
             Request.Builder()
-                .url(url)
+                .url(RELEASES_API_URL)
                 .header("Accept", "application/vnd.github+json")
                 .build()
 
@@ -375,36 +368,11 @@ object UpdateHelper {
                     )
                 }
 
-            val filtered =
-                if (ShizukuSettings.getUpdateMode() == ShizukuSettings.UpdateMode.BETA) {
-                    releases
-                } else {
-                    releases.filter { !it.prerelease }
-                }
-
-            return filtered
-                .mapNotNull { release ->
-                    val version =
-                        Version.parse(release.tag_name)
-                            ?: return@mapNotNull null
-                    // Each release carries the debug APK as well, and the API lists it
-                    // first, so prefer the one that is not debug: it is the only one
-                    // signed with the release key and able to install over this build.
-                    val asset =
-                        release.assets.firstOrNull {
-                            it.name.endsWith(".apk") && !it.name.endsWith("-debug.apk")
-                        } ?: release.assets.firstOrNull { it.name.endsWith(".apk") }
-                            ?: return@mapNotNull null
-
-                    Release(
-                        version = version,
-                        filename = asset.name,
-                        url = asset.browser_download_url,
-                        digest = asset.digest,
-                        notes = release.body,
-                        releasePageUrl = releasePageUrlFrom(release.html_url)
-                    )
-                }.maxByOrNull { it.version }
+            return chooseRelease(
+                releases,
+                includePrereleases =
+                    ShizukuSettings.getUpdateMode() == ShizukuSettings.UpdateMode.BETA
+            )
                 ?: throw UpdateCheckException(
                     appContext.getString(R.string.update_check_no_release)
                 )
@@ -442,4 +410,38 @@ object UpdateHelper {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
+}
+
+/**
+ * Picks the release to offer from GitHub's list.
+ *
+ * Stable mode drops prereleases before choosing the highest version. Each release carries the
+ * debug APK as well, and the API lists it first, so prefer the one that is not debug: it is the
+ * only one signed with the release key and able to install over this build.
+ */
+internal fun chooseRelease(
+    releases: List<UpdateHelper.GitHubRelease>,
+    includePrereleases: Boolean
+): UpdateHelper.Release? {
+    val filtered = if (includePrereleases) releases else releases.filter { !it.prerelease }
+
+    return filtered
+        .mapNotNull { release ->
+            val version = UpdateHelper.Version.parse(release.tag_name)
+                ?: return@mapNotNull null
+            val asset = release.assets.firstOrNull {
+                it.name.endsWith(".apk") && !it.name.endsWith("-debug.apk")
+            } ?: release.assets.firstOrNull { it.name.endsWith(".apk") }
+                ?: return@mapNotNull null
+
+            UpdateHelper.Release(
+                version = version,
+                filename = asset.name,
+                url = asset.browser_download_url,
+                digest = asset.digest,
+                notes = release.body,
+                releasePageUrl = releasePageUrlFrom(release.html_url)
+            )
+        }
+        .maxByOrNull { it.version }
 }
