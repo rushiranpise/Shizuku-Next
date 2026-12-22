@@ -239,6 +239,7 @@
     <string name="hiding_restart_on_open_summary">Aplikasi yang ada dalam daftar akan ditutup lalu dibuka kembali saat Anda menjalankannya, sehingga aplikasi tersebut dapat membaca pengaturan yang tersembunyi. Jika aplikasi sedang dalam proses penyuntingan, data yang belum disimpan akan hilang.</string>
     <string name="hiding_restore_delay">Indonesia</string>
     <string name="hiding_restore_delay_summary">P</string>
+    <string name="hiding_restore_delay_value">%1$d</string>
     <string name="hiding_restore_delay_range">Detik (0-3600)</string>
     <string name="hiding_gate_kept">%1$d disimpan</string>
     <string name="hiding_filter_hidden">Tersembunyi</string>
@@ -448,6 +449,7 @@
     <string name="device_cpu_note">Kernel melakukan pencatatan selama periode waktu yang tercantum dalam dump-nya. Beban kerja ditampilkan sebagai rata-rata untuk durasi satu, lima, dan lima belas menit; setiap baris menunjukkan waktu prosesor yang digunakan oleh suatu proses. Selain itu, terdapat pula pekerja kernel yang muncul dalam daftar karena mereka turut menjalankan tugas—bukan hanya aplikasi saja.</string>
     <string name="tab_log">Catatan</string>
     <string name="tab_permission_history">Riwayat izin</string>
+    <string name="permission_history_empty">v</string>
     <string name="permission_history_clear">Bersihkan riwayat</string>
     <string name="permission_history_granted">Diizinkan</string>
     <string name="permission_history_granted_once">Diizinkan sekali</string>
@@ -713,6 +715,9 @@
     <string name="intents_stop">Berhenti</string>
     <string name="intents_watchdog_on">Watchdog menyala</string>
     <string name="intents_watchdog_off">Anjaymabar12*do</string>
+    <string name="home_root_not_detected">Akses root tidak terdeteksi</string>
+    <string name="home_set_default_start_method">Atur sebagai default</string>
+    <string name="home_start_via_adb_command">Mulai dengan perintah ADB</string>
     <string name="intents_adb_command">Mulai melalui Komputer</string>
     <string name="intents_status_broadcast">Status siaran</string>
     <string name="intents_status_broadcast_extra">status ekstra: 1 = berjalan, 0 = tidak</string>
@@ -744,10 +749,13 @@
     <string name="stealth_warning_compatibility">Beberapa aplikasi yang menggunakan aplikasi ini mungkin tidak berfungsi saat aplikasi ini disembunyikan karena aplikasi tersebut mencoba menemukan apakah aplikasi ini terpasang.</string>
     <string name="stealth_error_invalid_characters">Hanya huruf, angka, dan titik yang diperbolehkan.</string>
     <string name="stealth_error_display_name_too_long">Batasi hingga %1$d karakter atau kurang.</string>
+    <string name="stealth_uninstall_required">Uninstal diperlukan</string>
+    <string name="stealth_uninstall">Uninstal</string>
     <string name="stealth_hide">Sembunyikan</string>
     <string name="stealth_unhide">Jangan sembunyikan dengan stub</string>
     <!-- Settings -->
     <string name="settings_start_on_boot">Mulai saat boot</string>
+    <string name="settings_use_system_color">Gunakan warna tema sistem</string>
     <string name="settings_always_show_navigation_bar">Selalu tampilkan bar navigasi</string>
     <string name="settings_watchdog">Penjaga</string>
     <string name="settings_watchdog_summary">Mulai ulang Shizuku secara otomatis jika macet</string>

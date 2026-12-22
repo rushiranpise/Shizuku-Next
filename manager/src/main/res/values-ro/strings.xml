@@ -760,6 +760,7 @@
     <string name="stealth_info_update">Trebuie să actualizezi Shizuku prin aplicație atunci când folosești versiunea ascunsă, deoarece are o semnătură diferită.</string>
     <string name="stealth_package_name">Numele pachetului (opțional)</string>
     <string name="stealth_package_name_helper_text">Dacă este lăsat gol, un sufix aleatoriu va fi adăugat la numele pachetului.</string>
+    <string name="stealth_error_empty_segment">Numele pachetului nu poate conține segmente goale.</string>
     <string name="stealth_error_ends_with_period">Numele pachetului nu se poate termina cu o perioadă.</string>
     <string name="stealth_error_invalid_characters">Sunt permise doar litere, numere și perioade.</string>
     <string name="stealth_error_needs_two_segments">Numele pachetului trebuie să aibă cel puțin două segmente.</string>
