@@ -37,9 +37,11 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
      * and its notification retries, leaving the user's setting alone.
      */
     private var forceNormal = false
+    private var generation = 0L
 
     private fun readRequest() {
         requestedMethod = inputData.getInt(KEY_START_METHOD, ShizukuSettings.StartMethod.WIRELESS)
+        generation = inputData.getLong(KEY_GENERATION, 0L)
         val previousAttempts = maxOf(runAttemptCount, ShizukuSettings.getForcedStartAttempts())
         forceNormal = inputData.getBoolean(KEY_FORCE_NORMAL, false) ||
             (ShizukuSettings.startsWithoutWifi(requestedMethod) && previousAttempts >= StartRetryRule.FORCED_ATTEMPTS)
@@ -74,7 +76,8 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
             applicationContext,
             this,
             adbRoot = inputData.getBoolean(KEY_ADB_ROOT, false),
-            forceNormal = forceNormal
+            forceNormal = forceNormal,
+            generation = generation
         ).execute(requestedMethod)
     }
 
@@ -172,6 +175,7 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
         const val KEY_START_METHOD = "start_method"
         const val KEY_ADB_ROOT = "adb_root"
         const val KEY_FORCE_NORMAL = "force_normal"
+        const val KEY_GENERATION = "start_generation"
 
         /**
          * The unique name the queued start goes under. Named once because three places cancel it:
@@ -191,7 +195,8 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
             startMethod: Int = ShizukuSettings.StartMethod.WIRELESS,
             immediate: Boolean = false,
             adbRoot: Boolean = false,
-            forceNormal: Boolean = false
+            forceNormal: Boolean = false,
+            generation: Long = 0L
         ): Boolean {
             // A new request starts a new chain, so the attempt count from the last one does not
             // carry into it. WorkManager's retry does not come through here and keeps the count.
@@ -218,7 +223,8 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
             val inputData = workDataOf(
                 KEY_START_METHOD to startMethod,
                 KEY_ADB_ROOT to adbRoot,
-                KEY_FORCE_NORMAL to forceNormal
+                KEY_FORCE_NORMAL to forceNormal,
+                KEY_GENERATION to generation
             )
 
             val requestBuilder = OneTimeWorkRequestBuilder<AdbStartWorker>()

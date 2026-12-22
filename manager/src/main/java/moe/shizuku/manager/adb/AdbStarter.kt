@@ -30,6 +30,7 @@ import moe.shizuku.manager.start.WirelessPortLog
 import moe.shizuku.manager.start.classifyConnectFailure
 import moe.shizuku.manager.start.decideAfterConnectFailure
 import moe.shizuku.manager.start.writeGlobalSetting
+import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.starter.Starter
 import moe.shizuku.manager.utils.EnvironmentUtils
 import moe.shizuku.manager.utils.ShizukuStateMachine
@@ -56,9 +57,19 @@ private fun Throwable.isCertificateUnknown(): Boolean {
  * failed after it cannot: the server may be coming up, and a second start over it is the one that
  * kills it.
  */
-class StartProgress {
+class StartProgress(val generation: Long = 0L) {
     @Volatile
     var starterSent = false
+        private set
+
+    internal fun markStarterSent() {
+        starterSent = true
+        if (generation > 0L) ShizukuReceiverStarter.onAdbStarterSent(generation)
+    }
+
+    internal fun markServerPid(pid: Int) {
+        if (generation > 0L) ShizukuReceiverStarter.onAdbServerPid(generation, pid)
+    }
 }
 
 object AdbStarter {
@@ -78,18 +89,26 @@ object AdbStarter {
         log: ((String) -> Unit)? = null,
         openTcpPort: Boolean = false,
         progress: StartProgress? = null,
-        connectAttempts: Int = CONNECT_ATTEMPTS
+        connectAttempts: Int = CONNECT_ATTEMPTS,
+        generation: Long = 0L
     ) {
+        val track = progress ?: StartProgress(generation)
         suspend fun AdbClient.runCommand(cmd: String) {
             if (log != null) {
-                command(cmd) { log.invoke(String(it)) }
+                val lines = StarterLineBuffer(onPid = track::markServerPid) {}
+                command(cmd) {
+                    val text = String(it)
+                    log.invoke(text)
+                    lines.append(text)
+                }
+                lines.flush()
                 return
             }
             // A start with no screen has nowhere to show the starter's output, which used to
             // discard the only account of what it found and whether it killed a server. The
             // lines that say so go to the log instead; they arrive in chunks, so they are
             // collected up to the newline.
-            val lines = StarterLineBuffer { Diag.info(TAG, "Starter: $it") }
+            val lines = StarterLineBuffer(onPid = track::markServerPid) { Diag.info(TAG, "Starter: $it") }
             command(cmd) { lines.append(String(it)) }
             lines.flush()
         }
@@ -170,7 +189,7 @@ object AdbStarter {
                 // A start replaced while it connected must not go on to run its starter: the
                 // replacement runs one of its own, and the second one kills the first's server.
                 currentCoroutineContext().ensureActive()
-                progress?.starterSent = true
+                track.markStarterSent()
                 client.runCommand("shell:${Starter.internalCommand}")
             }
 

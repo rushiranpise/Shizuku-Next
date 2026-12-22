@@ -371,6 +371,10 @@ class WatchdogService : Service() {
 
         serviceScope.launch {
             try {
+                // A Stop that landed after the checks above must not be undone by this
+                // restart, and must not clear the stop left for an older start.
+                if (ShizukuSettings.getManuallyStopped()) return@launch
+                val generation = ShizukuReceiverStarter.beginRequest()
                 val tcpPort = EnvironmentUtils.getAdbTcpPort()
                 val usbMethod =
                     ShizukuSettings.getStartMethod() == ShizukuSettings.StartMethod.USB
@@ -380,7 +384,7 @@ class WatchdogService : Service() {
                     // classic port here is what made a wireless setup come back
                     // reporting itself as USB debugging after a crash.
                     pendingRestart = false
-                    AdbStarter.startAdb(applicationContext, tcpPort)
+                    AdbStarter.startAdb(applicationContext, tcpPort, generation = generation)
                     Starter.waitForBinder()
                     AdbStarter.logStartedPids(tcpPort)
                 } else {

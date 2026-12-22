@@ -37,7 +37,9 @@ import rikka.shizuku.Shizuku
 fun stopShizuku(context: Context): Boolean {
     cancelPendingStart(context, "stopped by the user")
 
-    if (!ShizukuStateMachine.isRunning()) return true
+    // A restart sets STARTING while the old server may still answer, so a Stop then must
+    // exit it too rather than trusting the state alone.
+    if (!ShizukuStateMachine.isRunning() && !Shizuku.pingBinder()) return true
 
     ShizukuStateMachine.set(ShizukuStateMachine.State.STOPPING)
     return runCatching { Shizuku.exit() }.isSuccess

@@ -21,12 +21,14 @@ import rikka.shizuku.server.ktx.workerHandler
 
 class ShizukuManagerProvider : ShizukuProvider() {
 
+    internal data class Sender(val uid: Int, val pid: Int, val binder: IBinder)
+
     companion object {
         private const val EXTRA_BINDER = "moe.shizuku.privileged.api.intent.extra.BINDER"
         private const val METHOD_SEND_USER_SERVICE = "sendUserService"
 
         // Only the provider call still has the sender's PID. A later Root start can share its UID.
-        @Volatile internal var rootSender: Pair<Int, IBinder>? = null
+        @Volatile internal var lastSender: Sender? = null
             private set
     }
 
@@ -39,10 +41,12 @@ class ShizukuManagerProvider : ShizukuProvider() {
         if (extras == null) return null
 
         // ShizukuProvider ignores a second handoff while the current binder is alive.
-        if (method == METHOD_SEND_BINDER && Binder.getCallingUid() == 0 && !Shizuku.pingBinder()) {
+        if (method == METHOD_SEND_BINDER && !Shizuku.pingBinder()) {
             extras.classLoader = BinderContainer::class.java.classLoader
             val binder = extras.getParcelable<BinderContainer>(EXTRA_BINDER)?.binder
-            if (binder != null) rootSender = Binder.getCallingPid() to binder
+            if (binder != null) {
+                lastSender = Sender(Binder.getCallingUid(), Binder.getCallingPid(), binder)
+            }
         }
 
         return if (method == METHOD_SEND_USER_SERVICE) {

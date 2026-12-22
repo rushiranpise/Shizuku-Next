@@ -23,6 +23,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicLong
 import moe.shizuku.manager.R
 import moe.shizuku.manager.AppConstants
+import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuManagerProvider
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.AdbRoot
@@ -62,12 +63,23 @@ object ShizukuReceiverStarter {
     @Volatile private var activeRootPid: Pair<Long, Int>? = null
     @Volatile private var cancelledGeneration = -1L
 
+    private const val SHELL_UID = 2000
+    private val adbStopLock = Any()
+    @Volatile private var pendingAdbStop: Pair<Long, Int?>? = null
+    @Volatile private var activeAdbSent = -1L
+    @Volatile private var activeAdbPid: Pair<Long, Int>? = null
+
     // Opening a port and checking Root can both finish after Stop or a replacement.
     internal fun beginRequest(): Long {
         val generation = probeGeneration.incrementAndGet()
         // A new permitted request supersedes a stop kept for a root server not up yet.
         pendingRootStop = null
         activeRootPid = null
+        synchronized(adbStopLock) {
+            pendingAdbStop = null
+            activeAdbSent = -1L
+            activeAdbPid = null
+        }
         return generation
     }
 
@@ -76,6 +88,45 @@ object ShizukuReceiverStarter {
         cancelledGeneration = generation
         // The starter may already be running. Keep its child so a late binder is stopped.
         activeRootPid?.takeIf { it.first == generation }?.let { pendingRootStop = it }
+        if (!ShizukuStateMachine.isRunning()) {
+            synchronized(adbStopLock) {
+                if (activeAdbSent == generation) {
+                    pendingAdbStop = generation to
+                        activeAdbPid?.takeIf { it.first == generation }?.second
+                }
+            }
+        }
+    }
+
+    // The ADB starter may have been sent before Stop or a replacement. Keep its request
+    // generation and child pid so a late binder can be matched and stopped once.
+    internal fun onAdbStarterSent(generation: Long) {
+        if (generation <= 0L) return
+        synchronized(adbStopLock) {
+            if (probeGeneration.get() != generation) return
+            activeAdbSent = generation
+            activeAdbPid = null
+            if (cancelledGeneration == generation) {
+                pendingAdbStop = generation to null
+            }
+        }
+    }
+
+    internal fun onAdbServerPid(generation: Long, pid: Int) {
+        if (generation <= 0L) return
+        val armed = synchronized(adbStopLock) {
+            if (probeGeneration.get() != generation) return
+            if (activeAdbSent == generation) activeAdbPid = generation to pid
+            if (pendingAdbStop?.first == generation) {
+                pendingAdbStop = generation to pid
+                true
+            } else false
+        }
+        if (armed && ShizukuStateMachine.isRunning()) {
+            rootScope.launch(Dispatchers.Main) {
+                handleCancelledAdb(ShizukuApplication.appContext)
+            }
+        }
     }
 
     internal fun isCurrentRequest(generation: Long) =
@@ -288,7 +339,7 @@ object ShizukuReceiverStarter {
         when (method) {
             ShizukuSettings.StartMethod.ROOT -> rootStart(context, userInitiated, lockedStart, generation)
             ShizukuSettings.StartMethod.SYSTEM -> systemStart(context)
-            else -> adbStart(context, userInitiated, method, lockedStart)
+            else -> adbStart(context, userInitiated, method, lockedStart, generation = generation)
         }
     }
 
@@ -324,7 +375,8 @@ object ShizukuReceiverStarter {
         userInitiated: Boolean,
         startMethod: Int,
         lockedStart: Boolean = false,
-        adbRoot: Boolean = false
+        adbRoot: Boolean = false,
+        generation: Long = 0L
     ) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R
             && !EnvironmentUtils.isTelevision()
@@ -401,7 +453,7 @@ object ShizukuReceiverStarter {
                 )
                 return
             }
-            if (!LockedBootStartService.start(context, startMethod)) {
+            if (!LockedBootStartService.start(context, startMethod, generation)) {
                 StartStatusReporter.clear()
             }
             return
@@ -411,7 +463,8 @@ object ShizukuReceiverStarter {
                 context,
                 startMethod = startMethod,
                 immediate = immediate,
-                adbRoot = adbRoot
+                adbRoot = adbRoot,
+                generation = generation
             )
         ) {
             StartStatusReporter.failed(context.getString(R.string.start_failed))
@@ -446,7 +499,15 @@ object ShizukuReceiverStarter {
      * server the platform took away again, both run after the binder appears.
      */
     fun onServerRunning(context: Context) {
-        rootScope.launch(Dispatchers.Main) { stopCancelledRoot(context) }
+        rootScope.launch(Dispatchers.Main) {
+            stopCancelledRoot(context)
+            if (!handleCancelledAdb(context)) {
+                synchronized(adbStopLock) {
+                    activeAdbSent = -1L
+                    activeAdbPid = null
+                }
+            }
+        }
         if (AdbStartRun.inFlight) return
         cancelAdbStart(context)
     }
@@ -462,11 +523,39 @@ object ShizukuReceiverStarter {
         if (!ShizukuStateMachine.isRunning()) return
         // Keep the marker until the provider has recorded the sender; a later RUNNING
         // transition can still match it.
-        val (sender, binder) = ShizukuManagerProvider.rootSender ?: return
+        val sender = ShizukuManagerProvider.lastSender ?: return
         pendingRootStop = null
-        if (sender == pid && binder === Shizuku.getBinder()) {
+        if (sender.uid == 0 && sender.pid == pid && sender.binder === Shizuku.getBinder()) {
             stopShizuku(context)
         }
+    }
+
+    // A Stop that arrives after the ADB starter was sent must still stop the child it
+    // starts. Match the child pid from the starter output to the binder sender once; if
+    // that output was lost, the shell or root sender and current binder are enough.
+    private fun handleCancelledAdb(context: Context): Boolean {
+        val pending = synchronized(adbStopLock) { pendingAdbStop } ?: return false
+        val generation = pending.first
+        if (probeGeneration.get() != generation) {
+            synchronized(adbStopLock) {
+                if (pendingAdbStop === pending) pendingAdbStop = null
+            }
+            return true
+        }
+        if (!ShizukuStateMachine.isRunning()) return true
+        val pid = pending.second
+        val sender = ShizukuManagerProvider.lastSender ?: return true
+        synchronized(adbStopLock) {
+            if (pendingAdbStop === pending) pendingAdbStop = null
+            activeAdbSent = -1L
+            activeAdbPid = null
+        }
+        if ((sender.uid == 0 || sender.uid == SHELL_UID) &&
+            (pid == null || sender.pid == pid) && sender.binder === Shizuku.getBinder()
+        ) {
+            stopShizuku(context)
+        }
+        return true
     }
 
     internal fun cancelAdbStart(context: Context) {
@@ -656,7 +745,8 @@ object ShizukuReceiverStarter {
                     userInitiated,
                     ShizukuSettings.StartMethod.USB,
                     lockedStart = false,
-                    adbRoot = true
+                    adbRoot = true,
+                    generation = generation
                 )
                 return@launch
             }

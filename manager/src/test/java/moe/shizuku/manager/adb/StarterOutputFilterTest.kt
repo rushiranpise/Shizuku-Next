@@ -29,6 +29,16 @@ class StarterOutputFilterTest {
     }
 
     @Test
+    fun `the starter pid is read when its line is complete`() {
+        var pid = 0
+        val buffer = StarterLineBuffer({ pid = it }) {}
+        buffer.append("info: shizuku_server pi")
+        assertEquals(0, pid)
+        buffer.append("d is 99\ninfo: the server is still running")
+        assertEquals(99, pid)
+    }
+
+    @Test
     fun `a line split across chunks is passed on whole, once`() {
         val seen = mutableListOf<String>()
         val buffer = StarterLineBuffer { seen += it }

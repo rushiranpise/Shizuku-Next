@@ -28,7 +28,10 @@ internal fun isStarterLineWorthLogging(line: String): Boolean {
  * The starter's output arrives in whatever pieces the connection delivers, not in lines, so a
  * line can be split across two chunks. Collects them and hands over only the complete lines.
  */
-internal class StarterLineBuffer(private val onLine: (String) -> Unit) {
+internal class StarterLineBuffer(
+    private val onPid: (Int) -> Unit = {},
+    private val onLine: (String) -> Unit
+) {
     private val pending = StringBuilder()
 
     fun append(chunk: String) {
@@ -38,7 +41,7 @@ internal class StarterLineBuffer(private val onLine: (String) -> Unit) {
             if (newline < 0) return
             val line = pending.substring(0, newline)
             pending.delete(0, newline + 1)
-            if (isStarterLineWorthLogging(line)) onLine(line.trim())
+            accept(line)
         }
     }
 
@@ -46,6 +49,15 @@ internal class StarterLineBuffer(private val onLine: (String) -> Unit) {
     fun flush() {
         val line = pending.toString()
         pending.setLength(0)
-        if (isStarterLineWorthLogging(line)) onLine(line.trim())
+        accept(line)
+    }
+
+    private fun accept(line: String) {
+        val text = line.trim()
+        text.substringAfter("shizuku_server pid is ", "")
+            .trim()
+            .toIntOrNull()
+            ?.let(onPid)
+        if (isStarterLineWorthLogging(line)) onLine(text)
     }
 }

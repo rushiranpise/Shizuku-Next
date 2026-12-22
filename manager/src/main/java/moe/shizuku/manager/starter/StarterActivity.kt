@@ -40,6 +40,7 @@ import moe.shizuku.manager.adb.AdbKeyException
 import moe.shizuku.manager.adb.AdbPairingHelper
 import moe.shizuku.manager.adb.AdbStarter
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.app.AppBarActivity
 import moe.shizuku.manager.start.StartStatus
 import moe.shizuku.manager.start.StartStatusReporter
@@ -297,7 +298,11 @@ class ViewModel(application: Application) : AndroidViewModel(application) {
                 root -> { startRoot(); true }
                 isSystem && systemCustom -> { startSystemCustom(); true }
                 isSystem -> startSys()
-                else -> { AdbStarter.startAdb(appContext, port, { log(it) }); true }
+                else -> {
+                    val generation = ShizukuReceiverStarter.beginRequest()
+                    AdbStarter.startAdb(appContext, port, { log(it) }, generation = generation)
+                    true
+                }
             }
             try {
                 if (waiting) Starter.waitForBinder({ log(it) })

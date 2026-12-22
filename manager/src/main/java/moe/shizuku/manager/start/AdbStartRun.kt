@@ -86,7 +86,10 @@ class AdbStartRun(
      * is on. The fallback from a failed no-network start uses this: the setting is the user's,
      * but this attempt has to be the normal one.
      */
-    private val forceNormal: Boolean = false
+    private val forceNormal: Boolean = false,
+
+    /** The start request this attempt belongs to, so Stop can stop a late server. */
+    private val generation: Long = 0L
 ) {
 
     /** What the host provides; the rest of the attempt does not care which host it is. */
@@ -126,7 +129,7 @@ class AdbStartRun(
 
     private val applicationContext: Context = context.applicationContext
 
-    private val progress = StartProgress()
+    private val progress = StartProgress(generation)
 
     /** The method this start was asked for, so notifications retry the same way. */
     private var requestedMethod = ShizukuSettings.StartMethod.WIRELESS
@@ -710,7 +713,9 @@ class AdbStartRun(
                     "The server went away again within ${START_SETTLE_MS / 1000}s; connecting once more"
                 )
                 runCatching {
-                    AdbStarter.startAdb(applicationContext, startedPort, openTcpPort = usbMethod)
+                    AdbStarter.startAdb(
+                        applicationContext, startedPort, openTcpPort = usbMethod, generation = generation
+                    )
                     Starter.waitForBinder()
                     AdbStarter.logStartedPids(ShizukuSettings.getLastAdbPort())
                 }.onFailure {

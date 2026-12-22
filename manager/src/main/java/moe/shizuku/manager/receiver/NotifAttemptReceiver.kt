@@ -16,6 +16,7 @@ class NotifAttemptReceiver : BroadcastReceiver() {
             ShizukuSettings.getStartMethod()
         )
         val forceNormal = intent.getBooleanExtra(AdbStartWorker.KEY_FORCE_NORMAL, false)
+        val generation = ShizukuReceiverStarter.beginRequest()
 
         // User-initiated ("Retry now") never wait for Wi-Fi. It replaces the start in flight, and
         // one the foreground service began before the unlock is not queued work for the enqueue
@@ -25,7 +26,8 @@ class NotifAttemptReceiver : BroadcastReceiver() {
                 context,
                 startMethod = startMethod,
                 immediate = true,
-                forceNormal = forceNormal
+                forceNormal = forceNormal,
+                generation = generation
             )
         }
     }
