@@ -139,6 +139,7 @@ import moe.shizuku.manager.start.startMethodLabelRes
 import moe.shizuku.manager.utils.AppLocale
 import moe.shizuku.manager.utils.CustomTabsHelper
 import moe.shizuku.manager.utils.EnvironmentUtils
+import moe.shizuku.manager.utils.UpdateFailures
 import moe.shizuku.manager.utils.SettingsHelper
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.UpdateHelper
@@ -1931,7 +1932,13 @@ fun SettingsScreen(
         UpdateNotesDialog(
             release = release,
             onDismiss = { pendingUpdate = null },
-            onUpdate = { scope.launch { runCatching { UpdateHelper.update() } } }
+            onUpdate = {
+                scope.launch {
+                    runCatching {
+                        UpdateHelper.update(release) { UpdateFailures.report(it) }
+                    }
+                }
+            }
         )
     }
 }

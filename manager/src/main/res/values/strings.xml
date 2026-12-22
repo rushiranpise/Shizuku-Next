@@ -1048,6 +1048,9 @@
     <string name="update_download_failed">Could not download update</string>
     <string name="update_success">Update complete</string>
     <string name="update_failed">Update failed</string>
+    <string name="update_release_page">Release page</string>
+    <string name="update_open_release_page">Open release page</string>
+    <string name="update_failure_hint">You can download the latest version from GitHub.</string>
 
     <!-- Toast -->
     <string name="toast_pairing_timeout">Shizuku pairing service timed out</string>

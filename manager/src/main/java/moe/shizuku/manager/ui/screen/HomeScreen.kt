@@ -154,6 +154,7 @@ import moe.shizuku.manager.ui.component.UpdateNotesDialog
 import moe.shizuku.manager.ui.component.stripHtmlTags
 import moe.shizuku.manager.utils.CustomTabsHelper
 import moe.shizuku.manager.utils.EnvironmentUtils
+import moe.shizuku.manager.utils.UpdateFailures
 import moe.shizuku.manager.utils.PermissionOwnership
 import moe.shizuku.manager.utils.SelinuxMode
 import moe.shizuku.manager.utils.SettingsHelper
@@ -1101,7 +1102,13 @@ fun HomeScreen(bottomPadding: Dp) {
             UpdateNotesDialog(
                 release = release,
                 onDismiss = { showChangelog = false },
-                onUpdate = { scope.launch { runCatching { UpdateHelper.update() } } }
+                onUpdate = {
+                    scope.launch {
+                        runCatching {
+                            UpdateHelper.update(release) { UpdateFailures.report(it) }
+                        }
+                    }
+                }
             )
         }
     }
@@ -1650,5 +1657,3 @@ private fun readPermissionOwnership(context: Context): PermissionOwnership {
 
     return permissionOwnership(context.packageName, owner, groupResolved)
 }
-
-

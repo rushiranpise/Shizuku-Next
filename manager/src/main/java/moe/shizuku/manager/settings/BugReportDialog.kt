@@ -20,6 +20,7 @@ import moe.shizuku.manager.ktx.asLink
 import moe.shizuku.manager.ktx.applyTemplateArgs
 import moe.shizuku.manager.utils.CustomTabsHelper
 import moe.shizuku.manager.utils.EnvironmentUtils
+import moe.shizuku.manager.utils.UpdateHelper
 import moe.shizuku.manager.utils.shareAppLog
 import moe.shizuku.manager.worker.AdbStartWorker
 
@@ -34,7 +35,7 @@ class BugReportDialog : DialogFragment() {
         // Releases and issues are this fork's; the wiki belongs to the fork this is based on,
         // because it documents the behaviour that came from there.
         val updateLink = getString(R.string.bug_report_dialog_link_update)
-            .asLink("https://github.com/rushiranpise/Shizuku-Next/releases/latest")
+            .asLink(UpdateHelper.LATEST_RELEASE_URL)
 
         val wikiLink = getString(R.string.bug_report_dialog_link_wiki)
             .asLink("https://github.com/thedjchi/Shizuku/wiki#troubleshooting")
