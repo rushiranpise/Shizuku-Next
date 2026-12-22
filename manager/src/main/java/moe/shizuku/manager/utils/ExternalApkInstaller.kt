@@ -125,6 +125,7 @@ internal object ExternalApkInstaller {
         private var staged: String? = null
         private var format: String? = null
         private var handedOff = false
+        private var checkFallbackSpace = false
         var cached: File? = null
             private set
         val target get() = staged ?: name
@@ -146,6 +147,12 @@ internal object ExternalApkInstaller {
             read { staged = AppInstall.stage(it, name) }
         }
 
+        private suspend fun probe(file: File, freeSpace: Long) = try {
+            ZipFile(file).use { format(it, suffix, freeSpace) }
+        } catch (_: IOException) {
+            null
+        }
+
         suspend fun cache(context: Context, input: InputStream, shellFileSize: Long? = null) {
             val dir = context.cacheDir
             pruneStaleHandoffs(context)
@@ -158,15 +165,10 @@ internal object ExternalApkInstaller {
                 }
                 // Files can read a local bundle directly if keeping its snapshot would
                 // crowd out extraction. The compressed archive size cannot predict that.
-                val localBundle = shellFileSize != null && suffix in splitTypes &&
+                val checkSpaceNow = shellFileSize != null && suffix in splitTypes &&
                     !ShizukuSettings.getUseDefaultHandlerForSplits()
-                val kind = try {
-                    val space = if (localBundle) dir.usableSpace else Long.MAX_VALUE
-                    ZipFile(temp).use { format(it, suffix, space) }
-                } catch (_: IOException) {
-                    null
-                }
-                if (localBundle && kind == null) return
+                val kind = probe(temp, if (checkSpaceNow) dir.usableSpace else Long.MAX_VALUE)
+                if (checkSpaceNow && kind == null) return
                 // Preserve the original suffix for a damaged ZIP with readable local entries.
                 val ext = when (kind) {
                     "bundle" -> "apks" // An unnamed bundle is only eligible for the built-in installer.
@@ -183,6 +185,7 @@ internal object ExternalApkInstaller {
                     if (cached !== file) retained.remove(file)
                 }
                 format = kind
+                checkFallbackSpace = shellFileSize != null && !checkSpaceNow && kind in splitTypes
             } finally {
                 retained.remove(temp)
                 if (cached == null) temp.delete()
@@ -190,11 +193,11 @@ internal object ExternalApkInstaller {
         }
 
         suspend fun dispatch(): Boolean {
-            if (!eligible) return false
-            val activity = awaitResumedActivity()
-            // Settings can change while an in-app update waits for the foreground.
-            if (!eligible) return false
             return try {
+                if (!eligible) return false
+                val activity = awaitResumedActivity()
+                // Settings can change while an in-app update waits for the foreground.
+                if (!eligible) return false
                 open(activity, checkNotNull(cached))
                 handedOff = true
                 true
@@ -202,6 +205,15 @@ internal object ExternalApkInstaller {
                 false
             } catch (_: SecurityException) {
                 false
+            } finally {
+                if (checkFallbackSpace && !handedOff) withContext(Dispatchers.IO) {
+                    val file = cached ?: return@withContext
+                    if (probe(file, file.usableSpace) == null) {
+                        release()
+                        cached = null
+                        format = null
+                    }
+                }
             }
         }
 
