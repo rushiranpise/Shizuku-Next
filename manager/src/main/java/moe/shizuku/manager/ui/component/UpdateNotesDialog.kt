@@ -1,6 +1,8 @@
 package moe.shizuku.manager.ui.component
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -8,9 +10,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.R
+import moe.shizuku.manager.utils.CustomTabsHelper
 import moe.shizuku.manager.utils.UpdateHelper
 import moe.shizuku.manager.utils.releaseNotesText
 
@@ -29,6 +33,7 @@ fun UpdateNotesDialog(
     onDismiss: () -> Unit,
     onUpdate: () -> Unit,
 ) {
+    val context = LocalContext.current
     AppAlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -58,8 +63,18 @@ fun UpdateNotesDialog(
             }) { Text(stringResource(R.string.snackbar_action_update)) }
         },
         dismissButton = {
-            PillButtonQuiet(onClick = onDismiss) {
-                Text(stringResource(android.R.string.cancel))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // The in-app download can fail behind a rate limit, a blocked asset host or an
+                // installer the ROM refuses. The release page is the manual way out, so it stays
+                // one tap from the same dialog rather than only appearing in a crash log.
+                PillButtonQuiet(onClick = {
+                    CustomTabsHelper.launchUrlOrCopy(context, release.releasePageUrl)
+                }) {
+                    Text(stringResource(R.string.update_release_page))
+                }
+                PillButtonQuiet(onClick = onDismiss) {
+                    Text(stringResource(android.R.string.cancel))
+                }
             }
         }
     )
