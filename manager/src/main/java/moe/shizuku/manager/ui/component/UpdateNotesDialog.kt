@@ -1,6 +1,7 @@
 package moe.shizuku.manager.ui.component
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -12,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ui.theme.LocalWatch
 import moe.shizuku.manager.utils.CustomTabsHelper
 import moe.shizuku.manager.utils.UpdateHelper
 import moe.shizuku.manager.utils.releaseNotesText
@@ -31,7 +33,7 @@ fun UpdateNotesDialog(
     onDismiss: () -> Unit,
     onUpdate: () -> Unit,
 ) {
-    val context = LocalContext.current
+    val watch = LocalWatch.current
     AppAlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -44,13 +46,26 @@ fun UpdateNotesDialog(
         },
         text = {
             val notes = releaseNotesText(release.notes)
-            if (notes.isNotEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 360.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    Text(text = notes, style = MaterialTheme.typography.bodyMedium)
+            Column {
+                if (notes.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = 360.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        Text(text = notes, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                if (watch) {
+                    // The round watch panel has a fixed height and only its body scrolls. Three
+                    // pills in the footer wrap past the bottom at large font scales, so on a
+                    // watch the release page action lives in the scrollable body and the footer
+                    // keeps the original two actions.
+                    ReleasePageAction(
+                        release = release,
+                        onDismiss = onDismiss,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         },
@@ -66,15 +81,31 @@ fun UpdateNotesDialog(
             // one tap from the same dialog rather than only appearing in a failure Toast.
             // Emitted as siblings, not wrapped in a Row: the dialog's button container is a
             // FlowRow and can only wrap them between pills if it sees each one separately.
-            PillButtonQuiet(onClick = {
-                CustomTabsHelper.launchUrlOrCopy(context, release.releasePageUrl)
-                onDismiss()
-            }) {
-                Text(stringResource(R.string.update_release_page))
+            if (!watch) {
+                ReleasePageAction(release = release, onDismiss = onDismiss)
             }
             PillButtonQuiet(onClick = onDismiss) {
                 Text(stringResource(android.R.string.cancel))
             }
         }
     )
+}
+
+/** Opens the release page in a browser (or copies it if no browser can handle it). */
+@Composable
+private fun ReleasePageAction(
+    release: UpdateHelper.Release,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    PillButtonQuiet(
+        onClick = {
+            CustomTabsHelper.launchUrlOrCopy(context, release.releasePageUrl)
+            onDismiss()
+        },
+        modifier = modifier
+    ) {
+        Text(stringResource(R.string.update_release_page))
+    }
 }
