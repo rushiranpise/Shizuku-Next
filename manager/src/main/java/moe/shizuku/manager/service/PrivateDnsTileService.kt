@@ -86,23 +86,27 @@ class PrivateDnsTileService : TileService() {
         val label: String
         val subtitle: String
         val tileState: Int
+        val spokenState: String
 
         if (state == null) {
             label = defaultSubtitle
             subtitle = ""
             tileState = Tile.STATE_UNAVAILABLE
+            spokenState = defaultSubtitle
         } else {
             when (state.mode) {
                 PrivateDns.Mode.OFF -> {
                     label = getString(R.string.private_dns_off)
                     subtitle = defaultSubtitle
                     tileState = Tile.STATE_INACTIVE
+                    spokenState = label
                 }
 
                 PrivateDns.Mode.AUTO -> {
                     label = getString(R.string.private_dns_auto)
                     subtitle = defaultSubtitle
                     tileState = Tile.STATE_ACTIVE
+                    spokenState = label
                 }
 
                 PrivateDns.Mode.HOSTNAME -> {
@@ -111,6 +115,7 @@ class PrivateDnsTileService : TileService() {
                         ?: state.hostname.takeIf { it.isNotBlank() }
                         ?: getString(R.string.private_dns_state_on)
                     label = fitTileLabel(name)
+                    spokenState = name
                     subtitle = state.hostname.takeIf { it.isNotBlank() }
                         ?: profile?.hostname
                         ?: defaultSubtitle
@@ -122,9 +127,13 @@ class PrivateDnsTileService : TileService() {
         tile.state = tileState
         tile.label = label
         tile.icon = Icon.createWithResource(this, R.drawable.ic_tile_private_dns)
-        // Tile.subtitle arrived in Android 10; below that the label is all there is.
+        tile.contentDescription = defaultSubtitle
+        // Tile.subtitle and stateDescription arrived in Android 10 and 11.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = subtitle
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            tile.stateDescription = spokenState
         }
         tile.updateTile()
     }

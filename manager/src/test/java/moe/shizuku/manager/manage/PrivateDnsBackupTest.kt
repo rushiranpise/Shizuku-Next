@@ -22,6 +22,8 @@ class PrivateDnsBackupTest {
         // QuickTile Settings uses Unicode letters and digits, so the same rule is kept here.
         assertTrue(PrivateDns.isValidHostname("münchen.example"))
         assertTrue(PrivateDns.isValidHostname("dns.例子.测试"))
+        assertTrue(PrivateDns.isValidHostname("tls://dns.google"))
+        assertTrue(PrivateDns.isValidHostname("dns.google/"))
     }
 
     @Test
@@ -36,13 +38,55 @@ class PrivateDnsBackupTest {
         assertFalse(PrivateDns.isValidHostname("bad_example.com"))
         assertFalse(PrivateDns.isValidHostname("bad example.com"))
         assertFalse(PrivateDns.isValidHostname("dns.example.com/path"))
+        assertFalse(PrivateDns.isValidHostname("1.1.1.1"))
+        assertFalse(PrivateDns.isValidHostname("2606:4700:4700::1111"))
         assertFalse(PrivateDns.isValidHostname("a".repeat(64) + ".example.com"))
         assertFalse(PrivateDns.isValidHostname("a".repeat(63) + "." + "b".repeat(63) + "." + "c".repeat(63) + "." + "d".repeat(63) + ".com"))
+        // IDN conversion fails for this label, so it must not pass as raw Unicode.
+        assertFalse(PrivateDns.isValidHostname(tooLongIdnName() + ".com"))
     }
 
     @Test
-    fun normalizeHostnameTrimsAndLowercases() {
+    fun normalizeHostnameTrimsLowercasesAndConvertsIdn() {
         assertEquals("dns.example.com", PrivateDns.normalizeHostname("  DNS.Example.COM "))
+        assertEquals("dns.example.com", PrivateDns.normalizeHostname("tls://DNS.Example.COM/"))
+        assertEquals("xn--mnchen-3ya.example", PrivateDns.normalizeHostname("münchen.example"))
+        assertTrue(PrivateDns.normalizeHostname("dns.例子.测试").startsWith("dns.xn--"))
+    }
+
+    @Test
+    fun hostnameProblemSaysWhatToFix() {
+        assertEquals(PrivateDns.HostnameProblem.NONE, PrivateDns.hostnameProblem("dns.google"))
+        assertEquals(PrivateDns.HostnameProblem.NONE, PrivateDns.hostnameProblem("tls://dns.google/"))
+        assertEquals(PrivateDns.HostnameProblem.EMPTY, PrivateDns.hostnameProblem("   "))
+        assertEquals(PrivateDns.HostnameProblem.IP_ADDRESS, PrivateDns.hostnameProblem("1.1.1.1"))
+        assertEquals(
+            PrivateDns.HostnameProblem.IP_ADDRESS,
+            PrivateDns.hostnameProblem("2606:4700:4700::1111")
+        )
+        assertEquals(
+            PrivateDns.HostnameProblem.URL_SCHEME,
+            PrivateDns.hostnameProblem("https://dns.google")
+        )
+        assertEquals(PrivateDns.HostnameProblem.URL_PATH, PrivateDns.hostnameProblem("dns.google/path"))
+        assertEquals(PrivateDns.HostnameProblem.PORT, PrivateDns.hostnameProblem("dns.google:853"))
+        assertEquals(PrivateDns.HostnameProblem.INVALID, PrivateDns.hostnameProblem("bad_host.example"))
+        assertEquals(
+            PrivateDns.HostnameProblem.INVALID,
+            PrivateDns.hostnameProblem(tooLongIdnName() + ".com")
+        )
+    }
+
+    @Test
+    fun hasHostnameFindsDuplicatesExceptTheSameProfile() {
+        val profiles = listOf(
+            PrivateDns.Profile("one", "One", "dns.example.com"),
+            PrivateDns.Profile("two", "Two", "dns2.example.com")
+        )
+        assertTrue(PrivateDns.hasHostname(profiles, "DNS.EXAMPLE.COM"))
+        assertTrue(PrivateDns.hasHostname(profiles, "dns2.example.com", exceptId = "one"))
+        assertFalse(PrivateDns.hasHostname(profiles, "dns2.example.com", exceptId = "two"))
+        assertFalse(PrivateDns.hasHostname(profiles, "dns3.example.com"))
     }
 
     @Test
@@ -58,8 +102,8 @@ class PrivateDnsBackupTest {
                 "hostnames": [
                   {
                     "id": "11111111-1111-1111-1111-111111111111",
-                    "name": "Cloudflare",
-                    "hostname": "one.one.one.one",
+                    "name": "My Cloudflare",
+                    "hostname": "cloudflare.example.com",
                     "isPredefined": false,
                     "isSelectedForCycle": true
                   },
@@ -92,8 +136,8 @@ class PrivateDnsBackupTest {
         decoded!!
         assertEquals(3, decoded.profiles.size)
         assertEquals(0, decoded.skipped)
-        assertEquals("Cloudflare", decoded.profiles[0].name)
-        assertEquals("one.one.one.one", decoded.profiles[0].hostname)
+        assertEquals("My Cloudflare", decoded.profiles[0].name)
+        assertEquals("cloudflare.example.com", decoded.profiles[0].hostname)
         assertFalse(decoded.profiles[0].isPredefined)
         assertEquals("cloudflare_default", decoded.profiles[1].id)
         assertTrue(decoded.profiles[1].isPredefined)
@@ -209,6 +253,160 @@ class PrivateDnsBackupTest {
     }
 
     @Test
+    fun decodeReadsPrivateDnsQuickSettingBackup() {
+        val text = """
+            {
+              "version": "1",
+              "dnsOffToggle": true,
+              "dnsAutoToggle": true,
+              "requireUnlock": false,
+              "showInTileTitle": false,
+              "dnsAutoAsInactiveTile": false,
+              "dnsOffShortcut": true,
+              "dnsAutoShortcut": true,
+              "dnsToggleShortcut": true,
+              "dnsProviders": [
+                {
+                  "hostname": "one.one.one.one",
+                  "label": "Cloudflare",
+                  "shortcutEnabled": false,
+                  "enabled": true,
+                  "iconBase64": null
+                },
+                {
+                  "hostname": "DNS.QUAD9.NET",
+                  "label": null,
+                  "shortcutEnabled": false,
+                  "enabled": false
+                },
+                {
+                  "hostname": "ONE.ONE.ONE.ONE",
+                  "label": "Duplicate",
+                  "shortcutEnabled": false,
+                  "enabled": false
+                },
+                {
+                  "hostname": "bad host",
+                  "label": "Bad",
+                  "shortcutEnabled": false,
+                  "enabled": true
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val decoded = PrivateDnsBackup.decode(text)
+        assertNotNull(decoded)
+        decoded!!
+        assertEquals(2, decoded.profiles.size)
+        assertEquals(2, decoded.skipped)
+        assertEquals("Cloudflare", decoded.profiles[0].name)
+        assertEquals("one.one.one.one", decoded.profiles[0].hostname)
+        assertTrue(decoded.profiles[0].isSelectedForCycle)
+        assertFalse(decoded.profiles[0].isPredefined)
+        assertEquals("dns.quad9.net", decoded.profiles[1].name)
+        assertEquals("dns.quad9.net", decoded.profiles[1].hostname)
+        assertFalse(decoded.profiles[1].isSelectedForCycle)
+    }
+
+    @Test
+    fun decodeDropsDuplicateHostnamesAndPrefersPredefinedProfiles() {
+        val text = """
+            {
+              "dns": {
+                "hostnames": [
+                  {"id": "custom-1", "name": "adguard dns", "hostname": "dns.adguard-dns.com"},
+                  {"id": "adguard_default", "isPredefined": true},
+                  {"id": "custom-2", "name": "Quad9 copy", "hostname": "dns.quad9.net"},
+                  {"id": "quad9_default", "isPredefined": true},
+                  {"id": "custom-3", "name": "First", "hostname": "dns.example.com"},
+                  {"id": "custom-4", "name": "Second", "hostname": "DNS.EXAMPLE.COM"},
+                  {"id": "custom-5", "name": "AdGuard again", "hostname": "dns.adguard-dns.com"}
+                ]
+              }
+            }
+        """.trimIndent()
+
+        val decoded = PrivateDnsBackup.decode(text)
+        assertNotNull(decoded)
+        decoded!!
+        assertEquals(3, decoded.profiles.size)
+        assertEquals(4, decoded.skipped)
+        assertEquals("adguard_default", decoded.profiles[0].id)
+        assertEquals("quad9_default", decoded.profiles[1].id)
+        assertEquals("custom-3", decoded.profiles[2].id)
+        assertEquals(2, decoded.profiles.count { it.isPredefined })
+        assertEquals(1, decoded.profiles.count { !it.isPredefined })
+    }
+
+    @Test
+    fun decodeMigratesRetiredAdGuardHostnameAndCollapsesDuplicates() {
+        val text = """
+            {
+              "dns": {
+                "hostnames": [
+                  {"id": "old", "name": "Old AdGuard", "hostname": "dns.adguard.com"},
+                  {"id": "new", "name": "New AdGuard", "hostname": "dns.adguard-dns.com"}
+                ]
+              }
+            }
+        """.trimIndent()
+
+        val decoded = PrivateDnsBackup.decode(text)
+        assertNotNull(decoded)
+        decoded!!
+        assertEquals(1, decoded.profiles.size)
+        assertEquals(1, decoded.skipped)
+        assertEquals("old", decoded.profiles[0].id)
+        assertEquals("dns.adguard-dns.com", decoded.profiles[0].hostname)
+    }
+
+    @Test
+    fun decodeReadsLegacyMinifiedQuickTileBackup() {
+        val text = """
+            {
+              "a": 1730000000000,
+              "b": "2024-10-27T00:00:00Z",
+              "c": {
+                "a": true,
+                "b": true,
+                "c": [
+                  {"a": "minified-legacy", "b": "Legacy 1.3", "c": "legacy13.example.com", "d": false, "e": true},
+                  {"a": "quad9_default", "b": "Old Quad9", "c": "old.example.com", "d": true, "e": false, "f": 123}
+                ],
+                "d": false,
+                "e": false,
+                "f": 5,
+                "g": false,
+                "h": "tile_only",
+                "i": false,
+                "j": "tile_only",
+                "k": "off",
+                "l": null,
+                "m": "opportunistic",
+                "n": null
+              },
+              "d": {"a": true, "b": true, "c": false, "d": false, "e": false, "f": 5, "g": false},
+              "e": {"a": [], "b": [], "c": false},
+              "f": {}
+            }
+        """.trimIndent()
+
+        val decoded = PrivateDnsBackup.decode(text)
+        assertNotNull(decoded)
+        decoded!!
+        assertEquals(2, decoded.profiles.size)
+        assertEquals(0, decoded.skipped)
+        assertEquals("Legacy 1.3", decoded.profiles[0].name)
+        assertEquals("legacy13.example.com", decoded.profiles[0].hostname)
+        assertEquals("quad9_default", decoded.profiles[1].id)
+        assertEquals("Quad9 Security", decoded.profiles[1].name)
+        assertEquals("dns.quad9.net", decoded.profiles[1].hostname)
+        assertFalse(decoded.profiles[1].isSelectedForCycle)
+        assertEquals(123, decoded.profiles[1].descriptionResId)
+    }
+
+    @Test
     fun decodeRejectsTextThatIsNotAProfileFile() {
         assertNull(PrivateDnsBackup.decode(""))
         assertNull(PrivateDnsBackup.decode("not json"))
@@ -303,5 +501,9 @@ class PrivateDnsBackupTest {
         val array = hostnames
         assertEquals("Quote \" and \\ slash", array.getJSONObject(0).getString("name"))
         assertEquals(profiles, PrivateDnsBackup.decode(text)?.profiles)
+    }
+
+    private fun tooLongIdnName(): String = buildString {
+        for (index in 0 until 45) append((0x4E00 + index).toChar())
     }
 }

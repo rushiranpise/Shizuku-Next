@@ -6,8 +6,14 @@ import android.os.Build
 import android.os.Looper
 import android.provider.Settings
 import android.service.quicksettings.TileService
+import java.net.IDN
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.util.Locale
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withTimeoutOrNull
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.service.PrivateDnsTileService
@@ -32,6 +38,9 @@ object PrivateDns {
     internal const val MAX_CUSTOM_PROFILES = 250
     private const val MAX_HOSTNAME_LENGTH = 253
     private const val MAX_LABEL_LENGTH = 63
+    private const val DOT_PORT = 853
+    private const val LEGACY_ADGUARD_HOSTNAME = "dns.adguard.com"
+    private const val CURRENT_ADGUARD_HOSTNAME = "dns.adguard-dns.com"
 
     private data class Predefined(val name: String, val hostname: String)
 
@@ -54,6 +63,17 @@ object PrivateDns {
     }
 
     data class State(val mode: Mode, val hostname: String = "")
+
+    /** Why a hostname field is not acceptable, for a useful error under the field. */
+    enum class HostnameProblem {
+        NONE,
+        EMPTY,
+        IP_ADDRESS,
+        URL_SCHEME,
+        URL_PATH,
+        PORT,
+        INVALID
+    }
 
     /**
      * One saved DNS choice. [isPredefined], [isSelectedForCycle] and [descriptionResId] are kept
@@ -186,9 +206,18 @@ object PrivateDns {
         updateTile(ShizukuApplication.appContext)
     }
 
+    /** Whether another saved profile already uses [hostname]. */
+    fun hasHostname(profiles: List<Profile>, hostname: String, exceptId: String? = null): Boolean {
+        val host = normalizeHostname(hostname)
+        return profiles.any {
+            it.id != exceptId && it.hostname.equals(host, ignoreCase = true)
+        }
+    }
+
     /**
-     * Adds a profile, answering the stored copy, or null when the name or hostname is not valid
-     * or the list already has the most custom profiles a QuickTile Settings restore keeps.
+     * Adds a profile, answering the stored copy, or null when the name or hostname is not valid,
+     * the hostname already has a saved profile, or the list already has the most custom profiles
+     * a QuickTile Settings restore keeps.
      */
     @Synchronized
     fun addProfile(name: String, hostname: String): Profile? {
@@ -196,6 +225,7 @@ object PrivateDns {
         val cleanHost = normalizeHostname(hostname)
         if (cleanName.isEmpty() || !isValidHostname(cleanHost)) return null
         val current = profiles()
+        if (hasHostname(current, cleanHost)) return null
         if (current.count { !it.isPredefined } >= MAX_CUSTOM_PROFILES) return null
         val profile = Profile(
             id = UUID.randomUUID().toString(),
@@ -219,6 +249,7 @@ object PrivateDns {
         if (cleanName.isEmpty() || !isValidHostname(cleanHost)) return null
         val current = profiles()
         val old = current.firstOrNull { it.id == id } ?: return null
+        if (hasHostname(current, cleanHost, exceptId = id)) return null
         val updated = if (old.isPredefined) {
             if (current.count { !it.isPredefined } >= MAX_CUSTOM_PROFILES) return null
             Profile(
@@ -244,23 +275,93 @@ object PrivateDns {
         return true
     }
 
-    fun normalizeHostname(raw: String): String = raw.trim().lowercase(Locale.ROOT)
+    private data class HostnameParse(val normalized: String, val problem: HostnameProblem)
+
+    /** One parse of a hostname field, shared by validation and normalization. */
+    private fun parseHostname(raw: String): HostnameParse {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return HostnameParse("", HostnameProblem.EMPTY)
+
+        var value = trimmed
+        if (value.startsWith("tls://", ignoreCase = true)) {
+            value = value.substring(6)
+        }
+        if (value.isEmpty()) return HostnameParse("", HostnameProblem.EMPTY)
+        if (value.contains("://")) return HostnameParse("", HostnameProblem.URL_SCHEME)
+        if (value.contains('?') || value.contains('#')) {
+            return HostnameParse("", HostnameProblem.URL_PATH)
+        }
+
+        value = value.trimEnd('/')
+        if (value.contains('/')) return HostnameParse("", HostnameProblem.URL_PATH)
+        if (value.isEmpty()) return HostnameParse("", HostnameProblem.EMPTY)
+        if (value.startsWith("[") || value.count { it == ':' } > 1) {
+            return HostnameParse("", HostnameProblem.IP_ADDRESS)
+        }
+        if (value.contains(':')) return HostnameParse("", HostnameProblem.PORT)
+
+        val ascii = runCatching {
+            IDN.toASCII(value, IDN.USE_STD3_ASCII_RULES)
+        }.getOrNull() ?: return HostnameParse(
+            value.lowercase(Locale.ROOT),
+            HostnameProblem.INVALID
+        )
+        val normalized = ascii.trim().lowercase(Locale.ROOT)
+        if (normalized.isEmpty()) return HostnameParse("", HostnameProblem.EMPTY)
+        if (isIpLiteral(normalized)) return HostnameParse(normalized, HostnameProblem.IP_ADDRESS)
+        if (!isValidHostnameShape(normalized)) {
+            return HostnameParse(normalized, HostnameProblem.INVALID)
+        }
+        return HostnameParse(normalized, HostnameProblem.NONE)
+    }
 
     /**
-     * A Private DNS hostname is a DNS name: letters, digits and hyphens in dot-separated labels,
-     * without a leading or trailing dot. The same rule QuickTile Settings uses, so a hostname it
-     * accepts is accepted here and the other way round.
+     * Cleans a hostname the way the reference apps do: trims space, accepts an optional `tls://`
+     * prefix and trailing slash, converts international names to their ASCII (punycode) form
+     * because Android's Private DNS setting needs ASCII, and lowercases the result.
      */
-    fun isValidHostname(raw: String): Boolean {
-        val value = raw.trim()
-        if (value.length !in 1..MAX_HOSTNAME_LENGTH) return false
-        if (value.startsWith('.') || value.endsWith('.')) return false
-        return value.split('.').all { label ->
-            label.length in 1..MAX_LABEL_LENGTH &&
-                label.first().isLetterOrDigit() &&
-                label.last().isLetterOrDigit() &&
-                label.all { it.isLetterOrDigit() || it == '-' }
-        }
+    fun normalizeHostname(raw: String): String = parseHostname(raw).normalized
+
+    /** Applies QuickTile Settings' migration for its retired AdGuard hostname. */
+    internal fun migrateHostname(raw: String): String {
+        val normalized = normalizeHostname(raw)
+        return if (normalized == LEGACY_ADGUARD_HOSTNAME) CURRENT_ADGUARD_HOSTNAME else normalized
+    }
+
+    /**
+     * Says what is wrong with a hostname field, or [HostnameProblem.NONE].
+     *
+     * Android Private DNS takes a DNS hostname reachable over TLS on port 853. It does not take
+     * an IP address, a URL with a scheme or path, or a port. Each gets its own answer so the
+     * field can say what to fix instead of only "invalid".
+     */
+    fun hostnameProblem(raw: String): HostnameProblem = parseHostname(raw).problem
+
+    /**
+     * A Private DNS hostname is a DNS name: ASCII letters, digits and hyphens in dot-separated
+     * labels, without a leading or trailing dot, and not an IP address.
+     */
+    fun isValidHostname(raw: String): Boolean = hostnameProblem(raw) == HostnameProblem.NONE
+
+    /**
+     * A TCP connection to port 853, the port Private DNS (DNS over TLS) uses.
+     *
+     * A provider that does not answer this test can still work on some networks, so this is a
+     * warning and never a reason to block saving or using a profile.
+     */
+    suspend fun isReachable(hostname: String, timeoutMs: Int = 3000): Boolean {
+        val host = normalizeHostname(hostname)
+        if (!isValidHostname(host)) return false
+        return withTimeoutOrNull(timeoutMs.toLong()) {
+            runInterruptible(Dispatchers.IO) {
+                runCatching {
+                    Socket().use { socket ->
+                        socket.connect(InetSocketAddress(host, DOT_PORT), timeoutMs)
+                        true
+                    }
+                }.getOrDefault(false)
+            }
+        } ?: false
     }
 
     /** Asks the system to draw the tile again after a setting or the profile list changed. */
@@ -270,6 +371,28 @@ object PrivateDns {
                 context,
                 ComponentName(context, PrivateDnsTileService::class.java)
             )
+        }
+    }
+
+    private fun isValidHostnameShape(value: String): Boolean {
+        if (value.length !in 1..MAX_HOSTNAME_LENGTH) return false
+        if (value.startsWith('.') || value.endsWith('.')) return false
+        return value.split('.').all { label ->
+            label.length in 1..MAX_LABEL_LENGTH &&
+                isAsciiAlnum(label.first()) &&
+                isAsciiAlnum(label.last()) &&
+                label.all { isAsciiAlnum(it) || it == '-' }
+        }
+    }
+
+    private fun isAsciiAlnum(char: Char): Boolean =
+        char in 'a'..'z' || char in 'A'..'Z' || char in '0'..'9'
+
+    private fun isIpLiteral(value: String): Boolean {
+        if (value.contains(':')) return true
+        val labels = value.split('.')
+        return labels.isNotEmpty() && labels.all { label ->
+            label.isNotEmpty() && label.all { it.isDigit() }
         }
     }
 
@@ -284,14 +407,22 @@ object PrivateDns {
      * their canonical fields, custom profiles stay under the restore limit, and no id clashes.
      */
     private fun cleanProfiles(profiles: List<Profile>): List<Profile> {
-        val seen = mutableSetOf<String>()
+        val seenIds = mutableSetOf<String>()
+        val seenHosts = mutableSetOf<String>()
         val result = mutableListOf<Profile>()
         var customCount = 0
 
         for (profile in profiles) {
             if (profile.isPredefined) {
                 val canonical = predefinedDefault(profile.id.trim()) ?: continue
-                if (!seen.add(canonical.id)) continue
+                if (!seenIds.add(canonical.id)) continue
+                val hostKey = canonical.hostname.lowercase(Locale.ROOT)
+                val before = result.size
+                result.removeAll {
+                    !it.isPredefined && it.hostname.equals(canonical.hostname, ignoreCase = true)
+                }
+                customCount -= before - result.size
+                seenHosts += hostKey
                 result += canonical.copy(
                     isSelectedForCycle = profile.isSelectedForCycle,
                     descriptionResId = profile.descriptionResId
@@ -301,13 +432,14 @@ object PrivateDns {
 
             if (customCount >= MAX_CUSTOM_PROFILES) continue
             val cleanName = cleanName(profile.name)
-            val cleanHost = normalizeHostname(profile.hostname)
+            val cleanHost = migrateHostname(profile.hostname)
             if (cleanName.isEmpty() || !isValidHostname(cleanHost)) continue
+            if (!seenHosts.add(cleanHost)) continue
 
             var id = profile.id.trim()
-            if (id.isEmpty() || isReservedId(id) || !seen.add(id)) {
+            if (id.isEmpty() || isReservedId(id) || !seenIds.add(id)) {
                 id = UUID.randomUUID().toString()
-                while (isReservedId(id) || !seen.add(id)) {
+                while (isReservedId(id) || !seenIds.add(id)) {
                     id = UUID.randomUUID().toString()
                 }
             }
