@@ -48,12 +48,18 @@ fun UpdateNotesDialog(
             val notes = releaseNotesText(release.notes)
             Column {
                 if (notes.isNotEmpty()) {
-                    Column(
-                        modifier = Modifier
-                            .heightIn(max = 360.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
+                    if (watch) {
+                        // The watch panel already scrolls its body; a second scroll here would
+                        // make the Release page action below the notes hard to reach.
                         Text(text = notes, style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .heightIn(max = 360.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            Text(text = notes, style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
                 }
                 if (watch) {
@@ -79,8 +85,9 @@ fun UpdateNotesDialog(
             // The in-app download can fail behind a rate limit, a blocked asset host or an
             // installer the ROM refuses. The release page is the manual way out, so it stays
             // one tap from the same dialog rather than only appearing in a failure Toast.
-            // Emitted as siblings, not wrapped in a Row: the dialog's button container is a
-            // FlowRow and can only wrap them between pills if it sees each one separately.
+            // On phones the pills are emitted as siblings, not wrapped in a Row: the dialog's
+            // button container is a FlowRow and can only wrap them between pills if it sees each
+            // one separately.
             if (!watch) {
                 ReleasePageAction(release = release, onDismiss = onDismiss)
             }
