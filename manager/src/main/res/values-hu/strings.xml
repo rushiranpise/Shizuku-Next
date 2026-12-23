@@ -1365,6 +1365,15 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="lab_switch_is_off">%1$s ki van kapcsolva</string>
     <string name="lab_switch_could_not_change">%1$s nem módosítható</string>
     <string name="lab_switch_locked">Oldd fel a telefont a csempe módosításához.</string>
+    <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
+    <string name="tab_private_dns">Privát DNS</string>
+    <string name="private_dns_state_on">Be</string>
+    <string name="private_dns_off">Ki</string>
+    <string name="private_dns_auto">Automatikus</string>
+    <string name="private_dns_current_custom">Jelenlegi: %1$s</string>
+    <string name="private_dns_name">Név</string>
+    <string name="private_dns_save">Mentés</string>
+    <string name="private_dns_unwritable">Nem sikerült kiírni a fájlt. A részletekért nézd meg a naplót.</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="labs_quick_tiles">Gyorsbeállítások csempék</string>
@@ -1543,4 +1552,6 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="install_source_shell">Shell</string>
     <string name="install_source_google_package_installer">Google Csomagtelepítő</string>
     <string name="install_source_aosp_package_installer">AOSP Csomagtelepítő</string>
+    <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <string name="network_mode_target_auto">Automatikus</string>
 </resources>

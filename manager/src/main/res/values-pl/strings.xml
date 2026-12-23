@@ -914,6 +914,13 @@
     <string name="home_switch_wireless">Debugowanie bezprzewodowe</string>
     <!-- Said after a switch outside the app is tapped, since a tile or a widget gives no other
          answer: the state is on the control, but the control is not where the finger is. -->
+    <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
+    <string name="tab_private_dns">Prywatny DNS</string>
+    <string name="private_dns_state_on">Włączone</string>
+    <string name="private_dns_off">Wyłączony</string>
+    <string name="private_dns_auto">Opcje programisty</string>
+    <string name="private_dns_name">Nazwisko</string>
+    <string name="private_dns_save">Zapisz</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="app_info_version">Wersja</string>
@@ -951,4 +958,5 @@
     <string name="install_details_installed">Zainstalowane</string>
     <string name="install_location_auto">Opcje programisty</string>
     <string name="install_source_shell">Shell</string>
+    <!-- Network mode: the Labs screen and its quick settings tile. -->
 </resources>

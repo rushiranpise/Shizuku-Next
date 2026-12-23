@@ -1388,6 +1388,15 @@
     <string name="lab_switch_is_off">%1$s este oprit</string>
     <string name="lab_switch_could_not_change">%1$s nu a putut fi modificat</string>
     <string name="lab_switch_locked">Deblochează telefonul pentru a schimba această dală.</string>
+    <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
+    <string name="tab_private_dns">DNS privat</string>
+    <string name="private_dns_state_on">Activat</string>
+    <string name="private_dns_off">Dezactivat</string>
+    <string name="private_dns_auto">Opțiuni dezvoltator</string>
+    <string name="private_dns_current_custom">Actual: %1$s</string>
+    <string name="private_dns_name">Nume</string>
+    <string name="private_dns_save">Salvează</string>
+    <string name="private_dns_unwritable">Nu se poate scrie fișierul. Verifică jurnalul pentru detalii.</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="labs_quick_tiles">Plăci rapide</string>
@@ -1566,4 +1575,6 @@
     <string name="install_source_shell">Terminal</string>
     <string name="install_source_google_package_installer">Instalator de pachete Google</string>
     <string name="install_source_aosp_package_installer">Instalator de pachete AOSP</string>
+    <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <string name="network_mode_target_auto">Automat</string>
 </resources>

@@ -1369,6 +1369,15 @@
     <string name="lab_switch_is_off">%1$s 꺼짐</string>
     <string name="lab_switch_could_not_change">%1$s을(를) 변경하지 못했습니다</string>
     <string name="lab_switch_locked">이 타일을 변경하려면 휴대전화 잠금을 해제하세요.</string>
+    <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
+    <string name="tab_private_dns">프라이빗 DNS</string>
+    <string name="private_dns_state_on">켜짐</string>
+    <string name="private_dns_off">꺼짐</string>
+    <string name="private_dns_auto">자동</string>
+    <string name="private_dns_current_custom">현재: %1$s</string>
+    <string name="private_dns_name">이름</string>
+    <string name="private_dns_save">저장</string>
+    <string name="private_dns_unwritable">파일을 쓰지 못했습니다. 자세한 내용은 로그를 확인하세요.</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="labs_quick_tiles">빠른 설정 타일</string>
@@ -1547,4 +1556,6 @@
     <string name="install_source_shell">셸</string>
     <string name="install_source_google_package_installer">Google 패키지 설치 프로그램</string>
     <string name="install_source_aosp_package_installer">AOSP 패키지 설치 프로그램</string>
+    <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <string name="network_mode_target_auto">자동</string>
 </resources>

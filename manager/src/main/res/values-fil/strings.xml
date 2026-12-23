@@ -447,6 +447,11 @@
     <string name="home_switch_wireless">Awángkáwad na pagdepurá</string>
     <!-- Said after a switch outside the app is tapped, since a tile or a widget gives no other
          answer: the state is on the control, but the control is not where the finger is. -->
+    <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
+    <string name="tab_private_dns">Privadong DNS</string>
+    <string name="private_dns_auto">Awtomátikó</string>
+    <string name="private_dns_name">Pangalan</string>
+    <string name="private_dns_save">I-save</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="app_info_updated">Naiapdeyt</string>
@@ -465,4 +470,5 @@
     <string name="files_field_name">Pangalan</string>
     <string name="install_details_same">.</string>
     <string name="install_location_auto">Mga opsyon ng developer</string>
+    <!-- Network mode: the Labs screen and its quick settings tile. -->
 </resources>

@@ -302,9 +302,9 @@
     <string name="display_density">像素密度</string>
     <string name="display_density_summary">控制螢幕上項目的大小。值越高項目越小，值越低項目越大。</string>
     <string name="display_min_refresh">最低重新整理率</string>
-    <string name="display_min_refresh_summary">螢幕可用的最低重新整理率（Hz）。設為最大值可使螢幕保持該速率。</string>
+    <string name="display_min_refresh_summary">螢幕可用的最低重新整理率，單位為 Hz。設為最大值即可讓螢幕維持在該速率。</string>
     <string name="display_max_refresh">最高重新整理率</string>
-    <string name="display_max_refresh_summary">螢幕可用的最高重新整理率（Hz）。</string>
+    <string name="display_max_refresh_summary">螢幕可用的最高重新整理率，單位為 Hz。</string>
     <string name="display_current">目前：%1$s</string>
     <string name="display_apply">套用</string>
     <string name="display_reset">重設</string>
@@ -705,6 +705,11 @@
     <string name="intents_watchdog_on">看門狗開啟</string>
     <string name="intents_watchdog_off">看門狗關閉</string>
     <string name="intents_watchdog_toggle">切換看門狗</string>
+    <string name="home_choose_start_method">選擇啟動方式</string>
+    <string name="home_next_start_method">下次啟動：%1$s</string>
+    <string name="home_root_not_detected">尚未偵測到 Root 權限</string>
+    <string name="home_set_default_start_method">設為預設</string>
+    <string name="home_start_via_adb_command">使用 ADB 指令啟動</string>
     <string name="intents_adb_command">透過電腦啟動</string>
     <string name="intents_status_broadcast">狀態廣播</string>
     <string name="intents_status_broadcast_extra">status extra：1 = 執行中，0 = 未執行</string>
@@ -756,7 +761,7 @@
     <string name="stealth_uninstall_message">系統現在會提示你解除安裝 Shizuku。之後再安裝分身。</string>
     <string name="stealth_uninstall">解除安裝</string>
     <string name="stealth_hide">隱藏</string>
-    <string name="stealth_unhide">取消隱藏（含佔位）</string>
+    <string name="stealth_unhide">使用佔位取消隱藏</string>
     <string name="stealth_stub_note">取消隱藏時會在 Shizuku 原套件名稱處建立一個小型佔位應用程式，讓尋找它的應用程式仍能正常運作。佔位應用程式會將請求轉發給隱藏後的 Shizuku，它不是第二個副本。重新隱藏時會移除佔位應用程式。</string>
     <!-- Settings -->
     <string name="settings_start_on_boot">開機時啟動</string>
@@ -776,7 +781,7 @@
     <string name="settings_watchdog_summary">如果 Shizuku 崩潰，則自動重新啟動</string>
     <string name="settings_auto_disable_wireless_debugging">關閉無線偵錯</string>
     <string name="settings_auto_disable_wireless_debugging_summary">Shizuku 停止時關閉無線偵錯。</string>
-    <string name="settings_auto_disable_wireless_after_start_summary">每次啟動後皆關閉無線偵錯，而不僅限於 TCP 啟動。開啟「無 Wi-Fi 啟動」時不適用。</string>
+    <string name="settings_auto_disable_wireless_after_start_summary">Shizuku 啟動後關閉無線偵錯。開啟「無 Wi-Fi 啟動」時不適用。</string>
     <string name="settings_start_method">預設啟動方式</string>
     <string name="settings_adb_fallback">允許 ADB 備援</string>
     <string name="settings_adb_fallback_summary">當無法使用 Root 權限時，改透過無線或 USB 偵錯啟動。若關閉，啟動將會失敗且不更動 ADB 設定。</string>
@@ -804,7 +809,7 @@
     <string name="settings_forced_off_override">「無 Wi-Fi 啟動」通常會關閉此項目。您可以更改設定，但該啟動方式可能會因此失效。</string>
     <string name="settings_forced_on_override">「無 Wi-Fi 啟動」在此需要開啟此項目。您可以將其關閉，但該啟動方式將會失效。</string>
     <string name="settings_force_wireless_debugging">不使用 Wi-Fi 啟動（實驗性）</string>
-    <string name="settings_force_wireless_debugging_summary">嘗試在沒有 Wi-Fi 或 USB 偵錯的情況下啟動 Shizuku。這也會關閉 Wi-Fi 等候和自動無線偵錯功能。</string>
+    <string name="settings_force_wireless_debugging_summary">先嘗試不使用 Wi-Fi。連續連線失敗時會改用一般無線偵錯。如果裝置拒絕配對，或啟動指令已送出，就會停止重試。Android 17 使用傳統 ADB 連接埠。啟用此選項會關閉 Wi-Fi 等候，並讓 Shizuku 不再自動停用無線偵錯。你可以把這兩個選項重新開啟。</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the
          same thing about the permission the write needs. -->
     <string name="settings_needs_write_secure_settings">需要 WRITE_SECURE_SETTINGS 權限。先啟動一次 Shizuku，它會自行取得該權限，然後再回來。</string>
@@ -998,6 +1003,9 @@
     <string name="update_download_failed">無法下載更新</string>
     <string name="update_success">更新完成</string>
     <string name="update_failed">更新失敗</string>
+    <string name="update_release_page">發佈頁面</string>
+    <string name="update_open_release_page">開啟發佈頁面</string>
+    <string name="update_failure_hint">你可以從 GitHub 下載最新版本。</string>
     <!-- Toast -->
     <string name="toast_pairing_timeout">Shizuku 配對服務超時</string>
     <!-- Dark Mode Setting Override -->
@@ -1146,9 +1154,9 @@
     <string name="accessibility_service_description">無需輸入配對碼即可完成無線偵錯配對。\n\nShizuku 會從系統的「與裝置配對」畫面讀取配對碼和連接埠，完成配對並自行啟動。在電視（例如 Android 14+）上，無障礙服務會自動完成整個流程，並在找到配對碼後關閉。</string>
     <!-- Messages for legacy -->
     <string name="dialog_legacy_not_support_title">%1$s 不支援新版 Shizuku</string>
-    <string name="dialog_legacy_not_support_message"><![CDATA[舊版 Shizuku 已於 2019 年 3 月被棄用。此外，舊版 Shizuku 無法在較新版本的 Android 系統上工作。<p>請要求 <b>%1$s</b> 的開發人員進行更新。]]></string>
+    <string name="dialog_legacy_not_support_message"><![CDATA[舊版 Shizuku 已於 2019 年三月被棄用。此外，舊版 Shizuku 無法在較新版本的 Android 系統上運作。<p>請要求 <b>%1$s</b> 的開發人員更新。]]></string>
     <string name="dialog_requesting_legacy_title">%1$s 正在要求舊版 Shizuku</string>
-    <string name="dialog_requesting_legacy_message"><![CDATA[<b>%1$s</b> 支援新版 Shizuku，但它正在要求舊版 Shizuku。這可能是因為 Shizuku 未在執行，請在 Shizuku 應用程式內檢查。<p>舊版 Shizuku 已於 2019 年 3 月被棄用。]]></string>
+    <string name="dialog_requesting_legacy_message"><![CDATA[<b>%1$s</b> 支援新版 Shizuku，但它正在要求舊版 Shizuku。這可能是因為 Shizuku 未在執行，請在 Shizuku 應用程式內檢查。<p>舊版 Shizuku 已於 2019 年三月被棄用。]]></string>
     <string name="dialog_requesting_legacy_button_open_shizuku">開啟 Shizuku</string>
     <string name="wadb_notification_attempt_now">重試</string>
     <!-- Manage tab -->
@@ -1369,6 +1377,71 @@
     <string name="lab_switch_is_off">%1$s 已關閉</string>
     <string name="lab_switch_could_not_change">無法變更 %1$s</string>
     <string name="lab_switch_locked">請解鎖手機以變更此圖塊。</string>
+    <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
+    <string name="tab_private_dns">私人 DNS</string>
+    <string name="private_dns_tile_picker_title">選擇私人 DNS</string>
+    <string name="private_dns_state_on">開啟</string>
+    <string name="private_dns_mode_title">私人 DNS 模式</string>
+    <string name="private_dns_off">關閉</string>
+    <string name="private_dns_off_summary">未使用私人 DNS。</string>
+    <string name="private_dns_auto">開發人員選項</string>
+    <string name="private_dns_auto_summary">使用網路的 DNS 伺服器，網路支援時會加密。</string>
+    <string name="private_dns_profiles">已儲存的 DNS 設定檔</string>
+    <string name="private_dns_profiles_summary">輕觸設定檔即可使用，也可以從快速設定圖塊中選擇。</string>
+    <string name="private_dns_profiles_empty">沒有已儲存的 DNS 設定檔。新增一個來選擇主機名稱。</string>
+    <string name="private_dns_current_off">目前：關閉</string>
+    <string name="private_dns_current_auto">目前：自動</string>
+    <string name="private_dns_current_profile">目前：%1$s（%2$s）</string>
+    <string name="private_dns_current_custom">目前：%1$s</string>
+    <string name="private_dns_current_on">目前：開啟</string>
+    <string name="private_dns_add">新增 DNS</string>
+    <string name="private_dns_edit">編輯 DNS</string>
+    <string name="private_dns_delete">刪除 DNS</string>
+    <string name="private_dns_name">名稱</string>
+    <string name="private_dns_hostname">DNS 主機名稱</string>
+    <string name="private_dns_hostname_hint">例如：dns.example.com</string>
+    <string name="private_dns_name_required">請輸入名稱。</string>
+    <string name="private_dns_hostname_empty">請輸入 DNS 主機名稱。</string>
+    <string name="private_dns_hostname_ip">請使用主機名稱。Android 私人 DNS 不接受 IP 位址。</string>
+    <string name="private_dns_hostname_scheme">請移除 URL 前置字串，只使用純主機名稱，例如 dns.example.com。</string>
+    <string name="private_dns_hostname_path">請移除路徑，只保留主機名稱。</string>
+    <string name="private_dns_hostname_port">請移除連接埠。Android 私人 DNS 使用連接埠 853。</string>
+    <string name="private_dns_hostname_duplicate">已有使用這個主機名稱的設定檔。</string>
+    <string name="private_dns_hostname_invalid">請輸入有效的主機名稱，例如 dns.example.com。</string>
+    <string name="private_dns_choose_preset">從預設項目中選擇</string>
+    <string name="private_dns_test">測試連線</string>
+    <string name="private_dns_testing">正在測試連接埠 853……</string>
+    <string name="private_dns_test_reachable">可透過連接埠 853 連線（DoT）。</string>
+    <string name="private_dns_test_unreachable">連接埠 853 沒有回應。Android 仍可能透過其他方式連線。</string>
+    <string name="private_dns_reachable">%1$s 可透過連接埠 853 連線</string>
+    <string name="private_dns_unreachable">%1$s 在連接埠 853 沒有回應</string>
+    <string name="private_dns_current_unsaved">目前的 DNS 不在已儲存的設定檔中。</string>
+    <string name="private_dns_save_current">儲存目前的 DNS</string>
+    <string name="private_dns_save">儲存</string>
+    <string name="private_dns_delete_message">「%1$s」將從已儲存的設定檔中移除。手機仍會保留目前的 DNS 設定。</string>
+    <string name="private_dns_deleted">已刪除「%1$s」</string>
+    <string name="private_dns_saved">已儲存「%1$s」</string>
+    <string name="private_dns_applied">私人 DNS 已設為「%1$s」</string>
+    <string name="private_dns_apply_failed">無法變更私人 DNS。請啟動 Shizuku，或授予此應用程式 WRITE_SECURE_SETTINGS 權限。</string>
+    <string name="private_dns_needs_permission">如要變更私人 DNS，請啟動 Shizuku，或授予此應用程式 WRITE_SECURE_SETTINGS 權限。</string>
+    <string name="private_dns_unsupported">私人 DNS 需要 Android 9 以上版本。</string>
+    <string name="private_dns_actions">私人 DNS 動作</string>
+    <string name="private_dns_profile_actions">「%1$s」的動作</string>
+    <string name="private_dns_import">匯入設定檔</string>
+    <string name="private_dns_export">匯出設定檔</string>
+    <string name="private_dns_import_unreadable">無法將此檔案讀取為 DNS 設定檔。</string>
+    <string name="private_dns_import_empty">檔案中沒有有效的 DNS 設定檔，未做任何變更。</string>
+    <string name="private_dns_import_replace_title">要取代已儲存的設定檔嗎？</string>
+    <string name="private_dns_import_replace_message">這裡已儲存 %1$d 個設定檔。匯入後會改用檔案中的 %2$d 個設定檔取代。</string>
+    <string name="private_dns_imported">已匯入 %1$d 個設定檔</string>
+    <string name="private_dns_imported_skipped">已匯入 %1$d 個設定檔，略過 %2$d 筆項目</string>
+    <string name="private_dns_exported">已寫入 %1$d 個設定檔</string>
+    <string name="private_dns_unwritable">無法寫入檔案。詳情請看日誌。</string>
+    <string name="private_dns_action_failed">無法變更已儲存的設定檔。</string>
+    <string name="private_dns_profiles_full">最多可儲存 250 個 DNS 設定檔。</string>
+    <string name="private_dns_picker_manage">管理設定檔</string>
+    <string name="private_dns_picker_manage_summary">新增、編輯、匯入或匯出 DNS 設定檔</string>
+    <string name="private_dns_picker_empty">沒有已儲存的設定檔。請透過「管理設定檔」新增。</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="labs_quick_tiles">快速設定圖塊</string>
@@ -1484,6 +1557,8 @@
     <string name="install_choose">選擇</string>
     <string name="install_choose_hint">APK、APKS 或 XAPK 檔案</string>
     <string name="install_action">安裝</string>
+    <string name="install_action_default">使用預設安裝程式開啟</string>
+    <string name="install_action_shizuku">使用 Shizuku 安裝</string>
     <string name="install_running">正在安裝\u2026</string>
     <string name="install_done">安裝完成。</string>
     <string name="install_open">開啟應用程式</string>
@@ -1512,6 +1587,8 @@
     <string name="install_details_installed">已安裝</string>
     <string name="install_details_not_installed">未安裝</string>
     <string name="install_details_not_installed_note">沒有已安裝的應用程式可替換。</string>
+    <string name="install_details_unknown">不明</string>
+    <string name="install_details_unknown_note">無法查詢目前安裝的版本。</string>
     <string name="install_details_update">比已安裝的版本新。</string>
     <string name="install_details_downgrade">版本低於已安裝的 %1$s，需要允許降級。</string>
     <string name="install_details_same">與已安裝的應用程式版本相同。</string>
@@ -1547,4 +1624,57 @@
     <string name="install_source_shell">終端</string>
     <string name="install_source_google_package_installer">Google 套件安裝程式</string>
     <string name="install_source_aosp_package_installer">AOSP 套件安裝程式</string>
+    <string name="settings_use_default_package_handler">使用預設安裝程式 &amp; 解除安裝程式</string>
+    <string name="settings_use_default_package_handler_summary">單一 APK 使用預設安裝程式；在隱匿模式下手動移除時，則使用預設解除安裝程式。在「檔案」中輕觸支援的套件時，安裝程式可在你確認安裝前先讀取內容。其他安裝選項會使用 Shizuku。</string>
+    <string name="settings_use_default_handler_for_splits">分割套件也使用預設安裝程式</string>
+    <string name="settings_use_default_handler_for_splits_summary">使用相容的安裝程式開啟 APKS、APKM 和 XAPK 檔案。如果沒有可用的安裝程式，則使用 Shizuku。</string>
+    <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <string name="tab_network_mode">網路模式</string>
+    <string name="network_mode_four_g_only">僅限 4G</string>
+    <string name="network_mode_five_g_only">僅限 5G</string>
+    <string name="network_mode_preferred_5g">優先使用 5G</string>
+    <string name="network_mode_preferred_4g">優先使用 4G</string>
+    <string name="network_mode_preferred_3g">優先使用 3G</string>
+    <string name="network_mode_two_g_only">僅限 2G</string>
+    <string name="network_mode_four_g_only_summary">僅使用 LTE。部分網路的通話可能會中斷。</string>
+    <string name="network_mode_five_g_only_summary">僅使用 5G。部分網路的通話可能會中斷。</string>
+    <string name="network_mode_preferred_5g_summary">可用時使用 5G，否則改用 4G 或較舊的網路。</string>
+    <string name="network_mode_preferred_4g_summary">使用 4G 並停用 5G。</string>
+    <string name="network_mode_preferred_3g_summary">使用 3G 或較舊的網路。</string>
+    <string name="network_mode_two_g_only_summary">僅使用 2G。</string>
+    <string name="network_mode_summary">可從快速設定圖塊切換手機的 4G 與 5G。使用此功能必須執行 Shizuku。</string>
+    <string name="network_mode_current_with_sim">目前 %2$s：%1$s</string>
+    <string name="network_mode_current_unknown">目前：無法使用</string>
+    <string name="network_mode_on_both">兩張 SIM 卡</string>
+    <string name="network_mode_on_sim">SIM %1$d</string>
+    <string name="network_mode_on_active_sim">目前使用行動數據的 SIM 卡</string>
+    <string name="network_mode_read_failed">無法讀取目前的網路模式。</string>
+    <string name="network_mode_shizuku_unavailable">請啟動 Shizuku 來變更網路模式。</string>
+    <string name="network_mode_no_sim">目標插槽中找不到 SIM 卡。</string>
+    <string name="network_mode_both_sims_required">此目標需要兩張 SIM 卡。</string>
+    <string name="network_mode_apply_failed">無法變更網路模式。</string>
+    <string name="network_mode_switch_now">立即切換</string>
+    <string name="network_mode_switching">正在切換……</string>
+    <string name="network_mode_switched">網路模式已設為 %1$s</string>
+    <string name="network_mode_cycle">圖塊切換順序</string>
+    <string name="network_mode_cycle_summary">選擇 2 或 3 種模式。每次輕觸圖塊會往下切換一個模式，到最後再回到最上面。</string>
+    <string name="network_mode_min_modes">請至少選擇 2 種模式。</string>
+    <string name="network_mode_max_modes">最多可選擇 3 種模式。</string>
+    <string name="network_mode_target_sim">目標 SIM 卡</string>
+    <string name="network_mode_target_summary">選擇圖塊和「立即切換」要使用的 SIM 卡。</string>
+    <string name="network_mode_target_auto">自動</string>
+    <string name="network_mode_target_auto_summary">使用目前負責行動數據的 SIM 卡。</string>
+    <string name="network_mode_target_sim_1">SIM 1</string>
+    <string name="network_mode_target_sim_2">SIM 2</string>
+    <string name="network_mode_target_both">兩張 SIM 卡</string>
+    <string name="network_mode_target_both_summary">會變更兩個 SIM 插槽。必須同時插入兩張 SIM 卡。</string>
+    <string name="network_mode_note">切換模式時，行動數據可能會暫時中斷。部分電信業者會封鎖這些設定。</string>
+    <string name="network_mode_tile_switching">正在切換……</string>
+    <string name="network_mode_tile_shizuku_off">Shizuku 已關閉</string>
+    <string name="network_mode_tile_no_sim">沒有 SIM 卡</string>
+    <string name="network_mode_tile_both_sims">兩張 SIM 卡</string>
+    <string name="network_mode_tile_sim">SIM %1$d</string>
+    <string name="network_mode_tile_auto_sim">自動選擇 SIM 卡</string>
+    <string name="network_mode_tile_set">設定模式</string>
+    <string name="network_mode_tile_cd">網路模式：%1$s，%2$s</string>
 </resources>

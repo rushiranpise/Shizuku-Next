@@ -727,6 +727,11 @@
     <string name="intents_watchdog_on">Watchdog\'u aç</string>
     <string name="intents_watchdog_off">Watchdog\'u kapat</string>
     <string name="intents_watchdog_toggle">Watchdog durumunu değiştir</string>
+    <string name="home_choose_start_method">Başlangıç yöntemini seç</string>
+    <string name="home_next_start_method">Sonraki başlangıç: %1$s</string>
+    <string name="home_root_not_detected">Root erişimi algılanmadı</string>
+    <string name="home_set_default_start_method">Varsayılan olarak ayarla</string>
+    <string name="home_start_via_adb_command">ADB komutuyla başla</string>
     <string name="intents_adb_command">Bilgisayar ile başlat</string>
     <string name="intents_status_broadcast">Yayın akışı</string>
     <string name="intents_status_broadcast_extra">durum ekstra: 1 = çalışıyor, 0 = çalışmıyor</string>
@@ -1407,6 +1412,30 @@
     <string name="lab_switch_is_off">%1$s kapalı</string>
     <string name="lab_switch_could_not_change">%1$s değiştirilemez</string>
     <string name="lab_switch_locked">Bu kutuyu değiştirmek için telefonun kilidini açın.</string>
+    <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
+    <string name="tab_private_dns">Özel DNS</string>
+    <string name="private_dns_tile_picker_title">Özel DNS\'yi Seç</string>
+    <string name="private_dns_state_on">Açık</string>
+    <string name="private_dns_mode_title">Özel DNS modu</string>
+    <string name="private_dns_off">Kapalı</string>
+    <string name="private_dns_off_summary">Özel DNS kullanılmıyor.</string>
+    <string name="private_dns_auto">Geliştirici seçenekleri</string>
+    <string name="private_dns_auto_summary">Ağın DNS sunucusunu kullanır; ağ destekliyorsa şifreleme de kullanır.</string>
+    <string name="private_dns_profiles">Kaydedilmiş DNS profilleri</string>
+    <string name="private_dns_profiles_summary">Kullanmak için bir profile dokun ya da hızlı ayarlar kutucuğundan birini seç.</string>
+    <string name="private_dns_profiles_empty">Kayıtlı DNS profili yok. Bir ana bilgisayar adı seçmek için bir tane ekle.</string>
+    <string name="private_dns_current_off">Şu an: Kapalı</string>
+    <string name="private_dns_current_auto">Şu an: Otomatik</string>
+    <string name="private_dns_current_profile">Şu an: %1$s (%2$s)</string>
+    <string name="private_dns_current_custom">Mevcut: %1$s</string>
+    <string name="private_dns_current_on">Şu an: Açık</string>
+    <string name="private_dns_add">DNS Ekle</string>
+    <string name="private_dns_edit">DNS\'i Düzenle</string>
+    <string name="private_dns_delete">DNS\'i sil</string>
+    <string name="private_dns_name">Ad</string>
+    <string name="private_dns_hostname">DNS ana bilgisayar adı</string>
+    <string name="private_dns_save">Kaydet</string>
+    <string name="private_dns_unwritable">Dosya yazılamadı. Detaylar için günlüğü kontrol edin.</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="labs_quick_tiles">Hızlı ayarlar kutuları</string>
@@ -1550,6 +1579,8 @@
     <string name="install_details_installed">Yüklendi</string>
     <string name="install_details_not_installed">Yüklenmedi</string>
     <string name="install_details_not_installed_note">Değiştirilecek kurulu bir uygulama yok.</string>
+    <string name="install_details_unknown">Bilinmeyen</string>
+    <string name="install_details_unknown_note">Şu anda yüklü olan sürüm sorgulanamadı.</string>
     <string name="install_details_update">Yüklü sürümden daha yeni.</string>
     <string name="install_details_downgrade">Yüklü %1$s sürümünden daha eski \u2014 sürüm düşürmeye izin verin.</string>
     <string name="install_details_same">Yüklü uygulamayla aynı sürüm.</string>
@@ -1585,4 +1616,45 @@
     <string name="install_source_shell">Kabuk</string>
     <string name="install_source_google_package_installer">Google Paket Yükleyici</string>
     <string name="install_source_aosp_package_installer">AOSP Paket Yükleyici</string>
+    <string name="settings_use_default_package_handler">Varsayılan yükleyiciyi &amp; kaldırıcıyı kullan</string>
+    <string name="settings_use_default_package_handler_summary">Gizlilik modunda tek APK dosyaları için varsayılan yükleyiciyi, manuel kaldırma içinse varsayılan kaldırıcıyı kullan. Dosyalarda desteklenen bir pakete dokunduğunda, yüklemeyi onaylamadan önce yükleyici paketi okuyabilir. Ek yükleme seçenekleri Shizuku’yu kullanır.</string>
+    <string name="settings_use_default_handler_for_splits">Bölünmüş paketler için varsayılan yükleyiciyi de kullan</string>
+    <string name="settings_use_default_handler_for_splits_summary">APKS, APKM ve XAPK dosyalarını uyumlu bir yükleyiciyle aç. Uyumlu bir yükleyici yoksa Shizuku\'yu kullan.</string>
+    <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <string name="tab_network_mode">Ağ modu</string>
+    <string name="network_mode_four_g_only">Sadece 4G</string>
+    <string name="network_mode_five_g_only">Sadece 5G</string>
+    <string name="network_mode_preferred_5g">Tercih Edilen 5G</string>
+    <string name="network_mode_preferred_4g">Tercih Edilen 4G</string>
+    <string name="network_mode_preferred_3g">Tercih Edilen 3G</string>
+    <string name="network_mode_two_g_only">Sadece 2G</string>
+    <string name="network_mode_four_g_only_summary">Yalnızca LTE kullanır. Bazı ağlarda aramalar kesilebilir.</string>
+    <string name="network_mode_five_g_only_summary">Yalnızca 5G kullanır. Bazı ağlarda aramalar kesilebilir.</string>
+    <string name="network_mode_preferred_5g_summary">5G kullanılabilir olduğunda 5G kullanır. Kullanılamadığında 4G\'ye ve daha eski ağlara geçer.</string>
+    <string name="network_mode_preferred_4g_summary">4G\'yi kullanır ve 5G\'yi devre dışı bırakır.</string>
+    <string name="network_mode_on_both">her iki SIM de</string>
+    <string name="network_mode_on_sim">SIM %1$d</string>
+    <string name="network_mode_read_failed">Geçerli ağ modu okunamadı.</string>
+    <string name="network_mode_shizuku_unavailable">Ağ modunu değiştirmek için Shizuku\'yu başlat.</string>
+    <string name="network_mode_no_sim">Hedef yuvada SIM kart bulunamadı.</string>
+    <string name="network_mode_both_sims_required">Bu hedef için her iki SIM kart da gerekli.</string>
+    <string name="network_mode_apply_failed">Ağ modunu değiştiremedin.</string>
+    <string name="network_mode_switch_now">Şimdi geçiş yap</string>
+    <string name="network_mode_switching">Geçiş yapılıyor...</string>
+    <string name="network_mode_switched">Ağ modu %1$s olarak ayarlandı</string>
+    <string name="network_mode_cycle">Karo döngüsü</string>
+    <string name="network_mode_cycle_summary">2 veya 3 mod seç. Döşemeye her dokunduğunda listedeki bir sonraki moda geçer; listenin sonuna gelince yeniden başa döner.</string>
+    <string name="network_mode_min_modes">En az 2 mod seç.</string>
+    <string name="network_mode_target_auto">Otomatik</string>
+    <string name="network_mode_target_sim_1">SIM 1</string>
+    <string name="network_mode_target_sim_2">SIM 2</string>
+    <string name="network_mode_target_both">Her iki SIM de</string>
+    <string name="network_mode_target_both_summary">Her iki SIM yuvasını da değiştirir. İki SIM kartın da takılı olması gerekir.</string>
+    <string name="network_mode_tile_switching">Geçiş yapılıyor...</string>
+    <string name="network_mode_tile_no_sim">SIM yok</string>
+    <string name="network_mode_tile_both_sims">Her iki SIM de</string>
+    <string name="network_mode_tile_sim">SIM %1$d</string>
+    <string name="network_mode_tile_auto_sim">Otomatik SIM</string>
+    <string name="network_mode_tile_set">Modu ayarla</string>
+    <string name="network_mode_tile_cd">Ağ modu: %1$s, %2$s</string>
 </resources>

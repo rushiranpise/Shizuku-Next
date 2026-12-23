@@ -1407,6 +1407,15 @@
     <string name="lab_switch_is_off">%1$s ปิดอยู่</string>
     <string name="lab_switch_could_not_change">ไม่สามารถเปลี่ยน %1$s ได้</string>
     <string name="lab_switch_locked">ปลดล็อกโทรศัพท์เพื่อเปลี่ยนไทล์นี้</string>
+    <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
+    <string name="tab_private_dns">DNS ส่วนตัว</string>
+    <string name="private_dns_state_on">เปิด</string>
+    <string name="private_dns_off">ปิด</string>
+    <string name="private_dns_auto">ตัวเลือกสำหรับนักพัฒนาแอป</string>
+    <string name="private_dns_current_custom">ปัจจุบัน: %1$s</string>
+    <string name="private_dns_name">ชื่อ</string>
+    <string name="private_dns_save">บันทึก</string>
+    <string name="private_dns_unwritable">ไม่สามารถเขียนไฟล์ได้ โปรดตรวจสอบบันทึกเพื่อดูรายละเอียด</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="labs_quick_tiles">ไทล์การตั้งค่าด่วน</string>
@@ -1585,4 +1594,6 @@
     <string name="install_source_shell">Shell</string>
     <string name="install_source_google_package_installer">Google Package Installer</string>
     <string name="install_source_aosp_package_installer">AOSP Package Installer</string>
+    <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <string name="network_mode_target_auto">อัตโนมัติ</string>
 </resources>

@@ -1040,6 +1040,13 @@
     <string name="home_switch_wireless">Debugging nirkabel</string>
     <!-- Said after a switch outside the app is tapped, since a tile or a widget gives no other
          answer: the state is on the control, but the control is not where the finger is. -->
+    <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
+    <string name="tab_private_dns">DNS Pribadi</string>
+    <string name="private_dns_state_on">Nyala</string>
+    <string name="private_dns_off">Mati</string>
+    <string name="private_dns_auto">Pilihan pengembang</string>
+    <string name="private_dns_current_custom">Arus: %1$s</string>
+    <string name="private_dns_name">Nama</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="app_info_uid">UID</string>
@@ -1064,4 +1071,6 @@
     <string name="install_details_target">SDK target</string>
     <string name="install_location_auto">Otomatis</string>
     <string name="install_source_shell">Shell</string>
+    <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <string name="network_mode_target_auto">Otomatis</string>
 </resources>

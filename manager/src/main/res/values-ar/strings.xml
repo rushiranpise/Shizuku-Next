@@ -1481,6 +1481,15 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
     <string name="lab_switch_is_off">%1$s معطل</string>
     <string name="lab_switch_could_not_change">%1$s لا يمكن تغييره</string>
     <string name="lab_switch_locked">اتاحة الهاتف لتغيير هذه السلسلة.</string>
+    <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
+    <string name="tab_private_dns">Private DNS</string>
+    <string name="private_dns_state_on">On</string>
+    <string name="private_dns_off">Off</string>
+    <string name="private_dns_auto">خيارات للمطور</string>
+    <string name="private_dns_current_custom">المعدل الحالي: %1$s</string>
+    <string name="private_dns_name">الإسم</string>
+    <string name="private_dns_save">حفظ</string>
+    <string name="private_dns_unwritable">تعذر كتابة الملف. راجع السجل لمعرفة التفاصيل.</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="labs_quick_tiles">مربعات سريعة</string>
@@ -1661,4 +1670,6 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
 </string>
     <string name="install_source_google_package_installer">مثبت حزمة قوقل</string>
     <string name="install_source_aosp_package_installer">مثبت حزمة AOSP</string>
+    <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <string name="network_mode_target_auto">تلقائي</string>
 </resources>

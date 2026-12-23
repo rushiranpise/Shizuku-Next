@@ -707,6 +707,11 @@
     <string name="intents_watchdog_on">Attiva watchdog</string>
     <string name="intents_watchdog_off">Disattiva watchdog</string>
     <string name="intents_watchdog_toggle">Attiva/disattiva watchdog</string>
+    <string name="home_choose_start_method">Scegli metodo di avvio</string>
+    <string name="home_next_start_method">Prossimo avvio: %1$s</string>
+    <string name="home_root_not_detected">L\'accesso root non è stato rilevato</string>
+    <string name="home_set_default_start_method">Imposta come predefinito</string>
+    <string name="home_start_via_adb_command">Avvia con comando ADB</string>
     <string name="intents_adb_command">Avvia tramite computer</string>
     <string name="intents_status_broadcast">Stato broadcast</string>
     <string name="intents_status_broadcast_extra">stato extra: 1 = in esecuzione, 0 = disattivato</string>
@@ -1375,6 +1380,54 @@
     <string name="lab_switch_is_off">%1$s disattivato</string>
     <string name="lab_switch_could_not_change">%1$s non può essere modificato</string>
     <string name="lab_switch_locked">Sblocca il telefono per modificare questo riquadro.</string>
+    <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
+    <string name="tab_private_dns">DNS privato</string>
+    <string name="private_dns_tile_picker_title">Scegli DNS privato</string>
+    <string name="private_dns_state_on">Attivo</string>
+    <string name="private_dns_mode_title">Modalità DNS privato</string>
+    <string name="private_dns_off">Disattivo</string>
+    <string name="private_dns_off_summary">DNS privato non utilizzato.</string>
+    <string name="private_dns_auto">Automatico</string>
+    <string name="private_dns_auto_summary">Utilizza il server DNS di rete, con crittografia quando la rete lo supporta.</string>
+    <string name="private_dns_profiles">Profili DNS salvati</string>
+    <string name="private_dns_profiles_summary">Tocca un profilo per usarlo, o scegline uno dal riquadro delle impostazioni rapide.</string>
+    <string name="private_dns_profiles_empty">Nessun profilo DNS salvato. Aggiungine uno per scegliere un nome host.</string>
+    <string name="private_dns_current_off">Attuale: Disattivato</string>
+    <string name="private_dns_current_auto">Attuale: Automatico</string>
+    <string name="private_dns_current_profile">Attuale: %1$s (%2$s)</string>
+    <string name="private_dns_current_custom">Attuale: %1$s</string>
+    <string name="private_dns_current_on">Attuale: Attivo</string>
+    <string name="private_dns_add">Aggiungi DNS</string>
+    <string name="private_dns_edit">Modifica DNS</string>
+    <string name="private_dns_delete">Elimina DNS</string>
+    <string name="private_dns_name">Nome</string>
+    <string name="private_dns_hostname">Nome host DNS</string>
+    <string name="private_dns_hostname_hint">Per esempio: dns.example.com</string>
+    <string name="private_dns_name_required">Inserisci un nome.</string>
+    <string name="private_dns_hostname_empty">Inserisci un nome host DNS.</string>
+    <string name="private_dns_hostname_ip">Usa un nome host. Android Private DNS non accetta un indirizzo IP.</string>
+    <string name="private_dns_hostname_scheme">Rimuovi il prefisso dell\'URL. Usa un nome host semplice, come dns.example.com.</string>
+    <string name="private_dns_hostname_path">Rimuovi il percorso. Usa solo il nome host.</string>
+    <string name="private_dns_hostname_port">Rimuovi la porta. Android Private DNS utilizza la porta 853.</string>
+    <string name="private_dns_hostname_duplicate">Esiste già un profilo con questo nome host.</string>
+    <string name="private_dns_hostname_invalid">Inserisci un nome host valido, come dns.example.com.</string>
+    <string name="private_dns_choose_preset">Scegli da un preset</string>
+    <string name="private_dns_test">Verifica connessione</string>
+    <string name="private_dns_testing">Verifica porta 853…</string>
+    <string name="private_dns_test_reachable">Raggiungibile sulla porta 853 (DoT).</string>
+    <string name="private_dns_test_unreachable">Nessuna risposta sulla porta 853. Android può ancora connettersi in un altro modo.</string>
+    <string name="private_dns_reachable">%1$s è raggiungibile sulla porta 853</string>
+    <string name="private_dns_unreachable">%1$s non ha risposto sulla porta 853</string>
+    <string name="private_dns_current_unsaved">Il DNS attuale non è nei tuoi profili salvati.</string>
+    <string name="private_dns_save_current">Salva DNS attuale</string>
+    <string name="private_dns_save">Salva</string>
+    <string name="private_dns_delete_message">%1$s verrà rimosso dai profili salvati. Il telefono conserva le impostazioni DNS attuali.</string>
+    <string name="private_dns_deleted">%1$s eliminato</string>
+    <string name="private_dns_saved">%1$s salvato</string>
+    <string name="private_dns_applied">DNS privato impostato su %1$s</string>
+    <string name="private_dns_apply_failed">Impossibile modificare il DNS privato. Avvia Shizuku o concedi WRITE_SECURE_SETTINGS a questa app.</string>
+    <string name="private_dns_needs_permission">Per modificare i DNS privati, avvia Shizuku o concedi WRITE_SECURE_SETTINGS a questa app.</string>
+    <string name="private_dns_unwritable">Impossibile scrivere il file. Controlla il log per maggiori dettagli.</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="labs_quick_tiles">Riquadri rapidi</string>
@@ -1553,4 +1606,6 @@
     <string name="install_source_shell">Shell</string>
     <string name="install_source_google_package_installer">Installatore pacchetti Google</string>
     <string name="install_source_aosp_package_installer">Installatore pacchetti AOSP</string>
+    <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <string name="network_mode_target_auto">Automatico</string>
 </resources>

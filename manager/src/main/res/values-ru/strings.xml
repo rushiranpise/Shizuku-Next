@@ -1378,6 +1378,15 @@
     <string name="lab_switch_is_off">%1$s: выкл.</string>
     <string name="lab_switch_could_not_change">%1$s: изменить не удалось</string>
     <string name="lab_switch_locked">Разблокируйте телефон, чтобы изменить эту плитку.</string>
+    <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
+    <string name="tab_private_dns">Частный DNS</string>
+    <string name="private_dns_state_on">Вкл</string>
+    <string name="private_dns_off">Выкл</string>
+    <string name="private_dns_auto">Автоматически</string>
+    <string name="private_dns_current_custom">Текущее: %1$s</string>
+    <string name="private_dns_name">Имя</string>
+    <string name="private_dns_save">Сохранить</string>
+    <string name="private_dns_unwritable">Не удалось записать файл. Подробности см. в журнале.</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="labs_quick_tiles">Быстрые плитки</string>
@@ -1556,4 +1565,6 @@
     <string name="install_source_shell">Терминал</string>
     <string name="install_source_google_package_installer">Установщик Пакетов Google</string>
     <string name="install_source_aosp_package_installer">Установщик Пакетов AOSP</string>
+    <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <string name="network_mode_target_auto">Авто</string>
 </resources>

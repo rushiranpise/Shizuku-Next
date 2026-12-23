@@ -185,6 +185,8 @@
     <string name="labs_bulk_result_title">Atualização em massa concluída</string>
     <string name="labs_bulk_result_summary">Alterado: %1$d, falhou: %2$d.</string>
     <string name="labs_bulk_failed_hint">Alguns aplicativos não aceitaram a alteração. O estado deles pode não ter mudado.</string>
+    <string name="labs_read_failed">Não foi possível ler os estados do app atual.</string>
+    <string name="labs_autostart_unsupported">O início automático requer Android 9 ou superior.</string>
     <string name="labs_bulk_apply">Aplicar</string>
     <string name="labs_bulk_done">Concluído</string>
     <string name="labs_pinned_note">Aplicativos fixados permanecem no topo e ficam de fora das alterações em massa.</string>
@@ -222,6 +224,9 @@
     <string name="hiding_gate_disabled">Desabilitado</string>
     <string name="hiding_restart_on_open">Fechar e reabrir no lançamento</string>
     <string name="hiding_restart_on_open_summary">Os aplicativos em uma lista são fechados e abertos novamente quando você os inicia, portanto, eles leem as configurações ocultas. Um aplicativo que estava em processo de edição perde o que não havia sido salvo.</string>
+    <string name="hiding_restore_delay">Restaurar atraso</string>
+    <string name="hiding_restore_delay_value">%1$d s</string>
+    <string name="hiding_restore_delay_range">Segundos (0-3600)</string>
     <string name="hiding_gate_kept">%1$d mantido</string>
     <string name="hiding_filter_hidden">Ocultos</string>
     <string name="hiding_open_with_hiding">Abrir com as configurações ocultas</string>
@@ -429,7 +434,12 @@
     <string name="device_load_average">Média de carga</string>
     <string name="device_cpu_note">Contabilidade do kernel na janela indicada no dump. A carga representa a média de um, cinco e quinze minutos; cada linha mostra o tempo de processador usado pelo processo, e os processos do kernel aparecem porque também executam tarefas, não apenas os aplicativos.</string>
     <string name="tab_log">Registro</string>
+    <string name="tab_permission_history">Histórico de permissões</string>
+    <string name="permission_history_clear">Limpar histórico</string>
+    <string name="permission_history_clear_message">Isso só remove o registro. Não muda quais aplicativos têm acesso.</string>
     <string name="permission_history_granted">Permitido</string>
+    <string name="permission_history_granted_once">Permitido uma vez</string>
+    <string name="permission_history_denied">Negado</string>
     <string name="permission_history_revoked">Revogados</string>
     <string name="log_count">%1$d Linhas das últimas 24 horas</string>
     <string name="log_search_hint">Procurar no log</string>
@@ -476,6 +486,7 @@
     <string name="home_hiding_active_note">O Shizuku pode parar enquanto um aplicativo oculto está aberto, porque a ocultação pode desativar a conexão de depuração. O Shizuku pode recomeçar quando o aplicativo é fechado.</string>
     <string name="hiding_vpn_client_none">Não escolhido: selecione o aplicativo VPN</string>
     <string name="hiding_notification_channel">Ocultando</string>
+    <string name="hiding_notification_idle_channel">Aguardando os apps listados</string>
     <string name="hiding_notification_title">As configurações estão ocultas</string>
     <string name="hiding_notification_text">Toque para restaurá-los.</string>
     <string name="hiding_notification_idle_title">Esconder está ativado</string>
@@ -529,6 +540,7 @@
     <string name="catalog_filter_sort">Ordenar</string>
     <string name="catalog_filter_category">Categoria</string>
     <string name="catalog_filter_updated">Atualizado</string>
+    <string name="catalog_filter_release_date">Data de lançamento</string>
     <string name="catalog_filter_all_categories">Todas as categorias</string>
     <string name="catalog_updated_any">Qualquer hora</string>
     <string name="catalog_updated_last_7">Últimos 7 dias</string>
@@ -691,6 +703,9 @@
     <string name="intents_watchdog_on">Vigia do cachorro</string>
     <string name="intents_watchdog_off">Watchdog para fora</string>
     <string name="intents_watchdog_toggle">Watchdog interruptor</string>
+    <string name="home_choose_start_method">Escolher método de inicialização</string>
+    <string name="home_set_default_start_method">Definir como padrão</string>
+    <string name="home_start_via_adb_command">Iniciar com comando ADB</string>
     <string name="intents_adb_command">Inicie através do Computador</string>
     <string name="intents_status_broadcast">Transmissão de status</string>
     <string name="intents_status_broadcast_extra">status extra: 1 = em execução, 0 = não está</string>
@@ -794,6 +809,17 @@
     <string name="state_on">Ligado</string>
     <string name="state_off">Desligado</string>
     <string name="settings_persist_adb_port">Manter a porta do ADB após reiniciar</string>
+    <string name="adb_persist_off">Porta persistente desativada</string>
+    <string name="adb_persist_busy">Verificando as configurações do ADB…</string>
+    <string name="adb_persist_root">Verificar com root</string>
+    <string name="adb_persist_server">Verificar com Shizuku</string>
+    <string name="adb_persist_via_root">Método selecionado · Root</string>
+    <string name="adb_persist_via_server">Método selecionado · Servidor Shizuku</string>
+    <string name="adb_persist_warning">ADB pode ser acessível via rede após cada reinicialização. Desfazer isso pode exigir root novamente. Desabilitar a persistência não fecha uma porta ativa de sessão.</string>
+    <string name="adb_persist_save">Salvar porta %1$d</string>
+    <string name="adb_persist_disable">Desativar persistência</string>
+    <string name="adb_persist_anyway">Salvar mesmo assim</string>
+    <string name="adb_persist_refresh">Verificar novamente</string>
     <string name="settings_persist_adb_port_summary">Mantém a porta do ADB aberta após cada reinicialização, para que o Shizuku possa começar sem Wi-Fi ou hotspot.</string>
     <string name="settings_persist_adb_port_ok">A porta do ADB permanecerá aberta após a reinicialização</string>
     <string name="settings_persist_adb_port_refused">Android recusou isso. Shizuku deve estar rodando como root ou usuário do sistema.</string>
@@ -1336,6 +1362,15 @@
     <string name="lab_switch_is_off">%1$s Está desativado</string>
     <string name="lab_switch_could_not_change">Não foi possível alterar %1$s</string>
     <string name="lab_switch_locked">Desbloqueie o dispositivo para alterar este título.</string>
+    <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
+    <string name="tab_private_dns">DNS privado</string>
+    <string name="private_dns_state_on">Ligado</string>
+    <string name="private_dns_off">Desligado</string>
+    <string name="private_dns_auto">Modo Automático</string>
+    <string name="private_dns_current_custom">Atual: %1$s</string>
+    <string name="private_dns_name">Nome</string>
+    <string name="private_dns_save">Guardar</string>
+    <string name="private_dns_unwritable">Não foi possível gravar o arquivo. Consulte o log. para ver detalhes.</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="labs_quick_tiles">Blocos rápidos</string>
@@ -1514,4 +1549,6 @@
     <string name="install_source_shell">Shell</string>
     <string name="install_source_google_package_installer">Instalador de pacotes do Google</string>
     <string name="install_source_aosp_package_installer">Instalador do pacote do AOSP</string>
+    <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <string name="network_mode_target_auto">Automático</string>
 </resources>
