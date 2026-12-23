@@ -264,6 +264,21 @@
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
             android:exported="false" />
+        <!-- Dhizuku-API 2.5+ clients start <owner>.action.REQUEST_DHIZUKU_PERMISSION when
+             this app is Device Owner. Export has no permission: any client app must be able
+             to start it. It denies silently unless Dhizuku Mode is on. -->
+        <activity
+            android:name=".dhizuku.DhizukuRequestPermissionActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/GrantPermissions">
+            <intent-filter>
+                <action android:name="${applicationId}.action.REQUEST_DHIZUKU_PERMISSION" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".authorization.RequestPermissionActivity"
             android:directBootAware="true"
@@ -342,6 +357,28 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <!-- Device Admin receiver for Dhizuku Mode. -->
+        <receiver
+            android:name=".dhizuku.DhizukuAdminReceiver"
+            android:description="@string/dhizuku_device_owner_desc"
+            android:exported="true"
+            android:label="@string/dhizuku_device_owner_label"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Hosts DhizukuUserService classes in a separate process so client code cannot take
+             the manager down. Not exported. -->
+        <service
+            android:name=".dhizuku.DhizukuUserServiceHost"
+            android:exported="false"
+            android:process=":dhizuku_user_service" />
 
         <service
             android:name=".service.WatchdogService"
@@ -995,6 +1032,17 @@
             android:authorities="${applicationId}.files"
             android:exported="false"
             android:grantUriPermissions="true" />
+
+        <!-- Dhizuku v2 server provider. Authorities match the Device Owner package name
+             Dhizuku-API asks for. No manifest permission: each call checks the caller's own
+             Dhizuku grant. -->
+        <provider
+            android:name=".dhizuku.DhizukuProvider"
+            android:authorities="${applicationId}.dhizuku_server.provider;${applicationId}.server.provider"
+            android:directBootAware="true"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false" />
 
         <provider
             android:name=".ShizukuManagerProvider"

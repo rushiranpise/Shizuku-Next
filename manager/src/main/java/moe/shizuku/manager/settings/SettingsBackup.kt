@@ -79,6 +79,9 @@ object SettingsBackup {
         "last_verified_adb_port",
         "manually_stopped",
         "mode",
+        // Owner activation bookkeeping describes this device, not a setting.
+        "owner_activation_baseline",
+        "owner_activation_setup_flip_user",
         "persist_adb_port",
         "persist_adb_port_auto",
         "persist_adb_port_declined",

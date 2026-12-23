@@ -142,6 +142,7 @@ import moe.shizuku.manager.ui.screen.RingerLockScreen
 import moe.shizuku.manager.ui.screen.RotationScreen
 import moe.shizuku.manager.ui.screen.IntentsScreen
 import moe.shizuku.manager.ui.screen.DeviceInfoScreen
+import moe.shizuku.manager.ui.screen.DhizukuScreen
 import moe.shizuku.manager.ui.screen.DisplayScreen
 import moe.shizuku.manager.ui.screen.LabsScreen
 import moe.shizuku.manager.ui.screen.LogScreen
@@ -245,6 +246,9 @@ enum class Detail(
 
     /** Cellular network mode and the quick settings tile that cycles it, ported from NetToggle. */
     NETWORK_MODE,
+
+    /** Device Owner sharing for Dhizuku apps, with its own separate grant list. */
+    DHIZUKU_MODE,
 
     /** The community's module index, shown here only when there was no browser to open it in. */
     MORE_APPS;
@@ -473,6 +477,11 @@ fun ShizukuApp(
                             )
 
                             Detail.NETWORK_MODE -> NetworkModeScreen(
+                                bottomPadding = 0.dp,
+                                onBack = { detail = null }
+                            )
+
+                            Detail.DHIZUKU_MODE -> DhizukuScreen(
                                 bottomPadding = 0.dp,
                                 onBack = { detail = null }
                             )

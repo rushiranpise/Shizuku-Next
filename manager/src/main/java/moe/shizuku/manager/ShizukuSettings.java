@@ -142,6 +142,12 @@ public class ShizukuSettings {
 
         /** Whether the guided first-run setup has been completed or skipped. */
         public static final String KEY_SETUP_DONE = "setup_done";
+
+        /** Whether Dhizuku Mode is enabled (shares Device Owner access with granted apps). */
+        public static final String KEY_DHIZUKU_MODE = "dhizuku_mode";
+
+        /** Whether the experimental Profile Owner mode is offered when Device Owner is blocked. */
+        public static final String KEY_DHIZUKU_LIMITED_MODE = "dhizuku_limited_mode";
     }
 
     public static class UpdateMode {
@@ -879,5 +885,25 @@ public class ShizukuSettings {
 
     public static void setNetworkModeTargetSim(int value) {
         getPreferences().edit().putInt(Keys.KEY_NETWORK_MODE_TARGET_SIM, value).apply();
+    }
+
+    public static boolean isDhizukuModeEnabled() {
+        SharedPreferences p = getPreferences();
+        return p != null && p.getBoolean(Keys.KEY_DHIZUKU_MODE, false);
+    }
+
+    public static void setDhizukuModeEnabled(boolean enable) {
+        SharedPreferences p = getPreferences();
+        if (p != null) p.edit().putBoolean(Keys.KEY_DHIZUKU_MODE, enable).apply();
+    }
+
+    public static boolean isDhizukuLimitedModeEnabled() {
+        SharedPreferences p = getPreferences();
+        return p != null && p.getBoolean(Keys.KEY_DHIZUKU_LIMITED_MODE, false);
+    }
+
+    public static void setDhizukuLimitedModeEnabled(boolean enable) {
+        SharedPreferences p = getPreferences();
+        if (p != null) p.edit().putBoolean(Keys.KEY_DHIZUKU_LIMITED_MODE, enable).apply();
     }
 }

@@ -149,10 +149,29 @@ class ShizukuApplication : Application() {
         }
     }
 
+    /**
+     * The :dhizuku_user_service process only hosts client DhizukuUserService instances. It must
+     * not start the manager's own workers, watches or startup work.
+     */
+    private fun isDhizukuUserServiceProcess(): Boolean {
+        val name =
+            if (Build.VERSION.SDK_INT >= 28) {
+                getProcessName()
+            } else {
+                runCatching {
+                    Class.forName("android.app.ActivityThread")
+                        .getMethod("currentProcessName")
+                        .invoke(null) as? String
+                }.getOrNull()
+            } ?: return false
+        return name == "$packageName:dhizuku_user_service"
+    }
+
     override fun onCreate() {
         super.onCreate()
         application = this
         appContext = applicationContext
+        if (isDhizukuUserServiceProcess()) return
         recordCrashes()
         init(this)
     }
