@@ -495,6 +495,8 @@
             </intent-filter>
         </service>
 
+        <!-- No TILE_CATEGORY metadata here: on Android 16 and newer the tile picker sorts
+             categorized tiles into a separate category group, away from the app's own tiles. -->
         <service
             android:name=".service.PrivateDnsTileService"
             android:enabled="true"
@@ -502,9 +504,6 @@
             android:label="@string/tab_private_dns"
             android:icon="@drawable/ic_tile_private_dns"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <meta-data
-                android:name="android.service.quicksettings.TILE_CATEGORY"
-                android:value="android.service.quicksettings.CATEGORY_CONNECTIVITY" />
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
@@ -519,9 +518,6 @@
             android:label="@string/tab_network_mode"
             android:icon="@drawable/ic_tile_network_mode"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <meta-data
-                android:name="android.service.quicksettings.TILE_CATEGORY"
-                android:value="android.service.quicksettings.CATEGORY_CONNECTIVITY" />
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
