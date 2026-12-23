@@ -627,7 +627,7 @@
             android:name=".service.HidePrivateDnsTileService"
             android:enabled="true"
             android:exported="true"
-            android:label="@string/hiding_signal_private_dns"
+            android:label="@string/tab_hide_private_dns"
             android:icon="@drawable/ic_tile_hide_private_dns"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -842,7 +842,7 @@
             android:name=".widget.HidePrivateDnsWidgetProvider"
             android:enabled="true"
             android:exported="false"
-            android:label="@string/hiding_signal_private_dns">
+            android:label="@string/tab_hide_private_dns">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="moe.shizuku.manager.action.LAB_SWITCH_CHANGED" />

@@ -100,7 +100,7 @@ enum class LabSwitch(
         Icons.Outlined.WifiOff
     ),
     HIDE_ACCESSIBILITY(R.string.hiding_signal_accessibility, Icons.Outlined.AccessibilityNew),
-    HIDE_PRIVATE_DNS(R.string.hiding_signal_private_dns, Icons.Outlined.Dns),
+    HIDE_PRIVATE_DNS(R.string.tab_hide_private_dns, Icons.Outlined.Dns),
     HIDE_VPN(R.string.hiding_signal_vpn, Icons.Outlined.VpnKey),
 
     FORCE_DARK(R.string.tab_force_dark, Icons.Outlined.DarkMode),
