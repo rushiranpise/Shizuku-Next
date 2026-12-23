@@ -589,6 +589,11 @@
     <string name="home_switch_wireless">Беспроводная отладка</string>
     <!-- Said after a switch outside the app is tapped, since a tile or a widget gives no other
          answer: the state is on the control, but the control is not where the finger is. -->
+    <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
+    <string name="private_dns_off">Выключено</string>
+    <string name="private_dns_auto">Автоматически</string>
+    <string name="private_dns_name">Название</string>
+    <string name="private_dns_save">Сохранить</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="app_info_version">Версия</string>
@@ -620,4 +625,5 @@
     <string name="install_details_installed">Установлено</string>
     <string name="install_location_auto">Автоматически</string>
     <string name="install_source_shell">Оболочка</string>
+    <!-- Network mode: the Labs screen and its quick settings tile. -->
 </resources>

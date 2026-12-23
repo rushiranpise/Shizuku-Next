@@ -966,6 +966,13 @@
     <string name="home_switch_wireless">Debugging über WLAN</string>
     <!-- Said after a switch outside the app is tapped, since a tile or a widget gives no other
          answer: the state is on the control, but the control is not where the finger is. -->
+    <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
+    <string name="tab_private_dns">Privates DNS</string>
+    <string name="private_dns_state_on">An</string>
+    <string name="private_dns_off">Aus</string>
+    <string name="private_dns_auto">Automatisch</string>
+    <string name="private_dns_save">Speichern</string>
+    <string name="private_dns_unwritable">Die Datei konnte nicht geschrieben werden. Details finden Sie im Protokoll.</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="app_info_target_sdk">Ziel-SDK</string>
@@ -1109,4 +1116,5 @@
     <string name="install_location_shared">Gemeinsamer Speicher</string>
     <string name="install_spoof_source">Installationsquelle vortäuschen</string>
     <string name="install_spoof_source_desc">Das Paket, das gegenüber Android als Installationsquelle dieser App angegeben wird.</string>
+    <!-- Network mode: the Labs screen and its quick settings tile. -->
 </resources>

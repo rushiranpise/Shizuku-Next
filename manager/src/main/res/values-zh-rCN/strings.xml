@@ -1370,6 +1370,15 @@
     <string name="lab_switch_is_off">%1$s 已关闭</string>
     <string name="lab_switch_could_not_change">无法更改 %1$s</string>
     <string name="lab_switch_locked">解锁手机以更改该磁贴。</string>
+    <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
+    <string name="tab_private_dns">私人 DNS</string>
+    <string name="private_dns_state_on">开启</string>
+    <string name="private_dns_off">关闭</string>
+    <string name="private_dns_auto">开发者选项</string>
+    <string name="private_dns_current_custom">当前：%1$s</string>
+    <string name="private_dns_name">名称</string>
+    <string name="private_dns_save">保存</string>
+    <string name="private_dns_unwritable">无法写入文件。详情见日志。</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="labs_quick_tiles">快捷磁贴</string>
@@ -1548,4 +1557,6 @@
     <string name="install_source_shell">终端</string>
     <string name="install_source_google_package_installer">Google 包安装器</string>
     <string name="install_source_aosp_package_installer">AOSP 包安装器</string>
+    <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <string name="network_mode_target_auto">自动</string>
 </resources>

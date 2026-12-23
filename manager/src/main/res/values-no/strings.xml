@@ -908,6 +908,13 @@
     <string name="home_switch_wireless">Trådløs feilsøking</string>
     <!-- Said after a switch outside the app is tapped, since a tile or a widget gives no other
          answer: the state is on the control, but the control is not where the finger is. -->
+    <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
+    <string name="tab_private_dns">Privat DNS</string>
+    <string name="private_dns_state_on">På</string>
+    <string name="private_dns_off">Av</string>
+    <string name="private_dns_auto">Utvikleralternativer</string>
+    <string name="private_dns_name">Navn</string>
+    <string name="private_dns_save">Lagre</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="app_info_version">Versjon</string>
@@ -945,4 +952,5 @@
     <string name="install_details_installed">Installert</string>
     <string name="install_location_auto">Utvikleralternativer</string>
     <string name="install_source_shell">Skall</string>
+    <!-- Network mode: the Labs screen and its quick settings tile. -->
 </resources>
