@@ -86,9 +86,11 @@ class DhizukuProvider : ContentProvider() {
                 return false
             }
             if (isOwnershipChange(target, targetCode)) {
-                Diag.warn("Dhizuku", "Blocked a relayed ownership change")
-                if (reply != null && OWNERSHIP_TRANSACTIONS[targetCode] == true) {
-                    runCatching { reply.writeInt(0) }
+                Diag.warn("Dhizuku", "Blocked a relayed DevicePolicyManager ownership change")
+                if (reply != null) {
+                    runCatching {
+                        reply.writeException(SecurityException("Device owner changes are not allowed through Dhizuku"))
+                    }
                 }
                 return true
             }
@@ -141,7 +143,10 @@ class DhizukuProvider : ContentProvider() {
                     return false
                 } ?: return false
             if (descriptor != "android.app.admin.IDevicePolicyManager") return false
-            return OWNERSHIP_TRANSACTIONS.containsKey(code)
+            val transactions = OWNERSHIP_TRANSACTIONS
+            // If the hidden transaction names could not be resolved, block every relayed device
+            // policy call instead of letting an ownership change through unguarded.
+            return transactions.isEmpty() || transactions.containsKey(code)
         }
 
         override fun remoteProcess(
@@ -154,8 +159,8 @@ class DhizukuProvider : ContentProvider() {
             val environment = LinkedHashMap<String, String>()
             if (env != null) {
                 for (raw in env) {
-                    if (raw == null) continue
-                    val envstring = raw.substringBefore('\u0000')
+                    val value = raw as String? ?: continue
+                    val envstring = value.substringBefore('\u0000')
                     val sign = envstring.indexOf('=')
                     if (sign != -1) {
                         environment[envstring.substring(0, sign)] = envstring.substring(sign + 1)
@@ -324,21 +329,29 @@ class DhizukuProvider : ContentProvider() {
             listOf("moe.shizuku.", "af.shizuku.", "rikka.shizuku.", "rikka.rish.", "com.rosan.dhizuku.")
 
         private val OWNERSHIP_TRANSACTIONS: Map<Int, Boolean> by lazy {
-            runCatching {
-                val stub = Class.forName("android.app.admin.IDevicePolicyManager\$Stub")
-                listOf(
-                    "TRANSACTION_transferOwnership" to false,
-                    "TRANSACTION_clearDeviceOwner" to false,
-                    "TRANSACTION_clearDeviceOwnerApp" to false,
-                    "TRANSACTION_clearProfileOwner" to false,
-                    "TRANSACTION_setDeviceOwner" to true,
-                    "TRANSACTION_setProfileOwner" to true
-                ).mapNotNull { (name, returnsBoolean) ->
-                    runCatching {
-                        stub.getDeclaredField(name).apply { isAccessible = true }.getInt(null)
-                    }.getOrNull()?.let { it to returnsBoolean }
-                }.toMap()
-            }.getOrDefault(emptyMap())
+            val transactions =
+                runCatching {
+                    val stub = Class.forName("android.app.admin.IDevicePolicyManager\$Stub")
+                    listOf(
+                        "TRANSACTION_transferOwnership",
+                        "TRANSACTION_clearDeviceOwner",
+                        "TRANSACTION_clearDeviceOwnerApp",
+                        "TRANSACTION_clearProfileOwner",
+                        "TRANSACTION_setDeviceOwner",
+                        "TRANSACTION_setProfileOwner"
+                    ).mapNotNull { name ->
+                        runCatching {
+                            stub.getDeclaredField(name).apply { isAccessible = true }.getInt(null)
+                        }.getOrNull()
+                    }.toSet()
+                }.getOrNull().orEmpty()
+            if (transactions.isEmpty()) {
+                Diag.warn(
+                    "Dhizuku",
+                    "Could not resolve DevicePolicyManager ownership transactions; blocking all relayed DPM calls"
+                )
+            }
+            transactions.associateWith { false }
         }
 
         private val connectedUids: MutableSet<Int> = ConcurrentHashMap.newKeySet()

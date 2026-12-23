@@ -48,6 +48,7 @@ object DhizukuUserServices {
         }
 
     @Volatile private var host: IUserServiceHost? = null
+    @Volatile private var hostConnection: ServiceConnection? = null
 
     private val context: Context
         get() = ShizukuApplication.appContext
@@ -197,9 +198,35 @@ object DhizukuUserServices {
     private fun stopServiceAsync(component: ComponentName) {
         executor.execute {
             synchronized(lock) {
+                // Serialized with bind(): a bind that arrives after this point starts its service
+                // again on this same single thread, so its service cannot be stopped by mistake.
                 if (entries.values.any { it.component == component }) return@execute
+                val iface = host
+                if (iface == null || !iface.asBinder().isBinderAlive) {
+                    if (entries.isEmpty()) releaseHostConnection()
+                    return@execute
+                }
+                if (entries.isEmpty()) {
+                    shutdownHostLocked(iface)
+                } else {
+                    runCatching { iface.stopService(component) }
+                }
             }
-            runCatching { obtainHost()?.stopService(component) }
+        }
+    }
+
+    // Called on the executor with lock held.
+    private fun shutdownHostLocked(iface: IUserServiceHost) {
+        runCatching { iface.quit() }
+        releaseHostConnection()
+    }
+
+    private fun releaseHostConnection() {
+        val connection = hostConnection
+        hostConnection = null
+        host = null
+        if (connection != null) {
+            runCatching { context.unbindService(connection) }
         }
     }
 
@@ -230,21 +257,25 @@ object DhizukuUserServices {
     // stays free while this thread waits for them.
     private fun obtainHost(): IUserServiceHost? {
         host?.let { if (it.asBinder().isBinderAlive) return it }
+        releaseHostConnection()
         val latch = CountDownLatch(1)
         var result: IUserServiceHost? = null
         val connection =
             object : ServiceConnection {
                 override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
                     val iface = binder?.let { IUserServiceHost.Stub.asInterface(it) }
-                    host = iface
-                    result = iface
+                    if (hostConnection === this) {
+                        host = iface
+                        result = iface
+                    }
                     latch.countDown()
                 }
 
                 override fun onServiceDisconnected(name: ComponentName?) {
-                    host = null
+                    if (hostConnection === this) host = null
                 }
             }
+        hostConnection = connection
         val bound =
             runCatching {
                 context.bindService(
@@ -253,13 +284,26 @@ object DhizukuUserServices {
                     Context.BIND_AUTO_CREATE
                 )
             }.getOrDefault(false)
-        if (!bound) return null
-        try {
-            latch.await(3, TimeUnit.SECONDS)
-        } catch (e: InterruptedException) {
-            Thread.currentThread().interrupt()
+        if (!bound) {
+            if (hostConnection === connection) hostConnection = null
             return null
         }
-        return result
+        val connected =
+            try {
+                latch.await(3, TimeUnit.SECONDS)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                false
+            }
+        val iface = result
+        if (!connected || iface == null || !iface.asBinder().isBinderAlive) {
+            if (hostConnection === connection) {
+                releaseHostConnection()
+            } else {
+                runCatching { context.unbindService(connection) }
+            }
+            return null
+        }
+        return iface
     }
 }
