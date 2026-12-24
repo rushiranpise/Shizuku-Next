@@ -68,11 +68,16 @@ object DhizukuGrants {
             }.distinct()
 
     @Synchronized
-    fun revoke(packageName: String, uid: Int) {
+    fun revoke(packageName: String, uid: Int): Boolean {
         val prefix = "$uid:$packageName:"
         val set = prefs.getStringSet(KEY, emptySet()).orEmpty().toMutableSet()
-        if (set.removeAll { it.startsWith(prefix) }) prefs.edit().putStringSet(KEY, set).commit()
+        if (set.removeAll { it.startsWith(prefix) } &&
+            !prefs.edit().putStringSet(KEY, set).commit()
+        ) {
+            return false
+        }
         clearDelegatedScopes(packageName)
+        return true
     }
 
     /**

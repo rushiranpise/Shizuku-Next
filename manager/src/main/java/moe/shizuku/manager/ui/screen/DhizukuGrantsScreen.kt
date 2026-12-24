@@ -202,11 +202,16 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
         if (busy) return
         busy = true
         scope.launch {
-            withContext(Dispatchers.IO) {
-                DhizukuGrants.revoke(app.packageName, app.uid)
+            val revoked =
+                withContext(Dispatchers.IO) {
+                    DhizukuGrants.revoke(app.packageName, app.uid)
+                }
+            if (revoked) {
+                apps = apps.filterNot { it.key == app.key }
+                toast(context.getString(R.string.dhizuku_allowed_apps_revoked, app.label))
+            } else {
+                toast(context.getString(R.string.dhizuku_allowed_apps_revoke_failed, app.label))
             }
-            apps = apps.filterNot { it.key == app.key }
-            toast(context.getString(R.string.dhizuku_allowed_apps_revoked, app.label))
             busy = false
         }
     }
