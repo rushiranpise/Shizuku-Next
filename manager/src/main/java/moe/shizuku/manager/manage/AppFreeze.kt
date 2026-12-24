@@ -16,6 +16,22 @@ import moe.shizuku.manager.utils.UserHandleCompat
  * an app that is already suspended by it, so turning the setting off cannot leave that app stuck.
  */
 object AppFreeze {
+    /** True when the current state of [packageName] can be changed with the available paths. */
+    fun canSetFrozen(
+        context: Context,
+        packageName: String,
+        currentlyFrozen: Boolean,
+        shellRunning: Boolean = ShizukuStateMachine.isRunning()
+    ): Boolean {
+        if (shellRunning) return true
+        if (!DpmAppHider.isAvailable(context)) return false
+        return if (currentlyFrozen) {
+            DpmAppHider.isFrozen(context, packageName)
+        } else {
+            ShizukuSettings.isDpmFreezeEnabled()
+        }
+    }
+
     fun setFrozen(context: Context, packageName: String, uid: Int, frozen: Boolean): Boolean {
         val appContext = context.applicationContext
         val userId = UserHandleCompat.getUserId(uid)

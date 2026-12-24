@@ -158,7 +158,7 @@ fun AppsScreen(
     var selectionMenu by remember { mutableStateOf(false) }
     var freezeMenu by remember { mutableStateOf(false) }
     var freezeBusy by remember { mutableStateOf(false) }
-    var quickActionApp by remember { mutableStateOf<PackageInfo?>(null) }
+    var quickActionRowKey by remember { mutableStateOf<String?>(null) }
     var searchOpen by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf(AppFilter.ALL) }
     // The kind of app, from the same set of filters the app-ops and Labs lists use.
@@ -944,7 +944,7 @@ fun AppsScreen(
                                     if (selectionMode) {
                                         selected = if (isSelected) selected - rowKey else selected + rowKey
                                     } else {
-                                        quickActionApp = pi
+                                        quickActionRowKey = rowKey
                                     }
                                 }
                             ),
@@ -1179,23 +1179,56 @@ fun AppsScreen(
         )
     }
 
-    quickActionApp?.let { pi ->
-        val label = runCatching { pi.applicationInfo?.loadLabel(pm)?.toString() }
-            .getOrNull()
-            ?: pi.packageName
-        val frozen = ((pi.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SUSPENDED) != 0
-        val rowKey = pi.rowKey()
-        AppAlertDialog(
-            onDismissRequest = { quickActionApp = null },
-            title = { Text(label) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = pi.packageName,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    SegmentedColumn {
+    quickActionRowKey?.let { key ->
+        val pi = all.firstOrNull { it.rowKey() == key }
+        if (pi != null) {
+            val label = runCatching { pi.applicationInfo?.loadLabel(pm)?.toString() }
+                .getOrNull()
+                ?: pi.packageName
+            val frozen = ((pi.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SUSPENDED) != 0
+            AppQuickActionsDialog(
+                pi = pi,
+                label = label,
+                frozen = frozen,
+                canFreeze = AppFreeze.canSetFrozen(context, pi.packageName, frozen, running),
+                busy = freezeBusy,
+                onFreeze = {
+                    quickActionRowKey = null
+                    freezeApps(listOf(pi), !frozen)
+                },
+                onSelect = {
+                    quickActionRowKey = null
+                    selected = selected + key
+                },
+                onDismiss = { quickActionRowKey = null }
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppQuickActionsDialog(
+    pi: PackageInfo,
+    label: String,
+    frozen: Boolean,
+    canFreeze: Boolean,
+    busy: Boolean,
+    onFreeze: () -> Unit,
+    onSelect: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(label) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = pi.packageName,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                SegmentedColumn {
+                    if (canFreeze) {
                         item {
                             SegmentedListItem(
                                 centerSlots = true,
@@ -1208,34 +1241,28 @@ fun AppsScreen(
                                         )
                                     )
                                 },
-                                enabled = !freezeBusy,
-                                onClick = {
-                                    quickActionApp = null
-                                    freezeApps(listOf(pi), !frozen)
-                                }
-                            )
-                        }
-                        item {
-                            SegmentedListItem(
-                                centerSlots = true,
-                                leadingContent = { Icon(Icons.Outlined.SelectAll, contentDescription = null) },
-                                headlineContent = { Text(stringResource(R.string.apps_select_multiple)) },
-                                onClick = {
-                                    quickActionApp = null
-                                    selected = selected + rowKey
-                                }
+                                enabled = !busy,
+                                onClick = onFreeze
                             )
                         }
                     }
-                }
-            },
-            confirmButton = {
-                PillButtonQuiet(onClick = { quickActionApp = null }) {
-                    Text(stringResource(android.R.string.cancel))
+                    item {
+                        SegmentedListItem(
+                            centerSlots = true,
+                            leadingContent = { Icon(Icons.Outlined.SelectAll, contentDescription = null) },
+                            headlineContent = { Text(stringResource(R.string.apps_select_multiple)) },
+                            onClick = onSelect
+                        )
+                    }
                 }
             }
-        )
-    }
+        },
+        confirmButton = {
+            PillButtonQuiet(onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        }
+    )
 }
 
 @Composable
