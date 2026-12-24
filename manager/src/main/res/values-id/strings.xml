@@ -451,6 +451,7 @@
     <string name="tab_permission_history">Riwayat izin</string>
     <string name="permission_history_empty">v</string>
     <string name="permission_history_clear">Bersihkan riwayat</string>
+    <string name="permission_history_clear_message">Ini hanya akan mengubah rekaman. tidak mengubah aplikasi mana yang memiliki akses.</string>
     <string name="permission_history_granted">Diizinkan</string>
     <string name="permission_history_granted_once">Diizinkan sekali</string>
     <string name="permission_history_denied">Ditolak</string>
@@ -500,6 +501,7 @@
     <string name="home_hiding_active_note">Shizuku mungkin berhenti selama aplikasi tersembunyi terbuka karena menyembunyikan aplikasi memungkinkan memutus koneksi debug. Shizuku akan dimulai lagi saat aplikasi tersebut ditutup.</string>
     <string name="hiding_vpn_client_none">Tidak terpilih: pilih aplikasi VPN</string>
     <string name="hiding_notification_channel">Menyembunyikan</string>
+    <string name="hiding_notification_idle_channel">Menunggu daftar aplikasi</string>
     <string name="hiding_notification_title">Pengaturan disembunyikan</string>
     <string name="hiding_notification_text">Ketuk untuk memulihkan.</string>
     <string name="hiding_notification_idle_title">Menyembunyikan aktif</string>
@@ -715,6 +717,8 @@
     <string name="intents_stop">Berhenti</string>
     <string name="intents_watchdog_on">Watchdog menyala</string>
     <string name="intents_watchdog_off">Anjaymabar12*do</string>
+    <string name="intents_watchdog_toggle">Saklar watchdog</string>
+    <string name="home_choose_start_method">Pilih metode startup</string>
     <string name="home_root_not_detected">Akses root tidak terdeteksi</string>
     <string name="home_set_default_start_method">Atur sebagai default</string>
     <string name="home_start_via_adb_command">Mulai dengan perintah ADB</string>
