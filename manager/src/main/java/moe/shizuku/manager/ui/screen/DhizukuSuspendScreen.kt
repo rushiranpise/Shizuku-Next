@@ -3,7 +3,6 @@ package moe.shizuku.manager.ui.screen
 import android.content.pm.ApplicationInfo
 import android.widget.Toast
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,13 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,7 +55,7 @@ import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.ui.component.AppRowLine
 import moe.shizuku.manager.ui.component.AppStatusChips
 import moe.shizuku.manager.ui.component.CenteredMessage
-import moe.shizuku.manager.ui.component.PillButton
+import moe.shizuku.manager.ui.component.ExpressiveSwitch
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.WatchSearchField
@@ -69,12 +64,12 @@ import moe.shizuku.manager.ui.theme.LocalWatch
 
 private enum class SuspendKindFilter { ALL, USER, SYSTEM }
 
-private enum class SuspendStateFilter { ALL, SELECTED, NOT_SELECTED }
+private enum class SuspendStateFilter { ALL, SUSPENDED, NOT_SUSPENDED }
 
 /**
- * Picks the apps that should be suspended through Device Owner. This is a full app list with the
- * same search, filters, sort and card rows as the other app lists. Boot-critical packages are not
- * listed, and the save path checks the selection again.
+ * Switches installed apps on and off for Device Owner suspension. This is a full app list with the
+ * same search, filters, sort, card rows and switches as the other app lists. Boot-critical packages
+ * are not listed, and the apply path checks them again.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,10 +77,9 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var apps by remember { mutableStateOf<List<DhizukuAdminControls.SuspendAppInfo>>(emptyList()) }
-    var saved by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var suspended by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(true) }
-    var saving by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var searchOpen by remember { mutableStateOf(false) }
     var kind by remember { mutableStateOf(SuspendKindFilter.ALL) }
@@ -99,8 +93,7 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 DhizukuAdminControls.suspendPickerState(context.applicationContext)
             }
         apps = state.apps
-        saved = state.suspended
-        selected = state.suspended
+        suspended = state.suspended
         loading = false
     }
 
@@ -110,7 +103,7 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
             .toSet()
     }
 
-    val shown = remember(apps, selected, systemPackages, query, kind, stateFilter, sort.order) {
+    val shown = remember(apps, suspended, systemPackages, query, kind, stateFilter, sort.order) {
         val byKind =
             when (kind) {
                 SuspendKindFilter.ALL -> apps
@@ -120,8 +113,8 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
         val byState =
             when (stateFilter) {
                 SuspendStateFilter.ALL -> byKind
-                SuspendStateFilter.SELECTED -> byKind.filter { it.packageName in selected }
-                SuspendStateFilter.NOT_SELECTED -> byKind.filter { it.packageName !in selected }
+                SuspendStateFilter.SUSPENDED -> byKind.filter { it.packageName in suspended }
+                SuspendStateFilter.NOT_SUSPENDED -> byKind.filter { it.packageName !in suspended }
             }
         val trimmed = query.trim()
         val searched =
@@ -140,34 +133,27 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
         }
     }
 
-    val hasChanges = selected != saved
-
     fun toast(message: String, long: Boolean = false) {
         Toast.makeText(context, message, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
     }
 
-    fun toggle(packageName: String) {
-        if (saving) return
-        selected = if (packageName in selected) selected - packageName else selected + packageName
-    }
-
-    fun save() {
-        if (saving || !hasChanges) return
-        saving = true
+    fun setSuspended(app: DhizukuAdminControls.SuspendAppInfo, suspend: Boolean) {
+        if (busy || (app.packageName in suspended) == suspend) return
+        busy = true
         val appContext = context.applicationContext
         scope.launch {
+            val desired = if (suspend) suspended + app.packageName else suspended - app.packageName
             val result =
                 withContext(Dispatchers.IO) {
-                    DhizukuAdminControls.applySuspendedPackages(appContext, selected)
+                    DhizukuAdminControls.applySuspendedPackages(appContext, desired)
                 }
             val refreshed =
                 withContext(Dispatchers.IO) {
                     DhizukuAdminControls.suspendPickerState(appContext)
                 }
             apps = refreshed.apps
-            saved = refreshed.suspended
-            selected = refreshed.suspended
-            saving = false
+            suspended = refreshed.suspended
+            busy = false
             when {
                 result.error != null ->
                     toast(context.getString(R.string.dhizuku_suspend_error, result.error), long = true)
@@ -176,18 +162,6 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         context.getString(R.string.dhizuku_suspend_failed, result.failed.joinToString()),
                         long = true
                     )
-                result.suspended.isNotEmpty() && result.unsuspended.isNotEmpty() ->
-                    toast(
-                        context.getString(
-                            R.string.dhizuku_suspend_updated,
-                            result.suspended.size,
-                            result.unsuspended.size
-                        )
-                    )
-                result.suspended.isNotEmpty() ->
-                    toast(context.getString(R.string.dhizuku_suspend_success, result.suspended.size))
-                result.unsuspended.isNotEmpty() ->
-                    toast(context.getString(R.string.dhizuku_unsuspend_success, result.unsuspended.size))
             }
         }
     }
@@ -195,31 +169,16 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             title = {
-                Column {
-                    Text(
-                        stringResource(R.string.dhizuku_suspend_picker_title),
-                        style = if (LocalWatch.current) {
-                            MaterialTheme.typography.titleSmall
-                        } else {
-                            MaterialTheme.typography.titleLarge
-                        },
-                        maxLines = if (LocalWatch.current) 1 else Int.MAX_VALUE,
-                        overflow = if (LocalWatch.current) TextOverflow.Ellipsis else TextOverflow.Clip
-                    )
-                    Text(
-                        text = when {
-                            loading -> ""
-                            saved.isEmpty() -> stringResource(R.string.dhizuku_suspended_none)
-                            else -> pluralStringResource(
-                                R.plurals.dhizuku_suspended_count,
-                                saved.size,
-                                saved.size
-                            )
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.dhizuku_suspend_picker_title),
+                    style = if (LocalWatch.current) {
+                        MaterialTheme.typography.titleSmall
+                    } else {
+                        MaterialTheme.typography.titleLarge
+                    },
+                    maxLines = if (LocalWatch.current) 1 else Int.MAX_VALUE,
+                    overflow = if (LocalWatch.current) TextOverflow.Ellipsis else TextOverflow.Clip
+                )
             },
             windowInsets = watchTopAppBarInsets(),
             navigationIcon = {
@@ -228,44 +187,19 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 }
             },
             actions = {
-                if (LocalWatch.current) {
-                    IconButton(
-                        onClick = { save() },
-                        enabled = hasChanges && !saving && !loading
-                    ) {
-                        Icon(
-                            Icons.Filled.Save,
-                            contentDescription = stringResource(R.string.dhizuku_suspend_apply)
-                        )
-                    }
-                } else {
+                if (!LocalWatch.current) {
                     AppSortMenu(
                         sortOrder = sort.order,
                         onSortOrderChange = { sort.order = it }
                     )
-                    PillButton(
-                        onClick = { save() },
-                        modifier = Modifier.padding(end = 8.dp),
-                        enabled = hasChanges && !saving && !loading
-                    ) {
-                        Text(stringResource(R.string.dhizuku_suspend_apply))
-                    }
                 }
             }
-        )
-
-        Text(
-            text = stringResource(R.string.dhizuku_suspend_picker_note),
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         if (!LocalWatch.current) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -277,6 +211,7 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         SuspendKindFilter.SYSTEM -> systemPackages.size
                     }
                     AppFilterChip(
+                        modifier = Modifier.weight(1f),
                         label = stringResource(
                             when (option) {
                                 SuspendKindFilter.ALL -> R.string.manage_filter_all
@@ -286,8 +221,6 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         ),
                         count = count,
                         selected = kind == option,
-                        enabled = !saving,
-                        fill = false,
                         onClick = { kind = option }
                     )
                 }
@@ -303,29 +236,27 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
         ) {
             AppFilterChip(
                 modifier = Modifier.weight(1f),
-                label = stringResource(R.string.dhizuku_suspend_filter_not_selected),
-                count = apps.size - selected.size,
-                selected = stateFilter == SuspendStateFilter.NOT_SELECTED,
-                enabled = !saving,
+                label = stringResource(R.string.dhizuku_suspend_filter_not_suspended),
+                count = apps.size - suspended.size,
+                selected = stateFilter == SuspendStateFilter.NOT_SUSPENDED,
                 onClick = {
-                    stateFilter = if (stateFilter == SuspendStateFilter.NOT_SELECTED) {
+                    stateFilter = if (stateFilter == SuspendStateFilter.NOT_SUSPENDED) {
                         SuspendStateFilter.ALL
                     } else {
-                        SuspendStateFilter.NOT_SELECTED
+                        SuspendStateFilter.NOT_SUSPENDED
                     }
                 }
             )
             AppFilterChip(
                 modifier = Modifier.weight(1f),
-                label = stringResource(R.string.dhizuku_suspend_filter_selected),
-                count = selected.size,
-                selected = stateFilter == SuspendStateFilter.SELECTED,
-                enabled = !saving,
+                label = stringResource(R.string.dhizuku_suspend_filter_suspended),
+                count = suspended.size,
+                selected = stateFilter == SuspendStateFilter.SUSPENDED,
                 onClick = {
-                    stateFilter = if (stateFilter == SuspendStateFilter.SELECTED) {
+                    stateFilter = if (stateFilter == SuspendStateFilter.SUSPENDED) {
                         SuspendStateFilter.ALL
                     } else {
-                        SuspendStateFilter.SELECTED
+                        SuspendStateFilter.SUSPENDED
                     }
                 }
             )
@@ -347,7 +278,6 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 WatchSearchField(
                     query = query,
                     hint = stringResource(R.string.app_management_search_hint),
-                    enabled = !saving,
                     onQuery = { query = it }
                 )
             }
@@ -358,7 +288,6 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .televisionTextInput(MaterialTheme.shapes.extraLarge),
-            enabled = !saving,
             placeholder = { Text(stringResource(R.string.app_management_search_hint)) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             trailingIcon = {
@@ -393,17 +322,11 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(shown, key = { it.packageName }) { app ->
-                    val isSelected = app.packageName in selected
-                    SegmentedCard(
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        }
-                    ) {
+                    val isSuspended = app.packageName in suspended
+                    SegmentedCard {
                         ListItem(
-                            modifier = Modifier.clickable(enabled = !saving) {
-                                toggle(app.packageName)
+                            modifier = Modifier.clickable(enabled = !busy) {
+                                setSuspended(app, !isSuspended)
                             },
                             leadingContent = { AppIcon(app.info) },
                             headlineContent = {
@@ -416,10 +339,10 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             supportingContent = {
                                 AppRowLine(app.packageName) {
                                     AppStatusChips(app.info, hidden = false)
-                                    Checkbox(
-                                        checked = isSelected,
-                                        onCheckedChange = null,
-                                        enabled = !saving
+                                    ExpressiveSwitch(
+                                        checked = isSuspended,
+                                        enabled = !busy,
+                                        onCheckedChange = { checked -> setSuspended(app, checked) }
                                     )
                                 }
                             },
@@ -439,10 +362,10 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                 when {
                                     query.isNotBlank() -> R.string.apps_no_match
                                     apps.isEmpty() -> R.string.dhizuku_suspend_picker_empty
-                                    stateFilter == SuspendStateFilter.SELECTED ->
-                                        R.string.dhizuku_suspend_empty_selected
-                                    stateFilter == SuspendStateFilter.NOT_SELECTED ->
-                                        R.string.dhizuku_suspend_empty_not_selected
+                                    stateFilter == SuspendStateFilter.SUSPENDED ->
+                                        R.string.dhizuku_suspended_none
+                                    stateFilter == SuspendStateFilter.NOT_SUSPENDED ->
+                                        R.string.dhizuku_suspend_empty_not_suspended
                                     else -> R.string.dhizuku_suspend_picker_empty
                                 }
                             ),

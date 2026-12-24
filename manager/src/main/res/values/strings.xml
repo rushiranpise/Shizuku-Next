@@ -1869,17 +1869,11 @@
         <item quantity="other">%1$d apps suspended</item>
     </plurals>
     <string name="dhizuku_suspend_picker_title">Suspend apps</string>
-    <string name="dhizuku_suspend_picker_note">Apps the phone needs to boot are not listed.</string>
     <string name="dhizuku_suspend_picker_empty">No apps to suspend.</string>
-    <string name="dhizuku_suspend_filter_selected">Selected</string>
-    <string name="dhizuku_suspend_filter_not_selected">Not selected</string>
-    <string name="dhizuku_suspend_empty_selected">No apps selected.</string>
-    <string name="dhizuku_suspend_empty_not_selected">No apps left to select.</string>
-    <string name="dhizuku_suspend_apply">Save</string>
-    <string name="dhizuku_suspend_success">Suspended %1$d apps</string>
-    <string name="dhizuku_unsuspend_success">Unsuspended %1$d apps</string>
-    <string name="dhizuku_suspend_updated">Suspended %1$d apps and unsuspended %2$d apps</string>
-    <string name="dhizuku_suspend_failed">Failed to suspend: %1$s</string>
+    <string name="dhizuku_suspend_filter_not_suspended">Not suspended</string>
+    <string name="dhizuku_suspend_filter_suspended">Suspended</string>
+    <string name="dhizuku_suspend_empty_not_suspended">No apps left to suspend.</string>
+    <string name="dhizuku_suspend_failed">Could not change: %1$s</string>
     <string name="dhizuku_suspend_error">Could not change suspended apps: %1$s</string>
     <string name="dhizuku_admin_failed">Failed: Device Owner privileges required</string>
     <string name="dhizuku_version">Dhizuku API %1$s (code %2$d)</string>
