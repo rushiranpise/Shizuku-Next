@@ -726,6 +726,8 @@
     <string name="intents_watchdog_on">เปิดตัวเฝ้าระวัง</string>
     <string name="intents_watchdog_off">ปิดตัวเฝ้าระวัง</string>
     <string name="intents_watchdog_toggle">สลับตัวเฝ้าระวัง</string>
+    <string name="home_choose_start_method">Th</string>
+    <string name="home_next_start_method">Next startup: %1$s</string>
     <string name="intents_adb_command">เริ่มผ่านคอมพิวเตอร์</string>
     <string name="intents_status_broadcast">การ broadcast สถานะ</string>
     <string name="intents_status_broadcast_extra">status extra: 1 = กำลังทำงาน, 0 = ไม่ได้ทำงาน</string>

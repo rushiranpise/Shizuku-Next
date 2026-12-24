@@ -825,7 +825,7 @@
     <string name="adb_persist_value">Porta ADB persistente · %1$d</string>
     <string name="adb_persist_target">Porta TCP selezionata · %1$d</string>
     <string name="adb_persist_previous">Ultima impostazione confermata · %1$s</string>
-    <string name="adb_persist_busy">Verifica impostazioni ADB…</string>
+    <string name="adb_persist_busy">Checking ADB settings…</string>
     <string name="adb_persist_choose">Una porta persistente può permettere a Shizuku di avviarsi offline dopo un riavvio. Scegli come verificare l\'impostazione. Confermerai le modifiche separatamente.</string>
     <string name="adb_persist_root">Verifica tramite root</string>
     <string name="adb_persist_server">Verifica tramite Shizuku</string>
@@ -1009,6 +1009,9 @@
     <string name="update_download_failed">Impossibile scaricare l\'aggiornamento</string>
     <string name="update_success">Aggiornamento completato</string>
     <string name="update_failed">Aggiornamento non riuscito</string>
+    <string name="update_release_page">Pagina di rilascio</string>
+    <string name="update_open_release_page">Apri pagina di rilascio</string>
+    <string name="update_failure_hint">È possibile scaricare l\'ultima versione da GitHub.</string>
     <!-- Toast -->
     <string name="toast_pairing_timeout">Timeout del servizio di accoppiamento di Shizuku</string>
     <!-- Dark Mode Setting Override -->
@@ -1427,7 +1430,24 @@
     <string name="private_dns_applied">DNS privato impostato su %1$s</string>
     <string name="private_dns_apply_failed">Impossibile modificare il DNS privato. Avvia Shizuku o concedi WRITE_SECURE_SETTINGS a questa app.</string>
     <string name="private_dns_needs_permission">Per modificare i DNS privati, avvia Shizuku o concedi WRITE_SECURE_SETTINGS a questa app.</string>
+    <string name="private_dns_unsupported">DNS privato ha bisogno di Android 9 o versioni successive.</string>
+    <string name="private_dns_actions">Azioni di DNS privato</string>
+    <string name="private_dns_profile_actions">Azioni per %1$s</string>
+    <string name="private_dns_import">Importa profili</string>
+    <string name="private_dns_export">Esporta profili</string>
+    <string name="private_dns_import_unreadable">Impossibile leggere il file come profili DNS.</string>
+    <string name="private_dns_import_empty">Il file non ha profili DNS validi. Nulla è stato modificato.</string>
+    <string name="private_dns_import_replace_title">Sostituire i profili salvati?</string>
+    <string name="private_dns_import_replace_message">Sono salvati %1$d profili. L\'importazione li sostituisce con %2$d profili dal file.</string>
+    <string name="private_dns_imported">%1$d profili importati</string>
+    <string name="private_dns_imported_skipped">%1$d profili importati, %2$d voci saltate</string>
+    <string name="private_dns_exported">%1$d profili scritti</string>
     <string name="private_dns_unwritable">Impossibile scrivere il file. Controlla il log per maggiori dettagli.</string>
+    <string name="private_dns_action_failed">Impossibile modificare i profili salvati.</string>
+    <string name="private_dns_profiles_full">È possibile salvare fino a 250 profili DNS.</string>
+    <string name="private_dns_picker_manage">Gestisci profili</string>
+    <string name="private_dns_picker_manage_summary">Aggiungi, modifica, importa o esporta profili DNS</string>
+    <string name="private_dns_picker_empty">Nessun profilo salvato. Usa Gestisci profili per aggiungerne uno.</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
     <string name="labs_quick_tiles">Riquadri rapidi</string>
@@ -1543,6 +1563,8 @@
     <string name="install_choose">Scegli</string>
     <string name="install_choose_hint">File APK, APKS o XAPK</string>
     <string name="install_action">Installa</string>
+    <string name="install_action_default">Apri con programma di installazione predefinito</string>
+    <string name="install_action_shizuku">Installa con Shizuku</string>
     <string name="install_running">Installazione di\u2026</string>
     <string name="install_done">Installata.</string>
     <string name="install_open">Apri app</string>
@@ -1571,6 +1593,8 @@
     <string name="install_details_installed">Installata</string>
     <string name="install_details_not_installed">Non installata</string>
     <string name="install_details_not_installed_note">Non c\'è nessuna app installata da sostituire.</string>
+    <string name="install_details_unknown">Sconosciuto</string>
+    <string name="install_details_unknown_note">Impossibile interrogare la versione attualmente installata.</string>
     <string name="install_details_update">Più recente della versione installata.</string>
     <string name="install_details_downgrade">Più vecchia di quella installata %1$s \u2014 consenti il downgrade.</string>
     <string name="install_details_same">Stessa versione dell\'app installata.</string>
@@ -1606,6 +1630,57 @@
     <string name="install_source_shell">Shell</string>
     <string name="install_source_google_package_installer">Installatore pacchetti Google</string>
     <string name="install_source_aosp_package_installer">Installatore pacchetti AOSP</string>
+    <string name="settings_use_default_package_handler">Usa programma di installazione e disinstallazione predefinito</string>
+    <string name="settings_use_default_package_handler_summary">Usa il programma di installazione predefinito per i singoli APK e il il programma di disinistallazione predefinito per la rimozione manuale in modalità Stealth. Toccare un pacchetto supportato in File consente al programma di installazione di leggerlo prima di confermare l\'installazione. Opzioni di installazione extra utilizzano Shizuku.</string>
+    <string name="settings_use_default_handler_for_splits">Usa anche il programma di installazione predefinito per i pacchetti divisi</string>
+    <string name="settings_use_default_handler_for_splits_summary">Apri i file APKS, APKM e XAPK con un programma di installazione compatibile. Se nessuno è disponibile, usa Shizuku.</string>
     <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <string name="tab_network_mode">Modalità di rete</string>
+    <string name="network_mode_four_g_only">Solo 4G</string>
+    <string name="network_mode_five_g_only">Solo 5G</string>
+    <string name="network_mode_preferred_5g">Preferisci 5G</string>
+    <string name="network_mode_preferred_4g">Preferisci 4G</string>
+    <string name="network_mode_preferred_3g">Preferisci 3G</string>
+    <string name="network_mode_two_g_only">Solo 2G</string>
+    <string name="network_mode_four_g_only_summary">Utilizza solo LTE. Le chiamate possono essere interrotte su alcune reti.</string>
+    <string name="network_mode_five_g_only_summary">Utilizza solo 5G. Le chiamate possono essere interrotte su alcune reti.</string>
+    <string name="network_mode_preferred_5g_summary">Usa il 5G quando disponibile. In caso contrario, ripiega su 4G e reti precedenti.</string>
+    <string name="network_mode_preferred_4g_summary">Utilizza 4G e disattiva 5G.</string>
+    <string name="network_mode_preferred_3g_summary">Utilizza le reti 3G e precedenti.</string>
+    <string name="network_mode_two_g_only_summary">Utilizza solo 2G.</string>
+    <string name="network_mode_summary">Passa il telefono da 4G a 5G e viceversa tramite riquadro delle impostazioni rapide. Shizuku deve essere in esecuzione per usare questa funzione.</string>
+    <string name="network_mode_current_with_sim">Attuale: %1$s su %2$s</string>
+    <string name="network_mode_current_unknown">Attuale: non disponibile</string>
+    <string name="network_mode_on_both">entrambe le SIM</string>
+    <string name="network_mode_on_sim">SIM %1$d</string>
+    <string name="network_mode_on_active_sim">la SIM dati attiva</string>
+    <string name="network_mode_read_failed">Impossibile leggere la modalità di rete attuale.</string>
+    <string name="network_mode_shizuku_unavailable">Avvia Shizuku per modificare la modalità di rete.</string>
+    <string name="network_mode_no_sim">Nessuna scheda SIM è stata trovata nello slot di destinazione.</string>
+    <string name="network_mode_both_sims_required">Per questa destinazione servono entrambe le schede SIM.</string>
+    <string name="network_mode_apply_failed">Impossibile modificare la modalità di rete.</string>
+    <string name="network_mode_switch_now">Passa ora</string>
+    <string name="network_mode_switching">Passaggio...</string>
+    <string name="network_mode_switched">Modalità di rete impostata su %1$s</string>
+    <string name="network_mode_cycle">Ciclo del riquadro</string>
+    <string name="network_mode_cycle_summary">Scegli 2 o 3 modalità. Ogni tocco sul riquadro passa alla voce successiva dell\'elenco, poi ricomincia dall\'inizio.</string>
+    <string name="network_mode_min_modes">Seleziona almeno 2 modalità.</string>
+    <string name="network_mode_max_modes">È possibile selezionare fino a 3 modalità.</string>
+    <string name="network_mode_target_sim">SIM di destinazione</string>
+    <string name="network_mode_target_summary">Scegli quale SIM usa il riquadro e Passa ora.</string>
     <string name="network_mode_target_auto">Automatico</string>
+    <string name="network_mode_target_auto_summary">Usa la SIM su cui sono attivi i dati mobili.</string>
+    <string name="network_mode_target_sim_1">SIM 1</string>
+    <string name="network_mode_target_sim_2">SIM 2</string>
+    <string name="network_mode_target_both">Entrambe le SIM</string>
+    <string name="network_mode_target_both_summary">Cambia entrambi gli slot SIM. Entrambe le schede SIM devono essere presenti.</string>
+    <string name="network_mode_note">Un cambio di modalità può interrompere per qualche istante i dati mobili. Alcuni operatori bloccano queste impostazioni.</string>
+    <string name="network_mode_tile_switching">Passaggio...</string>
+    <string name="network_mode_tile_shizuku_off">Shizuku disattivato</string>
+    <string name="network_mode_tile_no_sim">Nessuna SIM</string>
+    <string name="network_mode_tile_both_sims">Entrambe le SIM</string>
+    <string name="network_mode_tile_sim">SIM %1$d</string>
+    <string name="network_mode_tile_auto_sim">SIM automatica</string>
+    <string name="network_mode_tile_set">Imposta modalità</string>
+    <string name="network_mode_tile_cd">Modalità di rete: %1$s, %2$s</string>
 </resources>
