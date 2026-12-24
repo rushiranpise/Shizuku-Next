@@ -47,7 +47,6 @@ import moe.shizuku.manager.ui.televisionReturnFocus
 
 private data class DhizukuLabsState(
     val loaded: Boolean = false,
-    val deviceOwner: Boolean = false,
     val profileOwner: Boolean = false,
     val owner: Boolean = false,
     val modeEnabled: Boolean = false,
@@ -56,7 +55,9 @@ private data class DhizukuLabsState(
     val screenCaptureDisabled: Boolean = false,
     val usbBlocked: Boolean = false,
     val suspendedCount: Int = 0
-)
+) {
+    val deviceOwner: Boolean get() = owner && !profileOwner
+}
 
 @StringRes
 private fun sharingSummary(state: DhizukuLabsState): Int = when {
@@ -93,7 +94,6 @@ fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenSuspend: () -
                 val deviceOwner = owner && !profileOwner
                 DhizukuLabsState(
                     loaded = true,
-                    deviceOwner = deviceOwner,
                     profileOwner = profileOwner,
                     owner = owner,
                     modeEnabled = ShizukuSettings.isDhizukuModeEnabled(),

@@ -1803,7 +1803,7 @@
     <string name="dhizuku_mode_off_summary">Allowed apps cannot use Device Owner access. The Device Owner controls below still work.</string>
     <string name="dhizuku_mode_switch_limited">Share Profile Owner access</string>
     <string name="dhizuku_mode_on_summary_limited">Allowed apps can use Profile Owner access through Dhizuku. Each app needs its own grant.</string>
-    <string name="dhizuku_mode_off_summary_limited">Allowed apps cannot use Profile Owner access. The owner controls below still work.</string>
+    <string name="dhizuku_mode_off_summary_limited">Allowed apps cannot use Profile Owner access.</string>
     <string name="dhizuku_mode_on_no_owner_summary">Dhizuku is on, but Shizuku-Next is not the Device Owner. Set up the owner or turn this off.</string>
     <string name="dhizuku_help_title">About Dhizuku</string>
     <string name="dhizuku_help_message">Dhizuku lets allowed apps use Device Owner access through the Dhizuku API. Shizuku-Next must be the Device Owner, or the Profile Owner in limited mode. An app can use Dhizuku access only after you allow it, and this is separate from Shizuku access. Allowed apps keep working after a reboot, even when Shizuku is not running.</string>
@@ -1835,11 +1835,11 @@
     <string name="dhizuku_limited_mode_switch">Dhizuku limited mode</string>
     <string name="dhizuku_limited_mode_summary">When another profile blocks Device Owner, offer Profile Owner instead. No silent installs. Experimental.</string>
     <string name="dhizuku_uninstall">Uninstall</string>
-    <string name="dhizuku_clear_owner_title">Uninstall Device Owner</string>
-    <string name="dhizuku_clear_owner_message">Remove Shizuku-Next as Device Owner?\n\nDhizuku apps lose access until you activate it again.</string>
-    <string name="dhizuku_clear_profile_owner_title">Uninstall Profile Owner</string>
-    <string name="dhizuku_clear_profile_owner_message">Remove Shizuku-Next as Profile Owner?\n\nDhizuku apps lose access until you activate it again.</string>
-    <string name="dhizuku_clear_owner_confirm">Uninstall</string>
+    <string name="dhizuku_uninstall_unavailable">Could not open uninstall. Remove the app from App info.</string>
+    <string name="dhizuku_clear_owner_title">Uninstall Shizuku-Next</string>
+    <string name="dhizuku_clear_owner_message">Uninstall Shizuku-Next? Android removes its Device Owner role first. Dhizuku apps lose access until you activate it again.</string>
+    <string name="dhizuku_clear_profile_owner_title">Uninstall Shizuku-Next</string>
+    <string name="dhizuku_clear_profile_owner_message">Uninstall Shizuku-Next? Android removes its Profile Owner role first. Dhizuku apps lose access until you activate it again.</string>
     <string name="dhizuku_clear_owner_success">Device Owner removed</string>
     <string name="dhizuku_clear_profile_owner_success">Profile Owner removed</string>
     <string name="dhizuku_clear_owner_failure">Could not remove the owner</string>
