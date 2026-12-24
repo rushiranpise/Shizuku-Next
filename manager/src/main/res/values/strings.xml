@@ -764,6 +764,7 @@
     <string name="app_management_action_grant">Grant</string>
     <string name="app_management_action_revoke">Revoke</string>
     <string name="apps_selection_menu">Selection actions</string>
+    <string name="apps_select_multiple">Select multiple apps</string>
     <string name="apps_freeze_action">Freeze</string>
     <string name="apps_unfreeze_action">Unfreeze</string>
     <plurals name="apps_freeze_done">

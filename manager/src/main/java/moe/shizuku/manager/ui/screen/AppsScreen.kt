@@ -32,6 +32,8 @@ import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.outlined.AcUnit
+import androidx.compose.material.icons.outlined.SelectAll
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -102,6 +104,8 @@ import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.CenteredMessage
 import moe.shizuku.manager.ui.component.ChipEmphasis
 import moe.shizuku.manager.ui.component.SegmentedCard
+import moe.shizuku.manager.ui.component.SegmentedColumn
+import moe.shizuku.manager.ui.component.SegmentedListItem
 import moe.shizuku.manager.ui.component.StatusChip
 import moe.shizuku.manager.ui.component.stripHtmlTags
 import moe.shizuku.manager.ui.component.WatchSearchField
@@ -154,6 +158,7 @@ fun AppsScreen(
     var selectionMenu by remember { mutableStateOf(false) }
     var freezeMenu by remember { mutableStateOf(false) }
     var freezeBusy by remember { mutableStateOf(false) }
+    var quickActionApp by remember { mutableStateOf<PackageInfo?>(null) }
     var searchOpen by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf(AppFilter.ALL) }
     // The kind of app, from the same set of filters the app-ops and Labs lists use.
@@ -380,12 +385,9 @@ fun AppsScreen(
         }
     }
 
-    /** Freezes or unfreezes the selected apps, through Device Owner when available. */
-    fun applyFreeze(freeze: Boolean) {
-        if (freezeBusy || selected.isEmpty()) return
-        val target = all.filter { it.rowKey() in selected }
-        selected = emptySet()
-        if (target.isEmpty()) return
+    /** Freezes or unfreezes apps, through device policy when available. */
+    fun freezeApps(target: List<PackageInfo>, freeze: Boolean) {
+        if (freezeBusy || target.isEmpty()) return
         freezeBusy = true
         scope.launch {
             val changed = withContext(Dispatchers.IO) {
@@ -409,6 +411,14 @@ fun AppsScreen(
             }
             snackbarHostState.showSnackbar(message)
         }
+    }
+
+    /** Freezes or unfreezes the selected apps. */
+    fun applyFreeze(freeze: Boolean) {
+        if (freezeBusy || selected.isEmpty()) return
+        val target = all.filter { it.rowKey() in selected }
+        selected = emptySet()
+        freezeApps(target, freeze)
     }
 
     /**
@@ -931,7 +941,11 @@ fun AppsScreen(
                                     }
                                 },
                                 onLongClick = {
-                                    selected = if (isSelected) selected - rowKey else selected + rowKey
+                                    if (selectionMode) {
+                                        selected = if (isSelected) selected - rowKey else selected + rowKey
+                                    } else {
+                                        quickActionApp = pi
+                                    }
                                 }
                             ),
                             leadingContent = { AppIcon(pi) },
@@ -1159,6 +1173,64 @@ fun AppsScreen(
             },
             dismissButton = {
                 PillButtonQuiet(onClick = { pendingStopProcess = null }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
+
+    quickActionApp?.let { pi ->
+        val label = runCatching { pi.applicationInfo?.loadLabel(pm)?.toString() }
+            .getOrNull()
+            ?: pi.packageName
+        val frozen = ((pi.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SUSPENDED) != 0
+        val rowKey = pi.rowKey()
+        AppAlertDialog(
+            onDismissRequest = { quickActionApp = null },
+            title = { Text(label) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = pi.packageName,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    SegmentedColumn {
+                        item {
+                            SegmentedListItem(
+                                centerSlots = true,
+                                leadingContent = { Icon(Icons.Outlined.AcUnit, contentDescription = null) },
+                                headlineContent = {
+                                    Text(
+                                        stringResource(
+                                            if (frozen) R.string.apps_unfreeze_action
+                                            else R.string.apps_freeze_action
+                                        )
+                                    )
+                                },
+                                enabled = !freezeBusy,
+                                onClick = {
+                                    quickActionApp = null
+                                    freezeApps(listOf(pi), !frozen)
+                                }
+                            )
+                        }
+                        item {
+                            SegmentedListItem(
+                                centerSlots = true,
+                                leadingContent = { Icon(Icons.Outlined.SelectAll, contentDescription = null) },
+                                headlineContent = { Text(stringResource(R.string.apps_select_multiple)) },
+                                onClick = {
+                                    quickActionApp = null
+                                    selected = selected + rowKey
+                                }
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                PillButtonQuiet(onClick = { quickActionApp = null }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }
