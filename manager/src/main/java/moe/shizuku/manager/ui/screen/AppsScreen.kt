@@ -8,10 +8,12 @@ import moe.shizuku.manager.AppConstants
 import android.content.pm.PackageInfo
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -52,6 +54,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import moe.shizuku.manager.ui.component.ApiScopesDialog
 import moe.shizuku.manager.ui.component.RefreshBox
 import moe.shizuku.manager.ui.component.TelevisionRefreshButton
 import moe.shizuku.manager.ui.component.ExpressiveSwitch
@@ -82,6 +86,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.Helps
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.authorization.ApiScopes
 import moe.shizuku.manager.authorization.AuthorizationManager
 import moe.shizuku.manager.authorization.ClientProcessInfo
 import moe.shizuku.manager.authorization.GrantAuthenticator
@@ -172,6 +178,8 @@ fun AppsScreen(
     var clientProcessesByUid by remember { mutableStateOf<Map<Int, List<ClientProcessInfo>>>(emptyMap()) }
     var expandedProcessUid by remember { mutableStateOf<Int?>(null) }
     var pendingStopProcess by remember { mutableStateOf<ClientProcessInfo?>(null) }
+    var actionApp by remember { mutableStateOf<PackageInfo?>(null) }
+    var scopedApp by remember { mutableStateOf<PackageInfo?>(null) }
 
     // The list comes from the server, so it has to be re-read when that comes or goes
     // (and the answer while it is down is "there is nothing to list", not an empty page).
@@ -865,6 +873,9 @@ fun AppsScreen(
                 val granted = permanentGranted || oneTime
                 val isSelected = rowKey in selected
                 val processes = clientProcessesByUid[uid].orEmpty().filter { it.allowed }
+                val disabledScopes = remember(rowKey, version) {
+                    ShizukuSettings.getAppDisabledScopes(pi.packageName)
+                }
 
                 SegmentedCard(
                     // A selected row tints its card, so a multi-select pass reads at a
@@ -886,7 +897,11 @@ fun AppsScreen(
                                     }
                                 },
                                 onLongClick = {
-                                    selected = if (isSelected) selected - rowKey else selected + rowKey
+                                    if (selectionMode) {
+                                        selected = if (isSelected) selected - rowKey else selected + rowKey
+                                    } else {
+                                        actionApp = pi
+                                    }
                                 }
                             ),
                             leadingContent = { AppIcon(pi) },
@@ -915,6 +930,19 @@ fun AppsScreen(
                                         hidden = pi.firewallKey() in launcherless,
                                         oneTime = oneTime
                                     )
+                                    if (disabledScopes.isNotEmpty()) {
+                                        val allowedCount = (ApiScopes.all.size -
+                                            disabledScopes.count { it in ApiScopes.all }).coerceAtLeast(0)
+                                        StatusChip(
+                                            text = stringResource(
+                                                R.string.api_scopes_badge,
+                                                allowedCount,
+                                                ApiScopes.all.size
+                                            ),
+                                            modifier = if (selectionMode) Modifier else Modifier.clickable { scopedApp = pi },
+                                            emphasis = ChipEmphasis.SOFT
+                                        )
+                                    }
                                     if (selectionMode) {
                                         Checkbox(checked = isSelected, onCheckedChange = null)
                                     } else {
@@ -1095,6 +1123,68 @@ fun AppsScreen(
                 PillButtonQuiet(onClick = { pendingBatch = null }) {
                     Text(stringResource(android.R.string.cancel))
                 }
+            }
+        )
+    }
+
+    actionApp?.let { pi ->
+        val label = runCatching { pi.applicationInfo!!.loadLabel(pm).toString() }
+            .getOrDefault(pi.packageName)
+        AppAlertDialog(
+            onDismissRequest = { actionApp = null },
+            title = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            text = {
+                Column {
+                    Text(
+                        text = pi.packageName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    TextButton(
+                        onClick = {
+                            actionApp = null
+                            scopedApp = pi
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = stringResource(R.string.app_management_action_api_scopes),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            actionApp = null
+                            selected = selected + pi.rowKey()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = stringResource(R.string.app_management_action_select),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                PillButtonQuiet(onClick = { actionApp = null }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
+
+    scopedApp?.let { pi ->
+        val label = runCatching { pi.applicationInfo!!.loadLabel(pm).toString() }
+            .getOrDefault(pi.packageName)
+        ApiScopesDialog(
+            packageName = pi.packageName,
+            appLabel = label,
+            onDismiss = { scopedApp = null },
+            onSaved = {
+                version++
+                scopedApp = null
             }
         )
     }

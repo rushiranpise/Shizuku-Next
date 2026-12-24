@@ -41,10 +41,14 @@ import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
@@ -140,6 +144,9 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     //private final Context systemContext = HiddenApiBridge.getSystemContext();
     private final ShizukuClientManager clientManager;
     private final ShizukuConfigManager configManager;
+    // Serialized scope rules loaded from the config, so they apply before the manager connects.
+    private volatile String disabledScopesSerialized = "";
+    private volatile String shellAllowedPackagesSerialized = "";
     /**
      * The manager's app id, read again whenever the manager may have been reinstalled.
      *
@@ -186,6 +193,8 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
         configManager = getConfigManager();
         clientManager = getClientManager();
+        disabledScopesSerialized = configManager.getDisabledScopes();
+        shellAllowedPackagesSerialized = configManager.getShellAllowedPackages();
 
         watchManagerApk(ai.sourceDir);
 
@@ -703,6 +712,204 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         getUserServiceManager().removeUserServicesForPackage(packageName);
     }
 
+    // Per-app API scopes follow the five-scope model and shell rule from ShizukuPlus.
+    private static final String SCOPE_SHELL = "shell";
+    private static final String SCOPE_PACKAGE_MANAGER = "package_manager";
+    private static final String SCOPE_ACTIVITY_MANAGER = "activity_manager";
+    private static final String SCOPE_APPOPS = "appops";
+    private static final String SCOPE_SYSTEM_SETTINGS = "system_settings";
+    private static final List<String> TOOL_SCOPES = Collections.unmodifiableList(Arrays.asList(
+            SCOPE_PACKAGE_MANAGER, SCOPE_ACTIVITY_MANAGER, SCOPE_APPOPS, SCOPE_SYSTEM_SETTINGS));
+
+    private List<String> scopeCandidatePackages(int uid, @Nullable String callingPkg) {
+        List<String> candidatePackages = new ArrayList<>();
+        if (callingPkg != null && !callingPkg.isEmpty() && !"unknown".equals(callingPkg)) {
+            candidatePackages.add(callingPkg);
+        }
+        for (ClientRecord record : clientManager.findClients(uid)) {
+            if (record.packageName != null && !candidatePackages.contains(record.packageName)) {
+                candidatePackages.add(record.packageName);
+            }
+        }
+        List<String> uidPackages = PackageManagerApis.getPackagesForUidNoThrow(uid);
+        if (uidPackages != null) {
+            for (String packageName : uidPackages) {
+                if (packageName != null && !candidatePackages.contains(packageName)) {
+                    candidatePackages.add(packageName);
+                }
+            }
+        }
+        return candidatePackages;
+    }
+
+    @Nullable
+    private static String blockingScope(String serialized, Collection<String> packages, Set<String> keepShell) {
+        Set<String> disabled = disabledScopes(serialized, packages);
+        if (disabled.contains(SCOPE_SHELL)) {
+            return SCOPE_SHELL;
+        }
+        for (String packageName : packages) {
+            if (keepShell.contains(packageName)) {
+                return null;
+            }
+        }
+        for (String scope : TOOL_SCOPES) {
+            if (disabled.contains(scope)) {
+                return scope;
+            }
+        }
+        return null;
+    }
+
+    private static Set<String> disabledScopes(@Nullable String serialized, Collection<String> packages) {
+        Set<String> scopes = new HashSet<>();
+        if (serialized == null || serialized.isEmpty()) {
+            return scopes;
+        }
+        for (String entry : serialized.split(";")) {
+            int colon = entry.indexOf(':');
+            if (colon <= 0) {
+                continue;
+            }
+            String pkg = entry.substring(0, colon).trim();
+            if (!packages.contains(pkg)) {
+                continue;
+            }
+            for (String scope : entry.substring(colon + 1).split("\\|")) {
+                String trimmed = scope.trim();
+                if (!trimmed.isEmpty()) {
+                    scopes.add(trimmed);
+                }
+            }
+        }
+        return scopes;
+    }
+
+    private static Set<String> splitPackages(@Nullable String serialized) {
+        Set<String> packages = new HashSet<>();
+        if (serialized == null || serialized.isEmpty()) {
+            return packages;
+        }
+        for (String pkg : serialized.split(";")) {
+            String trimmed = pkg.trim();
+            if (!trimmed.isEmpty()) {
+                packages.add(trimmed);
+            }
+        }
+        return packages;
+    }
+
+    private boolean isAppScopeDisabled(int uid, @Nullable String callingPkg, String scope) {
+        if (isManagerAppId(uid) || uid == OsUtils.getUid()) {
+            return false;
+        }
+        String serialized = disabledScopesSerialized;
+        if (serialized == null || serialized.isEmpty()) {
+            return false;
+        }
+        List<String> packages = scopeCandidatePackages(uid, callingPkg);
+        if (packages.isEmpty()) {
+            return false;
+        }
+        return disabledScopes(serialized, packages).contains(scope);
+    }
+
+    @Nullable
+    private String shellBlockingScope(int uid, @Nullable String callingPkg) {
+        if (isManagerAppId(uid) || uid == OsUtils.getUid()) {
+            return null;
+        }
+        String serialized = disabledScopesSerialized;
+        if (serialized == null || serialized.isEmpty()) {
+            return null;
+        }
+        List<String> packages = scopeCandidatePackages(uid, callingPkg);
+        if (packages.isEmpty()) {
+            return null;
+        }
+        return blockingScope(serialized, packages, splitPackages(shellAllowedPackagesSerialized));
+    }
+
+    @Override
+    protected boolean isBinderCallBlocked(int uid, @Nullable String descriptor, int code) {
+        if (descriptor == null || isManagerAppId(uid) || uid == OsUtils.getUid()) {
+            return false;
+        }
+        String requiredScope = null;
+        if (descriptor.startsWith("android.content.pm.IPackage")) {
+            requiredScope = SCOPE_PACKAGE_MANAGER;
+        } else if ("android.app.IActivityManager".equals(descriptor)
+                || "android.app.IActivityTaskManager".equals(descriptor)) {
+            requiredScope = SCOPE_ACTIVITY_MANAGER;
+        } else if ("com.android.internal.app.IAppOpsService".equals(descriptor)
+                || "android.permission.IPermissionManager".equals(descriptor)) {
+            requiredScope = SCOPE_APPOPS;
+        } else if ("android.os.IPowerManager".equals(descriptor)) {
+            requiredScope = SCOPE_SYSTEM_SETTINGS;
+        }
+        if (requiredScope != null && isAppScopeDisabled(uid, null, requiredScope)) {
+            LOGGER.w("Binder call blocked by per-app scope '%s': UID=%d, Descriptor=%s, Code=%d",
+                    requiredScope, uid, descriptor, code);
+            throw new SecurityException("Permission denied: this app's '" + requiredScope
+                    + "' API scope is off in Shizuku");
+        }
+        return false;
+    }
+
+    @Override
+    protected void enforceShellAllowed(int uid, @Nullable String callingPkg, String route) {
+        String scope = shellBlockingScope(uid, callingPkg);
+        if (scope == null) {
+            return;
+        }
+        String who = callingPkg != null && !"unknown".equals(callingPkg) ? callingPkg : "uid " + uid;
+        LOGGER.w("%s refused for %s (UID=%d): its '%s' API scope is off, which takes away its shell",
+                route, who, uid, scope);
+        throw new SecurityException("Permission denied: this app's '" + scope
+                + "' API scope is off, which takes away shell access in Shizuku");
+    }
+
+    private void stopUserServicesWithoutShellAccess(String serialized, String keepShellSerialized) {
+        if (serialized == null || serialized.isEmpty()) {
+            return;
+        }
+        Set<String> keepShell = splitPackages(keepShellSerialized);
+        for (String entry : serialized.split(";")) {
+            int colon = entry.indexOf(':');
+            if (colon <= 0) {
+                continue;
+            }
+            String pkg = entry.substring(0, colon).trim();
+            if (pkg.isEmpty()) {
+                continue;
+            }
+            List<String> one = Collections.singletonList(pkg);
+            if (blockingScope(serialized, one, keepShell) == null) {
+                continue;
+            }
+            try {
+                getUserServiceManager().removeUserServicesForPackage(pkg);
+            } catch (Throwable tr) {
+                LOGGER.w(tr, "stopping user services of %s after a scope change", pkg);
+            }
+        }
+    }
+
+    private void applyScopeRules(@Nullable String disabledScopes, @Nullable String shellAllowedPackages, boolean persist) {
+        String newDisabled = disabledScopes != null ? disabledScopes : "";
+        String newAllowed = shellAllowedPackages != null ? shellAllowedPackages : "";
+        boolean changed = !newDisabled.equals(disabledScopesSerialized)
+                || !newAllowed.equals(shellAllowedPackagesSerialized);
+        disabledScopesSerialized = newDisabled;
+        shellAllowedPackagesSerialized = newAllowed;
+        if (persist) {
+            configManager.setScopeRules(newDisabled, newAllowed);
+        }
+        if (changed) {
+            stopUserServicesWithoutShellAccess(newDisabled, newAllowed);
+        }
+    }
+
     private ParcelableListSlice<PackageInfo> getApplications(int userId) {
         List<PackageInfo> list = new ArrayList<>();
         List<Integer> users = new ArrayList<>();
@@ -826,6 +1033,26 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                     : null;
             reply.writeNoException();
             reply.writeStrongBinder(dpm);
+            return true;
+        }
+        if (code == ServerConstants.BINDER_TRANSACTION_getScopeRules) {
+            data.enforceInterface(ShizukuApiConstants.BINDER_DESCRIPTOR);
+            boolean manager = isManagerAppId(Binder.getCallingUid());
+            reply.writeNoException();
+            reply.writeString(manager ? disabledScopesSerialized : "");
+            reply.writeString(manager ? shellAllowedPackagesSerialized : "");
+            return true;
+        }
+        if (code == ServerConstants.BINDER_TRANSACTION_setScopeRules) {
+            data.enforceInterface(ShizukuApiConstants.BINDER_DESCRIPTOR);
+            String disabled = data.readString();
+            String allowed = data.readString();
+            if (isManagerAppId(Binder.getCallingUid())) {
+                applyScopeRules(disabled, allowed, true);
+            } else {
+                LOGGER.w("setScopeRules is allowed to be called only from the manager");
+            }
+            reply.writeNoException();
             return true;
         }
         return super.onTransact(code, data, reply, flags);

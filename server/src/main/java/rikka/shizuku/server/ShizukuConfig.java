@@ -17,6 +17,14 @@ public class ShizukuConfig {
     @SerializedName("packages")
     public List<PackageEntry> packages = new ArrayList<>();
 
+    /** Serialized per-app disabled API scopes: {@code pkg:scope|scope;...}. */
+    @SerializedName("disabled_scopes")
+    public String disabledScopes = "";
+
+    /** Packages whose shell stays allowed while a tool API scope is off, separated by {@code ;}. */
+    @SerializedName("shell_allowed_packages")
+    public String shellAllowedPackages = "";
+
     public static class PackageEntry extends ConfigPackageEntry {
 
         @SerializedName("uid")

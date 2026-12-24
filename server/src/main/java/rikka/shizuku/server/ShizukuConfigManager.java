@@ -130,6 +130,14 @@ public class ShizukuConfigManager extends ConfigManager {
             config.packages = new ArrayList<>();
             changed = true;
         }
+        if (config.disabledScopes == null) {
+            config.disabledScopes = "";
+            changed = true;
+        }
+        if (config.shellAllowedPackages == null) {
+            config.shellAllowedPackages = "";
+            changed = true;
+        }
 
         // What this device has installed, read once, before a single record is removed: the loop
         // below is the only place that takes grants away, and this is the evidence it needs. A user
@@ -409,6 +417,37 @@ public class ShizukuConfigManager extends ConfigManager {
     public void remove(int uid) {
         synchronized (this) {
             removeLocked(uid);
+        }
+    }
+
+    public String getDisabledScopes() {
+        synchronized (this) {
+            return config.disabledScopes != null ? config.disabledScopes : "";
+        }
+    }
+
+    public String getShellAllowedPackages() {
+        synchronized (this) {
+            return config.shellAllowedPackages != null ? config.shellAllowedPackages : "";
+        }
+    }
+
+    public void setScopeRules(String disabledScopes, String shellAllowedPackages) {
+        synchronized (this) {
+            String newDisabled = disabledScopes != null ? disabledScopes : "";
+            String newAllowed = shellAllowedPackages != null ? shellAllowedPackages : "";
+            boolean changed = false;
+            if (!newDisabled.equals(config.disabledScopes)) {
+                config.disabledScopes = newDisabled;
+                changed = true;
+            }
+            if (!newAllowed.equals(config.shellAllowedPackages)) {
+                config.shellAllowedPackages = newAllowed;
+                changed = true;
+            }
+            if (changed) {
+                scheduleWriteLocked();
+            }
         }
     }
 }

@@ -145,7 +145,7 @@ The debug task builds a debuggable server. In Android Studio, enable **Always in
 - [ShizuWall](https://github.com/AhmetCanArslan/ShizuWall) (AhmetCanArslan) - the firewall's fallback to the system API where a ROM has no connectivity command for it to use, and the technique behind it: the interface reached as Shizuku with a wrapped binder, by reflection.
 - [NetToggle](https://github.com/Dhangofa/NetToggle) (Dhangofa) - the reference for the 4G/5G network mode tile: the supported network modes, the Shizuku telephony approach and the tile cycle.
 - [iamr0s](https://github.com/iamr0s) - [Dhizuku](https://github.com/iamr0s/Dhizuku) and [Dhizuku-API](https://github.com/iamr0s/Dhizuku-API): the Device Owner sharing protocol and the UserService design used by Dhizuku.
-- [thejaustin](https://github.com/thejaustin) - [ShizukuPlus](https://github.com/thejaustin/ShizukuPlus): the Dhizuku activation flow and grant storage that this mode is adapted from.
+- [thejaustin](https://github.com/thejaustin) - [ShizukuPlus](https://github.com/thejaustin/ShizukuPlus): the Dhizuku activation flow and grant storage that this mode is adapted from, and the per-app API scopes and shell blocking rule.
 - [Xhizuku](https://github.com/xeonleonreal/Xhizuku) - the other implementation of that format, whose documentation this one is checked against.
 - [KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next) - the card, chip and tab layout the modules list and the Material 3 interface follow.
 - [MMRL](https://github.com/MMRLApp/MMRL) - the label component whose default accent colour the module cards' size chip follows.

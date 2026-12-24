@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.authorization.ApiScopes
 import moe.shizuku.manager.dhizuku.OwnerActivation
 import moe.shizuku.manager.manage.Hiding
 import moe.shizuku.manager.utils.Diag
@@ -119,6 +120,9 @@ object ShizukuStateMachine {
                 // with, and the platform is asked what is still in place rather than a reboot
                 // being guessed at.
                 LabsReapply.putBack()
+                // Push the saved per-app API scope rules now that there is a server to take them.
+                runCatching { ApiScopes.scheduleSync() }
+                    .onFailure { Diag.warn("ShizukuStateMachine", "Could not queue API scope sync", it) }
                 // Remember how the server was launched so later background starts
                 // know whether to use root or wireless debugging (previously done by
                 // the removed HomeViewModel).

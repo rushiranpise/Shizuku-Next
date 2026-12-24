@@ -14,7 +14,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatDelegate;
 import java.lang.annotation.Retention;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import moe.shizuku.manager.service.WatchdogService;
 import moe.shizuku.manager.receiver.BootCompleteReceiver;
 import moe.shizuku.manager.receiver.WatchdogAlarmReceiver;
@@ -154,6 +158,12 @@ public class ShizukuSettings {
 
         /** Whether Freeze uses Device Owner suspension when Shizuku-Next is the owner. */
         public static final String KEY_DPM_FREEZE_ENABLED = "dpm_freeze_enabled";
+
+        /** Serialized per-app disabled API scopes: pkg:scope|scope;... */
+        public static final String KEY_PER_APP_DISABLED_SCOPES = "per_app_disabled_scopes";
+
+        /** Packages that keep shell commands while a tool API scope is off. */
+        public static final String KEY_SHELL_ALLOWED_PACKAGES = "shell_allowed_packages";
     }
 
     public static class UpdateMode {
@@ -936,5 +946,84 @@ public class ShizukuSettings {
     public static void setDpmFreezeEnabled(boolean enable) {
         SharedPreferences p = getPreferences();
         if (p != null) p.edit().putBoolean(Keys.KEY_DPM_FREEZE_ENABLED, enable).apply();
+    }
+
+    @NonNull
+    public static String getPerAppDisabledScopesSerialized() {
+        SharedPreferences p = getPreferences();
+        if (p == null) return "";
+        String value = p.getString(Keys.KEY_PER_APP_DISABLED_SCOPES, "");
+        return value != null ? value : "";
+    }
+
+    @NonNull
+    public static Set<String> getAppDisabledScopes(@Nullable String packageName) {
+        Set<String> result = new LinkedHashSet<>();
+        if (packageName == null || packageName.isEmpty()) return result;
+        String serialized = getPerAppDisabledScopesSerialized();
+        if (serialized.isEmpty()) return result;
+        String prefix = packageName + ":";
+        for (String entry : serialized.split(";")) {
+            String trimmed = entry.trim();
+            if (!trimmed.startsWith(prefix)) continue;
+            for (String scope : trimmed.substring(prefix.length()).split("\\|")) {
+                String name = scope.trim();
+                if (!name.isEmpty()) result.add(name);
+            }
+        }
+        return result;
+    }
+
+    @NonNull
+    public static String getShellAllowedPackagesSerialized() {
+        SharedPreferences p = getPreferences();
+        if (p == null) return "";
+        String value = p.getString(Keys.KEY_SHELL_ALLOWED_PACKAGES, "");
+        return value != null ? value : "";
+    }
+
+    public static boolean isShellAllowedForApp(@Nullable String packageName) {
+        if (packageName == null || packageName.isEmpty()) return false;
+        for (String pkg : getShellAllowedPackagesSerialized().split(";")) {
+            if (pkg.trim().equals(packageName)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Stores an app's disabled scopes and whether it keeps shell in one edit. The allow list is
+     * written first so a sync cannot see a tool scope off without the keep-shell flag.
+     */
+    public static void setAppScopeRules(@Nullable String packageName, @Nullable Set<String> disabledScopes, boolean keepShell) {
+        if (packageName == null || packageName.isEmpty()) return;
+        SharedPreferences p = getPreferences();
+        if (p == null) return;
+
+        Set<String> allowed = new LinkedHashSet<>();
+        for (String pkg : getShellAllowedPackagesSerialized().split(";")) {
+            String trimmed = pkg.trim();
+            if (!trimmed.isEmpty()) allowed.add(trimmed);
+        }
+        boolean allowChanged = keepShell ? allowed.add(packageName) : allowed.remove(packageName);
+
+        List<String> entries = new ArrayList<>();
+        for (String entry : getPerAppDisabledScopesSerialized().split(";")) {
+            String trimmed = entry.trim();
+            if (!trimmed.isEmpty() && !trimmed.startsWith(packageName + ":")) {
+                entries.add(trimmed);
+            }
+        }
+        if (disabledScopes != null && !disabledScopes.isEmpty()) {
+            entries.add(packageName + ":" + TextUtils.join("|", disabledScopes));
+        }
+
+        SharedPreferences.Editor editor = p.edit();
+        if (allowChanged) {
+            editor.putString(Keys.KEY_SHELL_ALLOWED_PACKAGES, TextUtils.join(";", allowed));
+        }
+        editor.putString(Keys.KEY_PER_APP_DISABLED_SCOPES, TextUtils.join(";", entries));
+        editor.apply();
+
+        moe.shizuku.manager.authorization.ApiScopes.INSTANCE.scheduleSync();
     }
 }
