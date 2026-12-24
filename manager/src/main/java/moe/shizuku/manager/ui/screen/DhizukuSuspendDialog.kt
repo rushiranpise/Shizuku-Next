@@ -44,6 +44,7 @@ import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.dhizuku.DhizukuAdminControls
 import moe.shizuku.manager.ui.component.AppAlertDialog
+import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.theme.LocalWatch
@@ -229,6 +230,7 @@ private fun SuspendAppRow(
 ) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
+        leadingContent = { AppIcon(app.info) },
         headlineContent = { Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
             Text(app.packageName, maxLines = 1, overflow = TextOverflow.Ellipsis)

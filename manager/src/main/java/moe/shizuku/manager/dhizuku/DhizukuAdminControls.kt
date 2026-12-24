@@ -26,7 +26,7 @@ object DhizukuAdminControls {
         val error: String? = null
     )
 
-    data class SuspendAppInfo(val packageName: String, val label: String)
+    data class SuspendAppInfo(val packageName: String, val label: String, val info: PackageInfo)
 
     data class SuspendPickerState(val apps: List<SuspendAppInfo>, val suspended: Set<String>)
 
@@ -100,7 +100,7 @@ object DhizukuAdminControls {
                             .getOrNull()
                             ?.takeIf { it.isNotBlank() }
                             ?: info.packageName
-                    SuspendAppInfo(info.packageName, label)
+                    SuspendAppInfo(info.packageName, label, info)
                 }
                 .sortedBy { it.label.lowercase() }
         return SuspendPickerState(apps, suspended)
