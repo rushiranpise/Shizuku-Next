@@ -64,6 +64,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.accessibility.AccessibilityKeepAlive
 import moe.shizuku.manager.manage.FirewallChain
 import moe.shizuku.manager.manage.ForceDark
@@ -360,8 +361,9 @@ private fun activeFeatures(context: Context): Set<Detail> = buildSet {
         add(Detail.ACCESSIBILITY)
     }
 
-    // Dhizuku mode is doing something when it is switched on and Shizuku-Next is the owner.
-    if (DhizukuMode.isActive(context)) add(Detail.DHIZUKU_MODE)
+    // Dhizuku mode is doing something when it is switched on and Shizuku-Next is the owner. It is
+    // also shown while the switch is on without an owner, so a restored mode key can be turned off.
+    if (DhizukuMode.isActive(context) || ShizukuSettings.isDhizukuModeEnabled()) add(Detail.DHIZUKU_MODE)
 }
 
 /** One row of the list: what it is called, what is on it, and where it goes. */

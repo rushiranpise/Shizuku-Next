@@ -55,6 +55,10 @@
     <string name="diagnostics_available">available</string>
     <string name="diagnostics_unavailable">unavailable</string>
     <string name="diagnostics_closed">closed</string>
+    <string name="diagnostics_dhizuku">Dhizuku mode</string>
+    <string name="diagnostics_dhizuku_device_owner">on (Device Owner)</string>
+    <string name="diagnostics_dhizuku_profile_owner">on (Profile Owner)</string>
+    <string name="diagnostics_dhizuku_no_owner">on, but this app is not the Device Owner</string>
 
     <!-- Adb -->
     <string name="dialog_adb_port">Port</string>
@@ -1789,6 +1793,9 @@
     <string name="dhizuku_mode_switch_limited">Share Profile Owner access</string>
     <string name="dhizuku_mode_on_summary_limited">Allowed apps can use Profile Owner access through Dhizuku. Each app needs its own grant.</string>
     <string name="dhizuku_mode_off_summary_limited">Allowed apps cannot use Profile Owner access. The owner controls below still work.</string>
+    <string name="dhizuku_mode_on_no_owner_summary">Dhizuku mode is on, but Shizuku-Next is not the Device Owner. Set up the owner or turn this off.</string>
+    <string name="dhizuku_help_title">About Dhizuku mode</string>
+    <string name="dhizuku_help_message">Dhizuku mode lets allowed apps use Device Owner access through the Dhizuku API. Shizuku-Next must be the Device Owner, or the Profile Owner in limited mode. An app can use Dhizuku access only after you allow it, and this is separate from Shizuku access. Allowed apps keep working after a reboot, even when Shizuku is not running.</string>
     <string name="dhizuku_status_active">Device Owner: active</string>
     <string name="dhizuku_status_active_limited">Profile Owner: active (limited mode)</string>
     <string name="dhizuku_status_not_set">Device Owner: not set</string>

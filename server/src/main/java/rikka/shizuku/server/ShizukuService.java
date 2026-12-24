@@ -816,6 +816,18 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             reply.writeInt(stopped ? 1 : 0);
             return true;
         }
+        if (code == ServerConstants.BINDER_TRANSACTION_getDhizukuBinder) {
+            data.enforceInterface(ShizukuApiConstants.BINDER_DESCRIPTOR);
+            // Only the manager app gets the raw DevicePolicyManager binder: a Shizuku grant must
+            // never turn into Dhizuku access. The manager still needs Device Owner or Profile
+            // Owner for the calls it makes through this binder.
+            IBinder dpm = isManagerAppId(Binder.getCallingUid())
+                    ? ServiceManager.getService(Context.DEVICE_POLICY_SERVICE)
+                    : null;
+            reply.writeNoException();
+            reply.writeStrongBinder(dpm);
+            return true;
+        }
         return super.onTransact(code, data, reply, flags);
     }
 

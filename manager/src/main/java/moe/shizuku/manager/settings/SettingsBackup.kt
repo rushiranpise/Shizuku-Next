@@ -7,6 +7,7 @@ import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.accessibility.AccessibilityKeepAlive
 import moe.shizuku.manager.accessibility.AccessibilityKeepAliveService
+import moe.shizuku.manager.dhizuku.DhizukuMode
 import moe.shizuku.manager.manage.AutoStartGate
 import moe.shizuku.manager.manage.FirewallKey
 import moe.shizuku.manager.manage.PackageTools
@@ -30,6 +31,10 @@ import java.util.Locale
  * the shell's history. Runtime bookkeeping - the auth token, the ADB key, the last port, the last
  * boot, the hiding originals - is left out on purpose: those are facts about this install, not
  * settings.
+ *
+ * The Dhizuku mode switches (KEY_DHIZUKU_MODE and the limited mode and manual-off keys) are user
+ * settings and travel in the file. The grants file and the owner role stay on this device, and
+ * after a restore sharing is put back in step with whichever owner this install has.
  */
 object SettingsBackup {
 
@@ -278,6 +283,7 @@ object SettingsBackup {
         HidingWatchService.refresh(context)
         RingerLockService.refresh(context)
         UpdateCheckWorker.schedule(context)
+        DhizukuMode.syncSharingWithOwner(context)
 
         if (backup.autostart != null && oldAutostart != null) {
             // The keys name the user as well as the package. A backup written before that holds

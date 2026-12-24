@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Science
@@ -80,6 +81,7 @@ private sealed interface DhizukuDialog {
     data class OtherUsers(val others: List<String>) : DhizukuDialog
     object OtherUsersUnknown : DhizukuDialog
     object ConfirmClearOwner : DhizukuDialog
+    object Help : DhizukuDialog
     data class Leftovers(val items: List<String>) : DhizukuDialog
     data class Failure(val output: String) : DhizukuDialog
 }
@@ -244,6 +246,14 @@ fun DhizukuScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                 }
+            },
+            actions = {
+                IconButton(onClick = { dialog = DhizukuDialog.Help }) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.HelpOutline,
+                        contentDescription = stringResource(R.string.settings_help)
+                    )
+                }
             }
         )
 
@@ -302,6 +312,8 @@ fun DhizukuScreen(
                                 Text(
                                     stringResource(
                                         when {
+                                            !state.active && state.modeEnabled ->
+                                                R.string.dhizuku_mode_on_no_owner_summary
                                             state.profileOwner && state.modeEnabled ->
                                                 R.string.dhizuku_mode_on_summary_limited
                                             state.profileOwner -> R.string.dhizuku_mode_off_summary_limited
@@ -313,7 +325,7 @@ fun DhizukuScreen(
                             },
                             switchState = state.modeEnabled,
                             onSwitchChange = { checked ->
-                                if (!state.active) {
+                                if (!state.active && checked) {
                                     openSetupDialog()
                                 } else {
                                     DhizukuMode.setSharingEnabled(checked)
@@ -574,6 +586,18 @@ fun DhizukuScreen(
                 onDismissRequest = { dialog = null },
                 title = { Text(stringResource(R.string.dhizuku_other_users_failed_title)) },
                 text = { Text(stringResource(R.string.dhizuku_other_users_failed_message)) },
+                confirmButton = {
+                    PillButton(onClick = { dialog = null }) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                }
+            )
+        }
+        DhizukuDialog.Help -> {
+            AppAlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.dhizuku_help_title)) },
+                text = { Text(stringResource(R.string.dhizuku_help_message)) },
                 confirmButton = {
                     PillButton(onClick = { dialog = null }) {
                         Text(stringResource(android.R.string.ok))
