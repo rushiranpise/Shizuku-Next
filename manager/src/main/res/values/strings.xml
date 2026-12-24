@@ -1836,6 +1836,9 @@
     <string name="dhizuku_apps_revoke_title">Revoke Dhizuku access?</string>
     <string name="dhizuku_apps_revoke_message">Remove Dhizuku access for %1$s? Shizuku access stays as it is.</string>
     <string name="dhizuku_grants_separate_note">Dhizuku access and Shizuku access are separate. Revoking here does not change Shizuku access.</string>
+    <string name="dhizuku_labs_title">Dhizuku Labs</string>
+    <string name="dhizuku_labs_summary">Device Owner controls for screen capture, USB file transfer, and suspended apps.</string>
+    <string name="dhizuku_labs_needs_owner">These controls need Shizuku-Next as the Device Owner.</string>
     <string name="dhizuku_admin_section">Device Owner controls</string>
     <string name="dhizuku_screencap_title">Block screen capture</string>
     <string name="dhizuku_screencap_summary">Turn off screenshots and screen recording for the whole device.</string>

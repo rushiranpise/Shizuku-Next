@@ -142,6 +142,7 @@ import moe.shizuku.manager.ui.screen.RingerLockScreen
 import moe.shizuku.manager.ui.screen.RotationScreen
 import moe.shizuku.manager.ui.screen.IntentsScreen
 import moe.shizuku.manager.ui.screen.DeviceInfoScreen
+import moe.shizuku.manager.ui.screen.DhizukuLabsScreen
 import moe.shizuku.manager.ui.screen.DhizukuScreen
 import moe.shizuku.manager.ui.screen.DisplayScreen
 import moe.shizuku.manager.ui.screen.LabsScreen
@@ -249,6 +250,9 @@ enum class Detail(
 
     /** Device Owner sharing for Dhizuku apps, with its own separate grant list. */
     DHIZUKU_MODE,
+
+    /** Device Owner controls opened from Dhizuku mode. */
+    DHIZUKU_LABS(backTo = DHIZUKU_MODE),
 
     /** The community's module index, shown here only when there was no browser to open it in. */
     MORE_APPS;
@@ -483,7 +487,13 @@ fun ShizukuApp(
 
                             Detail.DHIZUKU_MODE -> DhizukuScreen(
                                 bottomPadding = 0.dp,
-                                onBack = { detail = null }
+                                onBack = { detail = null },
+                                onOpenLabs = { detail = Detail.DHIZUKU_LABS }
+                            )
+
+                            Detail.DHIZUKU_LABS -> DhizukuLabsScreen(
+                                bottomPadding = 0.dp,
+                                onBack = { detail = current.backTo }
                             )
 
                             Detail.WIFI_PASSWORDS -> WifiPasswordsScreen(

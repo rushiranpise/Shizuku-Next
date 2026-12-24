@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,7 +36,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
@@ -48,7 +48,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
-import moe.shizuku.manager.dhizuku.DhizukuAdminControls
 import moe.shizuku.manager.dhizuku.DhizukuAdminReceiver
 import moe.shizuku.manager.dhizuku.DhizukuGrants
 import moe.shizuku.manager.dhizuku.DhizukuMode
@@ -65,10 +64,7 @@ private data class DhizukuUiState(
     val modeEnabled: Boolean = false,
     val limitedMode: Boolean = false,
     val grants: List<Pair<String, Int>> = emptyList(),
-    val canActivate: Boolean = false,
-    val screenCaptureDisabled: Boolean = false,
-    val usbBlocked: Boolean = false,
-    val suspendedCount: Int = 0
+    val canActivate: Boolean = false
 )
 
 /** The dialog that is open over the screen, if any. */
@@ -82,7 +78,6 @@ private sealed interface DhizukuDialog {
     object ConfirmClearOwner : DhizukuDialog
     data class Leftovers(val items: List<String>) : DhizukuDialog
     data class Revoke(val packageName: String, val uid: Int, val label: String) : DhizukuDialog
-    object SuspendApps : DhizukuDialog
     data class Failure(val output: String) : DhizukuDialog
 }
 
@@ -95,14 +90,13 @@ private sealed interface DhizukuDialog {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
+fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenLabs: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var refresh by remember { mutableIntStateOf(0) }
     var state by remember { mutableStateOf(DhizukuUiState()) }
     var labels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var busy by remember { mutableStateOf(false) }
-    var adminBusy by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<DhizukuDialog?>(null) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
@@ -126,10 +120,7 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     modeEnabled = ShizukuSettings.isDhizukuModeEnabled(),
                     limitedMode = ShizukuSettings.isDhizukuLimitedModeEnabled(),
                     grants = grants,
-                    canActivate = OwnerActivation.serverCanActivate(),
-                    screenCaptureDisabled = active && DhizukuAdminControls.isScreenCaptureDisabled(appContext),
-                    usbBlocked = active && DhizukuAdminControls.isUsbFileTransferBlocked(appContext),
-                    suspendedCount = if (active) DhizukuAdminControls.suspendedPackages(appContext).size else 0
+                    canActivate = OwnerActivation.serverCanActivate()
                 ) to names
             }
         state = loaded.first
@@ -198,81 +189,6 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("dpm command", command))
         toast(context.getString(R.string.dhizuku_setup_copied))
-    }
-
-    fun changeScreenCapture(disabled: Boolean) {
-        if (adminBusy) return
-        adminBusy = true
-        val appContext = context.applicationContext
-        scope.launch {
-            val ok =
-                withContext(Dispatchers.IO) {
-                    DhizukuAdminControls.setScreenCaptureDisabled(appContext, disabled)
-                }
-            adminBusy = false
-            if (ok) {
-                state = state.copy(screenCaptureDisabled = disabled)
-                toast(context.getString(if (disabled) R.string.dhizuku_screencap_on else R.string.dhizuku_screencap_off))
-                refresh++
-            } else {
-                toast(context.getString(R.string.dhizuku_admin_failed), long = true)
-            }
-        }
-    }
-
-    fun changeUsbFileTransfer(blocked: Boolean) {
-        if (adminBusy) return
-        adminBusy = true
-        val appContext = context.applicationContext
-        scope.launch {
-            val ok =
-                withContext(Dispatchers.IO) {
-                    DhizukuAdminControls.setUsbFileTransferBlocked(appContext, blocked)
-                }
-            adminBusy = false
-            if (ok) {
-                state = state.copy(usbBlocked = blocked)
-                toast(context.getString(if (blocked) R.string.dhizuku_usb_locked else R.string.dhizuku_usb_unlocked))
-                refresh++
-            } else {
-                toast(context.getString(R.string.dhizuku_admin_failed), long = true)
-            }
-        }
-    }
-
-    fun saveSuspendedApps(selected: Set<String>) {
-        if (adminBusy) return
-        adminBusy = true
-        val appContext = context.applicationContext
-        scope.launch {
-            val result =
-                withContext(Dispatchers.IO) {
-                    DhizukuAdminControls.applySuspendedPackages(appContext, selected)
-                }
-            adminBusy = false
-            refresh++
-            when {
-                result.error != null ->
-                    toast(context.getString(R.string.dhizuku_suspend_error, result.error), long = true)
-                result.failed.isNotEmpty() ->
-                    toast(
-                        context.getString(R.string.dhizuku_suspend_failed, result.failed.joinToString()),
-                        long = true
-                    )
-                result.suspended.isNotEmpty() && result.unsuspended.isNotEmpty() ->
-                    toast(
-                        context.getString(
-                            R.string.dhizuku_suspend_updated,
-                            result.suspended.size,
-                            result.unsuspended.size
-                        )
-                    )
-                result.suspended.isNotEmpty() ->
-                    toast(context.getString(R.string.dhizuku_suspend_success, result.suspended.size))
-                result.unsuspended.isNotEmpty() ->
-                    toast(context.getString(R.string.dhizuku_unsuspend_success, result.unsuspended.size))
-            }
-        }
     }
 
     fun clearOwner() {
@@ -462,58 +378,20 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
             if (state.active) {
                 item {
-                    Text(
-                        text = stringResource(R.string.dhizuku_admin_section),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
-                item {
                     SegmentedColumn {
                         item {
                             SegmentedListItem(
                                 centerSlots = true,
-                                headlineContent = { Text(stringResource(R.string.dhizuku_screencap_title)) },
-                                supportingContent = { Text(stringResource(R.string.dhizuku_screencap_summary)) },
-                                switchState = state.screenCaptureDisabled,
-                                switchEnabled = !adminBusy,
-                                onSwitchChange = { changeScreenCapture(it) }
-                            )
-                        }
-                        item {
-                            SegmentedListItem(
-                                centerSlots = true,
-                                headlineContent = { Text(stringResource(R.string.dhizuku_usb_title)) },
-                                supportingContent = { Text(stringResource(R.string.dhizuku_usb_summary)) },
-                                switchState = state.usbBlocked,
-                                switchEnabled = !adminBusy,
-                                onSwitchChange = { changeUsbFileTransfer(it) }
-                            )
-                        }
-                        item {
-                            SegmentedListItem(
-                                centerSlots = true,
-                                enabled = !adminBusy,
-                                headlineContent = { Text(stringResource(R.string.dhizuku_suspended_title)) },
-                                supportingContent = {
-                                    Text(
-                                        if (state.suspendedCount > 0) {
-                                            pluralStringResource(
-                                                R.plurals.dhizuku_suspended_count,
-                                                state.suspendedCount,
-                                                state.suspendedCount
-                                            )
-                                        } else {
-                                            stringResource(R.string.dhizuku_suspended_none)
-                                        }
-                                    )
-                                },
+                                leadingContent = { Icon(Icons.Outlined.Science, contentDescription = null) },
+                                headlineContent = { Text(stringResource(R.string.dhizuku_labs_title)) },
+                                supportingContent = { Text(stringResource(R.string.dhizuku_labs_summary)) },
                                 trailingContent = {
                                     Icon(
                                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                         contentDescription = null
                                     )
                                 },
-                                onClick = { dialog = DhizukuDialog.SuspendApps }
+                                onClick = onOpenLabs
                             )
                         }
                     }
@@ -778,15 +656,6 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     PillButtonQuiet(onClick = { dialog = null }) {
                         Text(stringResource(android.R.string.cancel))
                     }
-                }
-            )
-        }
-        DhizukuDialog.SuspendApps -> {
-            SuspendAppsDialog(
-                onDismiss = { dialog = null },
-                onApply = { selected ->
-                    dialog = null
-                    saveSuspendedApps(selected)
                 }
             )
         }
