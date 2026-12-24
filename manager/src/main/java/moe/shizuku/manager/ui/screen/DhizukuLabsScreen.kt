@@ -71,8 +71,9 @@ private fun sharingSummary(state: DhizukuLabsState): Int = when {
 
 /**
  * Dhizuku settings that do not sit on the main Dhizuku screen: sharing access with allowed apps,
- * limited mode, and the Device Owner controls. Device Owner controls need real Device Owner
- * access, so limited Profile Owner mode does not enable them. Ported from ShizukuPlus.
+ * limited mode, freezing with device policy, and the Device Owner controls. Freezing works for
+ * both Device Owner and Profile Owner, so its switch sits with the general settings. The other
+ * controls need real Device Owner access. Ported from ShizukuPlus.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -207,6 +208,19 @@ fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenSuspend: () -
                             }
                         )
                     }
+                    item {
+                        SegmentedListItem(
+                            centerSlots = true,
+                            headlineContent = { Text(stringResource(R.string.dhizuku_dpm_freeze_title)) },
+                            supportingContent = { Text(stringResource(R.string.dhizuku_dpm_freeze_summary)) },
+                            switchState = state.dpmFreeze,
+                            switchEnabled = state.owner && !busy,
+                            onSwitchChange = { checked ->
+                                ShizukuSettings.setDpmFreezeEnabled(checked)
+                                state = state.copy(dpmFreeze = checked)
+                            }
+                        )
+                    }
                 }
             }
 
@@ -229,19 +243,6 @@ fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenSuspend: () -
 
             item {
                 SegmentedColumn {
-                    item {
-                        SegmentedListItem(
-                            centerSlots = true,
-                            headlineContent = { Text(stringResource(R.string.dhizuku_dpm_freeze_title)) },
-                            supportingContent = { Text(stringResource(R.string.dhizuku_dpm_freeze_summary)) },
-                            switchState = state.dpmFreeze,
-                            switchEnabled = state.deviceOwner && !busy,
-                            onSwitchChange = { checked ->
-                                ShizukuSettings.setDpmFreezeEnabled(checked)
-                                state = state.copy(dpmFreeze = checked)
-                            }
-                        )
-                    }
                     item {
                         SegmentedListItem(
                             centerSlots = true,

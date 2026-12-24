@@ -924,8 +924,9 @@ public class ShizukuSettings {
     }
 
     /**
-     * Freeze with Device Owner is on by default. When on and Shizuku-Next is the owner, Freeze in
-     * the app list suspends the app through device policy instead of the Shizuku command.
+     * Freeze with device policy is on by default. When on and Shizuku-Next is the Device Owner or
+     * Profile Owner, Freeze in the app list suspends the app through device policy instead of the
+     * Shizuku command.
      */
     public static boolean isDpmFreezeEnabled() {
         SharedPreferences p = getPreferences();

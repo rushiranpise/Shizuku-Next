@@ -1862,8 +1862,8 @@
     <string name="dhizuku_labs_summary">Sharing, limited mode, and Device Owner controls for screen capture, USB file transfer, and suspended apps.</string>
     <string name="dhizuku_labs_needs_owner">Device Owner controls need Shizuku-Next as the Device Owner.</string>
     <string name="dhizuku_admin_section">Device Owner controls</string>
-    <string name="dhizuku_dpm_freeze_title">Freeze with Device Owner</string>
-    <string name="dhizuku_dpm_freeze_summary">When Shizuku-Next is the Device Owner, Freeze in the app list uses device policy suspension instead of the Shizuku command. Suspended apps keep their data.</string>
+    <string name="dhizuku_dpm_freeze_title">Freeze with device policy</string>
+    <string name="dhizuku_dpm_freeze_summary">When Shizuku-Next is the Device Owner or Profile Owner, Freeze in the app list uses device policy suspension instead of the Shizuku command. Suspended apps keep their data.</string>
     <string name="dhizuku_screencap_title">Block screen capture</string>
     <string name="dhizuku_screencap_summary">Turn off screenshots and screen recording for the whole device.</string>
     <string name="dhizuku_screencap_on">Screen capture blocked</string>
