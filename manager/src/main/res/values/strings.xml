@@ -1778,7 +1778,6 @@
 
     <!-- Dhizuku Mode -->
     <string name="tools_dhizuku">Dhizuku mode</string>
-    <string name="tools_dhizuku_summary">Share Device Owner access with Dhizuku apps</string>
     <string name="dhizuku_summary">Let allowed apps use Device Owner access through the Dhizuku API. Shizuku-Next must be the Device Owner. Dhizuku access is separate from Shizuku access.</string>
     <string name="dhizuku_device_owner_label">Shizuku-Next (Dhizuku mode)</string>
     <string name="dhizuku_device_owner_desc">Required for Dhizuku mode to share Device Owner access with allowed apps.</string>
@@ -1792,7 +1791,7 @@
     <string name="dhizuku_status_not_set">Device Owner: not set</string>
     <string name="dhizuku_status_not_set_summary">Set Shizuku-Next as Device Owner to turn on Dhizuku mode.</string>
     <string name="dhizuku_setup_title">Set up Device Owner</string>
-    <string name="dhizuku_setup_message">Run this command once from a computer with USB debugging on:\n\n%1$s\n\nOr start Shizuku and tap Activate now.</string>
+    <string name="dhizuku_setup_message">Shizuku-Next must be the Device Owner to use Dhizuku mode. Start Shizuku and tap Activate now, or run this command once from a computer with USB debugging on:</string>
     <string name="dhizuku_setup_copy">Copy command</string>
     <string name="dhizuku_setup_copied">Command copied</string>
     <string name="dhizuku_setup_button">Setup command</string>

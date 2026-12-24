@@ -9,7 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AdminPanelSettings
@@ -17,6 +21,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -30,11 +35,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -45,6 +50,7 @@ import moe.shizuku.manager.dhizuku.DhizukuAdminReceiver
 import moe.shizuku.manager.dhizuku.DhizukuGrants
 import moe.shizuku.manager.dhizuku.DhizukuMode
 import moe.shizuku.manager.dhizuku.OwnerActivation
+import moe.shizuku.manager.ui.component.AppAlertDialog
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.SegmentedColumn
@@ -58,6 +64,18 @@ private data class DhizukuUiState(
     val grants: List<Pair<String, Int>> = emptyList(),
     val canActivate: Boolean = false
 )
+
+/** The dialog that is open over the screen, if any. */
+private sealed interface DhizukuDialog {
+    data class Setup(val command: String) : DhizukuDialog
+    data class ConfirmActivation(val mode: OwnerActivation.Mode) : DhizukuDialog
+    object ConfirmLimited : DhizukuDialog
+    data class OtherUsers(val others: List<String>?) : DhizukuDialog
+    object ConfirmClearOwner : DhizukuDialog
+    data class Leftovers(val items: List<String>) : DhizukuDialog
+    data class Revoke(val packageName: String, val uid: Int, val label: String) : DhizukuDialog
+    data class Failure(val output: String) : DhizukuDialog
+}
 
 /**
  * Dhizuku Mode settings, ported from ShizukuPlus.
@@ -75,6 +93,7 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var state by remember { mutableStateOf(DhizukuUiState()) }
     var labels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var busy by remember { mutableStateOf(false) }
+    var dialog by remember { mutableStateOf<DhizukuDialog?>(null) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
 
@@ -122,47 +141,9 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 )
                 if (result.backupOn == false) toast(context.getString(R.string.dhizuku_activate_backup_off), long = true)
             } else {
-                MaterialAlertDialogBuilder(context)
-                    .setTitle(R.string.dhizuku_activate_failed_title)
-                    .setMessage(context.getString(R.string.dhizuku_activate_failed_message, result.output.ifBlank { "-" }))
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show()
+                dialog = DhizukuDialog.Failure(result.output)
             }
         }
-    }
-
-    fun confirmActivation(mode: OwnerActivation.Mode) {
-        MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.dhizuku_activate_confirm_title)
-            .setMessage(R.string.dhizuku_activate_confirm_message)
-            .setPositiveButton(R.string.dhizuku_setup_activate_now) { _, _ -> runActivation(mode) }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    fun confirmLimitedMode() {
-        MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.dhizuku_limited_mode_title)
-            .setMessage(R.string.dhizuku_limited_mode_message)
-            .setPositiveButton(R.string.dhizuku_limited_mode_activate) { _, _ -> runActivation(OwnerActivation.Mode.PROFILE_OWNER) }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    fun showOtherUsersBlocked(others: List<String>?) {
-        val builder =
-            MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.dhizuku_activate_other_users_title)
-                .setMessage(
-                    context.getString(
-                        R.string.dhizuku_activate_other_users_message,
-                        others?.joinToString("\n") { "- $it" } ?: "-"
-                    )
-                ).setPositiveButton(android.R.string.ok, null)
-        if (others != null && state.limitedMode) {
-            builder.setNeutralButton(R.string.dhizuku_limited_mode_use) { _, _ -> confirmLimitedMode() }
-        }
-        builder.show()
     }
 
     fun requestDeviceOwnerActivation() {
@@ -170,29 +151,22 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
         scope.launch {
             val others = withContext(Dispatchers.IO) { OwnerActivation.otherUsers() }
             if (others == null || others.isNotEmpty()) {
-                showOtherUsersBlocked(others)
+                dialog = DhizukuDialog.OtherUsers(others)
             } else {
-                confirmActivation(OwnerActivation.Mode.DEVICE_OWNER)
+                dialog = DhizukuDialog.ConfirmActivation(OwnerActivation.Mode.DEVICE_OWNER)
             }
         }
     }
 
-    fun showSetupDialog() {
+    fun openSetupDialog() {
         val component = "${context.packageName}/${DhizukuAdminReceiver::class.java.name}"
-        val command = "adb shell dpm set-device-owner $component"
-        val builder =
-            MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.dhizuku_setup_title)
-                .setMessage(context.getString(R.string.dhizuku_setup_message, command))
-                .setPositiveButton(R.string.dhizuku_setup_copy) { _, _ ->
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("dpm command", command))
-                    toast(context.getString(R.string.dhizuku_setup_copied))
-                }.setNegativeButton(android.R.string.cancel, null)
-        if (state.canActivate) {
-            builder.setNeutralButton(R.string.dhizuku_setup_activate_now) { _, _ -> requestDeviceOwnerActivation() }
-        }
-        builder.show()
+        dialog = DhizukuDialog.Setup("adb shell dpm set-device-owner $component")
+    }
+
+    fun copyCommand(command: String) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("dpm command", command))
+        toast(context.getString(R.string.dhizuku_setup_copied))
     }
 
     fun clearOwner() {
@@ -226,40 +200,9 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
             if (left.isEmpty()) {
                 OwnerActivation.clearBaseline()
             } else {
-                MaterialAlertDialogBuilder(context)
-                    .setTitle(R.string.dhizuku_clear_owner_leftovers_title)
-                    .setMessage(
-                        context.getString(
-                            R.string.dhizuku_clear_owner_leftovers_message,
-                            left.joinToString("\n") { "- $it" }
-                        )
-                    ).setPositiveButton(android.R.string.ok, null)
-                    .show()
+                dialog = DhizukuDialog.Leftovers(left)
             }
         }
-    }
-
-    fun showClearOwnerDialog() {
-        MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.dhizuku_clear_owner_title)
-            .setMessage(R.string.dhizuku_clear_owner_message)
-            .setPositiveButton(R.string.dhizuku_clear_owner_confirm) { _, _ -> clearOwner() }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    fun showRevokeDialog(packageName: String, uid: Int, label: String) {
-        MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.dhizuku_apps_revoke_title)
-            .setMessage(context.getString(R.string.dhizuku_apps_revoke_message, label))
-            .setPositiveButton(R.string.dhizuku_allowed_apps_revoke) { _, _ ->
-                scope.launch {
-                    withContext(Dispatchers.IO) { DhizukuGrants.revoke(packageName, uid) }
-                    toast(context.getString(R.string.dhizuku_allowed_apps_revoked, label))
-                    refresh++
-                }
-            }.setNegativeButton(android.R.string.cancel, null)
-            .show()
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -328,7 +271,7 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             switchState = state.modeEnabled,
                             onSwitchChange = { checked ->
                                 if (!state.active) {
-                                    showSetupDialog()
+                                    openSetupDialog()
                                 } else {
                                     ShizukuSettings.setDhizukuModeEnabled(checked)
                                     state = state.copy(modeEnabled = checked)
@@ -349,11 +292,11 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             ) {
                                 Text(stringResource(R.string.dhizuku_setup_activate_now))
                             }
-                            PillButtonQuiet(onClick = { showSetupDialog() }) {
+                            PillButtonQuiet(onClick = { openSetupDialog() }) {
                                 Text(stringResource(R.string.dhizuku_setup_button))
                             }
                         } else {
-                            PillButtonQuiet(onClick = { showClearOwnerDialog() }, enabled = !busy) {
+                            PillButtonQuiet(onClick = { dialog = DhizukuDialog.ConfirmClearOwner }, enabled = !busy) {
                                 Text(stringResource(R.string.dhizuku_clear_owner_title))
                             }
                         }
@@ -411,7 +354,7 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                     headlineContent = { Text(label) },
                                     supportingContent = { Text(pkg) },
                                     trailingContent = {
-                                        PillButtonQuiet(onClick = { showRevokeDialog(pkg, uid, label) }) {
+                                        PillButtonQuiet(onClick = { dialog = DhizukuDialog.Revoke(pkg, uid, label) }) {
                                             Text(stringResource(R.string.dhizuku_allowed_apps_revoke))
                                         }
                                     }
@@ -429,6 +372,200 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall
                 )
             }
+        }
+    }
+
+    when (val shown = dialog) {
+        null -> Unit
+        is DhizukuDialog.Setup -> {
+            AppAlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.dhizuku_setup_title)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(stringResource(R.string.dhizuku_setup_message))
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest
+                        ) {
+                            SelectionContainer {
+                                Text(
+                                    text = shown.command,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    fontFamily = FontFamily.Monospace,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                        if (!state.canActivate) {
+                            Text(
+                                text = stringResource(R.string.dhizuku_server_unavailable),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    if (state.canActivate) {
+                        PillButton(onClick = {
+                            dialog = null
+                            requestDeviceOwnerActivation()
+                        }) { Text(stringResource(R.string.dhizuku_setup_activate_now)) }
+                    }
+                },
+                dismissButton = {
+                    PillButtonQuiet(onClick = { copyCommand(shown.command) }) {
+                        Text(stringResource(R.string.dhizuku_setup_copy))
+                    }
+                    PillButtonQuiet(onClick = { dialog = null }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                }
+            )
+        }
+        is DhizukuDialog.ConfirmActivation -> {
+            AppAlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.dhizuku_activate_confirm_title)) },
+                text = { Text(stringResource(R.string.dhizuku_activate_confirm_message)) },
+                confirmButton = {
+                    PillButton(onClick = {
+                        dialog = null
+                        runActivation(shown.mode)
+                    }) { Text(stringResource(R.string.dhizuku_setup_activate_now)) }
+                },
+                dismissButton = {
+                    PillButtonQuiet(onClick = { dialog = null }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                }
+            )
+        }
+        DhizukuDialog.ConfirmLimited -> {
+            AppAlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.dhizuku_limited_mode_title)) },
+                text = { Text(stringResource(R.string.dhizuku_limited_mode_message)) },
+                confirmButton = {
+                    PillButton(onClick = {
+                        dialog = null
+                        runActivation(OwnerActivation.Mode.PROFILE_OWNER)
+                    }) { Text(stringResource(R.string.dhizuku_limited_mode_activate)) }
+                },
+                dismissButton = {
+                    PillButtonQuiet(onClick = { dialog = null }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                }
+            )
+        }
+        is DhizukuDialog.OtherUsers -> {
+            AppAlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.dhizuku_activate_other_users_title)) },
+                text = {
+                    Text(
+                        stringResource(
+                            R.string.dhizuku_activate_other_users_message,
+                            shown.others?.joinToString("\n") { "- $it" } ?: "-"
+                        )
+                    )
+                },
+                confirmButton = {
+                    PillButton(onClick = { dialog = null }) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                },
+                dismissButton = {
+                    if (shown.others != null && state.limitedMode) {
+                        PillButtonQuiet(onClick = { dialog = DhizukuDialog.ConfirmLimited }) {
+                            Text(stringResource(R.string.dhizuku_limited_mode_use))
+                        }
+                    }
+                }
+            )
+        }
+        DhizukuDialog.ConfirmClearOwner -> {
+            AppAlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.dhizuku_clear_owner_title)) },
+                text = { Text(stringResource(R.string.dhizuku_clear_owner_message)) },
+                confirmButton = {
+                    PillButton(onClick = {
+                        dialog = null
+                        clearOwner()
+                    }) { Text(stringResource(R.string.dhizuku_clear_owner_confirm)) }
+                },
+                dismissButton = {
+                    PillButtonQuiet(onClick = { dialog = null }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                }
+            )
+        }
+        is DhizukuDialog.Leftovers -> {
+            AppAlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.dhizuku_clear_owner_leftovers_title)) },
+                text = {
+                    Text(
+                        stringResource(
+                            R.string.dhizuku_clear_owner_leftovers_message,
+                            shown.items.joinToString("\n") { "- $it" }
+                        )
+                    )
+                },
+                confirmButton = {
+                    PillButton(onClick = { dialog = null }) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                }
+            )
+        }
+        is DhizukuDialog.Revoke -> {
+            AppAlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.dhizuku_apps_revoke_title)) },
+                text = { Text(stringResource(R.string.dhizuku_apps_revoke_message, shown.label)) },
+                confirmButton = {
+                    PillButton(onClick = {
+                        dialog = null
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                DhizukuGrants.revoke(shown.packageName, shown.uid)
+                            }
+                            toast(context.getString(R.string.dhizuku_allowed_apps_revoked, shown.label))
+                            refresh++
+                        }
+                    }) { Text(stringResource(R.string.dhizuku_allowed_apps_revoke)) }
+                },
+                dismissButton = {
+                    PillButtonQuiet(onClick = { dialog = null }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                }
+            )
+        }
+        is DhizukuDialog.Failure -> {
+            AppAlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.dhizuku_activate_failed_title)) },
+                text = {
+                    Text(
+                        stringResource(
+                            R.string.dhizuku_activate_failed_message,
+                            shown.output.ifBlank { "-" }
+                        )
+                    )
+                },
+                confirmButton = {
+                    PillButton(onClick = { dialog = null }) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                }
+            )
         }
     }
 }

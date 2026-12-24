@@ -1088,19 +1088,6 @@ fun SettingsScreen(
                             onClick = { onOpenDetail(Detail.INTENTS) }
                         )
                     }
-                    item {
-                        SegmentedListItem(
-                            modifier = Modifier.televisionReturnFocus(Detail.DHIZUKU_MODE),
-                            centerSlots = true,
-                            leadingContent = { SettingsIcon(Icons.Outlined.AdminPanelSettings) },
-                            headlineContent = { Text(stringResource(R.string.tools_dhizuku)) },
-                            supportingContent = { Text(stringResource(R.string.tools_dhizuku_summary)) },
-                            trailingContent = {
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-                            },
-                            onClick = { onOpenDetail(Detail.DHIZUKU_MODE) }
-                        )
-                    }
                 }
             }
 
