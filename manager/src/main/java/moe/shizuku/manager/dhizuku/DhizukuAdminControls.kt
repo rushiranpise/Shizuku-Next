@@ -7,6 +7,7 @@ import android.content.pm.PackageInfo
 import android.os.UserManager
 import moe.shizuku.manager.manage.BootCriticalPackages
 import moe.shizuku.manager.manage.InstalledPackages
+import moe.shizuku.manager.utils.UserHandleCompat
 
 /**
  * Device Owner controls ported from ShizukuPlus: block screen capture, block USB file transfer
@@ -24,6 +25,10 @@ object DhizukuAdminControls {
         val failed: List<String>,
         val error: String? = null
     )
+
+    data class SuspendAppInfo(val packageName: String, val label: String)
+
+    data class SuspendPickerState(val apps: List<SuspendAppInfo>, val suspended: Set<String>)
 
     internal fun planSuspension(
         installed: Set<String>,
@@ -72,8 +77,34 @@ object DhizukuAdminControls {
 
     fun installedPackages(context: Context): List<PackageInfo> =
         InstalledPackages.all(context.applicationContext, 0)
-            .filter { it.applicationInfo != null }
+            .filter { info ->
+                val uid = info.applicationInfo?.uid ?: return@filter false
+                UserHandleCompat.getUserId(uid) == UserHandleCompat.myUserId()
+            }
             .distinctBy { it.packageName }
+
+    /** The picker list and its starting selection, from the same current-user package list. */
+    fun suspendPickerState(context: Context): SuspendPickerState {
+        val appContext = context.applicationContext
+        val pm = appContext.packageManager
+        val visible =
+            installedPackages(appContext).filterNot {
+                BootCriticalPackages.isBootCritical(it.packageName, it.applicationInfo)
+            }
+        val suspended = visible.filter { isSuspended(it) }.map { it.packageName }.toSet()
+        val apps =
+            visible
+                .map { info ->
+                    val label =
+                        runCatching { info.applicationInfo?.loadLabel(pm)?.toString() }
+                            .getOrNull()
+                            ?.takeIf { it.isNotBlank() }
+                            ?: info.packageName
+                    SuspendAppInfo(info.packageName, label)
+                }
+                .sortedBy { it.label.lowercase() }
+        return SuspendPickerState(apps, suspended)
+    }
 
     fun suspendedPackages(context: Context): Set<String> =
         installedPackages(context)

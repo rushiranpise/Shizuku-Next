@@ -1,6 +1,5 @@
 package moe.shizuku.manager.ui.screen
 
-import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,15 +43,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.dhizuku.DhizukuAdminControls
-import moe.shizuku.manager.manage.BootCriticalPackages
-import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
-import moe.shizuku.manager.ui.component.appLabel
 import moe.shizuku.manager.ui.theme.LocalWatch
-
-private data class SuspendAppItem(val label: String, val packageName: String)
 
 /**
  * Picks the apps that should be suspended through Device Owner. Boot-critical packages are
@@ -64,37 +58,18 @@ internal fun SuspendAppsDialog(
     onApply: (Set<String>) -> Unit
 ) {
     val context = LocalContext.current
-    var apps by remember { mutableStateOf<List<SuspendAppItem>>(emptyList()) }
+    var apps by remember { mutableStateOf<List<DhizukuAdminControls.SuspendAppInfo>>(emptyList()) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
     var query by remember { mutableStateOf("") }
     var loaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        val result =
+        val state =
             withContext(Dispatchers.IO) {
-                val appContext = context.applicationContext
-                val pm = appContext.packageManager
-                val installed =
-                    InstalledPackages.all(appContext, 0)
-                        .filter { it.applicationInfo != null }
-                        .distinctBy { it.packageName }
-                val visible =
-                    installed.filterNot {
-                        BootCriticalPackages.isBootCritical(it.packageName, it.applicationInfo)
-                    }
-                val suspended =
-                    visible
-                        .filter {
-                            ((it.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SUSPENDED) != 0
-                        }
-                        .map { it.packageName }
-                        .toSet()
-                visible
-                    .map { SuspendAppItem(appLabel(pm, it), it.packageName) }
-                    .sortedBy { it.label.lowercase() } to suspended
+                DhizukuAdminControls.suspendPickerState(context)
             }
-        apps = result.first
-        selected = result.second
+        apps = state.apps
+        selected = state.suspended
         loaded = true
     }
 
@@ -248,7 +223,7 @@ internal fun SuspendAppsDialog(
 
 @Composable
 private fun SuspendAppRow(
-    app: SuspendAppItem,
+    app: DhizukuAdminControls.SuspendAppInfo,
     checked: Boolean,
     onClick: () -> Unit
 ) {

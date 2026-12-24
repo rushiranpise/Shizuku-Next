@@ -150,6 +150,7 @@ data class AppDetail(
     val systemApp: Boolean,
     val uninstalled: Boolean,
     val suspended: Boolean,
+    val bootCritical: Boolean,
     val enabled: Boolean,
     val firstInstall: Long,
     val lastUpdate: Long,
@@ -291,6 +292,7 @@ object PackageTools {
             systemApp = ai != null && (ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0,
             uninstalled = uninstalled,
             suspended = ai != null && (ai.flags and ApplicationInfo.FLAG_SUSPENDED) != 0,
+            bootCritical = ai != null && BootCriticalPackages.isBootCritical(packageName, ai),
             enabled = ai?.enabled ?: false,
             firstInstall = info.firstInstallTime,
             lastUpdate = info.lastUpdateTime,
@@ -1198,6 +1200,14 @@ object PackageTools {
         suspended: Boolean,
         userId: Int = UserHandleCompat.myUserId()
     ): Boolean {
+        if (suspended &&
+            BootCriticalPackages.isBootCritical(
+                packageName,
+                InstalledPackages.one(context, packageName, 0, userId)?.applicationInfo
+            )
+        ) {
+            return false
+        }
         val verb = if (suspended) "suspend" else "unsuspend"
         return shellOk("pm $verb --user $userId $packageName")
     }

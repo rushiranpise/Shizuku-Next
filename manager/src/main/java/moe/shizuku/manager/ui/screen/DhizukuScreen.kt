@@ -479,6 +479,7 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         item {
                             SegmentedListItem(
                                 centerSlots = true,
+                                enabled = !adminBusy,
                                 headlineContent = { Text(stringResource(R.string.dhizuku_suspended_title)) },
                                 supportingContent = {
                                     Text(

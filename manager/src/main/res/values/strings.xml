@@ -1849,7 +1849,7 @@
         <item quantity="other">%1$d apps suspended</item>
     </plurals>
     <string name="dhizuku_suspend_picker_title">Suspend apps</string>
-    <string name="dhizuku_suspend_picker_note">System apps and apps the phone needs to boot are not listed.</string>
+    <string name="dhizuku_suspend_picker_note">Apps the phone needs to boot are not listed.</string>
     <string name="dhizuku_suspend_picker_empty">No apps to suspend.</string>
     <string name="dhizuku_suspend_apply">Save</string>
     <string name="dhizuku_suspend_success">Suspended %1$d apps</string>
