@@ -130,7 +130,11 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
         busy = true
         val appContext = context.applicationContext
         scope.launch {
-            val result = withContext(Dispatchers.IO) { OwnerActivation.activate(appContext, mode) }
+            val result =
+                withContext(Dispatchers.IO) {
+                    runCatching { OwnerActivation.activate(appContext, mode) }
+                        .getOrElse { OwnerActivation.Result(it.message ?: it.javaClass.simpleName, null) }
+                }
             busy = false
             refresh++
             if (result.backupOn != null) {
@@ -150,7 +154,10 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
     fun requestDeviceOwnerActivation() {
         if (busy) return
         scope.launch {
-            val others = withContext(Dispatchers.IO) { OwnerActivation.otherUsers() }
+            val others =
+                withContext(Dispatchers.IO) {
+                    runCatching { OwnerActivation.otherUsers() }.getOrNull()
+                }
             if (others == null || others.isNotEmpty()) {
                 dialog = DhizukuDialog.OtherUsers(others)
             } else {
@@ -211,7 +218,10 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
             )
             refresh++
             delay(2_000)
-            val left = withContext(Dispatchers.IO) { OwnerActivation.leftoverLimits(appContext) }
+            val left =
+                withContext(Dispatchers.IO) {
+                    runCatching { OwnerActivation.leftoverLimits(appContext) }.getOrDefault(emptyList())
+                }
             if (left.isEmpty()) {
                 OwnerActivation.clearBaseline()
             } else {

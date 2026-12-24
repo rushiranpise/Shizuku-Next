@@ -184,29 +184,43 @@ object OwnerActivation {
     // Runs [command] as the server and returns its exit code and combined output (dpm's own message
     // is the useful part when it refuses).
     private fun runServerShell(command: String): Pair<Int, String> {
-        val proc = newShellProcess("$command 2>&1") ?: return -1 to "Shizuku is not running"
-        val out = StringBuilder()
-        val reader =
-            Thread {
-                runCatching { out.append(proc.inputStream.bufferedReader().use { it.readText() }) }
-            }.apply {
-                isDaemon = true
-                start()
-            }
-        val finished = awaitExit(proc, 30_000)
-        if (!finished) runCatching { proc.destroy() }
-        reader.join(2_000)
-        val code = if (finished) runCatching { proc.exitValue() }.getOrDefault(-1) else -1
-        return code to out.toString().trim()
+        try {
+            val proc = newShellProcess("$command 2>&1") ?: return -1 to "Shizuku is not running"
+            val out = StringBuilder()
+            val reader =
+                Thread {
+                    runCatching { out.append(proc.inputStream.bufferedReader().use { it.readText() }) }
+                }.apply {
+                    isDaemon = true
+                    start()
+                }
+            val finished = awaitExit(proc, 30_000)
+            if (!finished) runCatching { proc.destroy() }
+            runCatching { reader.join(2_000) }
+            val code = if (finished) runCatching { proc.exitValue() }.getOrDefault(-1) else -1
+            return code to out.toString().trim()
+        } catch (e: Exception) {
+            return -1 to (e.message ?: e.javaClass.simpleName)
+        }
     }
 
-    private fun awaitExit(proc: Process, timeoutMs: Long): Boolean {
+    /**
+     * Waits until [proc] finishes or [timeoutMs] passes.
+     *
+     * A Shizuku remote process reports "not exited yet" with [IllegalArgumentException], unlike a
+     * local [Process] that throws [IllegalThreadStateException]. Both mean "still running"; any
+     * other runtime error means the server is gone, so waiting stops with false.
+     */
+    internal fun awaitExit(proc: Process, timeoutMs: Long): Boolean {
         val deadline = System.nanoTime() + timeoutMs * 1_000_000L
         while (true) {
             try {
                 proc.exitValue()
                 return true
             } catch (_: IllegalThreadStateException) {
+            } catch (_: IllegalArgumentException) {
+            } catch (_: RuntimeException) {
+                return false
             }
             if (System.nanoTime() >= deadline) return false
             try {
