@@ -309,6 +309,7 @@ class DhizukuProvider : ContentProvider() {
     ): Int = 0
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+        DhizukuMode.syncSharingWithOwner(appContext)
         val uid = Binder.getCallingUid()
         if (uid != Process.myUid()) rememberClient(uid)
         if (method != "client") return null

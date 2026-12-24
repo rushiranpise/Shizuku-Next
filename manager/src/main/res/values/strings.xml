@@ -1786,6 +1786,9 @@
     <string name="dhizuku_mode_switch">Share Device Owner access</string>
     <string name="dhizuku_mode_on_summary">Allowed apps can use Device Owner access through Dhizuku. Each app needs its own grant.</string>
     <string name="dhizuku_mode_off_summary">Allowed apps cannot use Device Owner access. The Device Owner controls below still work.</string>
+    <string name="dhizuku_mode_switch_limited">Share Profile Owner access</string>
+    <string name="dhizuku_mode_on_summary_limited">Allowed apps can use Profile Owner access through Dhizuku. Each app needs its own grant.</string>
+    <string name="dhizuku_mode_off_summary_limited">Allowed apps cannot use Profile Owner access. The owner controls below still work.</string>
     <string name="dhizuku_status_active">Device Owner: active</string>
     <string name="dhizuku_status_active_limited">Profile Owner: active (limited mode)</string>
     <string name="dhizuku_status_not_set">Device Owner: not set</string>

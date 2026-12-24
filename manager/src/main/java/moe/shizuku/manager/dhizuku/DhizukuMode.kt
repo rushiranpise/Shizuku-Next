@@ -18,8 +18,36 @@ object DhizukuMode {
 
     fun isEnabled(): Boolean = ShizukuSettings.isDhizukuModeEnabled()
 
-    fun isActive(context: Context): Boolean =
-        ShizukuSettings.isDhizukuModeEnabled() && OwnerActivation.isOwner(context)
+    /**
+     * Owner activation, from this app or a computer, turns sharing on. A manual switch-off
+     * stays off until the user turns sharing on again or an owner is activated again.
+     * Returns whether sharing is on and this app is the owner.
+     */
+    fun syncSharingWithOwner(context: Context): Boolean {
+        if (!OwnerActivation.isOwner(context)) return false
+        if (!ShizukuSettings.isDhizukuModeEnabled() && !ShizukuSettings.isDhizukuSharingUserDisabled()) {
+            ShizukuSettings.setDhizukuModeEnabled(true)
+        }
+        return ShizukuSettings.isDhizukuModeEnabled()
+    }
+
+    fun onOwnerActivated() {
+        ShizukuSettings.setDhizukuModeEnabled(true)
+        ShizukuSettings.setDhizukuSharingUserDisabled(false)
+    }
+
+    fun onOwnerRemoved() {
+        ShizukuSettings.setDhizukuModeEnabled(false)
+        ShizukuSettings.setDhizukuSharingUserDisabled(false)
+    }
+
+    /** The user's own switch choice; turning sharing off here keeps it off. */
+    fun setSharingEnabled(enabled: Boolean) {
+        ShizukuSettings.setDhizukuModeEnabled(enabled)
+        ShizukuSettings.setDhizukuSharingUserDisabled(!enabled)
+    }
+
+    fun isActive(context: Context): Boolean = syncSharingWithOwner(context)
 
     fun packageNameForUid(context: Context, uid: Int): String =
         context.packageManager.getPackagesForUid(uid)?.firstOrNull().orEmpty()
@@ -38,11 +66,11 @@ object DhizukuMode {
 
     fun enforceAuthorized(context: Context, func: String) {
         val uid = Binder.getCallingUid()
-        if (!ShizukuSettings.isDhizukuModeEnabled()) {
-            throw SecurityException("Dhizuku Mode is off")
-        }
-        if (!OwnerActivation.isOwner(context)) {
-            throw SecurityException("Shizuku-Next is not the Device Owner")
+        if (!isActive(context)) {
+            throw SecurityException(
+                if (OwnerActivation.isOwner(context)) "Dhizuku Mode is off"
+                else "Shizuku-Next is not the Device Owner"
+            )
         }
         if (!isGranted(context, uid)) {
             throw SecurityException("Permission Denial: $func is not allowed from uid=$uid")

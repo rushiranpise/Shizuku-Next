@@ -119,17 +119,11 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     }
                 val active = OwnerActivation.isOwner(appContext)
                 val profileOwner = OwnerActivation.isProfileOwner(appContext)
-                var modeEnabled = ShizukuSettings.isDhizukuModeEnabled()
-                // Owner activation, from this app or a computer, turns sharing on. A manual
-                // switch-off stays off until the user turns it on again or activates again.
-                if (active && !modeEnabled && !ShizukuSettings.isDhizukuSharingUserDisabled()) {
-                    ShizukuSettings.setDhizukuModeEnabled(true)
-                    modeEnabled = true
-                }
+                DhizukuMode.syncSharingWithOwner(appContext)
                 DhizukuUiState(
                     active = active,
                     profileOwner = profileOwner,
-                    modeEnabled = modeEnabled,
+                    modeEnabled = ShizukuSettings.isDhizukuModeEnabled(),
                     limitedMode = ShizukuSettings.isDhizukuLimitedModeEnabled(),
                     grants = grants,
                     canActivate = OwnerActivation.serverCanActivate(),
@@ -304,8 +298,7 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 toast(context.getString(R.string.dhizuku_clear_owner_failure), long = true)
                 return@launch
             }
-            ShizukuSettings.setDhizukuModeEnabled(false)
-            ShizukuSettings.setDhizukuSharingUserDisabled(false)
+            DhizukuMode.onOwnerRemoved()
             toast(
                 context.getString(
                     if (state.profileOwner) R.string.dhizuku_clear_profile_owner_success
@@ -381,12 +374,24 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     item {
                         SegmentedListItem(
                             centerSlots = true,
-                            headlineContent = { Text(stringResource(R.string.dhizuku_mode_switch)) },
+                            headlineContent = {
+                                Text(
+                                    stringResource(
+                                        if (state.profileOwner) R.string.dhizuku_mode_switch_limited
+                                        else R.string.dhizuku_mode_switch
+                                    )
+                                )
+                            },
                             supportingContent = {
                                 Text(
                                     stringResource(
-                                        if (state.modeEnabled) R.string.dhizuku_mode_on_summary
-                                        else R.string.dhizuku_mode_off_summary
+                                        when {
+                                            state.profileOwner && state.modeEnabled ->
+                                                R.string.dhizuku_mode_on_summary_limited
+                                            state.profileOwner -> R.string.dhizuku_mode_off_summary_limited
+                                            state.modeEnabled -> R.string.dhizuku_mode_on_summary
+                                            else -> R.string.dhizuku_mode_off_summary
+                                        }
                                     )
                                 )
                             },
@@ -395,8 +400,7 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                 if (!state.active) {
                                     openSetupDialog()
                                 } else {
-                                    ShizukuSettings.setDhizukuModeEnabled(checked)
-                                    ShizukuSettings.setDhizukuSharingUserDisabled(!checked)
+                                    DhizukuMode.setSharingEnabled(checked)
                                     state = state.copy(modeEnabled = checked)
                                 }
                             }

@@ -6,7 +6,6 @@ import android.content.Intent
 import android.os.Build
 import android.widget.Toast
 import moe.shizuku.manager.R
-import moe.shizuku.manager.ShizukuSettings
 
 /** Device Admin receiver for Dhizuku Mode. Ported from ShizukuPlus. */
 class DhizukuAdminReceiver : DeviceAdminReceiver() {
@@ -26,8 +25,7 @@ class DhizukuAdminReceiver : DeviceAdminReceiver() {
 
     override fun onDisabled(context: Context, intent: Intent) {
         super.onDisabled(context, intent)
-        ShizukuSettings.setDhizukuModeEnabled(false)
-        ShizukuSettings.setDhizukuSharingUserDisabled(false)
+        DhizukuMode.onOwnerRemoved()
         Toast.makeText(context, R.string.dhizuku_device_owner_disabled, Toast.LENGTH_SHORT).show()
     }
 

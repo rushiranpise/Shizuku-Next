@@ -83,8 +83,7 @@ object OwnerActivation {
         val output = withSetupIncomplete(context) { runServerShell(command).second }
         if (!isOwner(context)) return Result(output, null)
         // Sharing starts on after a successful activation; the switch can still turn it off.
-        ShizukuSettings.setDhizukuModeEnabled(true)
-        ShizukuSettings.setDhizukuSharingUserDisabled(false)
+        DhizukuMode.onOwnerActivated()
         ShizukuSettings
             .getPreferences()
             ?.edit()
