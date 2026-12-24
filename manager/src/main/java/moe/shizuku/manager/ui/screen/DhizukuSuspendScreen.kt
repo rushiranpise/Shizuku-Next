@@ -254,14 +254,12 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
             }
         )
 
-        if (!LocalWatch.current) {
-            Text(
-                text = stringResource(R.string.dhizuku_suspend_picker_note),
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Text(
+            text = stringResource(R.string.dhizuku_suspend_picker_note),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
         if (!LocalWatch.current) {
             Row(

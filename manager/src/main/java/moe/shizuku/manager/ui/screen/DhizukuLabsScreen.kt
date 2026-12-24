@@ -37,8 +37,10 @@ import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.dhizuku.DhizukuAdminControls
 import moe.shizuku.manager.dhizuku.OwnerActivation
+import moe.shizuku.manager.ui.Detail
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.televisionReturnFocus
 
 private data class DhizukuLabsState(
     val loaded: Boolean = false,
@@ -182,6 +184,7 @@ fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenSuspend: () -
                     }
                     item {
                         SegmentedListItem(
+                            modifier = Modifier.televisionReturnFocus(Detail.DHIZUKU_SUSPEND),
                             centerSlots = true,
                             enabled = state.active && !busy,
                             headlineContent = { Text(stringResource(R.string.dhizuku_suspended_title)) },
