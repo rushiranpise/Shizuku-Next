@@ -1,8 +1,11 @@
 package moe.shizuku.manager.dhizuku
 
+import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
 import moe.shizuku.manager.ShizukuApplication
+import moe.shizuku.manager.utils.Diag
 
 /**
  * Apps the user allowed to use Shizuku-Next as their Dhizuku server.
@@ -69,5 +72,26 @@ object DhizukuGrants {
         val prefix = "$uid:$packageName:"
         val set = prefs.getStringSet(KEY, emptySet()).orEmpty().toMutableSet()
         if (set.removeAll { it.startsWith(prefix) }) prefs.edit().putStringSet(KEY, set).commit()
+        clearDelegatedScopes(packageName)
+    }
+
+    /**
+     * Scopes a Dhizuku client set through us outlive its grant in Android unless they are
+     * dropped here, which is what Dhizuku itself does when an app loses access. No-op unless
+     * this app is the owner.
+     */
+    private fun clearDelegatedScopes(packageName: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        try {
+            val context = ShizukuApplication.appContext
+            val dpm = context.getSystemService(DevicePolicyManager::class.java) ?: return
+            if (!dpm.isDeviceOwnerApp(context.packageName) && !dpm.isProfileOwnerApp(context.packageName)) return
+            val admin = OwnerActivation.component(context)
+            if (dpm.getDelegatedScopes(admin, packageName).isNotEmpty()) {
+                dpm.setDelegatedScopes(admin, packageName, emptyList())
+            }
+        } catch (t: Throwable) {
+            Diag.warn("Dhizuku", "clearing Dhizuku scopes failed for $packageName", t)
+        }
     }
 }

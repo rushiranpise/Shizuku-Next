@@ -1,7 +1,9 @@
 package moe.shizuku.manager.ui.screen
 
+import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -36,6 +38,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,28 +50,34 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.dhizuku.DhizukuAdminControls
 import moe.shizuku.manager.dhizuku.DhizukuGrants
+import moe.shizuku.manager.ui.component.AppAlertDialog
 import moe.shizuku.manager.ui.component.AppFilterChip
 import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.ui.component.AppRowLine
 import moe.shizuku.manager.ui.component.AppStatusChips
 import moe.shizuku.manager.ui.component.CenteredMessage
 import moe.shizuku.manager.ui.component.ExpressiveSwitch
+import moe.shizuku.manager.ui.component.PillButton
+import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.WatchSearchField
 import moe.shizuku.manager.ui.component.appLabel
-import moe.shizuku.manager.ui.component.packageLine
-import moe.shizuku.manager.ui.component.rowKey
+import moe.shizuku.manager.ui.component.appRowKey
 import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.theme.LocalWatch
+import moe.shizuku.manager.utils.UserHandleCompat
 
 private val GrantKinds =
     listOf(ManageFilter.ALL, ManageFilter.USER, ManageFilter.SYSTEM, ManageFilter.DISABLED)
@@ -82,9 +91,50 @@ private fun grantKindLabel(filter: ManageFilter): Int = when (filter) {
 }
 
 /**
+ * One row in the Dhizuku grant list. [info] is null when the package cannot be read (another
+ * user's copy, or Shizuku is off and package visibility hides it), but a grant that exists must
+ * still be listed and revocable.
+ */
+private data class GrantApp(
+    val packageName: String,
+    val uid: Int,
+    val info: PackageInfo?,
+    val label: String
+) {
+    val key: String get() = appRowKey(packageName, uid)
+}
+
+private data class GrantConfirm(val app: GrantApp, val grant: Boolean)
+
+private fun loadGrantApps(context: Context, pm: PackageManager): List<GrantApp> {
+    val appContext = context.applicationContext
+    val entries = mutableListOf<GrantApp>()
+    val seen = mutableSetOf<String>()
+    DhizukuAdminControls.installedPackages(appContext).forEach { pi ->
+        val uid = pi.applicationInfo?.uid ?: return@forEach
+        val key = appRowKey(pi.packageName, uid)
+        if (seen.add(key)) {
+            entries += GrantApp(pi.packageName, uid, pi, appLabel(pm, pi))
+        }
+    }
+    // A grant made in another profile, or while Shizuku is off and a user app is hidden from
+    // this app's package manager, still has to be listed so it can be seen and revoked.
+    DhizukuGrants.all().forEach { (packageName, uid) ->
+        val key = appRowKey(packageName, uid)
+        if (!seen.add(key)) return@forEach
+        val local = runCatching { pm.getPackageInfo(packageName, 0) }.getOrNull()
+        val info = local?.takeIf { it.applicationInfo?.uid == uid }
+        val label = local?.let { appLabel(pm, it) }?.takeIf { it.isNotBlank() } ?: packageName
+        entries += GrantApp(packageName, uid, info, label)
+    }
+    return entries
+}
+
+/**
  * Lists every app and whether it may use Shizuku-Next as its Dhizuku server, with the same
  * search, filters, sort, card rows and switches as the Shizuku app grants list in Apps. Dhizuku
- * grants stay separate from Shizuku grants, so a switch here changes only Dhizuku access.
+ * grants stay separate from Shizuku grants, so a switch here changes only Dhizuku access. Every
+ * change is confirmed; revoking also drops the app's delegated scopes.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,9 +142,12 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
     val context = LocalContext.current
     val pm = context.packageManager
     val scope = rememberCoroutineScope()
-    var apps by remember { mutableStateOf<List<PackageInfo>>(emptyList()) }
+    var apps by remember { mutableStateOf<List<GrantApp>>(emptyList()) }
     var grantedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<GrantConfirm?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var searchOpen by remember { mutableStateOf(false) }
     var kind by remember { mutableStateOf(ManageFilter.ALL) }
@@ -102,53 +155,51 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
     // The order this list was last left in. Defaults to A-Z.
     val sort = rememberAppSort("DHIZUKU_GRANTS")
 
-    LaunchedEffect(Unit) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
+
+    LaunchedEffect(refresh) {
         val loaded =
             withContext(Dispatchers.IO) {
-                val appContext = context.applicationContext
-                val installed = DhizukuAdminControls.installedPackages(appContext)
+                val entries = loadGrantApps(context, pm)
                 val granted =
-                    installed.filter { pi ->
-                        val uid = pi.applicationInfo?.uid ?: return@filter false
-                        DhizukuGrants.isGranted(pi.packageName, uid)
-                    }.map { it.rowKey() }.toSet()
-                installed to granted
+                    entries.filter { DhizukuGrants.isGranted(it.packageName, it.uid) }
+                        .map { it.key }
+                        .toSet()
+                entries to granted
             }
         apps = loaded.first
         grantedKeys = loaded.second
         loading = false
     }
 
-    val systemPackages = remember(apps) {
-        apps.filter { (it.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM != 0 }
-            .map { it.packageName }
+    val systemKeys = remember(apps) {
+        apps.filter { (it.info?.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM != 0 }
+            .map { it.key }
             .toSet()
     }
-    val userPackages = remember(apps, systemPackages) {
-        apps.filter { it.applicationInfo != null && it.packageName !in systemPackages }
-            .map { it.packageName }
-            .toSet()
+    val userKeys = remember(apps, systemKeys) {
+        apps.filter { it.key !in systemKeys }.map { it.key }.toSet()
     }
-    val disabledPackages = remember(apps) {
+    val disabledKeys = remember(apps) {
         apps.filter {
-            val ai = it.applicationInfo ?: return@filter false
+            val ai = it.info?.applicationInfo ?: return@filter false
             !ai.enabled || (ai.flags and ApplicationInfo.FLAG_SUSPENDED) != 0
-        }.map { it.rowKey() }.toSet()
+        }.map { it.key }.toSet()
     }
 
     val shown = remember(
-        apps, grantedKeys, systemPackages, userPackages, disabledPackages,
+        apps, grantedKeys, systemKeys, userKeys, disabledKeys,
         query, kind, filter, sort.order
     ) {
         val byKind = when (kind) {
-            ManageFilter.USER -> apps.filter { it.packageName in userPackages }
-            ManageFilter.SYSTEM -> apps.filter { it.packageName in systemPackages }
-            ManageFilter.DISABLED -> apps.filter { it.rowKey() in disabledPackages }
+            ManageFilter.USER -> apps.filter { it.key in userKeys }
+            ManageFilter.SYSTEM -> apps.filter { it.key in systemKeys }
+            ManageFilter.DISABLED -> apps.filter { it.key in disabledKeys }
             else -> apps
         }
         val byFilter = when (filter) {
-            AppFilter.GRANTED -> byKind.filter { it.rowKey() in grantedKeys }
-            AppFilter.REVOKED -> byKind.filter { it.rowKey() !in grantedKeys }
+            AppFilter.GRANTED -> byKind.filter { it.key in grantedKeys }
+            AppFilter.REVOKED -> byKind.filter { it.key !in grantedKeys }
             else -> byKind
         }
         val trimmed = query.trim()
@@ -157,37 +208,46 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 byFilter
             } else {
                 byFilter.filter {
-                    appLabel(pm, it).contains(trimmed, ignoreCase = true) ||
+                    it.label.contains(trimmed, ignoreCase = true) ||
                         it.packageName.contains(trimmed, ignoreCase = true)
                 }
             }
-        searched.sortedForDisplay(sort.order) { appLabel(pm, it) }
+        when (sort.order) {
+            SortOrder.ALPHABETICAL -> searched.sortedBy { it.label.lowercase() }
+            SortOrder.RECENTLY_INSTALLED -> searched.sortedByDescending { it.info?.firstInstallTime ?: 0L }
+            SortOrder.RECENTLY_UPDATED -> searched.sortedByDescending { it.info?.lastUpdateTime ?: 0L }
+        }
     }
 
     fun toast(message: String) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
 
-    fun setGrant(pi: PackageInfo, grant: Boolean) {
-        val uid = pi.applicationInfo?.uid ?: return
-        val key = pi.rowKey()
-        val label = appLabel(pm, pi)
+    fun requestGrant(app: GrantApp, grant: Boolean) {
+        if (busy) return
+        pending = GrantConfirm(app, grant)
+    }
+
+    fun applyGrant(app: GrantApp, grant: Boolean) {
+        if (busy) return
+        busy = true
         scope.launch {
             withContext(Dispatchers.IO) {
                 if (grant) {
-                    DhizukuGrants.grant(pi.packageName, uid)
+                    DhizukuGrants.grant(app.packageName, app.uid)
                 } else {
-                    DhizukuGrants.revoke(pi.packageName, uid)
+                    DhizukuGrants.revoke(app.packageName, app.uid)
                 }
             }
-            grantedKeys = if (grant) grantedKeys + key else grantedKeys - key
+            grantedKeys = if (grant) grantedKeys + app.key else grantedKeys - app.key
             toast(
                 context.getString(
                     if (grant) R.string.dhizuku_allowed_apps_granted
                     else R.string.dhizuku_allowed_apps_revoked,
-                    label
+                    app.label
                 )
             )
+            busy = false
         }
     }
 
@@ -203,11 +263,7 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             MaterialTheme.typography.titleLarge
                         },
                         maxLines = if (LocalWatch.current) 1 else Int.MAX_VALUE,
-                        overflow = if (LocalWatch.current) {
-                            androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        } else {
-                            androidx.compose.ui.text.style.TextOverflow.Clip
-                        }
+                        overflow = if (LocalWatch.current) TextOverflow.Ellipsis else TextOverflow.Clip
                     )
                     Text(
                         text = if (loading) {
@@ -258,9 +314,9 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
             ) {
                 GrantKinds.forEach { option ->
                     val count = when (option) {
-                        ManageFilter.USER -> userPackages.size
-                        ManageFilter.SYSTEM -> systemPackages.size
-                        ManageFilter.DISABLED -> disabledPackages.size
+                        ManageFilter.USER -> userKeys.size
+                        ManageFilter.SYSTEM -> systemKeys.size
+                        ManageFilter.DISABLED -> disabledKeys.size
                         else -> apps.size
                     }
                     AppFilterChip(
@@ -360,19 +416,38 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(shown, key = { it.rowKey() }) { pi ->
-                    val granted = pi.rowKey() in grantedKeys
+                items(shown, key = { it.key }) { app ->
+                    val granted = app.key in grantedKeys
+                    val info = app.info
+                    val otherUser =
+                        UserHandleCompat.getUserId(app.uid).takeIf {
+                            it != UserHandleCompat.myUserId()
+                        }
+                    val packageLine =
+                        if (otherUser == null) {
+                            app.packageName
+                        } else {
+                            app.packageName + "  \u00b7  " +
+                                stringResource(R.string.app_row_user, otherUser)
+                        }
                     SegmentedCard {
                         ListItem(
-                            modifier = Modifier.clickable { setGrant(pi, !granted) },
-                            leadingContent = { AppIcon(pi) },
-                            headlineContent = { Text(appLabel(pm, pi)) },
+                            modifier = Modifier.clickable(enabled = !busy) {
+                                requestGrant(app, !granted)
+                            },
+                            leadingContent = {
+                                if (info != null) AppIcon(info) else AppIcon(app.packageName)
+                            },
+                            headlineContent = { Text(app.label) },
                             supportingContent = {
-                                AppRowLine(pi.packageLine()) {
-                                    AppStatusChips(pi, hidden = false)
+                                AppRowLine(packageLine) {
+                                    if (info != null) {
+                                        AppStatusChips(info, hidden = false)
+                                    }
                                     ExpressiveSwitch(
                                         checked = granted,
-                                        onCheckedChange = { checked -> setGrant(pi, checked) }
+                                        enabled = !busy,
+                                        onCheckedChange = { checked -> requestGrant(app, checked) }
                                     )
                                 }
                             },
@@ -409,5 +484,47 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 modifier = Modifier.align(Alignment.BottomEnd)
             )
         }
+    }
+
+    pending?.let { request ->
+        AppAlertDialog(
+            onDismissRequest = { pending = null },
+            title = {
+                Text(
+                    stringResource(
+                        if (request.grant) R.string.dhizuku_grant_confirm_title
+                        else R.string.dhizuku_apps_revoke_title
+                    )
+                )
+            },
+            text = {
+                Text(
+                    stringResource(
+                        if (request.grant) R.string.dhizuku_grant_confirm_message
+                        else R.string.dhizuku_apps_revoke_message,
+                        request.app.label
+                    )
+                )
+            },
+            confirmButton = {
+                PillButton(onClick = {
+                    val confirmed = request
+                    pending = null
+                    applyGrant(confirmed.app, confirmed.grant)
+                }) {
+                    Text(
+                        stringResource(
+                            if (request.grant) R.string.dhizuku_request_allow
+                            else R.string.dhizuku_allowed_apps_revoke
+                        )
+                    )
+                }
+            },
+            dismissButton = {
+                PillButtonQuiet(onClick = { pending = null }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
     }
 }
