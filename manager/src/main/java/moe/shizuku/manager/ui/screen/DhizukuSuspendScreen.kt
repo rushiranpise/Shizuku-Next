@@ -70,9 +70,10 @@ private enum class SuspendKindFilter { ALL, USER, SYSTEM }
 private enum class SuspendStateFilter { ALL, SUSPENDED, NOT_SUSPENDED }
 
 /**
- * Switches installed apps on and off for Device Owner suspension. This is a full app list with the
- * same search, filters, sort, card rows and switches as the other app lists. Boot-critical packages
- * are not listed, and the apply path checks them again.
+ * Switches installed apps on and off for device policy suspension. Works for both Device Owner
+ * and Profile Owner. This is a full app list with the same search, filters, sort, card rows and
+ * switches as the other app lists. Boot-critical packages are not listed, and the apply path
+ * checks them again.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

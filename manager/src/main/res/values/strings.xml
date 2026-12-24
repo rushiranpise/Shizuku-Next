@@ -1847,7 +1847,7 @@
     </plurals>
     <string name="dhizuku_grants_separate_note">Dhizuku access and Shizuku access are separate. Revoking here does not change Shizuku access.</string>
     <string name="dhizuku_labs_title">Dhizuku Labs</string>
-    <string name="dhizuku_labs_summary">Sharing, limited mode, app freezing, and Device Owner controls for screen capture, USB file transfer, and suspended apps.</string>
+    <string name="dhizuku_labs_summary">Sharing, limited mode, app freezing, suspended apps, and Device Owner controls for screen capture and USB file transfer.</string>
     <string name="dhizuku_labs_needs_owner">Device Owner controls need Shizuku-Next as the Device Owner.</string>
     <string name="dhizuku_admin_section">Device Owner controls</string>
     <string name="dhizuku_dpm_freeze_title">Freeze with device policy</string>

@@ -71,9 +71,9 @@ private fun sharingSummary(state: DhizukuLabsState): Int = when {
 
 /**
  * Dhizuku settings that do not sit on the main Dhizuku screen: sharing access with allowed apps,
- * limited mode, freezing with device policy, and the Device Owner controls. Freezing works for
- * both Device Owner and Profile Owner, so its switch sits with the general settings. The other
- * controls need real Device Owner access. Ported from ShizukuPlus.
+ * limited mode, freezing with device policy, suspended apps, and the Device Owner controls.
+ * Freezing and suspending work for both Device Owner and Profile Owner, so they sit with the
+ * general settings. Screen capture and USB need real Device Owner access. Ported from ShizukuPlus.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,7 +102,7 @@ fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenSuspend: () -
                     dpmFreeze = ShizukuSettings.isDpmFreezeEnabled(),
                     screenCaptureDisabled = deviceOwner && DhizukuAdminControls.isScreenCaptureDisabled(appContext),
                     usbBlocked = deviceOwner && DhizukuAdminControls.isUsbFileTransferBlocked(appContext),
-                    suspendedCount = if (deviceOwner) DhizukuAdminControls.suspendedPackages(appContext).size else 0
+                    suspendedCount = if (owner) DhizukuAdminControls.suspendedPackages(appContext).size else 0
                 )
             }
         state = loaded
@@ -221,6 +221,34 @@ fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenSuspend: () -
                             }
                         )
                     }
+                    item {
+                        SegmentedListItem(
+                            modifier = Modifier.televisionReturnFocus(Detail.DHIZUKU_SUSPEND),
+                            centerSlots = true,
+                            enabled = state.owner && !busy,
+                            headlineContent = { Text(stringResource(R.string.dhizuku_suspended_title)) },
+                            supportingContent = {
+                                Text(
+                                    if (state.suspendedCount > 0) {
+                                        pluralStringResource(
+                                            R.plurals.dhizuku_suspended_count,
+                                            state.suspendedCount,
+                                            state.suspendedCount
+                                        )
+                                    } else {
+                                        stringResource(R.string.dhizuku_suspended_none)
+                                    }
+                                )
+                            },
+                            trailingContent = {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = onOpenSuspend
+                        )
+                    }
                 }
             }
 
@@ -261,34 +289,6 @@ fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenSuspend: () -
                             switchState = state.usbBlocked,
                             switchEnabled = state.deviceOwner && !busy,
                             onSwitchChange = { changeUsbFileTransfer(it) }
-                        )
-                    }
-                    item {
-                        SegmentedListItem(
-                            modifier = Modifier.televisionReturnFocus(Detail.DHIZUKU_SUSPEND),
-                            centerSlots = true,
-                            enabled = state.deviceOwner && !busy,
-                            headlineContent = { Text(stringResource(R.string.dhizuku_suspended_title)) },
-                            supportingContent = {
-                                Text(
-                                    if (state.suspendedCount > 0) {
-                                        pluralStringResource(
-                                            R.plurals.dhizuku_suspended_count,
-                                            state.suspendedCount,
-                                            state.suspendedCount
-                                        )
-                                    } else {
-                                        stringResource(R.string.dhizuku_suspended_none)
-                                    }
-                                )
-                            },
-                            trailingContent = {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null
-                                )
-                            },
-                            onClick = onOpenSuspend
                         )
                     }
                 }

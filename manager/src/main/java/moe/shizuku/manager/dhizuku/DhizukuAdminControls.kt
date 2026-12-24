@@ -10,8 +10,9 @@ import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.utils.UserHandleCompat
 
 /**
- * Device Owner controls ported from ShizukuPlus: block screen capture, block USB file transfer
- * and manage suspended apps.
+ * Device policy controls ported from ShizukuPlus: block screen capture, block USB file transfer
+ * and manage suspended apps. Screen capture and USB need Device Owner access; suspension works
+ * for both Device Owner and Profile Owner.
  *
  * Suspending never accepts a boot-critical package. The app picker hides them, and the check
  * runs again here, so a stale or tampered selection cannot suspend System UI or Settings.
