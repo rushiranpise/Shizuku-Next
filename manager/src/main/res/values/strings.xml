@@ -1783,13 +1783,13 @@
     <string name="dhizuku_device_owner_desc">Required for Dhizuku mode to share Device Owner access with allowed apps.</string>
     <string name="dhizuku_device_owner_enabled">Dhizuku Device Owner enabled</string>
     <string name="dhizuku_device_owner_disabled">Dhizuku Device Owner disabled</string>
-    <string name="dhizuku_mode_switch">Dhizuku mode</string>
-    <string name="dhizuku_mode_on_summary">Allowed apps can use Device Owner access. Each app needs its own Dhizuku grant.</string>
-    <string name="dhizuku_mode_off_summary">Allowed apps cannot use Dhizuku access.</string>
+    <string name="dhizuku_mode_switch">Share Device Owner access</string>
+    <string name="dhizuku_mode_on_summary">Allowed apps can use Device Owner access through Dhizuku. Each app needs its own grant.</string>
+    <string name="dhizuku_mode_off_summary">Allowed apps cannot use Device Owner access. The Device Owner controls below still work.</string>
     <string name="dhizuku_status_active">Device Owner: active</string>
     <string name="dhizuku_status_active_limited">Profile Owner: active (limited mode)</string>
     <string name="dhizuku_status_not_set">Device Owner: not set</string>
-    <string name="dhizuku_status_not_set_summary">Set Shizuku-Next as Device Owner to turn on Dhizuku mode.</string>
+    <string name="dhizuku_status_not_set_summary">Set Shizuku-Next as Device Owner to share Device Owner access with allowed apps.</string>
     <string name="dhizuku_setup_title">Set up Device Owner</string>
     <string name="dhizuku_setup_choice_message">Shizuku-Next must be the Device Owner to use Dhizuku mode. Activate it from this phone, or set it up with a command from a computer.</string>
     <string name="dhizuku_setup_message">Run this command once from a computer with USB debugging on:</string>

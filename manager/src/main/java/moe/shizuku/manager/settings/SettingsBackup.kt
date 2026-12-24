@@ -82,6 +82,8 @@ object SettingsBackup {
         // Owner activation bookkeeping describes this device, not a setting.
         "owner_activation_baseline",
         "owner_activation_setup_flip_user",
+        // Remembers a manual sharing switch-off on this device; owner activation resets it.
+        "dhizuku_sharing_user_disabled",
         "persist_adb_port",
         "persist_adb_port_auto",
         "persist_adb_port_declined",

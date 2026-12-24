@@ -148,6 +148,9 @@ public class ShizukuSettings {
 
         /** Whether the experimental Profile Owner mode is offered when Device Owner is blocked. */
         public static final String KEY_DHIZUKU_LIMITED_MODE = "dhizuku_limited_mode";
+
+        /** Whether the user turned Dhizuku sharing off by hand; stops auto-enable from turning it on again. */
+        public static final String KEY_DHIZUKU_SHARING_USER_DISABLED = "dhizuku_sharing_user_disabled";
     }
 
     public static class UpdateMode {
@@ -895,6 +898,16 @@ public class ShizukuSettings {
     public static void setDhizukuModeEnabled(boolean enable) {
         SharedPreferences p = getPreferences();
         if (p != null) p.edit().putBoolean(Keys.KEY_DHIZUKU_MODE, enable).apply();
+    }
+
+    public static boolean isDhizukuSharingUserDisabled() {
+        SharedPreferences p = getPreferences();
+        return p != null && p.getBoolean(Keys.KEY_DHIZUKU_SHARING_USER_DISABLED, false);
+    }
+
+    public static void setDhizukuSharingUserDisabled(boolean disabled) {
+        SharedPreferences p = getPreferences();
+        if (p != null) p.edit().putBoolean(Keys.KEY_DHIZUKU_SHARING_USER_DISABLED, disabled).apply();
     }
 
     public static boolean isDhizukuLimitedModeEnabled() {
