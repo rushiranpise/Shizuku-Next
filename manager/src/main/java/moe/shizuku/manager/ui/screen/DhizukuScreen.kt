@@ -21,6 +21,8 @@ import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -66,7 +68,6 @@ import moe.shizuku.manager.ui.televisionReturnFocus
 private data class DhizukuUiState(
     val active: Boolean = false,
     val profileOwner: Boolean = false,
-    val modeEnabled: Boolean = false,
     val limitedMode: Boolean = false,
     val grants: List<Pair<String, Int>> = emptyList(),
     val canActivate: Boolean = false
@@ -74,7 +75,6 @@ private data class DhizukuUiState(
 
 /** The dialog that is open over the screen, if any. */
 private sealed interface DhizukuDialog {
-    data class Setup(val command: String) : DhizukuDialog
     data class SetupCommand(val command: String) : DhizukuDialog
     data class ConfirmActivation(val mode: OwnerActivation.Mode) : DhizukuDialog
     object ConfirmLimited : DhizukuDialog
@@ -87,7 +87,7 @@ private sealed interface DhizukuDialog {
 }
 
 /**
- * Dhizuku Mode settings, ported from ShizukuPlus.
+ * Dhizuku settings, ported from ShizukuPlus.
  *
  * Shows whether this app is the Device Owner, lets Shizuku activate it from the phone when
  * possible, opens the Allowed apps screen for the Dhizuku grants, and opens Dhizuku Labs for the
@@ -121,7 +121,6 @@ fun DhizukuScreen(
                 DhizukuUiState(
                     active = active,
                     profileOwner = profileOwner,
-                    modeEnabled = ShizukuSettings.isDhizukuModeEnabled(),
                     limitedMode = ShizukuSettings.isDhizukuLimitedModeEnabled(),
                     grants = DhizukuGrants.all(),
                     canActivate = OwnerActivation.serverCanActivate()
@@ -177,14 +176,6 @@ fun DhizukuScreen(
     fun setupCommand(): String {
         val component = "${context.packageName}/${DhizukuAdminReceiver::class.java.name}"
         return "adb shell dpm set-device-owner $component"
-    }
-
-    fun openSetupDialog() {
-        dialog = if (state.canActivate) {
-            DhizukuDialog.Setup(setupCommand())
-        } else {
-            DhizukuDialog.SetupCommand(setupCommand())
-        }
     }
 
     fun copyCommand(command: String) {
@@ -263,14 +254,6 @@ fun DhizukuScreen(
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
             item {
-                Text(
-                    text = stringResource(R.string.dhizuku_summary),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-
-            item {
                 SegmentedColumn {
                     item {
                         SegmentedListItem(
@@ -297,50 +280,13 @@ fun DhizukuScreen(
                             }
                         )
                     }
-                    item {
-                        SegmentedListItem(
-                            centerSlots = true,
-                            headlineContent = {
-                                Text(
-                                    stringResource(
-                                        if (state.profileOwner) R.string.dhizuku_mode_switch_limited
-                                        else R.string.dhizuku_mode_switch
-                                    )
-                                )
-                            },
-                            supportingContent = {
-                                Text(
-                                    stringResource(
-                                        when {
-                                            !state.active && state.modeEnabled ->
-                                                R.string.dhizuku_mode_on_no_owner_summary
-                                            state.profileOwner && state.modeEnabled ->
-                                                R.string.dhizuku_mode_on_summary_limited
-                                            state.profileOwner -> R.string.dhizuku_mode_off_summary_limited
-                                            state.modeEnabled -> R.string.dhizuku_mode_on_summary
-                                            else -> R.string.dhizuku_mode_off_summary
-                                        }
-                                    )
-                                )
-                            },
-                            switchState = state.modeEnabled,
-                            onSwitchChange = { checked ->
-                                if (!state.active && checked) {
-                                    openSetupDialog()
-                                } else {
-                                    DhizukuMode.setSharingEnabled(checked)
-                                    state = state.copy(modeEnabled = checked)
-                                }
-                            }
-                        )
-                    }
                 }
             }
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!state.active) {
+                    if (!state.active) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             PillButton(
                                 onClick = { requestDeviceOwnerActivation() },
                                 enabled = state.canActivate && !busy
@@ -350,15 +296,18 @@ fun DhizukuScreen(
                             PillButtonQuiet(onClick = { dialog = DhizukuDialog.SetupCommand(setupCommand()) }) {
                                 Text(stringResource(R.string.dhizuku_setup_button))
                             }
-                        } else {
-                            PillButtonQuiet(onClick = { dialog = DhizukuDialog.ConfirmClearOwner }, enabled = !busy) {
-                                Text(
-                                    stringResource(
-                                        if (state.profileOwner) R.string.dhizuku_clear_profile_owner_title
-                                        else R.string.dhizuku_clear_owner_title
-                                    )
-                                )
-                            }
+                        }
+                    } else {
+                        Button(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { dialog = DhizukuDialog.ConfirmClearOwner },
+                            enabled = !busy,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError
+                            )
+                        ) {
+                            Text(stringResource(R.string.dhizuku_uninstall))
                         }
                     }
                     if (!state.active && !state.canActivate) {
@@ -375,38 +324,19 @@ fun DhizukuScreen(
                 SegmentedColumn {
                     item {
                         SegmentedListItem(
+                            modifier = Modifier.televisionReturnFocus(Detail.DHIZUKU_LABS),
                             centerSlots = true,
-                            headlineContent = { Text(stringResource(R.string.dhizuku_limited_mode_switch)) },
-                            supportingContent = { Text(stringResource(R.string.dhizuku_limited_mode_summary)) },
-                            switchState = state.limitedMode,
-                            onSwitchChange = { checked ->
-                                ShizukuSettings.setDhizukuLimitedModeEnabled(checked)
-                                state = state.copy(limitedMode = checked)
-                            }
+                            leadingContent = { Icon(Icons.Outlined.Science, contentDescription = null) },
+                            headlineContent = { Text(stringResource(R.string.dhizuku_labs_title)) },
+                            supportingContent = { Text(stringResource(R.string.dhizuku_labs_summary)) },
+                            trailingContent = {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = onOpenLabs
                         )
-                    }
-                }
-            }
-
-            if (state.active && !state.profileOwner) {
-                item {
-                    SegmentedColumn {
-                        item {
-                            SegmentedListItem(
-                                modifier = Modifier.televisionReturnFocus(Detail.DHIZUKU_LABS),
-                                centerSlots = true,
-                                leadingContent = { Icon(Icons.Outlined.Science, contentDescription = null) },
-                                headlineContent = { Text(stringResource(R.string.dhizuku_labs_title)) },
-                                supportingContent = { Text(stringResource(R.string.dhizuku_labs_summary)) },
-                                trailingContent = {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        contentDescription = null
-                                    )
-                                },
-                                onClick = onOpenLabs
-                            )
-                        }
                     }
                 }
             }
@@ -456,27 +386,6 @@ fun DhizukuScreen(
 
     when (val shown = dialog) {
         null -> Unit
-        is DhizukuDialog.Setup -> {
-            AppAlertDialog(
-                onDismissRequest = { dialog = null },
-                title = { Text(stringResource(R.string.dhizuku_setup_title)) },
-                text = { Text(stringResource(R.string.dhizuku_setup_choice_message)) },
-                confirmButton = {
-                    PillButton(onClick = {
-                        dialog = null
-                        requestDeviceOwnerActivation()
-                    }) { Text(stringResource(R.string.dhizuku_setup_activate_now)) }
-                },
-                dismissButton = {
-                    PillButtonQuiet(onClick = { dialog = DhizukuDialog.SetupCommand(shown.command) }) {
-                        Text(stringResource(R.string.dhizuku_setup_use_computer))
-                    }
-                    PillButtonQuiet(onClick = { dialog = null }) {
-                        Text(stringResource(android.R.string.cancel))
-                    }
-                }
-            )
-        }
         is DhizukuDialog.SetupCommand -> {
             AppAlertDialog(
                 onDismissRequest = { dialog = null },

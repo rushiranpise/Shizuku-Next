@@ -143,7 +143,7 @@ public class ShizukuSettings {
         /** Whether the guided first-run setup has been completed or skipped. */
         public static final String KEY_SETUP_DONE = "setup_done";
 
-        /** Whether Dhizuku Mode is enabled (shares Device Owner access with granted apps). */
+        /** Whether Dhizuku is enabled (shares Device Owner access with granted apps). */
         public static final String KEY_DHIZUKU_MODE = "dhizuku_mode";
 
         /** Whether the experimental Profile Owner mode is offered when Device Owner is blocked. */

@@ -266,7 +266,7 @@
             android:exported="false" />
         <!-- Dhizuku-API 2.5+ clients start <owner>.action.REQUEST_DHIZUKU_PERMISSION when
              this app is Device Owner. Export has no permission: any client app must be able
-             to start it. It denies silently unless Dhizuku Mode is on. -->
+             to start it. It denies silently unless Dhizuku is on. -->
         <activity
             android:name=".dhizuku.DhizukuRequestPermissionActivity"
             android:excludeFromRecents="true"
@@ -358,7 +358,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Device Admin receiver for Dhizuku Mode. -->
+        <!-- Device Admin receiver for Dhizuku. -->
         <receiver
             android:name=".dhizuku.DhizukuAdminReceiver"
             android:description="@string/dhizuku_device_owner_desc"

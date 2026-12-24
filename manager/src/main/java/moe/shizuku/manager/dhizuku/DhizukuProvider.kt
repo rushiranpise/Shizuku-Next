@@ -29,7 +29,7 @@ import moe.shizuku.manager.utils.Diag
 /**
  * Answers Dhizuku clients at the Device Owner's provider authority.
  *
- * Dhizuku Mode makes Shizuku-Next the Device Owner and shares that privilege with apps the user
+ * Dhizuku makes Shizuku-Next the Device Owner and shares that privilege with apps the user
  * grants. Ported from ShizukuPlus but with two fixes: grants are kept only in [DhizukuGrants],
  * separate from Shizuku grants, and the full Dhizuku v2 protocol (version code 12 / API 0.3.0)
  * is implemented, including remoteProcess, UserService and lock task mode listeners.

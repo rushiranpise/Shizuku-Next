@@ -6,7 +6,7 @@ import android.os.Process
 import moe.shizuku.manager.ShizukuSettings
 
 /**
- * The shared checks for Dhizuku Mode.
+ * The shared checks for Dhizuku.
  *
  * Dhizuku access is checked only here and only against [DhizukuGrants]. The Shizuku manager's
  * own grants are not consulted, so one permission can never turn into the other.
@@ -68,7 +68,7 @@ object DhizukuMode {
         val uid = Binder.getCallingUid()
         if (!isActive(context)) {
             throw SecurityException(
-                if (OwnerActivation.isOwner(context)) "Dhizuku Mode is off"
+                if (OwnerActivation.isOwner(context)) "Dhizuku is off"
                 else "Shizuku-Next is not the Device Owner"
             )
         }

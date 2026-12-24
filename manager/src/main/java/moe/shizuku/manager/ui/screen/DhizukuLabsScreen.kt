@@ -1,6 +1,7 @@
 package moe.shizuku.manager.ui.screen
 
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,6 +38,7 @@ import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.dhizuku.DhizukuAdminControls
+import moe.shizuku.manager.dhizuku.DhizukuMode
 import moe.shizuku.manager.dhizuku.OwnerActivation
 import moe.shizuku.manager.ui.Detail
 import moe.shizuku.manager.ui.component.SegmentedColumn
@@ -45,17 +47,31 @@ import moe.shizuku.manager.ui.televisionReturnFocus
 
 private data class DhizukuLabsState(
     val loaded: Boolean = false,
-    val active: Boolean = false,
+    val deviceOwner: Boolean = false,
+    val profileOwner: Boolean = false,
+    val owner: Boolean = false,
+    val modeEnabled: Boolean = false,
+    val limitedMode: Boolean = false,
     val dpmFreeze: Boolean = true,
     val screenCaptureDisabled: Boolean = false,
     val usbBlocked: Boolean = false,
     val suspendedCount: Int = 0
 )
 
+@StringRes
+private fun sharingSummary(state: DhizukuLabsState): Int = when {
+    !state.owner && state.modeEnabled -> R.string.dhizuku_mode_on_no_owner_summary
+    !state.owner -> R.string.dhizuku_status_not_set_summary
+    state.profileOwner && state.modeEnabled -> R.string.dhizuku_mode_on_summary_limited
+    state.profileOwner -> R.string.dhizuku_mode_off_summary_limited
+    state.modeEnabled -> R.string.dhizuku_mode_on_summary
+    else -> R.string.dhizuku_mode_off_summary
+}
+
 /**
- * Device Owner controls, kept on their own screen so the Dhizuku mode screen stays about
- * sharing access with allowed apps. These controls need real Device Owner access, so limited
- * Profile Owner mode does not open this screen. Ported from ShizukuPlus's Device Owner tools.
+ * Dhizuku settings that do not sit on the main Dhizuku screen: sharing access with allowed apps,
+ * limited mode, and the Device Owner controls. Device Owner controls need real Device Owner
+ * access, so limited Profile Owner mode does not enable them. Ported from ShizukuPlus.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,10 +89,15 @@ fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenSuspend: () -
             withContext(Dispatchers.IO) {
                 val appContext = context.applicationContext
                 val owner = OwnerActivation.isOwner(appContext)
-                val deviceOwner = owner && !OwnerActivation.isProfileOwner(appContext)
+                val profileOwner = OwnerActivation.isProfileOwner(appContext)
+                val deviceOwner = owner && !profileOwner
                 DhizukuLabsState(
                     loaded = true,
-                    active = deviceOwner,
+                    deviceOwner = deviceOwner,
+                    profileOwner = profileOwner,
+                    owner = owner,
+                    modeEnabled = ShizukuSettings.isDhizukuModeEnabled(),
+                    limitedMode = ShizukuSettings.isDhizukuLimitedModeEnabled(),
                     dpmFreeze = ShizukuSettings.isDpmFreezeEnabled(),
                     screenCaptureDisabled = deviceOwner && DhizukuAdminControls.isScreenCaptureDisabled(appContext),
                     usbBlocked = deviceOwner && DhizukuAdminControls.isUsbFileTransferBlocked(appContext),
@@ -88,6 +109,12 @@ fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenSuspend: () -
 
     fun toast(message: String, long: Boolean = false) {
         Toast.makeText(context, message, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+    }
+
+    fun changeSharing(enabled: Boolean) {
+        if (busy || !state.owner) return
+        DhizukuMode.setSharingEnabled(enabled)
+        state = state.copy(modeEnabled = enabled)
     }
 
     fun changeScreenCapture(disabled: Boolean) {
@@ -146,7 +173,44 @@ fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenSuspend: () -
             contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottomPadding),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            if (state.loaded && !state.active) {
+            item {
+                SegmentedColumn {
+                    item {
+                        SegmentedListItem(
+                            centerSlots = true,
+                            headlineContent = {
+                                Text(
+                                    stringResource(
+                                        if (state.profileOwner) R.string.dhizuku_mode_switch_limited
+                                        else R.string.dhizuku_mode_switch
+                                    )
+                                )
+                            },
+                            supportingContent = {
+                                Text(stringResource(sharingSummary(state)))
+                            },
+                            switchState = state.modeEnabled,
+                            switchEnabled = state.owner && !busy,
+                            onSwitchChange = { changeSharing(it) }
+                        )
+                    }
+                    item {
+                        SegmentedListItem(
+                            centerSlots = true,
+                            headlineContent = { Text(stringResource(R.string.dhizuku_limited_mode_switch)) },
+                            supportingContent = { Text(stringResource(R.string.dhizuku_limited_mode_summary)) },
+                            switchState = state.limitedMode,
+                            switchEnabled = !busy,
+                            onSwitchChange = { checked ->
+                                ShizukuSettings.setDhizukuLimitedModeEnabled(checked)
+                                state = state.copy(limitedMode = checked)
+                            }
+                        )
+                    }
+                }
+            }
+
+            if (state.loaded && !state.deviceOwner) {
                 item {
                     Text(
                         text = stringResource(R.string.dhizuku_labs_needs_owner),
@@ -171,7 +235,7 @@ fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenSuspend: () -
                             headlineContent = { Text(stringResource(R.string.dhizuku_dpm_freeze_title)) },
                             supportingContent = { Text(stringResource(R.string.dhizuku_dpm_freeze_summary)) },
                             switchState = state.dpmFreeze,
-                            switchEnabled = state.active && !busy,
+                            switchEnabled = state.deviceOwner && !busy,
                             onSwitchChange = { checked ->
                                 ShizukuSettings.setDpmFreezeEnabled(checked)
                                 state = state.copy(dpmFreeze = checked)
@@ -184,7 +248,7 @@ fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenSuspend: () -
                             headlineContent = { Text(stringResource(R.string.dhizuku_screencap_title)) },
                             supportingContent = { Text(stringResource(R.string.dhizuku_screencap_summary)) },
                             switchState = state.screenCaptureDisabled,
-                            switchEnabled = state.active && !busy,
+                            switchEnabled = state.deviceOwner && !busy,
                             onSwitchChange = { changeScreenCapture(it) }
                         )
                     }
@@ -194,7 +258,7 @@ fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenSuspend: () -
                             headlineContent = { Text(stringResource(R.string.dhizuku_usb_title)) },
                             supportingContent = { Text(stringResource(R.string.dhizuku_usb_summary)) },
                             switchState = state.usbBlocked,
-                            switchEnabled = state.active && !busy,
+                            switchEnabled = state.deviceOwner && !busy,
                             onSwitchChange = { changeUsbFileTransfer(it) }
                         )
                     }
@@ -202,7 +266,7 @@ fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenSuspend: () -
                         SegmentedListItem(
                             modifier = Modifier.televisionReturnFocus(Detail.DHIZUKU_SUSPEND),
                             centerSlots = true,
-                            enabled = state.active && !busy,
+                            enabled = state.deviceOwner && !busy,
                             headlineContent = { Text(stringResource(R.string.dhizuku_suspended_title)) },
                             supportingContent = {
                                 Text(

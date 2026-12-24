@@ -7,7 +7,7 @@ import android.os.Build
 import android.widget.Toast
 import moe.shizuku.manager.R
 
-/** Device Admin receiver for Dhizuku Mode. Ported from ShizukuPlus. */
+/** Device Admin receiver for Dhizuku. Ported from ShizukuPlus. */
 class DhizukuAdminReceiver : DeviceAdminReceiver() {
     override fun onEnabled(context: Context, intent: Intent) {
         super.onEnabled(context, intent)

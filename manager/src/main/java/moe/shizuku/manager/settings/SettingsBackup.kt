@@ -32,7 +32,7 @@ import java.util.Locale
  * boot, the hiding originals - is left out on purpose: those are facts about this install, not
  * settings.
  *
- * The Dhizuku mode switches (KEY_DHIZUKU_MODE and the limited mode and manual-off keys) are user
+ * The Dhizuku switches (KEY_DHIZUKU_MODE and the limited mode and manual-off keys) are user
  * settings and travel in the file. The grants file and the owner role stay on this device, and
  * after a restore sharing is put back in step with whichever owner this install has.
  */

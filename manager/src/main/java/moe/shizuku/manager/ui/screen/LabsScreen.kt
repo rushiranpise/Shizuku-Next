@@ -360,7 +360,7 @@ private fun activeFeatures(context: Context): Set<Detail> = buildSet {
         add(Detail.ACCESSIBILITY)
     }
 
-    // Dhizuku mode is doing something when it is switched on and Shizuku-Next is the owner.
+    // Dhizuku is doing something when it is switched on and Shizuku-Next is the owner.
     if (DhizukuMode.isActive(context)) add(Detail.DHIZUKU_MODE)
 }
 

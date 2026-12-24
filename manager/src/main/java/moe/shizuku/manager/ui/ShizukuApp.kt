@@ -253,10 +253,10 @@ enum class Detail(
     /** Device Owner sharing for Dhizuku apps, with its own separate grant list. */
     DHIZUKU_MODE,
 
-    /** App grant list for Dhizuku access, opened from Dhizuku mode. */
+    /** App grant list for Dhizuku access, opened from Dhizuku. */
     DHIZUKU_GRANTS(backTo = DHIZUKU_MODE),
 
-    /** Device Owner controls opened from Dhizuku mode. */
+    /** Device Owner controls opened from Dhizuku. */
     DHIZUKU_LABS(backTo = DHIZUKU_MODE),
 
     /** App picker for Device Owner suspended apps, opened from Dhizuku Labs. */
