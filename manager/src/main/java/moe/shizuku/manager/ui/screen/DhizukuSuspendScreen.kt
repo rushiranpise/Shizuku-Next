@@ -32,6 +32,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,6 +46,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -80,6 +83,7 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var suspended by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
+    var refresh by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var searchOpen by remember { mutableStateOf(false) }
     var kind by remember { mutableStateOf(SuspendKindFilter.ALL) }
@@ -87,7 +91,9 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
     // The order this list was last left in. Defaults to A-Z.
     val sort = rememberAppSort("DHIZUKU_SUSPEND")
 
-    LaunchedEffect(Unit) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
+
+    LaunchedEffect(refresh) {
         val state =
             withContext(Dispatchers.IO) {
                 DhizukuAdminControls.suspendPickerState(context.applicationContext)
@@ -142,10 +148,9 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
         busy = true
         val appContext = context.applicationContext
         scope.launch {
-            val desired = if (suspend) suspended + app.packageName else suspended - app.packageName
             val result =
                 withContext(Dispatchers.IO) {
-                    DhizukuAdminControls.applySuspendedPackages(appContext, desired)
+                    DhizukuAdminControls.setPackageSuspended(appContext, app.packageName, suspend)
                 }
             val refreshed =
                 withContext(Dispatchers.IO) {
@@ -366,6 +371,7 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                         R.string.dhizuku_suspended_none
                                     stateFilter == SuspendStateFilter.NOT_SUSPENDED ->
                                         R.string.dhizuku_suspend_empty_not_suspended
+                                    kind != SuspendKindFilter.ALL -> R.string.apps_filter_empty
                                     else -> R.string.dhizuku_suspend_picker_empty
                                 }
                             ),

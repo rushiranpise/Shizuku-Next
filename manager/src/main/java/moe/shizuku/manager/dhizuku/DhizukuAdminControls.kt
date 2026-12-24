@@ -115,7 +115,11 @@ object DhizukuAdminControls {
     private fun isSuspended(info: PackageInfo): Boolean =
         ((info.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SUSPENDED) != 0
 
-    fun applySuspendedPackages(context: Context, desired: Set<String>): SuspendResult {
+    /**
+     * Suspends or unsuspends one package from the current system state, so another app changed
+     * outside this screen is never rewritten from a stale list. Boot-critical packages are refused.
+     */
+    fun setPackageSuspended(context: Context, packageName: String, suspend: Boolean): SuspendResult {
         return try {
             val appContext = context.applicationContext
             val dpm = appContext.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
@@ -127,6 +131,8 @@ object DhizukuAdminControls {
                     .map { it.packageName }
                     .toSet()
             val currentlySuspended = apps.filter { isSuspended(it) }.map { it.packageName }.toSet()
+            val desired =
+                if (suspend) currentlySuspended + packageName else currentlySuspended - packageName
             val plan = planSuspension(installed, currentlySuspended, desired, bootCritical)
             val failed = mutableListOf<String>()
             if (plan.toUnsuspend.isNotEmpty()) {
