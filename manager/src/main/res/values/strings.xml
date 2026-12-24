@@ -763,6 +763,18 @@
     <string name="app_management_action_select_all">Select all</string>
     <string name="app_management_action_grant">Grant</string>
     <string name="app_management_action_revoke">Revoke</string>
+    <string name="apps_freeze_menu">Freeze actions</string>
+    <string name="apps_freeze_action">Freeze</string>
+    <string name="apps_unfreeze_action">Unfreeze</string>
+    <plurals name="apps_freeze_done">
+        <item quantity="one">%1$d app frozen</item>
+        <item quantity="other">%1$d apps frozen</item>
+    </plurals>
+    <plurals name="apps_unfreeze_done">
+        <item quantity="one">%1$d app unfrozen</item>
+        <item quantity="other">%1$d apps unfrozen</item>
+    </plurals>
+    <string name="apps_freeze_partial">Changed %1$d of %2$d apps</string>
     <string name="app_management_batch_grant_title">Grant permission</string>
     <string name="app_management_batch_revoke_title">Revoke permission</string>
     <string name="app_management_batch_message">Apply to %1$d selected app(s)?</string>
@@ -1852,6 +1864,8 @@
     <string name="dhizuku_labs_summary">Device Owner controls for screen capture, USB file transfer, and suspended apps.</string>
     <string name="dhizuku_labs_needs_owner">These controls need Shizuku-Next as the Device Owner.</string>
     <string name="dhizuku_admin_section">Device Owner controls</string>
+    <string name="dhizuku_dpm_freeze_title">Freeze with Device Owner</string>
+    <string name="dhizuku_dpm_freeze_summary">When Shizuku-Next is the Device Owner, Freeze in the app list uses device policy suspension instead of the Shizuku command. Suspended apps keep their data.</string>
     <string name="dhizuku_screencap_title">Block screen capture</string>
     <string name="dhizuku_screencap_summary">Turn off screenshots and screen recording for the whole device.</string>
     <string name="dhizuku_screencap_on">Screen capture blocked</string>

@@ -151,6 +151,9 @@ public class ShizukuSettings {
 
         /** Whether the user turned Dhizuku sharing off by hand; stops auto-enable from turning it on again. */
         public static final String KEY_DHIZUKU_SHARING_USER_DISABLED = "dhizuku_sharing_user_disabled";
+
+        /** Whether Freeze uses Device Owner suspension when Shizuku-Next is the owner. */
+        public static final String KEY_DPM_FREEZE_ENABLED = "dpm_freeze_enabled";
     }
 
     public static class UpdateMode {
@@ -918,5 +921,19 @@ public class ShizukuSettings {
     public static void setDhizukuLimitedModeEnabled(boolean enable) {
         SharedPreferences p = getPreferences();
         if (p != null) p.edit().putBoolean(Keys.KEY_DHIZUKU_LIMITED_MODE, enable).apply();
+    }
+
+    /**
+     * Freeze with Device Owner is on by default. When on and Shizuku-Next is the owner, Freeze in
+     * the app list suspends the app through device policy instead of the Shizuku command.
+     */
+    public static boolean isDpmFreezeEnabled() {
+        SharedPreferences p = getPreferences();
+        return p == null || p.getBoolean(Keys.KEY_DPM_FREEZE_ENABLED, true);
+    }
+
+    public static void setDpmFreezeEnabled(boolean enable) {
+        SharedPreferences p = getPreferences();
+        if (p != null) p.edit().putBoolean(Keys.KEY_DPM_FREEZE_ENABLED, enable).apply();
     }
 }

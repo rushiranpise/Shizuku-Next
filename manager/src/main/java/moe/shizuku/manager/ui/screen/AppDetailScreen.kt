@@ -66,6 +66,7 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.files.AppDataArchive
 import moe.shizuku.manager.files.FileOperations
 import moe.shizuku.manager.manage.AppDetail
+import moe.shizuku.manager.manage.AppFreeze
 import moe.shizuku.manager.manage.AppOp
 import moe.shizuku.manager.manage.FirewallKey
 import moe.shizuku.manager.manage.AppPermission
@@ -567,7 +568,7 @@ fun AppDetailScreen(
                                             if (app.suspended) R.string.app_action_unsuspend
                                             else R.string.app_action_suspend
                                         ) {
-                                            PackageTools.setSuspended(context, packageName, !app.suspended, userId)
+                                            AppFreeze.setFrozen(context, packageName, app.uid, !app.suspended)
                                         }
                                     }
                                 }

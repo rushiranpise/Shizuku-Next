@@ -35,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.dhizuku.DhizukuAdminControls
 import moe.shizuku.manager.dhizuku.OwnerActivation
 import moe.shizuku.manager.ui.Detail
@@ -45,6 +46,7 @@ import moe.shizuku.manager.ui.televisionReturnFocus
 private data class DhizukuLabsState(
     val loaded: Boolean = false,
     val active: Boolean = false,
+    val dpmFreeze: Boolean = true,
     val screenCaptureDisabled: Boolean = false,
     val usbBlocked: Boolean = false,
     val suspendedCount: Int = 0
@@ -75,6 +77,7 @@ fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenSuspend: () -
                 DhizukuLabsState(
                     loaded = true,
                     active = deviceOwner,
+                    dpmFreeze = ShizukuSettings.isDpmFreezeEnabled(),
                     screenCaptureDisabled = deviceOwner && DhizukuAdminControls.isScreenCaptureDisabled(appContext),
                     usbBlocked = deviceOwner && DhizukuAdminControls.isUsbFileTransferBlocked(appContext),
                     suspendedCount = if (deviceOwner) DhizukuAdminControls.suspendedPackages(appContext).size else 0
@@ -162,6 +165,19 @@ fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenSuspend: () -
 
             item {
                 SegmentedColumn {
+                    item {
+                        SegmentedListItem(
+                            centerSlots = true,
+                            headlineContent = { Text(stringResource(R.string.dhizuku_dpm_freeze_title)) },
+                            supportingContent = { Text(stringResource(R.string.dhizuku_dpm_freeze_summary)) },
+                            switchState = state.dpmFreeze,
+                            switchEnabled = state.active && !busy,
+                            onSwitchChange = { checked ->
+                                ShizukuSettings.setDpmFreezeEnabled(checked)
+                                state = state.copy(dpmFreeze = checked)
+                            }
+                        )
+                    }
                     item {
                         SegmentedListItem(
                             centerSlots = true,
