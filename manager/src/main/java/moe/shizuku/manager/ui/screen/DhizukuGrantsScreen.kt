@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -47,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,8 +56,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
-import moe.shizuku.manager.dhizuku.DhizukuAdminControls
 import moe.shizuku.manager.dhizuku.DhizukuGrants
+import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import moe.shizuku.manager.ui.component.AppFilterChip
 import moe.shizuku.manager.ui.component.AppIcon
@@ -91,9 +88,9 @@ private fun grantKindLabel(filter: ManageFilter): Int = when (filter) {
 }
 
 /**
- * One row in the Dhizuku grant list. [info] is null when the package cannot be read (another
- * user's copy, or Shizuku is off and package visibility hides it), but a grant that exists must
- * still be listed and revocable.
+ * One app with a Dhizuku grant. [info] is null when the package cannot be read (another user's
+ * copy, or Shizuku is off and package visibility hides it), but a grant that exists must still be
+ * listed and revocable.
  */
 private data class GrantApp(
     val packageName: String,
@@ -104,37 +101,23 @@ private data class GrantApp(
     val key: String get() = appRowKey(packageName, uid)
 }
 
-private data class GrantConfirm(val app: GrantApp, val grant: Boolean)
-
-private fun loadGrantApps(context: Context, pm: PackageManager): List<GrantApp> {
+/** Only apps the user allowed to use this app as their Dhizuku server. */
+private fun loadEnabledGrantApps(context: Context, pm: PackageManager): List<GrantApp> {
     val appContext = context.applicationContext
-    val entries = mutableListOf<GrantApp>()
-    val seen = mutableSetOf<String>()
-    DhizukuAdminControls.installedPackages(appContext).forEach { pi ->
-        val uid = pi.applicationInfo?.uid ?: return@forEach
-        val key = appRowKey(pi.packageName, uid)
-        if (seen.add(key)) {
-            entries += GrantApp(pi.packageName, uid, pi, appLabel(pm, pi))
-        }
+    return DhizukuGrants.all().map { (packageName, uid) ->
+        val info =
+            InstalledPackages.one(appContext, packageName, 0, UserHandleCompat.getUserId(uid))
+                ?.takeIf { it.applicationInfo?.uid == uid }
+        val label =
+            info?.let { appLabel(pm, it) }?.takeIf { it.isNotBlank() } ?: packageName
+        GrantApp(packageName, uid, info, label)
     }
-    // A grant made in another profile, or while Shizuku is off and a user app is hidden from
-    // this app's package manager, still has to be listed so it can be seen and revoked.
-    DhizukuGrants.all().forEach { (packageName, uid) ->
-        val key = appRowKey(packageName, uid)
-        if (!seen.add(key)) return@forEach
-        val local = runCatching { pm.getPackageInfo(packageName, 0) }.getOrNull()
-        val info = local?.takeIf { it.applicationInfo?.uid == uid }
-        val label = local?.let { appLabel(pm, it) }?.takeIf { it.isNotBlank() } ?: packageName
-        entries += GrantApp(packageName, uid, info, label)
-    }
-    return entries
 }
 
 /**
- * Lists every app and whether it may use Shizuku-Next as its Dhizuku server, with the same
- * search, filters, sort, card rows and switches as the Shizuku app grants list in Apps. Dhizuku
- * grants stay separate from Shizuku grants, so a switch here changes only Dhizuku access. Every
- * change is confirmed; revoking also drops the app's delegated scopes.
+ * Lists the apps that hold Dhizuku access. Apps show up here only after they ask for access; an
+ * app with no grant is not listed. Every revoke is confirmed and also drops the app's delegated
+ * scopes. Dhizuku grants stay separate from Shizuku grants.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -143,15 +126,13 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
     val pm = context.packageManager
     val scope = rememberCoroutineScope()
     var apps by remember { mutableStateOf<List<GrantApp>>(emptyList()) }
-    var grantedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
-    var pending by remember { mutableStateOf<GrantConfirm?>(null) }
+    var pending by remember { mutableStateOf<GrantApp?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var searchOpen by remember { mutableStateOf(false) }
     var kind by remember { mutableStateOf(ManageFilter.ALL) }
-    var filter by remember { mutableStateOf(AppFilter.ALL) }
     // The order this list was last left in. Defaults to A-Z.
     val sort = rememberAppSort("DHIZUKU_GRANTS")
 
@@ -160,15 +141,9 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
     LaunchedEffect(refresh) {
         val loaded =
             withContext(Dispatchers.IO) {
-                val entries = loadGrantApps(context, pm)
-                val granted =
-                    entries.filter { DhizukuGrants.isGranted(it.packageName, it.uid) }
-                        .map { it.key }
-                        .toSet()
-                entries to granted
+                loadEnabledGrantApps(context, pm)
             }
-        apps = loaded.first
-        grantedKeys = loaded.second
+        apps = loaded
         loading = false
     }
 
@@ -188,8 +163,8 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
     }
 
     val shown = remember(
-        apps, grantedKeys, systemKeys, userKeys, disabledKeys,
-        query, kind, filter, sort.order
+        apps, systemKeys, userKeys, disabledKeys,
+        query, kind, sort.order
     ) {
         val byKind = when (kind) {
             ManageFilter.USER -> apps.filter { it.key in userKeys }
@@ -197,17 +172,12 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
             ManageFilter.DISABLED -> apps.filter { it.key in disabledKeys }
             else -> apps
         }
-        val byFilter = when (filter) {
-            AppFilter.GRANTED -> byKind.filter { it.key in grantedKeys }
-            AppFilter.REVOKED -> byKind.filter { it.key !in grantedKeys }
-            else -> byKind
-        }
         val trimmed = query.trim()
         val searched =
             if (trimmed.isBlank()) {
-                byFilter
+                byKind
             } else {
-                byFilter.filter {
+                byKind.filter {
                     it.label.contains(trimmed, ignoreCase = true) ||
                         it.packageName.contains(trimmed, ignoreCase = true)
                 }
@@ -223,30 +193,20 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
 
-    fun requestGrant(app: GrantApp, grant: Boolean) {
+    fun requestRevoke(app: GrantApp) {
         if (busy) return
-        pending = GrantConfirm(app, grant)
+        pending = app
     }
 
-    fun applyGrant(app: GrantApp, grant: Boolean) {
+    fun applyRevoke(app: GrantApp) {
         if (busy) return
         busy = true
         scope.launch {
             withContext(Dispatchers.IO) {
-                if (grant) {
-                    DhizukuGrants.grant(app.packageName, app.uid)
-                } else {
-                    DhizukuGrants.revoke(app.packageName, app.uid)
-                }
+                DhizukuGrants.revoke(app.packageName, app.uid)
             }
-            grantedKeys = if (grant) grantedKeys + app.key else grantedKeys - app.key
-            toast(
-                context.getString(
-                    if (grant) R.string.dhizuku_allowed_apps_granted
-                    else R.string.dhizuku_allowed_apps_revoked,
-                    app.label
-                )
-            )
+            apps = apps.filterNot { it.key == app.key }
+            toast(context.getString(R.string.dhizuku_allowed_apps_revoked, app.label))
             busy = false
         }
     }
@@ -254,31 +214,16 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             title = {
-                Column {
-                    Text(
-                        stringResource(R.string.dhizuku_allowed_apps),
-                        style = if (LocalWatch.current) {
-                            MaterialTheme.typography.titleSmall
-                        } else {
-                            MaterialTheme.typography.titleLarge
-                        },
-                        maxLines = if (LocalWatch.current) 1 else Int.MAX_VALUE,
-                        overflow = if (LocalWatch.current) TextOverflow.Ellipsis else TextOverflow.Clip
-                    )
-                    Text(
-                        text = if (loading) {
-                            ""
-                        } else {
-                            pluralStringResource(
-                                R.plurals.dhizuku_allowed_count,
-                                grantedKeys.size,
-                                grantedKeys.size
-                            )
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    stringResource(R.string.dhizuku_allowed_apps),
+                    style = if (LocalWatch.current) {
+                        MaterialTheme.typography.titleSmall
+                    } else {
+                        MaterialTheme.typography.titleLarge
+                    },
+                    maxLines = if (LocalWatch.current) 1 else Int.MAX_VALUE,
+                    overflow = if (LocalWatch.current) TextOverflow.Ellipsis else TextOverflow.Clip
+                )
             },
             windowInsets = watchTopAppBarInsets(),
             navigationIcon = {
@@ -297,17 +242,9 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
         )
 
         if (!LocalWatch.current) {
-            Text(
-                text = stringResource(R.string.dhizuku_grants_separate_note),
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -320,42 +257,24 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         else -> apps.size
                     }
                     AppFilterChip(
+                        modifier = Modifier.weight(1f),
                         label = stringResource(grantKindLabel(option)),
                         count = count,
                         selected = kind == option,
-                        fill = false,
                         onClick = { kind = option }
                     )
                 }
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AppFilterChip(
-                modifier = Modifier.weight(1f),
-                label = stringResource(R.string.apps_filter_granted),
-                count = grantedKeys.size,
-                selected = filter == AppFilter.GRANTED,
-                onClick = {
-                    filter = if (filter == AppFilter.GRANTED) AppFilter.ALL else AppFilter.GRANTED
-                }
-            )
-            AppFilterChip(
-                modifier = Modifier.weight(1f),
-                label = stringResource(R.string.apps_filter_revoked),
-                count = apps.size - grantedKeys.size,
-                selected = filter == AppFilter.REVOKED,
-                onClick = {
-                    filter = if (filter == AppFilter.REVOKED) AppFilter.ALL else AppFilter.REVOKED
-                }
-            )
-            if (LocalWatch.current) {
+        if (LocalWatch.current) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 IconButton(onClick = {
                     searchOpen = !searchOpen
                     if (!searchOpen) query = ""
@@ -417,7 +336,6 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(shown, key = { it.key }) { app ->
-                    val granted = app.key in grantedKeys
                     val info = app.info
                     val otherUser =
                         UserHandleCompat.getUserId(app.uid).takeIf {
@@ -433,7 +351,7 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     SegmentedCard {
                         ListItem(
                             modifier = Modifier.clickable(enabled = !busy) {
-                                requestGrant(app, !granted)
+                                requestRevoke(app)
                             },
                             leadingContent = {
                                 if (info != null) AppIcon(info) else AppIcon(app.packageName)
@@ -445,9 +363,11 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                         AppStatusChips(info, hidden = false)
                                     }
                                     ExpressiveSwitch(
-                                        checked = granted,
+                                        checked = true,
                                         enabled = !busy,
-                                        onCheckedChange = { checked -> requestGrant(app, checked) }
+                                        onCheckedChange = { checked ->
+                                            if (!checked) requestRevoke(app)
+                                        }
                                     )
                                 }
                             },
@@ -466,9 +386,8 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             text = stringResource(
                                 when {
                                     query.isNotBlank() -> R.string.apps_no_match
-                                    filter != AppFilter.ALL || kind != ManageFilter.ALL ->
-                                        R.string.apps_filter_empty
-                                    else -> R.string.apps_empty
+                                    kind != ManageFilter.ALL -> R.string.apps_filter_empty
+                                    else -> R.string.dhizuku_allowed_apps_none
                                 }
                             ),
                             style = MaterialTheme.typography.bodyMedium,
@@ -486,38 +405,21 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
         }
     }
 
-    pending?.let { request ->
+    pending?.let { app ->
         AppAlertDialog(
             onDismissRequest = { pending = null },
             title = {
-                Text(
-                    stringResource(
-                        if (request.grant) R.string.dhizuku_grant_confirm_title
-                        else R.string.dhizuku_apps_revoke_title
-                    )
-                )
+                Text(stringResource(R.string.dhizuku_apps_revoke_title))
             },
             text = {
-                Text(
-                    stringResource(
-                        if (request.grant) R.string.dhizuku_grant_confirm_message
-                        else R.string.dhizuku_apps_revoke_message,
-                        request.app.label
-                    )
-                )
+                Text(stringResource(R.string.dhizuku_apps_revoke_message, app.label))
             },
             confirmButton = {
                 PillButton(onClick = {
-                    val confirmed = request
                     pending = null
-                    applyGrant(confirmed.app, confirmed.grant)
+                    applyRevoke(app)
                 }) {
-                    Text(
-                        stringResource(
-                            if (request.grant) R.string.dhizuku_request_allow
-                            else R.string.dhizuku_allowed_apps_revoke
-                        )
-                    )
+                    Text(stringResource(R.string.dhizuku_allowed_apps_revoke))
                 }
             },
             dismissButton = {
