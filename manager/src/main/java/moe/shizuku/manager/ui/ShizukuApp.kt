@@ -142,6 +142,7 @@ import moe.shizuku.manager.ui.screen.RingerLockScreen
 import moe.shizuku.manager.ui.screen.RotationScreen
 import moe.shizuku.manager.ui.screen.IntentsScreen
 import moe.shizuku.manager.ui.screen.DeviceInfoScreen
+import moe.shizuku.manager.ui.screen.DhizukuGrantsScreen
 import moe.shizuku.manager.ui.screen.DhizukuLabsScreen
 import moe.shizuku.manager.ui.screen.DhizukuScreen
 import moe.shizuku.manager.ui.screen.DhizukuSuspendScreen
@@ -251,6 +252,9 @@ enum class Detail(
 
     /** Device Owner sharing for Dhizuku apps, with its own separate grant list. */
     DHIZUKU_MODE,
+
+    /** App grant list for Dhizuku access, opened from Dhizuku mode. */
+    DHIZUKU_GRANTS(backTo = DHIZUKU_MODE),
 
     /** Device Owner controls opened from Dhizuku mode. */
     DHIZUKU_LABS(backTo = DHIZUKU_MODE),
@@ -492,7 +496,13 @@ fun ShizukuApp(
                             Detail.DHIZUKU_MODE -> DhizukuScreen(
                                 bottomPadding = 0.dp,
                                 onBack = { detail = null },
-                                onOpenLabs = { detail = Detail.DHIZUKU_LABS }
+                                onOpenLabs = { detail = Detail.DHIZUKU_LABS },
+                                onOpenGrants = { detail = Detail.DHIZUKU_GRANTS }
+                            )
+
+                            Detail.DHIZUKU_GRANTS -> DhizukuGrantsScreen(
+                                bottomPadding = 0.dp,
+                                onBack = { detail = current.backTo }
                             )
 
                             Detail.DHIZUKU_LABS -> DhizukuLabsScreen(

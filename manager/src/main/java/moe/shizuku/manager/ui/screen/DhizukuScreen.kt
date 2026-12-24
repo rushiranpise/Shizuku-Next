@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -36,6 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
@@ -79,7 +81,6 @@ private sealed interface DhizukuDialog {
     object OtherUsersUnknown : DhizukuDialog
     object ConfirmClearOwner : DhizukuDialog
     data class Leftovers(val items: List<String>) : DhizukuDialog
-    data class Revoke(val packageName: String, val uid: Int, val label: String) : DhizukuDialog
     data class Failure(val output: String) : DhizukuDialog
 }
 
@@ -87,33 +88,31 @@ private sealed interface DhizukuDialog {
  * Dhizuku Mode settings, ported from ShizukuPlus.
  *
  * Shows whether this app is the Device Owner, lets Shizuku activate it from the phone when
- * possible, lists the apps that have a Dhizuku grant, and opens Dhizuku Labs for the Device
- * Owner controls. Those grants are separate from the app's Shizuku grants, so revoking one here
- * does not touch Shizuku access.
+ * possible, opens the Allowed apps screen for the Dhizuku grants, and opens Dhizuku Labs for the
+ * Device Owner controls. Those grants are separate from the app's Shizuku grants, so changing one
+ * here does not touch Shizuku access.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenLabs: () -> Unit) {
+fun DhizukuScreen(
+    bottomPadding: Dp,
+    onBack: () -> Unit,
+    onOpenLabs: () -> Unit,
+    onOpenGrants: () -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var refresh by remember { mutableIntStateOf(0) }
     var state by remember { mutableStateOf(DhizukuUiState()) }
-    var labels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var busy by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<DhizukuDialog?>(null) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
 
     LaunchedEffect(refresh) {
-        val loaded =
+        state =
             withContext(Dispatchers.IO) {
                 val appContext = context.applicationContext
-                val grants = DhizukuGrants.all()
-                val pm = appContext.packageManager
-                val names =
-                    grants.associate { (pkg, _) ->
-                        pkg to runCatching { pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString() }.getOrDefault(pkg)
-                    }
                 val active = OwnerActivation.isOwner(appContext)
                 val profileOwner = OwnerActivation.isProfileOwner(appContext)
                 DhizukuMode.syncSharingWithOwner(appContext)
@@ -122,12 +121,10 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenLabs: () -> Unit)
                     profileOwner = profileOwner,
                     modeEnabled = ShizukuSettings.isDhizukuModeEnabled(),
                     limitedMode = ShizukuSettings.isDhizukuLimitedModeEnabled(),
-                    grants = grants,
+                    grants = DhizukuGrants.all(),
                     canActivate = OwnerActivation.serverCanActivate()
-                ) to names
+                )
             }
-        state = loaded.first
-        labels = loaded.second
     }
 
     fun toast(message: String, long: Boolean = false) {
@@ -403,38 +400,34 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenLabs: () -> Unit)
             }
 
             item {
-                Text(
-                    text = stringResource(R.string.dhizuku_allowed_apps),
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
-
-            if (state.grants.isEmpty()) {
-                item {
-                    Text(
-                        text = stringResource(R.string.dhizuku_allowed_apps_none),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            } else {
-                item {
-                    SegmentedColumn {
-                        state.grants.forEach { (pkg, uid) ->
-                            val label = labels[pkg] ?: pkg
-                            item {
-                                SegmentedListItem(
-                                    centerSlots = true,
-                                    headlineContent = { Text(label) },
-                                    supportingContent = { Text(pkg) },
-                                    trailingContent = {
-                                        PillButtonQuiet(onClick = { dialog = DhizukuDialog.Revoke(pkg, uid, label) }) {
-                                            Text(stringResource(R.string.dhizuku_allowed_apps_revoke))
-                                        }
+                SegmentedColumn {
+                    item {
+                        SegmentedListItem(
+                            modifier = Modifier.televisionReturnFocus(Detail.DHIZUKU_GRANTS),
+                            centerSlots = true,
+                            leadingContent = { Icon(Icons.Outlined.Apps, contentDescription = null) },
+                            headlineContent = { Text(stringResource(R.string.dhizuku_allowed_apps)) },
+                            supportingContent = {
+                                Text(
+                                    if (state.grants.isEmpty()) {
+                                        stringResource(R.string.dhizuku_allowed_apps_none)
+                                    } else {
+                                        pluralStringResource(
+                                            R.plurals.dhizuku_allowed_count,
+                                            state.grants.size,
+                                            state.grants.size
+                                        )
                                     }
                                 )
-                            }
-                        }
+                            },
+                            trailingContent = {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = onOpenGrants
+                        )
                     }
                 }
             }
@@ -635,30 +628,6 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenLabs: () -> Unit)
                 confirmButton = {
                     PillButton(onClick = { dialog = null }) {
                         Text(stringResource(android.R.string.ok))
-                    }
-                }
-            )
-        }
-        is DhizukuDialog.Revoke -> {
-            AppAlertDialog(
-                onDismissRequest = { dialog = null },
-                title = { Text(stringResource(R.string.dhizuku_apps_revoke_title)) },
-                text = { Text(stringResource(R.string.dhizuku_apps_revoke_message, shown.label)) },
-                confirmButton = {
-                    PillButton(onClick = {
-                        dialog = null
-                        scope.launch {
-                            withContext(Dispatchers.IO) {
-                                DhizukuGrants.revoke(shown.packageName, shown.uid)
-                            }
-                            toast(context.getString(R.string.dhizuku_allowed_apps_revoked, shown.label))
-                            refresh++
-                        }
-                    }) { Text(stringResource(R.string.dhizuku_allowed_apps_revoke)) }
-                },
-                dismissButton = {
-                    PillButtonQuiet(onClick = { dialog = null }) {
-                        Text(stringResource(android.R.string.cancel))
                     }
                 }
             )

@@ -1831,10 +1831,12 @@
     <string name="dhizuku_clear_owner_leftovers_message">Shizuku-Next is no longer the owner, but these are still set:\n\n%1$s\n\nRestart the phone and check again. A Samsung (Knox) flag that stays set may only clear with a factory reset.</string>
     <string name="dhizuku_allowed_apps">Allowed apps</string>
     <string name="dhizuku_allowed_apps_none">No apps yet. An app asks the first time it connects.</string>
-    <string name="dhizuku_allowed_apps_revoke">Revoke</string>
+    <string name="dhizuku_allowed_apps_granted">Dhizuku access granted to %1$s</string>
     <string name="dhizuku_allowed_apps_revoked">Dhizuku access revoked for %1$s</string>
-    <string name="dhizuku_apps_revoke_title">Revoke Dhizuku access?</string>
-    <string name="dhizuku_apps_revoke_message">Remove Dhizuku access for %1$s? Shizuku access stays as it is.</string>
+    <plurals name="dhizuku_allowed_count">
+        <item quantity="one">%1$d app allowed</item>
+        <item quantity="other">%1$d apps allowed</item>
+    </plurals>
     <string name="dhizuku_grants_separate_note">Dhizuku access and Shizuku access are separate. Revoking here does not change Shizuku access.</string>
     <string name="dhizuku_labs_title">Dhizuku Labs</string>
     <string name="dhizuku_labs_summary">Device Owner controls for screen capture, USB file transfer, and suspended apps.</string>
