@@ -522,20 +522,10 @@ fun AppsScreen(
                                     selectionMenu = false
                                 }
                             )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.apps_freeze_action)) },
-                                onClick = {
-                                    selectionMenu = false
-                                    applyFreeze(true)
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.apps_unfreeze_action)) },
-                                onClick = {
-                                    selectionMenu = false
-                                    applyFreeze(false)
-                                }
-                            )
+                            FreezeMenuItems { freeze ->
+                                selectionMenu = false
+                                applyFreeze(freeze)
+                            }
                         }
                     }
                 }
@@ -550,9 +540,6 @@ fun AppsScreen(
                     }
                 },
                 actions = {
-                    PillButtonQuiet(onClick = { selected = shown.map { it.rowKey() }.toSet() }) {
-                        Text(stringResource(R.string.app_management_action_select_all))
-                    }
                     PillButtonQuiet(onClick = { pendingBatch = true }) {
                         Text(stringResource(R.string.app_management_action_grant))
                     }
@@ -566,7 +553,7 @@ fun AppsScreen(
                         ) {
                             Icon(
                                 Icons.Filled.MoreVert,
-                                contentDescription = stringResource(R.string.apps_freeze_menu)
+                                contentDescription = stringResource(R.string.apps_selection_menu)
                             )
                         }
                         DropdownMenu(
@@ -574,19 +561,16 @@ fun AppsScreen(
                             onDismissRequest = { freezeMenu = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.apps_freeze_action)) },
+                                text = { Text(stringResource(R.string.app_management_action_select_all)) },
                                 onClick = {
+                                    selected = shown.map { it.rowKey() }.toSet()
                                     freezeMenu = false
-                                    applyFreeze(true)
                                 }
                             )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.apps_unfreeze_action)) },
-                                onClick = {
-                                    freezeMenu = false
-                                    applyFreeze(false)
-                                }
-                            )
+                            FreezeMenuItems { freeze ->
+                                freezeMenu = false
+                                applyFreeze(freeze)
+                            }
                         }
                     }
                 }
@@ -1180,4 +1164,16 @@ fun AppsScreen(
             }
         )
     }
+}
+
+@Composable
+private fun FreezeMenuItems(onPick: (Boolean) -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.apps_freeze_action)) },
+        onClick = { onPick(true) }
+    )
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.apps_unfreeze_action)) },
+        onClick = { onPick(false) }
+    )
 }

@@ -28,17 +28,17 @@ object AppFreeze {
                     DpmAppHider.isAvailable(appContext)
             if (useDpm && DpmAppHider.setFrozen(appContext, packageName, true)) return true
             if (!ShizukuStateMachine.isRunning()) return false
-            return PackageTools.setSuspended(appContext, packageName, true, userId)
+            return PackageTools.setSuspended(appContext, packageName, true, userId) &&
+                isSuspended(appContext, packageName, userId)
         }
 
-        var restored = false
         if (myUser && DpmAppHider.isAvailable(appContext) && DpmAppHider.isFrozen(appContext, packageName)) {
-            restored = DpmAppHider.setFrozen(appContext, packageName, false)
+            DpmAppHider.setFrozen(appContext, packageName, false)
         }
         if (isSuspended(appContext, packageName, userId) && ShizukuStateMachine.isRunning()) {
-            restored = PackageTools.setSuspended(appContext, packageName, false, userId) || restored
+            PackageTools.setSuspended(appContext, packageName, false, userId)
         }
-        return restored || !isSuspended(appContext, packageName, userId)
+        return !isSuspended(appContext, packageName, userId)
     }
 
     private fun isSuspended(context: Context, packageName: String, userId: Int): Boolean {

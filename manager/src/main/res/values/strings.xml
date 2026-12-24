@@ -763,7 +763,7 @@
     <string name="app_management_action_select_all">Select all</string>
     <string name="app_management_action_grant">Grant</string>
     <string name="app_management_action_revoke">Revoke</string>
-    <string name="apps_freeze_menu">Freeze actions</string>
+    <string name="apps_selection_menu">Selection actions</string>
     <string name="apps_freeze_action">Freeze</string>
     <string name="apps_unfreeze_action">Unfreeze</string>
     <plurals name="apps_freeze_done">
