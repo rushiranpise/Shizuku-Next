@@ -50,7 +50,8 @@ private data class DhizukuLabsState(
 
 /**
  * Device Owner controls, kept on their own screen so the Dhizuku mode screen stays about
- * sharing access with allowed apps. Ported from ShizukuPlus's Device Owner tools.
+ * sharing access with allowed apps. These controls need real Device Owner access, so limited
+ * Profile Owner mode does not open this screen. Ported from ShizukuPlus's Device Owner tools.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,12 +70,13 @@ fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit) {
             withContext(Dispatchers.IO) {
                 val appContext = context.applicationContext
                 val owner = OwnerActivation.isOwner(appContext)
+                val deviceOwner = owner && !OwnerActivation.isProfileOwner(appContext)
                 DhizukuLabsState(
                     loaded = true,
-                    active = owner,
-                    screenCaptureDisabled = owner && DhizukuAdminControls.isScreenCaptureDisabled(appContext),
-                    usbBlocked = owner && DhizukuAdminControls.isUsbFileTransferBlocked(appContext),
-                    suspendedCount = if (owner) DhizukuAdminControls.suspendedPackages(appContext).size else 0
+                    active = deviceOwner,
+                    screenCaptureDisabled = deviceOwner && DhizukuAdminControls.isScreenCaptureDisabled(appContext),
+                    usbBlocked = deviceOwner && DhizukuAdminControls.isUsbFileTransferBlocked(appContext),
+                    suspendedCount = if (deviceOwner) DhizukuAdminControls.suspendedPackages(appContext).size else 0
                 )
             }
         state = loaded

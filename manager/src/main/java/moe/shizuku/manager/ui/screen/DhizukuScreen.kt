@@ -52,11 +52,13 @@ import moe.shizuku.manager.dhizuku.DhizukuAdminReceiver
 import moe.shizuku.manager.dhizuku.DhizukuGrants
 import moe.shizuku.manager.dhizuku.DhizukuMode
 import moe.shizuku.manager.dhizuku.OwnerActivation
+import moe.shizuku.manager.ui.Detail
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.televisionReturnFocus
 
 private data class DhizukuUiState(
     val active: Boolean = false,
@@ -85,8 +87,9 @@ private sealed interface DhizukuDialog {
  * Dhizuku Mode settings, ported from ShizukuPlus.
  *
  * Shows whether this app is the Device Owner, lets Shizuku activate it from the phone when
- * possible, and lists the apps that have a Dhizuku grant. Those grants are separate from the
- * app's Shizuku grants, so revoking one here does not touch Shizuku access.
+ * possible, lists the apps that have a Dhizuku grant, and opens Dhizuku Labs for the Device
+ * Owner controls. Those grants are separate from the app's Shizuku grants, so revoking one here
+ * does not touch Shizuku access.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -376,11 +379,12 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenLabs: () -> Unit)
                 }
             }
 
-            if (state.active) {
+            if (state.active && !state.profileOwner) {
                 item {
                     SegmentedColumn {
                         item {
                             SegmentedListItem(
+                                modifier = Modifier.televisionReturnFocus(Detail.DHIZUKU_LABS),
                                 centerSlots = true,
                                 leadingContent = { Icon(Icons.Outlined.Science, contentDescription = null) },
                                 headlineContent = { Text(stringResource(R.string.dhizuku_labs_title)) },
