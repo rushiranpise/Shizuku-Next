@@ -144,6 +144,7 @@ import moe.shizuku.manager.ui.screen.IntentsScreen
 import moe.shizuku.manager.ui.screen.DeviceInfoScreen
 import moe.shizuku.manager.ui.screen.DhizukuLabsScreen
 import moe.shizuku.manager.ui.screen.DhizukuScreen
+import moe.shizuku.manager.ui.screen.DhizukuSuspendScreen
 import moe.shizuku.manager.ui.screen.DisplayScreen
 import moe.shizuku.manager.ui.screen.LabsScreen
 import moe.shizuku.manager.ui.screen.LogScreen
@@ -253,6 +254,9 @@ enum class Detail(
 
     /** Device Owner controls opened from Dhizuku mode. */
     DHIZUKU_LABS(backTo = DHIZUKU_MODE),
+
+    /** App picker for Device Owner suspended apps, opened from Dhizuku Labs. */
+    DHIZUKU_SUSPEND(backTo = DHIZUKU_LABS),
 
     /** The community's module index, shown here only when there was no browser to open it in. */
     MORE_APPS;
@@ -492,6 +496,12 @@ fun ShizukuApp(
                             )
 
                             Detail.DHIZUKU_LABS -> DhizukuLabsScreen(
+                                bottomPadding = 0.dp,
+                                onBack = { detail = current.backTo },
+                                onOpenSuspend = { detail = Detail.DHIZUKU_SUSPEND }
+                            )
+
+                            Detail.DHIZUKU_SUSPEND -> DhizukuSuspendScreen(
                                 bottomPadding = 0.dp,
                                 onBack = { detail = current.backTo }
                             )

@@ -1857,6 +1857,10 @@
     <string name="dhizuku_suspend_picker_title">Suspend apps</string>
     <string name="dhizuku_suspend_picker_note">Apps the phone needs to boot are not listed.</string>
     <string name="dhizuku_suspend_picker_empty">No apps to suspend.</string>
+    <string name="dhizuku_suspend_filter_selected">Selected</string>
+    <string name="dhizuku_suspend_filter_not_selected">Not selected</string>
+    <string name="dhizuku_suspend_empty_selected">No apps selected.</string>
+    <string name="dhizuku_suspend_empty_not_selected">No apps left to select.</string>
     <string name="dhizuku_suspend_apply">Save</string>
     <string name="dhizuku_suspend_success">Suspended %1$d apps</string>
     <string name="dhizuku_unsuspend_success">Unsuspended %1$d apps</string>

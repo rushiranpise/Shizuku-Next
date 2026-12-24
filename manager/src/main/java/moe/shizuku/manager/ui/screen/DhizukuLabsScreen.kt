@@ -55,13 +55,12 @@ private data class DhizukuLabsState(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit) {
+fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit, onOpenSuspend: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var refresh by remember { mutableIntStateOf(0) }
     var state by remember { mutableStateOf(DhizukuLabsState()) }
     var busy by remember { mutableStateOf(false) }
-    var showSuspendPicker by remember { mutableStateOf(false) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
 
@@ -122,39 +121,6 @@ fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 refresh++
             } else {
                 toast(context.getString(R.string.dhizuku_admin_failed), long = true)
-            }
-        }
-    }
-
-    fun saveSuspendedApps(selected: Set<String>) {
-        if (busy) return
-        busy = true
-        val appContext = context.applicationContext
-        scope.launch {
-            val result =
-                withContext(Dispatchers.IO) {
-                    DhizukuAdminControls.applySuspendedPackages(appContext, selected)
-                }
-            busy = false
-            refresh++
-            when {
-                result.error != null ->
-                    toast(context.getString(R.string.dhizuku_suspend_error, result.error), long = true)
-                result.failed.isNotEmpty() ->
-                    toast(
-                        context.getString(R.string.dhizuku_suspend_failed, result.failed.joinToString()),
-                        long = true
-                    )
-                result.suspended.isNotEmpty() && result.unsuspended.isNotEmpty() ->
-                    toast(
-                        context.getString(
-                            R.string.dhizuku_suspend_updated,
-                            result.suspended.size,
-                            result.unsuspended.size
-                        )
-                    )
-                result.suspended.isNotEmpty() -> toast(context.getString(R.string.dhizuku_suspend_success, result.suspended.size))
-                result.unsuspended.isNotEmpty() -> toast(context.getString(R.string.dhizuku_unsuspend_success, result.unsuspended.size))
             }
         }
     }
@@ -238,21 +204,11 @@ fun DhizukuLabsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                     contentDescription = null
                                 )
                             },
-                            onClick = { showSuspendPicker = true }
+                            onClick = onOpenSuspend
                         )
                     }
                 }
             }
         }
-    }
-
-    if (showSuspendPicker) {
-        SuspendAppsDialog(
-            onDismiss = { showSuspendPicker = false },
-            onApply = { selected ->
-                showSuspendPicker = false
-                saveSuspendedApps(selected)
-            }
-        )
     }
 }
