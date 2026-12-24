@@ -64,7 +64,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
-import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.accessibility.AccessibilityKeepAlive
 import moe.shizuku.manager.manage.FirewallChain
 import moe.shizuku.manager.manage.ForceDark
@@ -74,7 +73,7 @@ import moe.shizuku.manager.manage.PackageTools
 import moe.shizuku.manager.manage.PrivateDns
 import moe.shizuku.manager.manage.RingerLock
 import moe.shizuku.manager.manage.RotationOverride
-import moe.shizuku.manager.dhizuku.OwnerActivation
+import moe.shizuku.manager.dhizuku.DhizukuMode
 import moe.shizuku.manager.ui.Detail
 import moe.shizuku.manager.ui.component.FeaturePlateIcon
 import moe.shizuku.manager.ui.component.ScrollToTopButton
@@ -362,11 +361,7 @@ private fun activeFeatures(context: Context): Set<Detail> = buildSet {
     }
 
     // Dhizuku mode is doing something when it is switched on and Shizuku-Next is the owner.
-    if (ShizukuSettings.isDhizukuModeEnabled() &&
-        (OwnerActivation.isOwner(context) || OwnerActivation.isProfileOwner(context))
-    ) {
-        add(Detail.DHIZUKU_MODE)
-    }
+    if (DhizukuMode.isActive(context)) add(Detail.DHIZUKU_MODE)
 }
 
 /** One row of the list: what it is called, what is on it, and where it goes. */

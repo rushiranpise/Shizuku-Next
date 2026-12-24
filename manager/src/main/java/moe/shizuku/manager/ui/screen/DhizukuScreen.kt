@@ -68,6 +68,7 @@ private data class DhizukuUiState(
 /** The dialog that is open over the screen, if any. */
 private sealed interface DhizukuDialog {
     data class Setup(val command: String) : DhizukuDialog
+    data class SetupCommand(val command: String) : DhizukuDialog
     data class ConfirmActivation(val mode: OwnerActivation.Mode) : DhizukuDialog
     object ConfirmLimited : DhizukuDialog
     data class OtherUsers(val others: List<String>?) : DhizukuDialog
@@ -158,9 +159,17 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
         }
     }
 
-    fun openSetupDialog() {
+    fun setupCommand(): String {
         val component = "${context.packageName}/${DhizukuAdminReceiver::class.java.name}"
-        dialog = DhizukuDialog.Setup("adb shell dpm set-device-owner $component")
+        return "adb shell dpm set-device-owner $component"
+    }
+
+    fun openSetupDialog() {
+        dialog = if (state.canActivate) {
+            DhizukuDialog.Setup(setupCommand())
+        } else {
+            DhizukuDialog.SetupCommand(setupCommand())
+        }
     }
 
     fun copyCommand(command: String) {
@@ -193,7 +202,13 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 return@launch
             }
             ShizukuSettings.setDhizukuModeEnabled(false)
-            toast(context.getString(R.string.dhizuku_clear_owner_success), long = true)
+            toast(
+                context.getString(
+                    if (state.profileOwner) R.string.dhizuku_clear_profile_owner_success
+                    else R.string.dhizuku_clear_owner_success
+                ),
+                long = true
+            )
             refresh++
             delay(2_000)
             val left = withContext(Dispatchers.IO) { OwnerActivation.leftoverLimits(appContext) }
@@ -292,12 +307,17 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             ) {
                                 Text(stringResource(R.string.dhizuku_setup_activate_now))
                             }
-                            PillButtonQuiet(onClick = { openSetupDialog() }) {
+                            PillButtonQuiet(onClick = { dialog = DhizukuDialog.SetupCommand(setupCommand()) }) {
                                 Text(stringResource(R.string.dhizuku_setup_button))
                             }
                         } else {
                             PillButtonQuiet(onClick = { dialog = DhizukuDialog.ConfirmClearOwner }, enabled = !busy) {
-                                Text(stringResource(R.string.dhizuku_clear_owner_title))
+                                Text(
+                                    stringResource(
+                                        if (state.profileOwner) R.string.dhizuku_clear_profile_owner_title
+                                        else R.string.dhizuku_clear_owner_title
+                                    )
+                                )
                             }
                         }
                     }
@@ -381,6 +401,27 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
             AppAlertDialog(
                 onDismissRequest = { dialog = null },
                 title = { Text(stringResource(R.string.dhizuku_setup_title)) },
+                text = { Text(stringResource(R.string.dhizuku_setup_choice_message)) },
+                confirmButton = {
+                    PillButton(onClick = {
+                        dialog = null
+                        requestDeviceOwnerActivation()
+                    }) { Text(stringResource(R.string.dhizuku_setup_activate_now)) }
+                },
+                dismissButton = {
+                    PillButtonQuiet(onClick = { dialog = DhizukuDialog.SetupCommand(shown.command) }) {
+                        Text(stringResource(R.string.dhizuku_setup_use_computer))
+                    }
+                    PillButtonQuiet(onClick = { dialog = null }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                }
+            )
+        }
+        is DhizukuDialog.SetupCommand -> {
+            AppAlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.dhizuku_setup_title)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(stringResource(R.string.dhizuku_setup_message))
@@ -408,17 +449,11 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     }
                 },
                 confirmButton = {
-                    if (state.canActivate) {
-                        PillButton(onClick = {
-                            dialog = null
-                            requestDeviceOwnerActivation()
-                        }) { Text(stringResource(R.string.dhizuku_setup_activate_now)) }
+                    PillButton(onClick = { copyCommand(shown.command) }) {
+                        Text(stringResource(R.string.dhizuku_setup_copy))
                     }
                 },
                 dismissButton = {
-                    PillButtonQuiet(onClick = { copyCommand(shown.command) }) {
-                        Text(stringResource(R.string.dhizuku_setup_copy))
-                    }
                     PillButtonQuiet(onClick = { dialog = null }) {
                         Text(stringResource(android.R.string.cancel))
                     }
@@ -490,8 +525,22 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
         DhizukuDialog.ConfirmClearOwner -> {
             AppAlertDialog(
                 onDismissRequest = { dialog = null },
-                title = { Text(stringResource(R.string.dhizuku_clear_owner_title)) },
-                text = { Text(stringResource(R.string.dhizuku_clear_owner_message)) },
+                title = {
+                    Text(
+                        stringResource(
+                            if (state.profileOwner) R.string.dhizuku_clear_profile_owner_title
+                            else R.string.dhizuku_clear_owner_title
+                        )
+                    )
+                },
+                text = {
+                    Text(
+                        stringResource(
+                            if (state.profileOwner) R.string.dhizuku_clear_profile_owner_message
+                            else R.string.dhizuku_clear_owner_message
+                        )
+                    )
+                },
                 confirmButton = {
                     PillButton(onClick = {
                         dialog = null
