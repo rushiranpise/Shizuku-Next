@@ -5,11 +5,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Build
 import android.os.IBinder
+import java.util.concurrent.TimeUnit
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.newShellProcess
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuBinderWrapper
+import rikka.shizuku.ShizukuRemoteProcess
 import rikka.shizuku.SystemServiceHelper
 
 /**
@@ -207,11 +209,22 @@ object OwnerActivation {
     /**
      * Waits until [proc] finishes or [timeoutMs] passes.
      *
-     * A Shizuku remote process reports "not exited yet" with [IllegalArgumentException], unlike a
-     * local [Process] that throws [IllegalThreadStateException]. Both mean "still running"; any
-     * other runtime error means the server is gone, so waiting stops with false.
+     * A Shizuku remote process already knows how to wait across the binder, so it is asked
+     * directly. A plain [Process] reports "still running" as [IllegalThreadStateException], and
+     * some remote wrappers report it with [IllegalArgumentException]; any other runtime error
+     * means the server is gone, so waiting stops with false.
      */
     internal fun awaitExit(proc: Process, timeoutMs: Long): Boolean {
+        if (proc is ShizukuRemoteProcess) {
+            return try {
+                proc.waitForTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                false
+            } catch (_: RuntimeException) {
+                false
+            }
+        }
         val deadline = System.nanoTime() + timeoutMs * 1_000_000L
         while (true) {
             try {

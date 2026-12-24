@@ -71,7 +71,8 @@ private sealed interface DhizukuDialog {
     data class SetupCommand(val command: String) : DhizukuDialog
     data class ConfirmActivation(val mode: OwnerActivation.Mode) : DhizukuDialog
     object ConfirmLimited : DhizukuDialog
-    data class OtherUsers(val others: List<String>?) : DhizukuDialog
+    data class OtherUsers(val others: List<String>) : DhizukuDialog
+    object OtherUsersUnknown : DhizukuDialog
     object ConfirmClearOwner : DhizukuDialog
     data class Leftovers(val items: List<String>) : DhizukuDialog
     data class Revoke(val packageName: String, val uid: Int, val label: String) : DhizukuDialog
@@ -158,10 +159,10 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 withContext(Dispatchers.IO) {
                     runCatching { OwnerActivation.otherUsers() }.getOrNull()
                 }
-            if (others == null || others.isNotEmpty()) {
-                dialog = DhizukuDialog.OtherUsers(others)
-            } else {
-                dialog = DhizukuDialog.ConfirmActivation(OwnerActivation.Mode.DEVICE_OWNER)
+            when {
+                others == null -> dialog = DhizukuDialog.OtherUsersUnknown
+                others.isNotEmpty() -> dialog = DhizukuDialog.OtherUsers(others)
+                else -> dialog = DhizukuDialog.ConfirmActivation(OwnerActivation.Mode.DEVICE_OWNER)
             }
         }
     }
@@ -220,12 +221,12 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
             delay(2_000)
             val left =
                 withContext(Dispatchers.IO) {
-                    runCatching { OwnerActivation.leftoverLimits(appContext) }.getOrDefault(emptyList())
+                    runCatching { OwnerActivation.leftoverLimits(appContext) }.getOrNull()
                 }
-            if (left.isEmpty()) {
-                OwnerActivation.clearBaseline()
-            } else {
-                dialog = DhizukuDialog.Leftovers(left)
+            when {
+                left == null -> toast(context.getString(R.string.dhizuku_leftovers_check_failed), long = true)
+                left.isEmpty() -> OwnerActivation.clearBaseline()
+                else -> dialog = DhizukuDialog.Leftovers(left)
             }
         }
     }
@@ -514,7 +515,7 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     Text(
                         stringResource(
                             R.string.dhizuku_activate_other_users_message,
-                            shown.others?.joinToString("\n") { "- $it" } ?: "-"
+                            shown.others.joinToString("\n") { "- $it" }
                         )
                     )
                 },
@@ -524,10 +525,22 @@ fun DhizukuScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     }
                 },
                 dismissButton = {
-                    if (shown.others != null && state.limitedMode) {
+                    if (state.limitedMode) {
                         PillButtonQuiet(onClick = { dialog = DhizukuDialog.ConfirmLimited }) {
                             Text(stringResource(R.string.dhizuku_limited_mode_use))
                         }
+                    }
+                }
+            )
+        }
+        DhizukuDialog.OtherUsersUnknown -> {
+            AppAlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.dhizuku_other_users_failed_title)) },
+                text = { Text(stringResource(R.string.dhizuku_other_users_failed_message)) },
+                confirmButton = {
+                    PillButton(onClick = { dialog = null }) {
+                        Text(stringResource(android.R.string.ok))
                     }
                 }
             )

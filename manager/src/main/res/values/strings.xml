@@ -1805,6 +1805,8 @@
     <string name="dhizuku_activate_success">Shizuku-Next is now the Device Owner</string>
     <string name="dhizuku_activate_backup_off">Android\'s backup service is still off. Turn it back on in Settings, Google, Backup.</string>
     <string name="dhizuku_limited_mode_success">Shizuku-Next is now the Profile Owner (limited mode)</string>
+    <string name="dhizuku_other_users_failed_title">Could not check other profiles</string>
+    <string name="dhizuku_other_users_failed_message">Shizuku-Next could not list the other users and profiles on this device. Start Shizuku and try again. Activation stays blocked because another profile could be removed.</string>
     <string name="dhizuku_activate_other_users_title">Other profiles on this device</string>
     <string name="dhizuku_activate_other_users_message">This device has other users or profiles:\n\n%1$s\n\nThat includes Secure Folder, work profiles, Private Space, Dual Messenger and dual apps. Making Shizuku-Next the Device Owner can delete them and everything in them, so it will not activate while they exist.\n\nOn Samsung, Secure Folder may stay blocked after removing them and activating.</string>
     <string name="dhizuku_limited_mode_use">Use limited mode</string>
@@ -1821,6 +1823,7 @@
     <string name="dhizuku_clear_owner_success">Device Owner removed</string>
     <string name="dhizuku_clear_profile_owner_success">Profile Owner removed</string>
     <string name="dhizuku_clear_owner_failure">Could not remove the owner</string>
+    <string name="dhizuku_leftovers_check_failed">Could not check for leftover limits. Start Shizuku and try again.</string>
     <string name="dhizuku_clear_owner_leftovers_title">Some limits are still set</string>
     <string name="dhizuku_clear_owner_leftovers_message">Shizuku-Next is no longer the owner, but these are still set:\n\n%1$s\n\nRestart the phone and check again. A Samsung (Knox) flag that stays set may only clear with a factory reset.</string>
     <string name="dhizuku_allowed_apps">Allowed apps</string>

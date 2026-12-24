@@ -56,6 +56,8 @@ class DhizukuRemoteProcess(private val process: Process) : IDhizukuRemoteProcess
             false
         } catch (_: IllegalThreadStateException) {
             true
+        } catch (_: IllegalArgumentException) {
+            true
         }
 
     override fun waitFor(): Int {
@@ -75,6 +77,14 @@ class DhizukuRemoteProcess(private val process: Process) : IDhizukuRemoteProcess
                 exitValue()
                 return true
             } catch (_: IllegalThreadStateException) {
+                if (rem > 0) {
+                    try {
+                        Thread.sleep(minOf(TimeUnit.NANOSECONDS.toMillis(rem) + 1, 100L))
+                    } catch (e: InterruptedException) {
+                        throw RuntimeException(e)
+                    }
+                }
+            } catch (_: IllegalArgumentException) {
                 if (rem > 0) {
                     try {
                         Thread.sleep(minOf(TimeUnit.NANOSECONDS.toMillis(rem) + 1, 100L))
