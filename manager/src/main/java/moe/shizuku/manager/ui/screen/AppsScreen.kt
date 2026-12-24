@@ -85,7 +85,6 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.authorization.AuthorizationManager
 import moe.shizuku.manager.authorization.ClientProcessInfo
 import moe.shizuku.manager.authorization.GrantAuthenticator
-import moe.shizuku.manager.manage.AppFreeze
 import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.manage.firewallKey
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
@@ -152,8 +151,6 @@ fun AppsScreen(
     var filterMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
     var selectionMenu by remember { mutableStateOf(false) }
-    var freezeMenu by remember { mutableStateOf(false) }
-    var freezeBusy by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf(AppFilter.ALL) }
     // The kind of app, from the same set of filters the app-ops and Labs lists use.
@@ -380,37 +377,6 @@ fun AppsScreen(
         }
     }
 
-    /** Freezes or unfreezes the selected apps, through Device Owner when available. */
-    fun applyFreeze(freeze: Boolean) {
-        if (freezeBusy || selected.isEmpty()) return
-        val target = all.filter { it.rowKey() in selected }
-        selected = emptySet()
-        if (target.isEmpty()) return
-        freezeBusy = true
-        scope.launch {
-            val changed = withContext(Dispatchers.IO) {
-                target.count { pi ->
-                    val uid = pi.applicationInfo?.uid ?: return@count false
-                    runCatching {
-                        AppFreeze.setFrozen(context, pi.packageName, uid, freeze)
-                    }.getOrDefault(false)
-                }
-            }
-            freezeBusy = false
-            version++
-            val message = if (changed == target.size) {
-                context.resources.getQuantityString(
-                    if (freeze) R.plurals.apps_freeze_done else R.plurals.apps_unfreeze_done,
-                    changed,
-                    changed
-                )
-            } else {
-                context.getString(R.string.apps_freeze_partial, changed, target.size)
-            }
-            snackbarHostState.showSnackbar(message)
-        }
-    }
-
     /**
      * Applies a batch and offers to take it back.
      *
@@ -522,10 +488,6 @@ fun AppsScreen(
                                     selectionMenu = false
                                 }
                             )
-                            FreezeMenuItems { freeze ->
-                                selectionMenu = false
-                                applyFreeze(freeze)
-                            }
                         }
                     }
                 }
@@ -547,30 +509,23 @@ fun AppsScreen(
                         Text(stringResource(R.string.app_management_action_revoke))
                     }
                     Box {
-                        IconButton(
-                            onClick = { freezeMenu = true },
-                            enabled = !freezeBusy
-                        ) {
+                        IconButton(onClick = { selectionMenu = true }) {
                             Icon(
                                 Icons.Filled.MoreVert,
                                 contentDescription = stringResource(R.string.apps_selection_menu)
                             )
                         }
                         DropdownMenu(
-                            expanded = freezeMenu,
-                            onDismissRequest = { freezeMenu = false }
+                            expanded = selectionMenu,
+                            onDismissRequest = { selectionMenu = false }
                         ) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.app_management_action_select_all)) },
                                 onClick = {
                                     selected = shown.map { it.rowKey() }.toSet()
-                                    freezeMenu = false
+                                    selectionMenu = false
                                 }
                             )
-                            FreezeMenuItems { freeze ->
-                                freezeMenu = false
-                                applyFreeze(freeze)
-                            }
                         }
                     }
                 }
@@ -1164,16 +1119,4 @@ fun AppsScreen(
             }
         )
     }
-}
-
-@Composable
-private fun FreezeMenuItems(onPick: (Boolean) -> Unit) {
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.apps_freeze_action)) },
-        onClick = { onPick(true) }
-    )
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.apps_unfreeze_action)) },
-        onClick = { onPick(false) }
-    )
 }

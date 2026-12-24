@@ -8,11 +8,11 @@ import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.UserHandleCompat
 
 /**
- * Freezes and unfreezes an app for the app list.
+ * Suspends and unsuspends an app from its details screen.
  *
  * When "Freeze with device policy" is on and Shizuku-Next is the Device Owner or Profile Owner,
- * freezing goes through device policy suspension in the manager. Otherwise, or for a work profile
- * copy, it uses the Shizuku shell suspend command. Unfreezing always tries device policy first for
+ * suspending goes through device policy suspension in the manager. Otherwise, or for a work profile
+ * copy, it uses the Shizuku shell suspend command. Unsuspending always tries device policy first for
  * an app that is already suspended by it, so turning the setting off cannot leave that app stuck.
  */
 object AppFreeze {
