@@ -122,7 +122,6 @@ fun ApiScopesDialog(
                 val disabled = ApiScopes.all.filter { it !in allowed }.toSet()
                 ShizukuSettings.setAppScopeRules(packageName, disabled, keepShell)
                 onSaved()
-                onDismiss()
             }) {
                 Text(stringResource(android.R.string.ok))
             }

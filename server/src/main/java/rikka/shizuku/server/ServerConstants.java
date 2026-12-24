@@ -31,7 +31,6 @@ public class ServerConstants {
     /** Raw DevicePolicyManager binder, manager app only. */
     public static final int BINDER_TRANSACTION_getDhizukuBinder = 10004;
     /** Per-app API scope rules, stored by the manager and applied by the server. */
-    public static final int BINDER_TRANSACTION_getScopeRules = 10005;
     public static final int BINDER_TRANSACTION_setScopeRules = 10006;
 
     public static final String KEY_CLIENT_PROCESS_UID = "client_process_uid";

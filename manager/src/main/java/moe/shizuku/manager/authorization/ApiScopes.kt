@@ -23,9 +23,6 @@ object ApiScopes {
     /** The scopes shown for each app, in dialog order. */
     val all = listOf(SHELL, PACKAGE_MANAGER, ACTIVITY_MANAGER, APPOPS, SYSTEM_SETTINGS)
 
-    /** Tool scopes whose absence also takes shell away unless the app keeps shell commands. */
-    val toolScopes = listOf(PACKAGE_MANAGER, ACTIVITY_MANAGER, APPOPS, SYSTEM_SETTINGS)
-
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "api-scopes-sync").apply { isDaemon = true }
     }

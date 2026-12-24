@@ -869,6 +869,15 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 + "' API scope is off, which takes away shell access in Shizuku");
     }
 
+    @Override
+    protected void enforceApiScope(int uid, String scope, String func) {
+        if (isAppScopeDisabled(uid, null, scope)) {
+            LOGGER.w("%s refused for UID=%d: its '%s' API scope is off", func, uid, scope);
+            throw new SecurityException("Permission denied: this app's '" + scope
+                    + "' API scope is off in Shizuku");
+        }
+    }
+
     private void stopUserServicesWithoutShellAccess(String serialized, String keepShellSerialized) {
         if (serialized == null || serialized.isEmpty()) {
             return;
@@ -895,18 +904,18 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         }
     }
 
-    private void applyScopeRules(@Nullable String disabledScopes, @Nullable String shellAllowedPackages, boolean persist) {
+    private void applyScopeRules(@Nullable String disabledScopes, @Nullable String shellAllowedPackages) {
         String newDisabled = disabledScopes != null ? disabledScopes : "";
         String newAllowed = shellAllowedPackages != null ? shellAllowedPackages : "";
-        boolean changed = !newDisabled.equals(disabledScopesSerialized)
-                || !newAllowed.equals(shellAllowedPackagesSerialized);
-        disabledScopesSerialized = newDisabled;
-        shellAllowedPackagesSerialized = newAllowed;
-        if (persist) {
+        synchronized (getUserServiceScopeLock()) {
+            boolean changed = !newDisabled.equals(disabledScopesSerialized)
+                    || !newAllowed.equals(shellAllowedPackagesSerialized);
+            disabledScopesSerialized = newDisabled;
+            shellAllowedPackagesSerialized = newAllowed;
             configManager.setScopeRules(newDisabled, newAllowed);
-        }
-        if (changed) {
-            stopUserServicesWithoutShellAccess(newDisabled, newAllowed);
+            if (changed) {
+                stopUserServicesWithoutShellAccess(newDisabled, newAllowed);
+            }
         }
     }
 
@@ -1035,20 +1044,12 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             reply.writeStrongBinder(dpm);
             return true;
         }
-        if (code == ServerConstants.BINDER_TRANSACTION_getScopeRules) {
-            data.enforceInterface(ShizukuApiConstants.BINDER_DESCRIPTOR);
-            boolean manager = isManagerAppId(Binder.getCallingUid());
-            reply.writeNoException();
-            reply.writeString(manager ? disabledScopesSerialized : "");
-            reply.writeString(manager ? shellAllowedPackagesSerialized : "");
-            return true;
-        }
         if (code == ServerConstants.BINDER_TRANSACTION_setScopeRules) {
             data.enforceInterface(ShizukuApiConstants.BINDER_DESCRIPTOR);
             String disabled = data.readString();
             String allowed = data.readString();
             if (isManagerAppId(Binder.getCallingUid())) {
-                applyScopeRules(disabled, allowed, true);
+                applyScopeRules(disabled, allowed);
             } else {
                 LOGGER.w("setScopeRules is allowed to be called only from the manager");
             }

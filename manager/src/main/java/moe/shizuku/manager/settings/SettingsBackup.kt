@@ -7,6 +7,7 @@ import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.accessibility.AccessibilityKeepAlive
 import moe.shizuku.manager.accessibility.AccessibilityKeepAliveService
+import moe.shizuku.manager.authorization.ApiScopes
 import moe.shizuku.manager.dhizuku.DhizukuMode
 import moe.shizuku.manager.manage.AutoStartGate
 import moe.shizuku.manager.manage.FirewallKey
@@ -305,7 +306,11 @@ object SettingsBackup {
         applied
     }.also { applied ->
         // The firewall list is this app's own record; the platform has to be asked to apply it.
-        if (applied != null) PackageTools.reapplyNetworkBlocked(context)
+        // The API scope rules also live in preferences, so push the restored rules to the server.
+        if (applied != null) {
+            PackageTools.reapplyNetworkBlocked(context)
+            ApiScopes.scheduleSync()
+        }
     }
 
     private fun accessibilityPreferences(context: Context): SharedPreferences =
