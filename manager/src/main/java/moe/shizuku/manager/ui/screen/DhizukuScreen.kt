@@ -3,8 +3,6 @@ package moe.shizuku.manager.ui.screen
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -186,13 +184,6 @@ fun DhizukuScreen(
         toast(context.getString(R.string.dhizuku_setup_copied))
     }
 
-    fun launchUninstall() {
-        val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:${context.packageName}"))
-        runCatching { context.startActivity(intent) }.onFailure {
-            toast(context.getString(R.string.dhizuku_uninstall_unavailable), long = true)
-        }
-    }
-
     fun clearOwner() {
         if (busy) return
         busy = true
@@ -225,7 +216,6 @@ fun DhizukuScreen(
                 long = true
             )
             refresh++
-            launchUninstall()
             delay(2_000)
             val left =
                 withContext(Dispatchers.IO) {
