@@ -1,5 +1,6 @@
 #include <jni.h>
 #include <cassert>
+#include <cstring>
 #define LOG_TAG "ShizukuServer"
 #include "logging.h"
 
