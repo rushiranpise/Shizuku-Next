@@ -1,3 +1,4 @@
+mod adb_pairing;
 mod misc;
 mod selinux;
 
