@@ -12,6 +12,7 @@ unsafe extern "C" {
     fn dlopen(name: *const c_char, flags: c_int) -> *mut c_void;
     fn dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void;
     fn free(ptr: *mut c_void);
+    fn strdup(value: *const c_char) -> *mut c_char;
     fn setxattr(path: *const c_char, name: *const c_char, value: *const c_void, size: usize, flags: c_int) -> c_int;
 }
 const RTLD_LAZY: c_int = 1;
@@ -44,13 +45,14 @@ pub unsafe extern "C" fn shizuku_selinux_getcon(out: *mut *mut c_char) -> c_int 
     if out.is_null() { return -1; }
     *out = std::ptr::null_mut();
     if let Some(f) = api().getcon { return f(out); }
-    let mut file = match OpenOptions::new().read(true).open("/proc/self/attr/current") { Ok(f) => f, Err(e) => return -e.raw_os_error().unwrap_or(1) };
+    let file = match OpenOptions::new().read(true).open("/proc/self/attr/current") { Ok(f) => f, Err(_) => return -1 };
     let mut bytes = Vec::new();
-    if let Err(e) = file.take(65536).read_to_end(&mut bytes) { return -e.raw_os_error().unwrap_or(1); }
+    if file.take(65536).read_to_end(&mut bytes).is_err() { return -1; }
     while bytes.last().is_some_and(|b| *b == 0 || *b == b'\n') { bytes.pop(); }
     let value = match CString::new(bytes) { Ok(v) => v, Err(_) => return -1 };
     if value.as_bytes().is_empty() { return 0; }
-    *out = value.into_raw();
+    *out = strdup(value.as_ptr());
+    if (*out).is_null() { return -1; }
     0
 }
 
@@ -61,7 +63,7 @@ pub unsafe extern "C" fn shizuku_selinux_setcon(ctx: *const c_char) -> c_int {
     let bytes = CStr::from_ptr(ctx).to_bytes();
     let mut value = bytes.to_vec();
     value.push(0);
-    match OpenOptions::new().write(true).open("/proc/self/attr/current").and_then(|mut f| f.write_all(&value)) { Ok(()) => 0, Err(e) => -e.raw_os_error().unwrap_or(1) }
+    match OpenOptions::new().write(true).open("/proc/self/attr/current").and_then(|mut f| f.write_all(&value)) { Ok(()) => 0, Err(_) => -1 }
 }
 
 #[no_mangle]
