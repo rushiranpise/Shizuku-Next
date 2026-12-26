@@ -63,10 +63,8 @@ mod tests {
     impl TestCgroup {
         fn new(contents: &str) -> Self {
             let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!(
-                "shizuku-cgroup-test-{}-{id}",
-                std::process::id()
-            ));
+            let path = std::env::temp_dir()
+                .join(format!("shizuku-cgroup-test-{}-{id}", std::process::id()));
             fs::create_dir(&path).expect("create test cgroup directory");
             fs::write(path.join("cgroup.procs"), contents).expect("create cgroup.procs");
             Self(path)
