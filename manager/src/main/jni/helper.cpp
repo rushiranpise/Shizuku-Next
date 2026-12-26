@@ -1,24 +1,21 @@
 #include <jni.h>
-#include <dirent.h>
-#include <unistd.h>
-#include <mntent.h>
-#include <sys/types.h>
-#include <sys/stat.h>
 #include <cassert>
 #include <cstring>
-#include "selinux.h"
-
 #define LOG_TAG "ShizukuServer"
-
 #include "logging.h"
+
+extern "C" {
+void shizuku_selinux_init();
+int shizuku_selinux_setcon(const char *);
+}
 
 static jint setcontext(JNIEnv *env, jobject thiz, jstring jName) {
     const char *name = env->GetStringUTFChars(jName, nullptr);
 
-    if (!se::setcon)
+    if (!name)
         return -1;
 
-    int res = se::setcon(name);
+    int res = shizuku_selinux_setcon(name);
     if (res == -1) PLOGE("setcon %s", name);
 
     env->ReleaseStringUTFChars(jName, name);
@@ -60,7 +57,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
 
     assert(env != nullptr);
 
-    se::init();
+    shizuku_selinux_init();
 
     if (!registerNatives(env)) {
         LOGE("registerNatives NativeHelper");
