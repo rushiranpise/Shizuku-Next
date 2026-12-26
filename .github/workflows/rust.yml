@@ -97,7 +97,7 @@ jobs:
             cat > "api/$module/build.gradle" <<EOF
           plugins { id "com.android.library" }
           android {
-              namespace = "ci.placeholder.$module"
+              namespace = "ci.placeholder.${module//-/_}"
               compileSdk = 36
               defaultConfig { minSdk = 24 }
           }
