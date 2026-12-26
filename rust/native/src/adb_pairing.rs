@@ -31,12 +31,12 @@ unsafe extern "C" {
         input_len: usize, ad: *const u8, ad_len: usize) -> c_int;
 }
 
-const MAX_SPAKE_MESSAGE: usize = 256;
-const MAX_SPAKE_KEY: usize = 256;
+const MAX_SPAKE_MESSAGE: usize = 32;
+const MAX_SPAKE_KEY: usize = 64;
 const HKDF_KEY_LEN: usize = 16;
-const TAG_LEN: usize = 16;
-const CLIENT_NAME: &[u8] = b"adb pair client";
-const SERVER_NAME: &[u8] = b"adb pair server";
+const TAG_LEN: usize = 0;
+const CLIENT_NAME: &[u8] = b"adb pair client\0";
+const SERVER_NAME: &[u8] = b"adb pair server\0";
 const HKDF_INFO: &[u8] = b"adb pairing_auth aes-128-gcm key";
 
 struct PairingContext {
