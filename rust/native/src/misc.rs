@@ -162,3 +162,66 @@ pub unsafe extern "C" fn shizuku_trim(s: *mut c_char) -> *mut c_char {
     *s.add(end - start) = 0;
     s
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ffi::CString;
+
+    #[test]
+    fn recognizes_numeric_process_names() {
+        let numeric = CString::new("12345").unwrap();
+        let mixed = CString::new("12x45").unwrap();
+        let empty = CString::new("").unwrap();
+        unsafe {
+            assert_eq!(shizuku_is_num(numeric.as_ptr()), 1);
+            assert_eq!(shizuku_is_num(mixed.as_ptr()), 0);
+            assert_eq!(shizuku_is_num(empty.as_ptr()), 1);
+        }
+    }
+
+    #[test]
+    fn trims_ascii_whitespace_in_place() {
+        let mut value = b" \tShizuku server \n\0".to_vec();
+        unsafe {
+            let result = shizuku_trim(value.as_mut_ptr().cast());
+            assert_eq!(CStr::from_ptr(result).to_bytes(), b"Shizuku server");
+        }
+    }
+
+    #[test]
+    fn finds_a_match_that_ends_at_the_search_boundary() {
+        let haystack = b"prefix-target";
+        let needle = b"target";
+        let start = haystack.as_ptr() as usize;
+        let found = unsafe {
+            shizuku_memsearch(
+                start,
+                start + haystack.len(),
+                needle.as_ptr().cast(),
+                needle.len(),
+            )
+        };
+        assert_eq!(found, start + 7);
+    }
+
+    #[test]
+    fn copies_file_contents() {
+        let root = std::env::temp_dir().join(format!(
+            "shizuku-copy-test-{}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        let source = root.join("source");
+        let destination = root.join("destination");
+        fs::write(&source, b"native helper").unwrap();
+        let source = CString::new(source.as_os_str().as_bytes()).unwrap();
+        let destination = CString::new(destination.as_os_str().as_bytes()).unwrap();
+        unsafe {
+            assert_eq!(shizuku_copyfile(source.as_ptr(), destination.as_ptr()), 0);
+        }
+        assert_eq!(fs::read(root.join("destination")).unwrap(), b"native helper");
+        fs::remove_dir_all(root).unwrap();
+    }
+}
