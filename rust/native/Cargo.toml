@@ -1,0 +1,15 @@
+[package]
+name = "shizuku-native"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "shizuku_native"
+crate-type = ["staticlib"]
+
+[profile.release]
+panic = "abort"
+lto = true
+codegen-units = 1
+strip = "symbols"
