@@ -36,6 +36,11 @@ else ()
     message(FATAL_ERROR "Unsupported Android ABI for Rust: ${ANDROID_ABI}")
 endif ()
 
+set(RUST_CARGO_FEATURE_ARGS)
+if (CMAKE_BUILD_TYPE STREQUAL "Debug")
+    list(APPEND RUST_CARGO_FEATURE_ARGS --features debug-starter)
+endif ()
+
 set(RUST_CRATE_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../../rust/native")
 set(RUST_CARGO_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/cargo-target")
 set(RUST_NATIVE_LIBRARY "${RUST_CARGO_TARGET_DIR}/${RUST_TARGET}/release/libshizuku_native.a")
@@ -48,6 +53,7 @@ add_custom_command(
                 --manifest-path "${RUST_CRATE_DIR}/Cargo.toml"
                 --release
                 --target "${RUST_TARGET}"
+                ${RUST_CARGO_FEATURE_ARGS}
         WORKING_DIRECTORY "${RUST_CRATE_DIR}"
         DEPENDS
                 "${RUST_CRATE_DIR}/Cargo.toml"
