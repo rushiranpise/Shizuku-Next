@@ -284,6 +284,10 @@ fn start_server(path: &str) -> i32 {
 unsafe fn libc_exit(code: i32) -> ! { _exit(code) }
 
 #[no_mangle]
+/// Runs the native starter process using the supplied command-line arguments.
+///
+/// # Safety
+/// `argv` must reference `argc` valid pointers to NUL-terminated C strings.
 pub unsafe extern "C" fn shizuku_starter_main(argc: c_int, argv: *const *const c_char) -> c_int {
     let mut apk_path = String::new();
     for i in 0..argc.max(0) as usize {
