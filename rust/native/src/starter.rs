@@ -147,7 +147,7 @@ fn switch_cgroup(system_uid: bool) {
         for path in ["/acct/uid_0", "/sys/fs/cgroup/uid_0"] { moved += move_into_cgroup(path, pid); }
     }
     let property = CString::new("ro.config.per_app_memcg").unwrap();
-    let mut value = [0i8; 96];
+    let mut value = [0 as c_char; 96];
     if unsafe { __system_property_get(property.as_ptr(), value.as_mut_ptr()) } > 0 {
         let v = unsafe { CStr::from_ptr(value.as_ptr()) }.to_string_lossy();
         if !v.starts_with("false") {
