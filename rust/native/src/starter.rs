@@ -29,6 +29,7 @@ unsafe extern "C" {
     fn __android_log_write(priority: c_int, tag: *const c_char, text: *const c_char) -> c_int;
     fn _exit(status: c_int) -> !;
     fn shizuku_selinux_init();
+    fn shizuku_selinux_init();
     fn shizuku_selinux_getcon(out: *mut *mut c_char) -> c_int;
     fn shizuku_selinux_check_access(s: *const c_char, t: *const c_char, class: *const c_char, perm: *const c_char, audit: *mut c_void) -> c_int;
     fn shizuku_selinux_freecon(context: *mut c_char);
