@@ -22,7 +22,7 @@ fn write_pid_to_cgroup(cgroup: &str, pid: i32) -> io::Result<()> {
     }
 
     let procs = Path::new(cgroup).join("cgroup.procs");
-    let mut file = OpenOptions::new().write(true).append(true).open(procs)?;
+    let mut file = OpenOptions::new().append(true).open(procs)?;
     writeln!(file, "{pid}")
 }
 
