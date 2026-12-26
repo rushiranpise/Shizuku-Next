@@ -56,6 +56,10 @@ add_custom_command(
                 "${RUST_CRATE_DIR}/Cargo.toml"
                 "${RUST_CRATE_DIR}/Cargo.lock"
                 "${RUST_CRATE_DIR}/src/lib.rs"
+                "${RUST_CRATE_DIR}/src/misc.rs"
+                "${RUST_CRATE_DIR}/src/selinux.rs"
+                "${RUST_CRATE_DIR}/src/starter.rs"
+                "${RUST_CRATE_DIR}/src/adb_pairing.rs"
         COMMENT "Building Shizuku Rust native helpers for ${RUST_TARGET}"
         VERBATIM
 )
@@ -68,7 +72,7 @@ add_dependencies(shizuku_rust shizuku_rust_build)
 add_executable(libshizuku.so
         starter.cpp misc.cpp selinux.cpp cgroup.cpp)
 
-target_link_libraries(libshizuku.so log cxx::cxx shizuku_rust)
+target_link_libraries(libshizuku.so log shizuku_rust boringssl::crypto_static cxx::cxx)
 
 if (NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
     add_custom_command(TARGET libshizuku.so POST_BUILD
