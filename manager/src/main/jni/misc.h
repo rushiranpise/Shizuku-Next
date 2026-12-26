@@ -1,6 +1,10 @@
 #ifndef MISC_H
 #define MISC_H
 
+#include <sys/types.h>
+#include <stddef.h>
+#include <stdint.h>
+
 ssize_t fdgets(char *buf, size_t size, int fd);
 int is_num(const char *s);
 int copyfile(const char *src_path, const char *dst_path);
