@@ -103,7 +103,9 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
-          submodules: recursive
+
+      - name: Fetch API submodule branch
+        run: git submodule update --init --remote --depth=1 api
 
       - name: Install Rust Android targets
         uses: dtolnay/rust-toolchain@stable
