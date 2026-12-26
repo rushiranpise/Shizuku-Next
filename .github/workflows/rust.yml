@@ -31,7 +31,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: rust-${{ github.ref }}
@@ -51,9 +51,6 @@ jobs:
         with:
           components: rustfmt, clippy
 
-      - name: Format Rust sources
-        run: cargo fmt --manifest-path rust/native/Cargo.toml --all
-
       - name: Check formatting
         run: cargo fmt --manifest-path rust/native/Cargo.toml --all -- --check
 
@@ -62,17 +59,6 @@ jobs:
 
       - name: Run unit tests
         run: cargo test --manifest-path rust/native/Cargo.toml --all-targets
-
-      - name: Commit rustfmt changes
-        if: success() && github.event_name == 'push' && github.ref_name == 'rust-migration'
-        run: |
-          if ! git diff --quiet -- rust/native/src; then
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add rust/native/src
-            git commit -m "style: format Rust native modules"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
 
   android-targets:
     name: Check Android targets
@@ -104,8 +90,19 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Fetch API submodule branch
-        run: git submodule update --init --remote --depth=1 api
+      - name: Create placeholder API projects for native-only build
+        run: |
+          for module in aidl rish shared api provider server-shared; do
+            mkdir -p "api/$module"
+            cat > "api/$module/build.gradle" <<EOF
+          plugins { id "com.android.library" }
+          android {
+              namespace = "ci.placeholder.$module"
+              compileSdk = 36
+              defaultConfig { minSdk = 24 }
+          }
+          EOF
+          done
 
       - name: Install Rust Android targets
         uses: dtolnay/rust-toolchain@stable
