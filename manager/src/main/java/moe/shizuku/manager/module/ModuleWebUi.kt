@@ -50,6 +50,20 @@ object ModuleWebUi {
     ): Boolean = module.enabled && mode == ModuleAccessMode.FULL && backgroundAllowed
 
     /**
+     * Whether [module]'s service script may start on its own when a Shizuku session becomes
+     * available.
+     *
+     * Unattended startup has nobody watching to approve the command, so in addition to
+     * [canRunService] it requires the module to ship a service script and be trusted.
+     */
+    fun canAutoStartService(
+        module: AdbModule,
+        mode: ModuleAccessMode,
+        backgroundAllowed: Boolean,
+        trusted: Boolean,
+    ): Boolean = module.hasService && trusted && canRunService(module, mode, backgroundAllowed)
+
+    /**
      * What an `execWithOptions` page asked for, as far as this bridge is concerned.
      *
      * The timeout is the one option the format documents that this bridge honours, and only when

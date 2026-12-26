@@ -9,6 +9,7 @@ import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.newShellProcess
 
@@ -43,6 +45,14 @@ object AdbModuleManager {
 
     /** The actions running right now, so a person can stop one instead of waiting it out. */
     private val actions = ConcurrentHashMap<String, Process>()
+
+    /** Monotonic id for the current Shizuku session, bumped whenever the server stops or crashes. */
+    private val sessionId = AtomicLong(0L)
+
+    /** Module ids whose service was already auto-started in the current Shizuku session. */
+    private val autoStarted = ConcurrentHashMap.newKeySet<String>()
+
+    internal fun currentSessionId(): Long = sessionId.get()
 
     /** Where a service's output is read to, for as long as it runs. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -218,6 +228,69 @@ object AdbModuleManager {
             process.destroy()
             true
         }.getOrDefault(false)
+    }
+
+    /**
+     * Clears the record of services auto-started in the current Shizuku session so eligible
+     * modules can start once again when the next session comes up.
+     */
+    fun onSessionEnded() {
+        sessionId.incrementAndGet()
+        autoStarted.clear()
+    }
+
+    /**
+     * Starts `service.sh` automatically for eligible modules at most once per Shizuku session.
+     *
+     * Runs only after the user unlocks (modules live on external files storage) and only for
+     * enabled, trusted modules when Full access and background actions are both turned on.
+     */
+    fun autoStartServices(context: Context) {
+        if (!context.isUserUnlockedCompat()) return
+        val mode = ModuleSettings.getAccessMode()
+        val background = ModuleSettings.allowsBackground()
+        if (mode != ModuleAccessMode.FULL || !background) return
+
+        val currentSession = sessionId.get()
+        val appContext = context.applicationContext
+        scope.launch {
+            autoStartServicesInRoot(modulesRoot(appContext), currentSession, mode, background)
+        }
+    }
+
+    internal suspend fun autoStartServicesInRoot(
+        root: File,
+        currentSession: Long,
+        mode: ModuleAccessMode,
+        background: Boolean,
+        isTrusted: (String) -> Boolean = ModuleSettings::isTrusted,
+        starter: suspend (AdbModule) -> ModuleActionResult = { module ->
+            startService(module) { isTrusted(it.module.id) }
+        },
+        log: (warn: Boolean, message: String) -> Unit = { warn, message ->
+            if (warn) Diag.warn(TAG, message) else Diag.info(TAG, message)
+        },
+    ) {
+        if (mode != ModuleAccessMode.FULL || !background) return
+        val modules = installedModules(root)
+        for (module in modules) {
+            if (sessionId.get() != currentSession) return
+            val trusted = isTrusted(module.id)
+            if (!ModuleWebUi.canAutoStartService(module, mode, background, trusted)) continue
+            if (!autoStarted.add(module.id)) continue
+
+            val started = runCatching { starter(module) }
+                .getOrElse { error ->
+                    ModuleActionResult(-1, "", error.message ?: "Failed to start service.")
+                }
+
+            if (started.exitCode != 0) {
+                if (sessionId.get() == currentSession) autoStarted.remove(module.id)
+                log(true, "auto-start failed for ${module.id}: ${started.stderr}")
+            } else {
+                log(false, "auto-start for ${module.id}: ${started.stdout}")
+            }
+        }
     }
 
     /**

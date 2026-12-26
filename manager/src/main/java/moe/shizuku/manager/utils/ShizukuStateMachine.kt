@@ -23,6 +23,7 @@ import moe.shizuku.manager.manage.Hiding
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.manage.HidingGrants
 import moe.shizuku.manager.manage.LabsReapply
+import moe.shizuku.manager.module.AdbModuleManager
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.start.applyAdbWithoutDeveloperOptions
 import moe.shizuku.manager.start.grantLocalHotspotPermissionIfNeeded
@@ -123,6 +124,9 @@ object ShizukuStateMachine {
                 // Push the saved per-app API scope rules now that there is a server to take them.
                 runCatching { ApiScopes.scheduleSync() }
                     .onFailure { Diag.warn("ShizukuStateMachine", "Could not queue API scope sync", it) }
+                // Start enabled, trusted ADB module services once for this session.
+                runCatching { AdbModuleManager.autoStartServices(appContext) }
+                    .onFailure { Diag.warn("ShizukuStateMachine", "Could not auto-start module services", it) }
                 // Remember how the server was launched so later background starts
                 // know whether to use root or wireless debugging (previously done by
                 // the removed HomeViewModel).
@@ -176,6 +180,9 @@ object ShizukuStateMachine {
             // broadcast reached the system for any of them, while the same action sent from a
             // shell was recorded. A status broadcast is not something a listener gets to cancel,
             // and neither is a listener's own failure the state machine's problem.
+            if (newState == State.STOPPED || newState == State.CRASHED) {
+                AdbModuleManager.onSessionEnded()
+            }
             when (newState) {
                 State.RUNNING, State.STOPPED, State.CRASHED -> sendShizukuChangedBroadcast(newState)
                 else -> Unit

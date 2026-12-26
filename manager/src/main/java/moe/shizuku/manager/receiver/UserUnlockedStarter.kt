@@ -10,6 +10,7 @@ import moe.shizuku.manager.ktx.ensureWorkManager
 import moe.shizuku.manager.manage.RingerLock
 import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.ktx.registerNotExportedReceiver
+import moe.shizuku.manager.module.AdbModuleManager
 import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.service.LockedBootStartService
 import moe.shizuku.manager.service.RingerLockService
@@ -111,6 +112,9 @@ object UserUnlockedStarter {
         // The sound lock cannot start before the unlock either, and it has to be running before
         // the first lock to know the mode that lock should keep.
         RingerLockService.startIfEnabled(context, "user unlocked")
+
+        // Module directories live on external files storage, which is unavailable before unlock.
+        if (ShizukuStateMachine.isRunning()) AdbModuleManager.autoStartServices(context)
     }
 
     private val watchScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
