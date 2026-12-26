@@ -8,6 +8,12 @@ on:
       - "rust-toolchain.toml"
       - "manager/src/main/jni/CMakeLists.txt"
       - "manager/src/main/jni/cgroup.cpp"
+      - "manager/src/main/jni/starter.cpp"
+      - "manager/src/main/jni/misc.cpp"
+      - "manager/src/main/jni/selinux.cpp"
+      - "manager/src/main/jni/adb_pairing.cpp"
+      - "manager/src/main/jni/misc.h"
+      - "manager/src/main/jni/selinux.h"
       - ".github/workflows/rust.yml"
   pull_request:
     paths:
