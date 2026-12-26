@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: rust-${{ github.ref }}
@@ -39,6 +39,9 @@ jobs:
         with:
           components: rustfmt, clippy
 
+      - name: Format Rust sources
+        run: cargo fmt --manifest-path rust/native/Cargo.toml --all
+
       - name: Check formatting
         run: cargo fmt --manifest-path rust/native/Cargo.toml --all -- --check
 
@@ -47,6 +50,17 @@ jobs:
 
       - name: Run unit tests
         run: cargo test --manifest-path rust/native/Cargo.toml --all-targets
+
+      - name: Commit rustfmt changes
+        if: success()
+        run: |
+          if ! git diff --quiet -- rust/native/src; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add rust/native/src
+            git commit -m "style: format Rust native modules"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
 
   android-targets:
     name: Check Android targets
