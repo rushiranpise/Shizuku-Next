@@ -55,6 +55,7 @@ add_custom_command(
         WORKING_DIRECTORY "${RUST_CRATE_DIR}"
         DEPENDS
                 "${RUST_CRATE_DIR}/Cargo.toml"
+                "${RUST_CRATE_DIR}/Cargo.lock"
                 "${RUST_CRATE_DIR}/src/lib.rs"
         COMMENT "Building Shizuku Rust native helpers for ${RUST_TARGET}"
         VERBATIM
