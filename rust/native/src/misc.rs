@@ -3,7 +3,7 @@ use std::fs;
 use std::io::{self, Read, Write};
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::os::raw::{c_char, c_int, c_void};
 use std::path::PathBuf;
 
