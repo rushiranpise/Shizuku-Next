@@ -20,8 +20,8 @@ endif ()
 find_package(boringssl REQUIRED CONFIG)
 find_package(cxx REQUIRED CONFIG)
 
-# The cgroup helper is implemented in Rust. Each Android ABI gets its own static
-# library, built with the same NDK toolchain selected by externalNativeBuild.
+# Native functionality is implemented in the Rust static library. Each Android ABI
+# gets its own build using the NDK toolchain selected by externalNativeBuild.
 find_program(CARGO_EXECUTABLE cargo REQUIRED)
 
 if (ANDROID_ABI STREQUAL "arm64-v8a")
@@ -35,9 +35,6 @@ elseif (ANDROID_ABI STREQUAL "x86_64")
 else ()
     message(FATAL_ERROR "Unsupported Android ABI for Rust: ${ANDROID_ABI}")
 endif ()
-
-string(TOUPPER "${RUST_TARGET}" RUST_TARGET_ENV)
-string(REPLACE "-" "_" RUST_TARGET_ENV "${RUST_TARGET_ENV}")
 
 set(RUST_CRATE_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../../rust/native")
 set(RUST_CARGO_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/cargo-target")
