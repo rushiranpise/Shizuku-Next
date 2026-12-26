@@ -57,6 +57,10 @@ impl Drop for PairingContext {
 }
 
 #[no_mangle]
+/// Creates a pairing context and generates the local SPAKE2 message.
+///
+/// # Safety
+/// `password` must be readable for `password_len` bytes, unless the length is zero.
 pub unsafe extern "C" fn shizuku_pairing_new(is_client: bool, password: *const u8, password_len: usize) -> *mut c_void {
     if password.is_null() && password_len != 0 { return ptr::null_mut(); }
     let (role, mine, theirs) = if is_client { (0, CLIENT_NAME, SERVER_NAME) } else { (1, SERVER_NAME, CLIENT_NAME) };
@@ -74,6 +78,10 @@ pub unsafe extern "C" fn shizuku_pairing_new(is_client: bool, password: *const u
 }
 
 #[no_mangle]
+/// Copies the local SPAKE2 message into the caller's buffer.
+///
+/// # Safety
+/// `handle` must be a live context returned by `shizuku_pairing_new`; `out` must be writable for `capacity` bytes.
 pub unsafe extern "C" fn shizuku_pairing_msg(handle: *mut c_void, out: *mut u8, capacity: usize) -> isize {
     let Some(ctx) = handle.cast::<PairingContext>().as_ref() else { return -1 };
     if out.is_null() || capacity < ctx.message_len { return -1; }
@@ -82,6 +90,10 @@ pub unsafe extern "C" fn shizuku_pairing_msg(handle: *mut c_void, out: *mut u8, 
 }
 
 #[no_mangle]
+/// Processes the peer's SPAKE2 message and initializes the AEAD cipher.
+///
+/// # Safety
+/// `handle` must be a live context; `their_msg` must be readable for `their_len` bytes.
 pub unsafe extern "C" fn shizuku_pairing_init_cipher(handle: *mut c_void, their_msg: *const u8, their_len: usize) -> bool {
     let Some(ctx) = handle.cast::<PairingContext>().as_mut() else { return false };
     if their_msg.is_null() || their_len == 0 || their_len > MAX_SPAKE_MESSAGE || !ctx.cipher.is_null() { return false; }
@@ -123,14 +135,26 @@ unsafe fn crypt(handle: *mut c_void, input: *const u8, input_len: usize, out: *m
 }
 
 #[no_mangle]
+/// Encrypts a message and advances the send sequence on success.
+///
+/// # Safety
+/// `handle` must be initialized; `input` and `out` must cover their respective lengths.
 pub unsafe extern "C" fn shizuku_pairing_encrypt(h: *mut c_void, input: *const u8, len: usize, out: *mut u8, cap: usize) -> isize {
     crypt(h, input, len, out, cap, true)
 }
 #[no_mangle]
+/// Decrypts a message and advances the receive sequence on success.
+///
+/// # Safety
+/// `handle` must be initialized; `input` and `out` must cover their respective lengths.
 pub unsafe extern "C" fn shizuku_pairing_decrypt(h: *mut c_void, input: *const u8, len: usize, out: *mut u8, cap: usize) -> isize {
     crypt(h, input, len, out, cap, false)
 }
 #[no_mangle]
+/// Destroys a pairing context.
+///
+/// # Safety
+/// `handle` must be null or a live context returned by `shizuku_pairing_new`, and must not be used again.
 pub unsafe extern "C" fn shizuku_pairing_destroy(handle: *mut c_void) {
     if !handle.is_null() { drop(Box::from_raw(handle.cast::<PairingContext>())); }
 }
