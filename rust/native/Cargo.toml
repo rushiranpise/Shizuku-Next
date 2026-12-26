@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+default = []
+debug-starter = []
+
 [lib]
 name = "shizuku_native"
 crate-type = ["staticlib"]
