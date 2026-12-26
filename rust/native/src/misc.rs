@@ -3,6 +3,7 @@ use std::fs;
 use std::io::{self, Read, Write};
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::OpenOptionsExt;
 use std::os::raw::{c_char, c_int, c_void};
 use std::path::PathBuf;
 
@@ -121,10 +122,17 @@ pub unsafe extern "C" fn shizuku_copyfile(src: *const c_char, dst: *const c_char
     let result = (|| -> io::Result<()> {
         let mut input = fs::File::open(&src)?;
         let metadata = input.metadata()?;
-        let mut output = fs::OpenOptions::new().write(true).create(true).truncate(true).open(&dst)?;
+        let mut output = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(metadata.permissions().mode())
+            .open(&dst)?;
         created_destination = true;
-        io::copy(&mut input, &mut output)?;
-        fs::set_permissions(&dst, metadata.permissions())?;
+        let copied = io::copy(&mut input, &mut output)?;
+        if copied != metadata.len() {
+            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "source file changed while copying"));
+        }
         output.flush()
     })();
     if result.is_err() {
