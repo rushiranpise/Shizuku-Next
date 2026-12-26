@@ -41,6 +41,10 @@ fn api() -> Api { *API.get_or_init(|| unsafe {
 pub extern "C" fn shizuku_selinux_init() { let _ = api(); }
 
 #[no_mangle]
+/// Obtains the current SELinux context.
+///
+/// # Safety
+/// `out` must point to writable storage for one `char` pointer.
 pub unsafe extern "C" fn shizuku_selinux_getcon(out: *mut *mut c_char) -> c_int {
     if out.is_null() { return -1; }
     *out = std::ptr::null_mut();
@@ -57,6 +61,10 @@ pub unsafe extern "C" fn shizuku_selinux_getcon(out: *mut *mut c_char) -> c_int 
 }
 
 #[no_mangle]
+/// Sets the current SELinux context.
+///
+/// # Safety
+/// `ctx` must point to a valid NUL-terminated C string.
 pub unsafe extern "C" fn shizuku_selinux_setcon(ctx: *const c_char) -> c_int {
     if ctx.is_null() { return -1; }
     if let Some(f) = api().setcon { return f(ctx); }
@@ -67,6 +75,10 @@ pub unsafe extern "C" fn shizuku_selinux_setcon(ctx: *const c_char) -> c_int {
 }
 
 #[no_mangle]
+/// Sets the SELinux context of a filesystem object.
+///
+/// # Safety
+/// `path` and `ctx` must point to valid NUL-terminated C strings.
 pub unsafe extern "C" fn shizuku_selinux_setfilecon(path: *const c_char, ctx: *const c_char) -> c_int {
     if path.is_null() || ctx.is_null() { return -1; }
     if let Some(f) = api().setfilecon { return f(path, ctx); }
@@ -75,11 +87,19 @@ pub unsafe extern "C" fn shizuku_selinux_setfilecon(path: *const c_char, ctx: *c
 }
 
 #[no_mangle]
+/// Checks a SELinux access decision through `libselinux` when available.
+///
+/// # Safety
+/// The four string arguments must be valid NUL-terminated C strings; `audit` may be null.
 pub unsafe extern "C" fn shizuku_selinux_check_access(s: *const c_char, t: *const c_char, class: *const c_char, perm: *const c_char, audit: *mut c_void) -> c_int {
     match api().check { Some(f) => f(s, t, class, perm, audit), None => 0 }
 }
 
 #[no_mangle]
+/// Releases a context returned by `shizuku_selinux_getcon`.
+///
+/// # Safety
+/// `p` must be null or a context pointer returned by the matching allocator.
 pub unsafe extern "C" fn shizuku_selinux_freecon(p: *mut c_char) {
     if p.is_null() { return; }
     if let Some(f) = api().freecon { f(p); } else { free(p.cast()); }
