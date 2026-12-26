@@ -1,8 +1,6 @@
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Write};
-use std::os::unix::fs::PermissionsExt;
-use std::os::unix::io::AsRawFd;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::ptr;
 use std::sync::Mutex;
@@ -29,7 +27,8 @@ unsafe extern "C" {
     fn access(path: *const c_char, mode: c_int) -> c_int;
     fn __system_property_get(name: *const c_char, value: *mut c_char) -> c_int;
     fn __android_log_write(priority: c_int, tag: *const c_char, text: *const c_char) -> c_int;
-    fn shizuku_android_api_level() -> c_int;
+    fn _exit(status: c_int) -> !;
+    fn shizuku_selinux_init();
     fn shizuku_selinux_getcon(out: *mut *mut c_char) -> c_int;
     fn shizuku_selinux_check_access(s: *const c_char, t: *const c_char, class: *const c_char, perm: *const c_char, audit: *mut c_void) -> c_int;
     fn shizuku_selinux_freecon(context: *mut c_char);
@@ -59,6 +58,13 @@ const SIGKILL: c_int = 9;
 const LOG_TAG: &[u8] = b"ShizukuServiceStarter\0";
 static MANAGER_LOG: Mutex<Option<File>> = Mutex::new(None);
 static KILLED_COUNT: AtomicI32 = AtomicI32::new(0);
+
+fn android_api_level() -> c_int {
+    let name = b"ro.build.version.sdk\0";
+    let mut value = [0i8; 96];
+    if unsafe { __system_property_get(name.as_ptr().cast(), value.as_mut_ptr()) } <= 0 { return 0; }
+    unsafe { CStr::from_ptr(value.as_ptr()).to_string_lossy().parse::<c_int>().unwrap_or(0) }
+}
 
 fn android_log(priority: c_int, message: &str) {
     let Ok(message) = CString::new(message.replace('\0', "\\0")) else { return };
@@ -189,7 +195,7 @@ fn run_server(dex_path: &str, main_class: &str, process_name: &str) -> Result<()
         "-Xcompiler-option".into(), "--debuggable".into(),
         "-Xcompiler-option".into(), "--compiler-filter=speed".into(),
     ];
-    if unsafe { shizuku_android_api_level() } >= 28 { args.push("-XjdwpProvider:none".into()); }
+    if android_api_level() >= 28 { args.push("-XjdwpProvider:none".into()); }
     args.push("/system/bin".into());
     args.push(format!("--nice-name={process_name}"));
     args.push(main_class.into());
@@ -249,7 +255,7 @@ fn start_server(path: &str) -> i32 {
     info("info: shizuku_starter exit with 0\n");
     0
 }
-unsafe fn libc_exit(code: i32) -> ! { unsafe extern "C" { fn _exit(status: c_int) -> !; } _exit(code) }
+unsafe fn libc_exit(code: i32) -> ! { _exit(code) }
 
 #[no_mangle]
 pub unsafe extern "C" fn shizuku_starter_main(argc: c_int, argv: *const *const c_char) -> c_int {
@@ -266,12 +272,12 @@ pub unsafe extern "C" fn shizuku_starter_main(argc: c_int, argv: *const *const c
         error(&format!("fatal: run Shizuku from non root/system/adb user (uid={uid}).\n"));
         return EXIT_FATAL_UID;
     }
-    crate::selinux::shizuku_selinux_init();
+    shizuku_selinux_init();
     if uid == 0 || uid == 1000 {
         log_cgroup("before switch");
         switch_cgroup(uid == 1000);
         log_cgroup("after switch");
-        if shizuku_android_api_level() >= 29 {
+        if android_api_level() >= 29 {
             info("info: switching mount namespace to init...\n");
             let _ = shizuku_switch_mnt_ns(1);
         }
