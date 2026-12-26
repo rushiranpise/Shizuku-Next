@@ -1,6 +1,7 @@
 mod adb_pairing;
 mod misc;
 mod selinux;
+mod starter;
 
 use std::ffi::CStr;
 use std::fs::OpenOptions;
