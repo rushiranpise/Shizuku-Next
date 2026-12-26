@@ -22,7 +22,7 @@ fn proc_path(pid: i32, leaf: &str) -> PathBuf {
 }
 
 fn read_proc(pid: i32, leaf: &str) -> io::Result<Vec<u8>> {
-    let mut file = fs::File::open(proc_path(pid, leaf))?;
+    let file = fs::File::open(proc_path(pid, leaf))?;
     let mut bytes = Vec::new();
     file.take(4096).read_to_end(&mut bytes)?;
     Ok(bytes)
