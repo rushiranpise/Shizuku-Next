@@ -136,7 +136,7 @@ fn check_selinux(source: &CStr, target: &CStr, class: &CStr, permission: &CStr) 
     };
     if cfg!(feature = "debug-starter") || result != 0 {
         let message = format!(
-            "info: selinux_check_access {} {} {} {}: {}\\n",
+            "info: selinux_check_access {} {} {} {}: {}\n",
             source.to_string_lossy(),
             target.to_string_lossy(),
             class.to_string_lossy(),
@@ -346,7 +346,7 @@ pub unsafe extern "C" fn shizuku_starter_main(argc: c_int, argv: *const *const c
         let exe = match fs::read_link("/proc/self/exe") {
             Ok(path) => path,
             Err(e) => {
-                error(&format!("readlink: {e}\\n"));
+                error(&format!("readlink: {e}\n"));
                 return EXIT_READLINK;
             }
         };
