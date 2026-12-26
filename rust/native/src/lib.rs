@@ -1,3 +1,6 @@
+mod misc;
+mod selinux;
+
 use std::ffi::CStr;
 use std::fs::OpenOptions;
 use std::io::{self, Write};
