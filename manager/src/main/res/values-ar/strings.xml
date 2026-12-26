@@ -796,6 +796,10 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
     <string name="intents_watchdog_on">مراقب النظام يعمل</string>
     <string name="intents_watchdog_off">مراقب النظام مغلق</string>
     <string name="intents_watchdog_toggle">تبديل المراقب</string>
+    <string name="home_choose_start_method">اختر طريقة البدء</string>
+    <string name="home_next_start_method">طريقة البدء القادمة: %1$s</string>
+    <string name="home_root_not_detected">صلاحية \"root\" لم يتم رصدها بعد</string>
+    <string name="home_set_default_start_method">ضبط كأساسي</string>
     <string name="intents_adb_command">البدء عبر الكمبيوتر</string>
     <string name="intents_status_broadcast">حالة البث</string>
     <string name="intents_status_broadcast_extra">الحالة الإضافية: 1 = يعمل، 0 = لايعمل</string>
