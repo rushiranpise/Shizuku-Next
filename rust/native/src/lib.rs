@@ -1,6 +1,8 @@
+#[cfg(target_os = "android")]
 mod adb_pairing;
 mod misc;
 mod selinux;
+#[cfg(target_os = "android")]
 mod starter;
 
 use std::ffi::CStr;
