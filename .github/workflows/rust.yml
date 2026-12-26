@@ -21,6 +21,12 @@ on:
       - "rust-toolchain.toml"
       - "manager/src/main/jni/CMakeLists.txt"
       - "manager/src/main/jni/cgroup.cpp"
+      - "manager/src/main/jni/starter.cpp"
+      - "manager/src/main/jni/misc.cpp"
+      - "manager/src/main/jni/selinux.cpp"
+      - "manager/src/main/jni/adb_pairing.cpp"
+      - "manager/src/main/jni/misc.h"
+      - "manager/src/main/jni/selinux.h"
       - ".github/workflows/rust.yml"
   workflow_dispatch:
 
@@ -58,7 +64,7 @@ jobs:
         run: cargo test --manifest-path rust/native/Cargo.toml --all-targets
 
       - name: Commit rustfmt changes
-        if: success()
+        if: success() && github.event_name == 'push' && github.ref_name == 'rust-migration'
         run: |
           if ! git diff --quiet -- rust/native/src; then
             git config user.name "github-actions[bot]"
@@ -87,3 +93,33 @@ jobs:
           cargo check --manifest-path rust/native/Cargo.toml --target armv7-linux-androideabi
           cargo check --manifest-path rust/native/Cargo.toml --target i686-linux-android
           cargo check --manifest-path rust/native/Cargo.toml --target x86_64-linux-android
+
+  android-native-build:
+    name: Link Android native libraries
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Install Rust Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Accept Android licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Build native targets
+        run: ./gradlew --no-daemon --console=plain :manager:externalNativeBuildDebug
