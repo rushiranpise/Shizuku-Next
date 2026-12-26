@@ -1,6 +1,8 @@
 use std::ffi::{CStr, CString};
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
+use std::ffi::OsStr;
+use std::os::unix::ffi::OsStrExt;
 use std::os::raw::{c_char, c_int, c_void};
 use std::path::PathBuf;
 
@@ -20,7 +22,10 @@ fn proc_path(pid: i32, leaf: &str) -> PathBuf {
 }
 
 fn read_proc(pid: i32, leaf: &str) -> io::Result<Vec<u8>> {
-    fs::read(proc_path(pid, leaf))
+    let mut file = fs::File::open(proc_path(pid, leaf))?;
+    let mut bytes = Vec::new();
+    file.take(4096).read_to_end(&mut bytes)?;
+    Ok(bytes)
 }
 
 fn is_server(pid: i32, target: Option<&str>) -> bool {
@@ -77,33 +82,33 @@ pub unsafe extern "C" fn shizuku_get_proc_name(pid: c_int, name: *mut c_char, si
 #[no_mangle]
 pub unsafe extern "C" fn shizuku_is_shizuku_server(pid: c_int, target: *const c_char) -> c_int {
     let target = if target.is_null() { None } else { CStr::from_ptr(target).to_str().ok() };
-    c_int::from(is_server(pid, target))
+    if is_server(pid, target) { 1 } else { 0 }
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn shizuku_is_num(s: *const c_char) -> c_int {
     if s.is_null() { return 0; }
     let bytes = CStr::from_ptr(s).to_bytes();
-    c_int::from(bytes.iter().all(u8::is_ascii_digit))
+    if bytes.iter().all(u8::is_ascii_digit) { 1 } else { 0 }
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn shizuku_copyfile(src: *const c_char, dst: *const c_char) -> c_int {
     if src.is_null() || dst.is_null() { return -1; }
-    let src = match CStr::from_ptr(src).to_str() { Ok(v) => v, Err(_) => return -1 };
-    let dst = match CStr::from_ptr(dst).to_str() { Ok(v) => v, Err(_) => return -1 };
+    let src = PathBuf::from(OsStr::from_bytes(CStr::from_ptr(src).to_bytes()));
+    let dst = PathBuf::from(OsStr::from_bytes(CStr::from_ptr(dst).to_bytes()));
     let mut created_destination = false;
     let result = (|| -> io::Result<()> {
-        let mut input = fs::File::open(src)?;
+        let mut input = fs::File::open(&src)?;
         let metadata = input.metadata()?;
-        let mut output = fs::OpenOptions::new().write(true).create(true).truncate(true).open(dst)?;
+        let mut output = fs::OpenOptions::new().write(true).create(true).truncate(true).open(&dst)?;
         created_destination = true;
         io::copy(&mut input, &mut output)?;
-        fs::set_permissions(dst, metadata.permissions())?;
+        fs::set_permissions(&dst, metadata.permissions())?;
         output.flush()
     })();
     if result.is_err() {
-        if created_destination { let _ = fs::remove_file(dst); }
+        if created_destination { let _ = fs::remove_file(&dst); }
         return -1;
     }
     0
@@ -111,7 +116,7 @@ pub unsafe extern "C" fn shizuku_copyfile(src: *const c_char, dst: *const c_char
 
 #[no_mangle]
 pub unsafe extern "C" fn shizuku_memsearch(start: usize, end: usize, value: *const c_void, size: usize) -> usize {
-    if value.is_null() || size == 0 || start >= end || size > end - start { return 0; }
+    if value.is_null() || size == 0 || size > isize::MAX as usize || start >= end || size > end - start { return 0; }
     let last = end - size;
     let mut at = start;
     while at <= last {
