@@ -39,6 +39,7 @@ unsafe extern "C" {
 }
 
 const EXIT_FATAL_SET_CLASSPATH: i32 = 3;
+const EXIT_READLINK: i32 = 1;
 const EXIT_FATAL_FORK: i32 = 4;
 const EXIT_FATAL_APP_PROCESS: i32 = 5;
 const EXIT_FATAL_UID: i32 = 6;
@@ -123,6 +124,31 @@ fn open_manager_log(manager_path: &str) {
     error(&format!("warn: no writable place for the starter's log in {}\n", files_dir.display()));
 }
 
+fn check_selinux(source: &CStr, target: &CStr, class: &CStr, permission: &CStr) -> c_int {
+    let result = unsafe {
+        shizuku_selinux_check_access(
+            source.as_ptr(),
+            target.as_ptr(),
+            class.as_ptr(),
+            permission.as_ptr(),
+            ptr::null_mut(),
+        )
+    };
+    if cfg!(feature = "debug-starter") || result != 0 {
+        let message = format!(
+            "info: selinux_check_access {} {} {} {}: {}\\n",
+            source.to_string_lossy(),
+            target.to_string_lossy(),
+            class.to_string_lossy(),
+            permission.to_string_lossy(),
+            result
+        );
+        print!("{message}");
+        let _ = io::stdout().flush();
+    }
+    result
+}
+
 fn log_cgroup(when: &str) {
     match fs::read_to_string("/proc/self/cgroup") {
         Ok(contents) => for line in contents.lines() { info(&format!("info: cgroup {when}: {line}\n")); },
@@ -199,7 +225,7 @@ fn run_server(dex_path: &str, main_class: &str, process_name: &str) -> Result<()
     args.push("/system/bin".into());
     args.push(format!("--nice-name={process_name}"));
     args.push(main_class.into());
-    if cfg!(debug_assertions) { args.push("--debug".into()); }
+    if cfg!(feature = "debug-starter") { args.push("--debug".into()); }
     let strings: Vec<CString> = args.iter().map(|s| CString::new(s.as_str()).unwrap()).collect();
     let mut argv: Vec<*const c_char> = strings.iter().map(|s| s.as_ptr()).collect();
     argv.push(ptr::null());
@@ -289,8 +315,9 @@ pub unsafe extern "C" fn shizuku_starter_main(argc: c_int, argv: *const *const c
             let class = CString::new("binder").unwrap();
             let call = CString::new("call").unwrap();
             let transfer = CString::new("transfer").unwrap();
-            let res1 = shizuku_selinux_check_access(source.as_ptr(), context, class.as_ptr(), call.as_ptr(), ptr::null_mut());
-            let res2 = shizuku_selinux_check_access(source.as_ptr(), context, class.as_ptr(), transfer.as_ptr(), ptr::null_mut());
+            let target = CStr::from_ptr(context);
+            let res1 = check_selinux(&source, target, &class, &call);
+            let res2 = check_selinux(&source, target, &class, &transfer);
             if res1 != 0 || res2 != 0 {
                 let ctx = CStr::from_ptr(context).to_string_lossy();
                 error(&format!("fatal: the su you are using does not allow app (u:r:untrusted_app:s0) to connect to su ({ctx}) with binder.\n"));
@@ -316,9 +343,16 @@ pub unsafe extern "C" fn shizuku_starter_main(argc: c_int, argv: *const *const c
         }
     }
     if apk_path.is_empty() {
-        if let Ok(exe) = fs::read_link("/proc/self/exe") {
-            let exe = exe.to_string_lossy();
-            if let Some(pos) = exe.find("/lib/") { apk_path = format!("{}/base.apk", &exe[..pos]); }
+        let exe = match fs::read_link("/proc/self/exe") {
+            Ok(path) => path,
+            Err(e) => {
+                error(&format!("readlink: {e}\\n"));
+                return EXIT_READLINK;
+            }
+        };
+        let exe = exe.to_string_lossy();
+        if let Some(pos) = exe.find("/lib/") {
+            apk_path = format!("{}/base.apk", &exe[..pos]);
         }
     }
     if apk_path.is_empty() { error("fatal: can't get path of manager\n"); return EXIT_FATAL_PM_PATH; }
