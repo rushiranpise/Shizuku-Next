@@ -77,7 +77,7 @@ add_dependencies(shizuku_rust shizuku_rust_build)
 add_executable(libshizuku.so
         starter.cpp helper.cpp)
 
-target_link_libraries(libshizuku.so log dl shizuku_rust)
+target_link_libraries(libshizuku.so log dl shizuku_rust boringssl::crypto_static)
 
 if (NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
     add_custom_command(TARGET libshizuku.so POST_BUILD
