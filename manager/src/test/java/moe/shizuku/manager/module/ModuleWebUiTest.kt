@@ -1,7 +1,10 @@
 package moe.shizuku.manager.module
 
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
@@ -87,6 +90,120 @@ class ModuleWebUiTest {
         assertFalse(ModuleWebUi.canRunService(module(), ModuleAccessMode.FULL, false))
         assertFalse(ModuleWebUi.canRunService(module(enabled = false), ModuleAccessMode.FULL, true))
     }
+
+    @Test
+    fun `auto-starting a service also requires a service script and trust`() {
+        val withService = module(id = "with-service").also {
+            File(it.directory, ModuleProp.SERVICE_SCRIPT).writeText("#!/system/bin/sh\n")
+        }
+        val noService = module(id = "no-service")
+        val disabled = module(id = "disabled", enabled = false).also {
+            File(it.directory, ModuleProp.SERVICE_SCRIPT).writeText("#!/system/bin/sh\n")
+        }
+
+        assertTrue(
+            ModuleWebUi.canAutoStartService(withService, ModuleAccessMode.FULL, true, trusted = true)
+        )
+        assertFalse(
+            ModuleWebUi.canAutoStartService(withService, ModuleAccessMode.FULL, true, trusted = false)
+        )
+        assertFalse(
+            ModuleWebUi.canAutoStartService(withService, ModuleAccessMode.SAFE, true, trusted = true)
+        )
+        assertFalse(
+            ModuleWebUi.canAutoStartService(withService, ModuleAccessMode.FULL, false, trusted = true)
+        )
+        assertFalse(
+            ModuleWebUi.canAutoStartService(noService, ModuleAccessMode.FULL, true, trusted = true)
+        )
+        assertFalse(
+            ModuleWebUi.canAutoStartService(disabled, ModuleAccessMode.FULL, true, trusted = true)
+        )
+    }
+
+    @Test
+    fun `auto-start launches only eligible modules once per session and resets after stop`() =
+        runBlocking {
+            val root = folder.newFolder("modules")
+            fun makeModule(id: String, withService: Boolean = true, enabled: Boolean = true) {
+                val dir = File(root, id).apply { mkdirs() }
+                File(dir, ModuleProp.FILE_NAME).writeText("id=$id\nname=$id\n")
+                if (withService) File(dir, ModuleProp.SERVICE_SCRIPT).writeText("#!/system/bin/sh\n")
+                if (!enabled) File(dir, AdbModule.DISABLE_MARKER).writeText("")
+            }
+
+            makeModule("eligible")
+            makeModule("untrusted")
+            makeModule("disabled", enabled = false)
+            makeModule("no-service", withService = false)
+
+            AdbModuleManager.onSessionEnded()
+            val started = mutableListOf<String>()
+            val trusted = setOf("eligible", "disabled", "no-service")
+            val logs = mutableListOf<Pair<Boolean, String>>()
+
+            // First call in session starts only eligible module.
+            AdbModuleManager.autoStartServicesInRoot(
+                root = root,
+                currentSession = AdbModuleManager.currentSessionId(),
+                mode = ModuleAccessMode.FULL,
+                background = true,
+                isTrusted = { it in trusted },
+                starter = {
+                    started += it.id
+                    ModuleActionResult(0, "Started.", "")
+                },
+                log = { warn, msg -> logs += warn to msg }
+            )
+            assertEquals(listOf("eligible"), started)
+
+            // Safe mode or background off never starts anything.
+            AdbModuleManager.onSessionEnded()
+            val blocked = mutableListOf<String>()
+            AdbModuleManager.autoStartServicesInRoot(
+                root = root,
+                currentSession = AdbModuleManager.currentSessionId(),
+                mode = ModuleAccessMode.SAFE,
+                background = true,
+                isTrusted = { it in trusted },
+                starter = { blocked += it.id; ModuleActionResult(0, "Started.", "") },
+                log = { warn, msg -> logs += warn to msg }
+            )
+            assertTrue(blocked.isEmpty())
+
+            // Running twice in the same session does not relaunch, and a failure is retried.
+            AdbModuleManager.onSessionEnded()
+            var attempts = 0
+            val runIds = mutableListOf<String>()
+            val failFirst: suspend (AdbModule) -> ModuleActionResult = { m ->
+                runIds += m.id
+                if (attempts++ == 0) ModuleActionResult(-1, "", "not ready")
+                else ModuleActionResult(0, "Started.", "")
+            }
+            val session = AdbModuleManager.currentSessionId()
+            AdbModuleManager.autoStartServicesInRoot(
+                root, session, ModuleAccessMode.FULL, true, { it in trusted }, failFirst
+            ) { warn, msg -> logs += warn to msg }
+            assertEquals(listOf("eligible"), runIds)
+
+            AdbModuleManager.autoStartServicesInRoot(
+                root, session, ModuleAccessMode.FULL, true, { it in trusted }, failFirst
+            ) { warn, msg -> logs += warn to msg }
+            assertEquals(listOf("eligible", "eligible"), runIds)
+
+            // Third call in same session is skipped after success.
+            AdbModuleManager.autoStartServicesInRoot(
+                root, session, ModuleAccessMode.FULL, true, { it in trusted }, failFirst
+            ) { warn, msg -> logs += warn to msg }
+            assertEquals(listOf("eligible", "eligible"), runIds)
+
+            // After session ends, the new session starts it once again.
+            AdbModuleManager.onSessionEnded()
+            AdbModuleManager.autoStartServicesInRoot(
+                root, AdbModuleManager.currentSessionId(), ModuleAccessMode.FULL, true, { it in trusted }, failFirst
+            ) { warn, msg -> logs += warn to msg }
+            assertEquals(listOf("eligible", "eligible", "eligible"), runIds)
+        }
 
     @Test
     fun `the info object says who the module is and what it is allowed`() {
