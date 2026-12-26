@@ -52,6 +52,10 @@ fn is_server(pid: i32, target: Option<&str>) -> bool {
 }
 
 #[no_mangle]
+/// Reads at most `size - 1` bytes from a file descriptor and NUL-terminates `buf`.
+///
+/// # Safety
+/// `buf` must be writable for `size` bytes, and `fd` must be a valid descriptor.
 pub unsafe extern "C" fn shizuku_fdgets(buf: *mut c_char, size: usize, fd: c_int) -> isize {
     if buf.is_null() || size == 0 { return -1; }
     *buf = 0;
@@ -65,6 +69,10 @@ pub unsafe extern "C" fn shizuku_fdgets(buf: *mut c_char, size: usize, fd: c_int
 }
 
 #[no_mangle]
+/// Copies a process command line into a caller-provided buffer.
+///
+/// # Safety
+/// `name` must be writable for `size` bytes when `size` is nonzero.
 pub unsafe extern "C" fn shizuku_get_proc_name(pid: c_int, name: *mut c_char, size: usize) -> c_int {
     if name.is_null() || size == 0 || pid <= 0 { return 1; }
     *name = 0;
@@ -80,12 +88,20 @@ pub unsafe extern "C" fn shizuku_get_proc_name(pid: c_int, name: *mut c_char, si
 }
 
 #[no_mangle]
+/// Checks whether a PID appears to belong to the Shizuku server.
+///
+/// # Safety
+/// `target` must be null or point to a valid NUL-terminated C string.
 pub unsafe extern "C" fn shizuku_is_shizuku_server(pid: c_int, target: *const c_char) -> c_int {
     let target = if target.is_null() { None } else { CStr::from_ptr(target).to_str().ok() };
     if is_server(pid, target) { 1 } else { 0 }
 }
 
 #[no_mangle]
+/// Returns whether a NUL-terminated string contains only decimal digits.
+///
+/// # Safety
+/// `s` must be null or point to a valid NUL-terminated C string.
 pub unsafe extern "C" fn shizuku_is_num(s: *const c_char) -> c_int {
     if s.is_null() { return 0; }
     let bytes = CStr::from_ptr(s).to_bytes();
@@ -93,6 +109,10 @@ pub unsafe extern "C" fn shizuku_is_num(s: *const c_char) -> c_int {
 }
 
 #[no_mangle]
+/// Copies a file and preserves its permission bits.
+///
+/// # Safety
+/// `src` and `dst` must point to valid NUL-terminated C strings.
 pub unsafe extern "C" fn shizuku_copyfile(src: *const c_char, dst: *const c_char) -> c_int {
     if src.is_null() || dst.is_null() { return -1; }
     let src = PathBuf::from(OsStr::from_bytes(CStr::from_ptr(src).to_bytes()));
@@ -115,6 +135,10 @@ pub unsafe extern "C" fn shizuku_copyfile(src: *const c_char, dst: *const c_char
 }
 
 #[no_mangle]
+/// Searches a memory range for a byte sequence and returns its address, or zero.
+///
+/// # Safety
+/// `start..end` and `value..value + size` must both be valid readable memory ranges.
 pub unsafe extern "C" fn shizuku_memsearch(start: usize, end: usize, value: *const c_void, size: usize) -> usize {
     if value.is_null() || size == 0 || size > isize::MAX as usize || start >= end || size > end - start { return 0; }
     let last = end - size;
@@ -129,6 +153,10 @@ pub unsafe extern "C" fn shizuku_memsearch(start: usize, end: usize, value: *con
 }
 
 #[no_mangle]
+/// Switches the calling thread into the mount namespace of `pid`.
+///
+/// # Safety
+/// The caller must have the privileges required by `setns`; namespace changes affect the calling thread.
 pub unsafe extern "C" fn shizuku_switch_mnt_ns(pid: c_int) -> c_int {
     if pid <= 0 { return -1; }
     let path = match CString::new(format!("/proc/{pid}/ns/mnt")) { Ok(p) => p, Err(_) => return -1 };
@@ -141,6 +169,10 @@ pub unsafe extern "C" fn shizuku_switch_mnt_ns(pid: c_int) -> c_int {
 }
 
 #[no_mangle]
+/// Calls `callback` once for each numeric process directory in `/proc`.
+///
+/// # Safety
+/// `callback` must be a valid function pointer and must not unwind across the C ABI.
 pub unsafe extern "C" fn shizuku_foreach_proc(callback: Option<unsafe extern "C" fn(c_int)>) {
     let Some(callback) = callback else { return };
     let Ok(entries) = fs::read_dir("/proc") else { return };
@@ -153,6 +185,10 @@ pub unsafe extern "C" fn shizuku_foreach_proc(callback: Option<unsafe extern "C"
 }
 
 #[no_mangle]
+/// Trims ASCII whitespace from a mutable NUL-terminated string in place.
+///
+/// # Safety
+/// `s` must be null or point to a writable NUL-terminated string.
 pub unsafe extern "C" fn shizuku_trim(s: *mut c_char) -> *mut c_char {
     if s.is_null() { return std::ptr::null_mut(); }
     let bytes = CStr::from_ptr(s).to_bytes();
