@@ -78,7 +78,7 @@ endif ()
 add_library(adb SHARED
         adb_pairing.cpp misc.cpp)
 
-target_link_libraries(adb log boringssl::crypto_static cxx::cxx)
+target_link_libraries(adb log boringssl::crypto_static cxx::cxx shizuku_rust)
 
 if (NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
     add_custom_command(TARGET adb POST_BUILD
