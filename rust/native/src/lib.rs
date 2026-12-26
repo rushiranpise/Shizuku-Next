@@ -16,13 +16,18 @@ fn write_pid_to_cgroup(cgroup: &str, pid: i32) -> io::Result<()> {
 
     let procs = Path::new(cgroup).join("cgroup.procs");
     let mut file = OpenOptions::new().write(true).append(true).open(procs)?;
-    write!(file, "{pid}\n")
+    writeln!(file, "{pid}")
 }
 
 /// Adds a process to the specified cgroup.
 ///
 /// The C ABI is intentionally small so existing C++ call sites remain stable.
 /// Returns 1 on success and 0 on failure.
+///
+/// # Safety
+///
+/// If non-null, `cgroup` must point to a valid NUL-terminated C string that
+/// remains readable for the duration of this call.
 #[no_mangle]
 pub unsafe extern "C" fn shizuku_switch_cgroup(cgroup: *const c_char, pid: i32) -> u8 {
     if cgroup.is_null() || pid <= 0 {
