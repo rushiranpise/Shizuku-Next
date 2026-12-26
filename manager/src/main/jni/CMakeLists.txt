@@ -47,7 +47,6 @@ add_custom_command(
         OUTPUT "${RUST_NATIVE_LIBRARY}"
         COMMAND ${CMAKE_COMMAND} -E env
                 "CARGO_TARGET_DIR=${RUST_CARGO_TARGET_DIR}"
-                "CARGO_TARGET_${RUST_TARGET_ENV}_LINKER=${CMAKE_C_COMPILER}"
                 ${CARGO_EXECUTABLE} build
                 --manifest-path "${RUST_CRATE_DIR}/Cargo.toml"
                 --release
