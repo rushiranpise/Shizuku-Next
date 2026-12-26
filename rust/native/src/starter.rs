@@ -61,7 +61,7 @@ static KILLED_COUNT: AtomicI32 = AtomicI32::new(0);
 
 fn android_api_level() -> c_int {
     let name = b"ro.build.version.sdk\0";
-    let mut value = [0i8; 96];
+    let mut value = [0 as c_char; 96];
     if unsafe { __system_property_get(name.as_ptr().cast(), value.as_mut_ptr()) } <= 0 { return 0; }
     unsafe { CStr::from_ptr(value.as_ptr()).to_string_lossy().parse::<c_int>().unwrap_or(0) }
 }
