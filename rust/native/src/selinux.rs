@@ -1,7 +1,6 @@
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::fs::OpenOptions;
 use std::io::{Read, Write};
-use std::os::fd::AsRawFd;
 use std::sync::OnceLock;
 
 type Getcon = unsafe extern "C" fn(*mut *mut c_char) -> c_int;
@@ -13,6 +12,7 @@ unsafe extern "C" {
     fn dlopen(name: *const c_char, flags: c_int) -> *mut c_void;
     fn dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void;
     fn free(ptr: *mut c_void);
+    fn setxattr(path: *const c_char, name: *const c_char, value: *const c_void, size: usize, flags: c_int) -> c_int;
 }
 const RTLD_LAZY: c_int = 1;
 const RTLD_LOCAL: c_int = 0;
@@ -49,6 +49,7 @@ pub unsafe extern "C" fn shizuku_selinux_getcon(out: *mut *mut c_char) -> c_int 
     if let Err(e) = file.take(65536).read_to_end(&mut bytes) { return -e.raw_os_error().unwrap_or(1); }
     while bytes.last().is_some_and(|b| *b == 0 || *b == b'\n') { bytes.pop(); }
     let value = match CString::new(bytes) { Ok(v) => v, Err(_) => return -1 };
+    if value.as_bytes().is_empty() { return 0; }
     *out = value.into_raw();
     0
 }
@@ -58,13 +59,17 @@ pub unsafe extern "C" fn shizuku_selinux_setcon(ctx: *const c_char) -> c_int {
     if ctx.is_null() { return -1; }
     if let Some(f) = api().setcon { return f(ctx); }
     let bytes = CStr::from_ptr(ctx).to_bytes();
-    match OpenOptions::new().write(true).open("/proc/self/attr/current").and_then(|mut f| f.write_all(bytes)) { Ok(()) => 0, Err(e) => -e.raw_os_error().unwrap_or(1) }
+    let mut value = bytes.to_vec();
+    value.push(0);
+    match OpenOptions::new().write(true).open("/proc/self/attr/current").and_then(|mut f| f.write_all(&value)) { Ok(()) => 0, Err(e) => -e.raw_os_error().unwrap_or(1) }
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn shizuku_selinux_setfilecon(path: *const c_char, ctx: *const c_char) -> c_int {
     if path.is_null() || ctx.is_null() { return -1; }
-    match api().setfilecon { Some(f) => f(path, ctx), None => -1 }
+    if let Some(f) = api().setfilecon { return f(path, ctx); }
+    let name = b"security.selinux\0";
+    setxattr(path, name.as_ptr().cast(), ctx.cast(), CStr::from_ptr(ctx).to_bytes_with_nul().len(), 0)
 }
 
 #[no_mangle]
