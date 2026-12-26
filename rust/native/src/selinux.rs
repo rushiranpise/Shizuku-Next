@@ -76,7 +76,7 @@ pub unsafe extern "C" fn shizuku_selinux_setfilecon(path: *const c_char, ctx: *c
 
 #[no_mangle]
 pub unsafe extern "C" fn shizuku_selinux_check_access(s: *const c_char, t: *const c_char, class: *const c_char, perm: *const c_char, audit: *mut c_void) -> c_int {
-    match api().check { Some(f) => f(s, t, class, perm, audit), None => -1 }
+    match api().check { Some(f) => f(s, t, class, perm, audit), None => 0 }
 }
 
 #[no_mangle]
