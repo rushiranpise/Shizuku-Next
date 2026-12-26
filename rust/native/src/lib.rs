@@ -23,7 +23,7 @@ fn write_pid_to_cgroup(cgroup: &str, pid: i32) -> io::Result<()> {
 
     let procs = Path::new(cgroup).join("cgroup.procs");
     let mut file = OpenOptions::new().append(true).open(procs)?;
-    writeln!(file, "{pid}")
+    file.write_all(format!("{pid}\\n").as_bytes())
 }
 
 /// Adds a process to the specified cgroup.
@@ -83,11 +83,11 @@ mod tests {
 
     #[test]
     fn appends_pid_to_cgroup_procs() {
-        let cgroup = TestCgroup::new("existing\n");
+        let cgroup = TestCgroup::new("existing\\n");
         write_pid_to_cgroup(cgroup.path(), 1234).unwrap();
         assert_eq!(
             fs::read_to_string(cgroup.0.join("cgroup.procs")).unwrap(),
-            "existing\n1234\n"
+            "existing\\n1234\\n"
         );
     }
 
