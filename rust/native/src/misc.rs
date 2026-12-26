@@ -1,6 +1,6 @@
 use std::ffi::{CStr, CString};
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
 use std::os::raw::{c_char, c_int, c_void};
 use std::path::PathBuf;
 
@@ -92,15 +92,20 @@ pub unsafe extern "C" fn shizuku_copyfile(src: *const c_char, dst: *const c_char
     if src.is_null() || dst.is_null() { return -1; }
     let src = match CStr::from_ptr(src).to_str() { Ok(v) => v, Err(_) => return -1 };
     let dst = match CStr::from_ptr(dst).to_str() { Ok(v) => v, Err(_) => return -1 };
+    let mut created_destination = false;
     let result = (|| -> io::Result<()> {
         let mut input = fs::File::open(src)?;
         let metadata = input.metadata()?;
         let mut output = fs::OpenOptions::new().write(true).create(true).truncate(true).open(dst)?;
+        created_destination = true;
         io::copy(&mut input, &mut output)?;
         fs::set_permissions(dst, metadata.permissions())?;
         output.flush()
     })();
-    if result.is_err() { let _ = fs::remove_file(dst); return -1; }
+    if result.is_err() {
+        if created_destination { let _ = fs::remove_file(dst); }
+        return -1;
+    }
     0
 }
 
