@@ -72,10 +72,12 @@ add_library(shizuku_rust STATIC IMPORTED GLOBAL)
 set_target_properties(shizuku_rust PROPERTIES IMPORTED_LOCATION "${RUST_NATIVE_LIBRARY}")
 add_dependencies(shizuku_rust shizuku_rust_build)
 
+# JNI registration and Java-array marshalling stay in small C++ boundary files.
+# Process, SELinux, filesystem, cgroup, and cryptographic implementations live in Rust.
 add_executable(libshizuku.so
-        starter.cpp misc.cpp selinux.cpp cgroup.cpp)
+        starter.cpp helper.cpp)
 
-target_link_libraries(libshizuku.so log dl shizuku_rust boringssl::crypto_static cxx::cxx)
+target_link_libraries(libshizuku.so log dl shizuku_rust)
 
 if (NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
     add_custom_command(TARGET libshizuku.so POST_BUILD
@@ -83,9 +85,9 @@ if (NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
 endif ()
 
 add_library(adb SHARED
-        adb_pairing.cpp misc.cpp)
+        adb_pairing.cpp)
 
-target_link_libraries(adb log dl shizuku_rust boringssl::crypto_static cxx::cxx)
+target_link_libraries(adb log shizuku_rust boringssl::crypto_static cxx::cxx)
 
 if (NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
     add_custom_command(TARGET adb POST_BUILD

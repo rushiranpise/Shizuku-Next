@@ -2,7 +2,6 @@
 #include <cstdint>
 #include <vector>
 #include <limits>
-#include "adb_pairing.h"
 #define LOG_TAG "AdbPairClient"
 #include "logging.h"
 
