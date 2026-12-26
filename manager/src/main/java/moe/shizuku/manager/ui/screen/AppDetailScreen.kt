@@ -66,6 +66,7 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.files.AppDataArchive
 import moe.shizuku.manager.files.FileOperations
 import moe.shizuku.manager.manage.AppDetail
+import moe.shizuku.manager.manage.AppFreeze
 import moe.shizuku.manager.manage.AppOp
 import moe.shizuku.manager.manage.FirewallKey
 import moe.shizuku.manager.manage.AppPermission
@@ -553,18 +554,22 @@ fun AppDetailScreen(
                                     }
                                 }
                             }
-                            item {
-                                ActionRow(
-                                    label = if (app.suspended) R.string.app_action_unsuspend
-                                    else R.string.app_action_suspend,
-                                    note = R.string.app_action_suspend_note,
-                                    enabled = running && !busy
-                                ) {
-                                    runAction(
-                                        if (app.suspended) R.string.app_action_unsuspend
-                                        else R.string.app_action_suspend
+                            // Suspending a boot-critical package can leave the phone unable
+                            // to boot, so it is only offered again to undo a suspension.
+                            if (app.suspended || !app.bootCritical) {
+                                item {
+                                    ActionRow(
+                                        label = if (app.suspended) R.string.app_action_unsuspend
+                                        else R.string.app_action_suspend,
+                                        note = R.string.app_action_suspend_note,
+                                        enabled = running && !busy
                                     ) {
-                                        PackageTools.setSuspended(context, packageName, !app.suspended, userId)
+                                        runAction(
+                                            if (app.suspended) R.string.app_action_unsuspend
+                                            else R.string.app_action_suspend
+                                        ) {
+                                            AppFreeze.setFrozen(context, packageName, app.uid, !app.suspended)
+                                        }
                                     }
                                 }
                             }

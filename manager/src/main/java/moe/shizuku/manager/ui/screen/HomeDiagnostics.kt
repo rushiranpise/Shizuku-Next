@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.dhizuku.OwnerActivation
 import moe.shizuku.manager.start.PhantomProcessKiller
 import moe.shizuku.manager.start.hasPermission
 import moe.shizuku.manager.start.hasWriteSecureSettings
@@ -86,6 +87,9 @@ internal fun buildDiagnostics(
     }
 
     val adbPort = EnvironmentUtils.getAdbTcpPort()
+    val dhizukuMode = ShizukuSettings.isDhizukuModeEnabled()
+    val dhizukuOwner = dhizukuMode && OwnerActivation.isOwner(context)
+    val dhizukuProfileOwner = dhizukuOwner && OwnerActivation.isProfileOwner(context)
 
     // Binder calls all of these, and a dead service throws rather than answering.
     val apiVersion = if (running) {
@@ -172,6 +176,18 @@ internal fun buildDiagnostics(
                     if (rooted) R.string.diagnostics_available else R.string.diagnostics_unavailable
                 )
         )
+        if (dhizukuMode) {
+            appendLine(
+                "${context.getString(R.string.diagnostics_dhizuku)}: " +
+                    context.getString(
+                        when {
+                            !dhizukuOwner -> R.string.diagnostics_dhizuku_no_owner
+                            dhizukuProfileOwner -> R.string.diagnostics_dhizuku_profile_owner
+                            else -> R.string.diagnostics_dhizuku_device_owner
+                        }
+                    )
+            )
+        }
     }.trim()
 }
 

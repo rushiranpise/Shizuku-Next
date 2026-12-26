@@ -142,6 +142,10 @@ import moe.shizuku.manager.ui.screen.RingerLockScreen
 import moe.shizuku.manager.ui.screen.RotationScreen
 import moe.shizuku.manager.ui.screen.IntentsScreen
 import moe.shizuku.manager.ui.screen.DeviceInfoScreen
+import moe.shizuku.manager.ui.screen.DhizukuGrantsScreen
+import moe.shizuku.manager.ui.screen.DhizukuLabsScreen
+import moe.shizuku.manager.ui.screen.DhizukuScreen
+import moe.shizuku.manager.ui.screen.DhizukuSuspendScreen
 import moe.shizuku.manager.ui.screen.DisplayScreen
 import moe.shizuku.manager.ui.screen.LabsScreen
 import moe.shizuku.manager.ui.screen.LogScreen
@@ -245,6 +249,18 @@ enum class Detail(
 
     /** Cellular network mode and the quick settings tile that cycles it, ported from NetToggle. */
     NETWORK_MODE,
+
+    /** Device Owner sharing for Dhizuku apps, with its own separate grant list. */
+    DHIZUKU_MODE,
+
+    /** App grant list for Dhizuku access, opened from Dhizuku. */
+    DHIZUKU_GRANTS(backTo = DHIZUKU_MODE),
+
+    /** Device Owner controls opened from Dhizuku. */
+    DHIZUKU_LABS(backTo = DHIZUKU_MODE),
+
+    /** App picker for Device Owner suspended apps, opened from Dhizuku Labs. */
+    DHIZUKU_SUSPEND(backTo = DHIZUKU_LABS),
 
     /** The community's module index, shown here only when there was no browser to open it in. */
     MORE_APPS;
@@ -475,6 +491,29 @@ fun ShizukuApp(
                             Detail.NETWORK_MODE -> NetworkModeScreen(
                                 bottomPadding = 0.dp,
                                 onBack = { detail = null }
+                            )
+
+                            Detail.DHIZUKU_MODE -> DhizukuScreen(
+                                bottomPadding = 0.dp,
+                                onBack = { detail = null },
+                                onOpenLabs = { detail = Detail.DHIZUKU_LABS },
+                                onOpenGrants = { detail = Detail.DHIZUKU_GRANTS }
+                            )
+
+                            Detail.DHIZUKU_GRANTS -> DhizukuGrantsScreen(
+                                bottomPadding = 0.dp,
+                                onBack = { detail = current.backTo }
+                            )
+
+                            Detail.DHIZUKU_LABS -> DhizukuLabsScreen(
+                                bottomPadding = 0.dp,
+                                onBack = { detail = current.backTo },
+                                onOpenSuspend = { detail = Detail.DHIZUKU_SUSPEND }
+                            )
+
+                            Detail.DHIZUKU_SUSPEND -> DhizukuSuspendScreen(
+                                bottomPadding = 0.dp,
+                                onBack = { detail = current.backTo }
                             )
 
                             Detail.WIFI_PASSWORDS -> WifiPasswordsScreen(

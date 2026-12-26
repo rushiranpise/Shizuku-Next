@@ -747,19 +747,18 @@
     <string name="intents_regenerate">إعادة توليد</string>
     <string name="intents_start">بدء</string>
     <string name="intents_stop">إيقاف</string>
-    <string name="intents_watchdog_on">تشغيل مراقب الخدمة</string>
-    <string name="intents_watchdog_off">إيقاف مراقب الخدمة</string>
-    <string name="intents_watchdog_toggle">تبديل مراقب الخدمة</string>
-    <string name="home_choose_start_method">اختر أسلوب بدء التشغيل</string>
-    <string name="home_next_start_method">البدء التالي: %1$s</string>
-    <string name="home_root_not_detected">لم يُكتشَف وجود صلاحيات الجذر</string>
-    <string name="home_set_default_start_method">تعيين كافتراضي</string>
-    <string name="home_start_via_adb_command">البدء بأمر ADB</string>
-    <string name="intents_adb_command">البدء عبر الحاسوب</string>
-    <string name="intents_status_broadcast">بث الحالة</string>
-    <string name="intents_status_broadcast_extra">إضافة الحالة (status): 1 = يعمل، 0 = متوقف</string>
-    <string name="labs_gate_stays_on">تعذّر تغيير بعض التطبيقات، لذا تبقى القائمة مُفعَّلة</string>
-    <string name="intents_values">لتطبيقات الأتمتة</string>
+    <string name="intents_watchdog_on">مراقب النظام يعمل</string>
+    <string name="intents_watchdog_off">مراقب النظام مغلق</string>
+    <string name="intents_watchdog_toggle">تبديل المراقب</string>
+    <string name="home_choose_start_method">اختر طريقة البدء</string>
+    <string name="home_next_start_method">طريقة البدء القادمة: %1$s</string>
+    <string name="home_root_not_detected">صلاحية \"root\" لم يتم رصدها بعد</string>
+    <string name="home_set_default_start_method">ضبط كأساسي</string>
+    <string name="intents_adb_command">البدء عبر الكمبيوتر</string>
+    <string name="intents_status_broadcast">حالة البث</string>
+    <string name="intents_status_broadcast_extra">الحالة الإضافية: 1 = يعمل، 0 = لايعمل</string>
+    <string name="labs_gate_stays_on">بعض التطبيقات لا يمكن تغييرها، لذلك تبقى القائمة تعمل</string>
+    <string name="intents_values">تطبيقات التشغيل الآلي</string>
     <string name="intents_package">الحزمة</string>
     <string name="intents_action_for">إجراء %1$s</string>
     <string name="home_battery_warning">قد يوقف النظام تطبيق Shizuku في الخلفية. اسمح له بتجاهل تحسين البطارية.</string>

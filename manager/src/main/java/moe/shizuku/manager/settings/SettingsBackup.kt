@@ -7,6 +7,8 @@ import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.accessibility.AccessibilityKeepAlive
 import moe.shizuku.manager.accessibility.AccessibilityKeepAliveService
+import moe.shizuku.manager.authorization.ApiScopes
+import moe.shizuku.manager.dhizuku.DhizukuMode
 import moe.shizuku.manager.manage.AutoStartGate
 import moe.shizuku.manager.manage.FirewallKey
 import moe.shizuku.manager.manage.PackageTools
@@ -30,6 +32,10 @@ import java.util.Locale
  * the shell's history. Runtime bookkeeping - the auth token, the ADB key, the last port, the last
  * boot, the hiding originals - is left out on purpose: those are facts about this install, not
  * settings.
+ *
+ * The Dhizuku switches (KEY_DHIZUKU_MODE and the limited mode and manual-off keys) are user
+ * settings and travel in the file. The grants file and the owner role stay on this device, and
+ * after a restore sharing is put back in step with whichever owner this install has.
  */
 object SettingsBackup {
 
@@ -79,6 +85,9 @@ object SettingsBackup {
         "last_verified_adb_port",
         "manually_stopped",
         "mode",
+        // Owner activation bookkeeping describes this device, not a setting.
+        "owner_activation_baseline",
+        "owner_activation_setup_flip_user",
         "persist_adb_port",
         "persist_adb_port_auto",
         "persist_adb_port_declined",
@@ -275,6 +284,7 @@ object SettingsBackup {
         HidingWatchService.refresh(context)
         RingerLockService.refresh(context)
         UpdateCheckWorker.schedule(context)
+        DhizukuMode.syncSharingWithOwner(context)
 
         if (backup.autostart != null && oldAutostart != null) {
             // The keys name the user as well as the package. A backup written before that holds
@@ -296,7 +306,11 @@ object SettingsBackup {
         applied
     }.also { applied ->
         // The firewall list is this app's own record; the platform has to be asked to apply it.
-        if (applied != null) PackageTools.reapplyNetworkBlocked(context)
+        // The API scope rules also live in preferences, so push the restored rules to the server.
+        if (applied != null) {
+            PackageTools.reapplyNetworkBlocked(context)
+            ApiScopes.scheduleSync()
+        }
     }
 
     private fun accessibilityPreferences(context: Context): SharedPreferences =

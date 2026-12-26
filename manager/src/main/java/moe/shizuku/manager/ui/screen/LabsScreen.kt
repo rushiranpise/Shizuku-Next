@@ -73,6 +73,7 @@ import moe.shizuku.manager.manage.PackageTools
 import moe.shizuku.manager.manage.PrivateDns
 import moe.shizuku.manager.manage.RingerLock
 import moe.shizuku.manager.manage.RotationOverride
+import moe.shizuku.manager.dhizuku.DhizukuMode
 import moe.shizuku.manager.ui.Detail
 import moe.shizuku.manager.ui.component.FeaturePlateIcon
 import moe.shizuku.manager.ui.component.ScrollToTopButton
@@ -138,6 +139,7 @@ fun LabsScreen(bottomPadding: Dp, onOpenDetail: (Detail) -> Unit) {
     // Every feature there is, in no particular order. The order is worked out below.
     val entries = listOfNotNull(
         LabEntry(R.string.tab_manage, Icons.Outlined.AdminPanelSettings, Detail.APP_OPS),
+        LabEntry(R.string.tools_dhizuku, Icons.Outlined.AdminPanelSettings, Detail.DHIZUKU_MODE),
         LabEntry(R.string.tab_shell, Icons.Outlined.Terminal, Detail.SHELL),
         // Chain 3 exists from Android 11, but not every older ROM exposes it. The row is shown
         // only after the device answers, because a row whose switches cannot do anything is
@@ -357,6 +359,9 @@ private fun activeFeatures(context: Context): Set<Detail> = buildSet {
     ) {
         add(Detail.ACCESSIBILITY)
     }
+
+    // Dhizuku is doing something when it is switched on and Shizuku-Next is the owner.
+    if (DhizukuMode.isActive(context)) add(Detail.DHIZUKU_MODE)
 }
 
 /** One row of the list: what it is called, what is on it, and where it goes. */

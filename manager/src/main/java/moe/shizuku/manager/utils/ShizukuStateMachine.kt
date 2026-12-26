@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.authorization.ApiScopes
+import moe.shizuku.manager.dhizuku.OwnerActivation
 import moe.shizuku.manager.manage.Hiding
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.manage.HidingGrants
@@ -118,6 +120,9 @@ object ShizukuStateMachine {
                 // with, and the platform is asked what is still in place rather than a reboot
                 // being guessed at.
                 LabsReapply.putBack()
+                // Push the saved per-app API scope rules now that there is a server to take them.
+                runCatching { ApiScopes.scheduleSync() }
+                    .onFailure { Diag.warn("ShizukuStateMachine", "Could not queue API scope sync", it) }
                 // Remember how the server was launched so later background starts
                 // know whether to use root or wireless debugging (previously done by
                 // the removed HomeViewModel).
@@ -134,6 +139,17 @@ object ShizukuStateMachine {
                 // second server on top of the one that is here now.
                 runCatching { ShizukuReceiverStarter.onServerRunning(appContext) }
                     .onFailure { Diag.warn("ShizukuStateMachine", "Could not drop the queued start", it) }
+                // Undo a "setup not complete" left behind by an owner activation that was killed
+                // half way (OwnerActivation).
+                runCatching {
+                    Thread({
+                        runCatching { OwnerActivation.recoverStuckSetup(appContext) }
+                            .onFailure { Diag.warn("ShizukuStateMachine", "Could not recover stuck setup", it) }
+                    }, "owner-activation-recover").apply {
+                        isDaemon = true
+                        start()
+                    }
+                }
                 // Only a start that actually went through STARTING: a server that was already
                 // up when this process started is not a start, and applying the after-start
                 // toggles then would keep undoing the user's changes.
