@@ -1,6 +1,7 @@
 #include <jni.h>
 #include <cstdint>
 #include <vector>
+#include <limits>
 #include "adb_pairing.h"
 #define LOG_TAG "AdbPairClient"
 #include "logging.h"
@@ -55,7 +56,8 @@ static jbyteArray PairingContext_Crypt(JNIEnv *env, jlong ptr, jbyteArray input,
         ? shizuku_pairing_encrypt(reinterpret_cast<void *>(ptr), reinterpret_cast<const uint8_t *>(bytes), len, out.data(), out.size())
         : shizuku_pairing_decrypt(reinterpret_cast<void *>(ptr), reinterpret_cast<const uint8_t *>(bytes), len, out.data(), out.size());
     if (bytes) env->ReleaseByteArrayElements(input, bytes, JNI_ABORT);
-    if (written < 0 || written > static_cast<intptr_t>(out.size())) return nullptr;
+    if (written < 0 || written > static_cast<intptr_t>(out.size()) ||
+        written > static_cast<intptr_t>(std::numeric_limits<jsize>::max())) return nullptr;
     jbyteArray result = env->NewByteArray(static_cast<jsize>(written));
     if (result && written) env->SetByteArrayRegion(result, 0, static_cast<jsize>(written), reinterpret_cast<jbyte *>(out.data()));
     return result;
