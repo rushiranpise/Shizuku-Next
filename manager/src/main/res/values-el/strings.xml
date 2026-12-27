@@ -268,4 +268,6 @@
     <string name="accessibility_boot">Ξεκινήστε από την εκκίνηση</string>
     <string name="install_location_auto">Επιλογές προγραμματιστή</string>
     <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <!-- Dhizuku -->
+    <string name="dhizuku_request_deny">Αρνούμαι</string>
 </resources>

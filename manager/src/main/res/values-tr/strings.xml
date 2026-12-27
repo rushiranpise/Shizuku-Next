@@ -1657,4 +1657,10 @@
     <string name="network_mode_tile_auto_sim">Otomatik SIM</string>
     <string name="network_mode_tile_set">Modu ayarla</string>
     <string name="network_mode_tile_cd">Ağ modu: %1$s, %2$s</string>
+    <!-- Dhizuku -->
+    <string name="dhizuku_uninstall">Kaldır</string>
+    <string name="dhizuku_allowed_apps_revoke">İzni Geri Al</string>
+    <string name="dhizuku_suspend_filter_suspended">Askıda</string>
+    <string name="dhizuku_request_allow">İzin Ver</string>
+    <string name="dhizuku_request_deny">Reddet</string>
 </resources>

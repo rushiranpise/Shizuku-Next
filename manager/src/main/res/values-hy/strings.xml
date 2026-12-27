@@ -259,4 +259,6 @@
     <string name="accessibility_boot">Սկսել boot-ից</string>
     <string name="install_location_auto">Ծրագրավորողի կարգավորումներ</string>
     <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <!-- Dhizuku -->
+    <string name="dhizuku_request_deny">Մերժել</string>
 </resources>

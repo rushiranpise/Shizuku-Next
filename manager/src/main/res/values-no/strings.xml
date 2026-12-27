@@ -953,4 +953,10 @@
     <string name="install_location_auto">Utvikleralternativer</string>
     <string name="install_source_shell">Skall</string>
     <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <!-- Dhizuku -->
+    <string name="dhizuku_uninstall">Avinstaller</string>
+    <string name="dhizuku_allowed_apps_revoke">Revoke</string>
+    <string name="dhizuku_suspend_filter_suspended">Suspendert</string>
+    <string name="dhizuku_request_allow">Tillat</string>
+    <string name="dhizuku_request_deny">Benekte</string>
 </resources>

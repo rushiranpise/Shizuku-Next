@@ -265,4 +265,6 @@
     <string name="accessibility_boot">Begin met opstart</string>
     <string name="install_location_auto">Ontwikkelaaropsies</string>
     <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <!-- Dhizuku -->
+    <string name="dhizuku_request_deny">Weier</string>
 </resources>

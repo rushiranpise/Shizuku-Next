@@ -1117,4 +1117,10 @@
     <string name="install_spoof_source">Installationsquelle vortäuschen</string>
     <string name="install_spoof_source_desc">Das Paket, das gegenüber Android als Installationsquelle dieser App angegeben wird.</string>
     <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <!-- Dhizuku -->
+    <string name="dhizuku_uninstall">Deinstallieren</string>
+    <string name="dhizuku_allowed_apps_revoke">Entziehen</string>
+    <string name="dhizuku_suspend_filter_suspended">Pausiert</string>
+    <string name="dhizuku_request_allow">Zulassen</string>
+    <string name="dhizuku_request_deny">Ablehnen</string>
 </resources>
