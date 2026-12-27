@@ -9,7 +9,6 @@ import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,8 +18,10 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ktx.isUserUnlockedCompat
+import moe.shizuku.manager.receiver.UserUnlockedStarter
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.newShellProcess
+import moe.shizuku.manager.utils.runShellCommand
 
 /**
  * Everything the app does to a module: put one there, switch it on, run it, take it away.
@@ -46,13 +47,77 @@ object AdbModuleManager {
     /** The actions running right now, so a person can stop one instead of waiting it out. */
     private val actions = ConcurrentHashMap<String, Process>()
 
+    /** Per-module locks serializing the running check, process creation, and registration. */
+    private val serviceStartLocks = ConcurrentHashMap<String, Any>()
+
+    /** Guards [sessionId] and [autoStarted] so validation, reservation, and reset are atomic. */
+    private val sessionLock = Any()
+
     /** Monotonic id for the current Shizuku session, bumped whenever the server stops or crashes. */
-    private val sessionId = AtomicLong(0L)
+    private var sessionId = 0L
 
-    /** Module ids whose service was already auto-started in the current Shizuku session. */
-    private val autoStarted = ConcurrentHashMap.newKeySet<String>()
+    /** Module ids whose service was already auto-started or reserved in the current session. */
+    private var autoStarted = mutableSetOf<String>()
 
-    internal fun currentSessionId(): Long = sessionId.get()
+    internal const val SERVER_SESSION_COMMAND =
+        "p=\$PPID; b=\$(cat /proc/sys/kernel/random/boot_id 2>/dev/null); " +
+            "s=\$(cat /proc/\$p/stat 2>/dev/null); s=\${s##*) }; set -- \$s; " +
+            "printf '%s:%s:%s' \"\$b\" \"\$p\" \"\${20}\""
+
+    internal fun currentSessionId(): Long = synchronized(sessionLock) { sessionId }
+
+    internal fun parseServerSessionKey(raw: String?): String? {
+        val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val parts = trimmed.split(':')
+        if (parts.size != 3) return null
+        val (bootId, pid, startTime) = parts
+        val pidValue = pid.toLongOrNull() ?: return null
+        val startValue = startTime.toLongOrNull() ?: return null
+        if (bootId.isBlank() || pidValue <= 0L || startValue < 0L) return null
+        return "$bootId:$pidValue:$startValue"
+    }
+
+    private fun serviceLock(moduleId: String): Any =
+        serviceStartLocks[moduleId] ?: Any().let { candidate ->
+            serviceStartLocks.putIfAbsent(moduleId, candidate) ?: candidate
+        }
+
+    internal sealed interface ServiceStartAttempt {
+        data class Started(val process: Process) : ServiceStartAttempt
+        data object AlreadyRunning : ServiceStartAttempt
+        data object Unavailable : ServiceStartAttempt
+    }
+
+    internal fun launchServiceIfNotRunning(
+        module: AdbModule,
+        launch: () -> Process?,
+    ): ServiceStartAttempt = synchronized(serviceLock(module.id)) {
+        if (isServiceRunning(module)) return ServiceStartAttempt.AlreadyRunning
+        val process = launch() ?: return ServiceStartAttempt.Unavailable
+        services[module.id] = process
+        ServiceStartAttempt.Started(process)
+    }
+
+    /**
+     * Atomically checks [expectedSession] and reserves [moduleId] for auto-start.
+     *
+     * Returns `null` if [expectedSession] is no longer current, `false` if already reserved,
+     * or `true` if this caller owns the reservation.
+     */
+    internal fun tryReserveAutoStart(expectedSession: Long, moduleId: String): Boolean? =
+        synchronized(sessionLock) {
+            if (sessionId != expectedSession) return null
+            autoStarted.add(moduleId)
+        }
+
+    /** Releases a reservation only if [expectedSession] is still the active session. */
+    internal fun releaseAutoStart(expectedSession: Long, moduleId: String) {
+        synchronized(sessionLock) {
+            if (sessionId == expectedSession) {
+                autoStarted.remove(moduleId)
+            }
+        }
+    }
 
     /** Where a service's output is read to, for as long as it runs. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -201,10 +266,11 @@ object AdbModuleManager {
             return ModuleActionResult(-1, "", "The command was not approved.")
         }
 
-        val process = newShellProcess(command)
-            ?: return ModuleActionResult(-1, "", "Shizuku is not running.")
-
-        services[module.id] = process
+        val process = when (val attempt = launchServiceIfNotRunning(module) { newShellProcess(command) }) {
+            ServiceStartAttempt.AlreadyRunning -> return ModuleActionResult(0, "Already running.", "")
+            ServiceStartAttempt.Unavailable -> return ModuleActionResult(-1, "", "Shizuku is not running.")
+            is ServiceStartAttempt.Started -> attempt.process
+        }
         Diag.info(TAG, "service started for ${module.id}")
 
         scope.launch {
@@ -214,7 +280,7 @@ object AdbModuleManager {
                 module.lastServiceLog.parentFile?.mkdirs()
                 module.lastServiceLog.writeText(output.toString())
             }
-            services.remove(module.id)
+            services.remove(module.id, process)
             Diag.info(TAG, "service for ${module.id} exited")
         }
 
@@ -235,8 +301,10 @@ object AdbModuleManager {
      * modules can start once again when the next session comes up.
      */
     fun onSessionEnded() {
-        sessionId.incrementAndGet()
-        autoStarted.clear()
+        synchronized(sessionLock) {
+            sessionId++
+            autoStarted = mutableSetOf()
+        }
     }
 
     /**
@@ -245,16 +313,19 @@ object AdbModuleManager {
      * Runs only after the user unlocks (modules live on external files storage) and only for
      * enabled, trusted modules when Full access and background actions are both turned on.
      */
-    fun autoStartServices(context: Context) {
-        if (!context.isUserUnlockedCompat()) return
+    fun autoStartServices(context: Context, expectedSession: Long = currentSessionId()) {
         val mode = ModuleSettings.getAccessMode()
         val background = ModuleSettings.allowsBackground()
         if (mode != ModuleAccessMode.FULL || !background) return
+        if (!context.isUserUnlockedCompat()) {
+            UserUnlockedStarter.registerIfLocked(context)
+            // Unlocked between the check above and registerIfLocked: proceed now.
+            if (!context.isUserUnlockedCompat()) return
+        }
 
-        val currentSession = sessionId.get()
         val appContext = context.applicationContext
         scope.launch {
-            autoStartServicesInRoot(modulesRoot(appContext), currentSession, mode, background)
+            autoStartServicesInRoot(modulesRoot(appContext), expectedSession, mode, background)
         }
     }
 
@@ -270,14 +341,26 @@ object AdbModuleManager {
         log: (warn: Boolean, message: String) -> Unit = { warn, message ->
             if (warn) Diag.warn(TAG, message) else Diag.info(TAG, message)
         },
+        resolveServerSession: () -> String? = {
+            parseServerSessionKey(runShellCommand(SERVER_SESSION_COMMAND))
+        },
+        completedInServerSession: (String) -> Set<String> = ModuleSettings::autoStartedModuleIds,
+        recordCompletedInServerSession: (String, String) -> Unit = ModuleSettings::recordAutoStartedModule,
     ) {
         if (mode != ModuleAccessMode.FULL || !background) return
-        val modules = installedModules(root)
-        for (module in modules) {
-            if (sessionId.get() != currentSession) return
-            val trusted = isTrusted(module.id)
-            if (!ModuleWebUi.canAutoStartService(module, mode, background, trusted)) continue
-            if (!autoStarted.add(module.id)) continue
+        val eligible = installedModules(root).filter { module ->
+            ModuleWebUi.canAutoStartService(module, mode, background, isTrusted(module.id))
+        }
+        if (eligible.isEmpty()) return
+        if (currentSessionId() != currentSession) return
+
+        val serverSessionKey = runCatching { resolveServerSession() }.getOrNull()
+        val persistedCompleted = serverSessionKey?.let(completedInServerSession).orEmpty()
+
+        for (module in eligible) {
+            if (module.id in persistedCompleted) continue
+            val reserved = tryReserveAutoStart(currentSession, module.id) ?: return
+            if (!reserved) continue
 
             val started = runCatching { starter(module) }
                 .getOrElse { error ->
@@ -285,9 +368,12 @@ object AdbModuleManager {
                 }
 
             if (started.exitCode != 0) {
-                if (sessionId.get() == currentSession) autoStarted.remove(module.id)
+                releaseAutoStart(currentSession, module.id)
                 log(true, "auto-start failed for ${module.id}: ${started.stderr}")
             } else {
+                if (serverSessionKey != null) {
+                    runCatching { recordCompletedInServerSession(serverSessionKey, module.id) }
+                }
                 log(false, "auto-start for ${module.id}: ${started.stdout}")
             }
         }

@@ -11,6 +11,7 @@ import moe.shizuku.manager.manage.RingerLock
 import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.ktx.registerNotExportedReceiver
 import moe.shizuku.manager.module.AdbModuleManager
+import moe.shizuku.manager.module.ModuleSettings
 import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.service.LockedBootStartService
 import moe.shizuku.manager.service.RingerLockService
@@ -44,12 +45,25 @@ object UserUnlockedStarter {
 
     private var registered: BroadcastReceiver? = null
 
+    internal fun shouldRegisterForUnlock(
+        startOnBoot: Boolean,
+        watchdog: Boolean,
+        hidingArmed: Boolean,
+        ringerLockWork: Boolean,
+        moduleAutoStart: Boolean,
+    ): Boolean = startOnBoot || watchdog || hidingArmed || ringerLockWork || moduleAutoStart
+
     /** Waits for the unlock when there is one to wait for, and something that would want it. */
     @Synchronized
     fun registerIfLocked(context: Context) {
         if (registered != null || context.isUserUnlockedCompat()) return
-        if (!ShizukuSettings.getStartOnBoot(context) && !ShizukuSettings.getWatchdog() &&
-            !HidingWatchService.isArmed() && !RingerLock.hasWorkToDo()
+        if (!shouldRegisterForUnlock(
+                startOnBoot = ShizukuSettings.getStartOnBoot(context),
+                watchdog = ShizukuSettings.getWatchdog(),
+                hidingArmed = HidingWatchService.isArmed(),
+                ringerLockWork = RingerLock.hasWorkToDo(),
+                moduleAutoStart = ModuleSettings.canAutoStart(),
+            )
         ) return
 
         val app = context.applicationContext
@@ -114,7 +128,9 @@ object UserUnlockedStarter {
         RingerLockService.startIfEnabled(context, "user unlocked")
 
         // Module directories live on external files storage, which is unavailable before unlock.
-        if (ShizukuStateMachine.isRunning()) AdbModuleManager.autoStartServices(context)
+        ShizukuStateMachine.runningSessionId()?.let {
+            AdbModuleManager.autoStartServices(context, it)
+        }
     }
 
     private val watchScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

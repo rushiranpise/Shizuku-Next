@@ -63,6 +63,7 @@ object ShizukuStateMachine {
     const val STARTING_GRACE_MS = 60_000L
 
     private var state = AtomicReference<State>(State.STOPPED)
+    private val transitionLock = Any()
 
     /** When the state last became STARTING, on the elapsed-realtime clock. */
     @Volatile
@@ -80,17 +81,30 @@ object ShizukuStateMachine {
 
     fun get(): State = state.get()
 
+    internal fun runningSessionId(): Long? = synchronized(transitionLock) {
+        if (state.get() == State.RUNNING) AdbModuleManager.currentSessionId() else null
+    }
+
     private fun transition(transform: (State) -> State) {
-        // The new state has to come from the state that was actually replaced. Computing it
-        // from a stale read logged and announced a transition that was not the one stored, and
-        // two fast transitions could leave the listeners on the wrong one.
-        var oldState: State
-        var newState: State
-        while (true) {
+        // Coordinate state publication with module session reset/capture so a delayed STOPPED or
+        // CRASHED transition cannot bump the session id after a newer RUNNING transition captured
+        // it, while keeping all side effects, broadcasts, and listeners outside the lock.
+        val oldState: State
+        val newState: State
+        val sessionIdForRun: Long?
+        synchronized(transitionLock) {
             oldState = state.get()
             newState = transform(oldState)
             if (oldState == newState) return
-            if (state.compareAndSet(oldState, newState)) break
+            state.set(newState)
+            sessionIdForRun = when (newState) {
+                State.STOPPED, State.CRASHED -> {
+                    AdbModuleManager.onSessionEnded()
+                    null
+                }
+                State.RUNNING -> AdbModuleManager.currentSessionId()
+                else -> null
+            }
         }
         run {
             // Every transition, into the log the phone can read: "why did Shizuku stop" is
@@ -125,8 +139,10 @@ object ShizukuStateMachine {
                 runCatching { ApiScopes.scheduleSync() }
                     .onFailure { Diag.warn("ShizukuStateMachine", "Could not queue API scope sync", it) }
                 // Start enabled, trusted ADB module services once for this session.
-                runCatching { AdbModuleManager.autoStartServices(appContext) }
-                    .onFailure { Diag.warn("ShizukuStateMachine", "Could not auto-start module services", it) }
+                if (sessionIdForRun != null) {
+                    runCatching { AdbModuleManager.autoStartServices(appContext, sessionIdForRun) }
+                        .onFailure { Diag.warn("ShizukuStateMachine", "Could not auto-start module services", it) }
+                }
                 // Remember how the server was launched so later background starts
                 // know whether to use root or wireless debugging (previously done by
                 // the removed HomeViewModel).
@@ -180,9 +196,6 @@ object ShizukuStateMachine {
             // broadcast reached the system for any of them, while the same action sent from a
             // shell was recorded. A status broadcast is not something a listener gets to cancel,
             // and neither is a listener's own failure the state machine's problem.
-            if (newState == State.STOPPED || newState == State.CRASHED) {
-                AdbModuleManager.onSessionEnded()
-            }
             when (newState) {
                 State.RUNNING, State.STOPPED, State.CRASHED -> sendShizukuChangedBroadcast(newState)
                 else -> Unit

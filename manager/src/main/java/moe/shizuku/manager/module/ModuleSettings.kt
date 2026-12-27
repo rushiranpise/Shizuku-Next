@@ -14,6 +14,10 @@ object ModuleSettings {
     private const val KEY_BACKGROUND = "module_allow_background"
     private const val KEY_TRUSTED_PREFIX = "module_trusted_"
     private const val KEY_SOURCE_PREFIX = "module_source_"
+    private const val KEY_AUTO_START_SESSION = "module_auto_start_session"
+    private const val KEY_AUTO_START_IDS = "module_auto_start_ids"
+
+    private val autoStartPrefsLock = Any()
 
     fun getAccessMode(): ModuleAccessMode =
         ModuleAccessMode.fromValue(ShizukuSettings.getPreferences().getString(KEY_ACCESS_MODE, null))
@@ -28,6 +32,38 @@ object ModuleSettings {
     fun setAllowsBackground(allowed: Boolean) {
         ShizukuSettings.getPreferences().edit().putBoolean(KEY_BACKGROUND, allowed).apply()
     }
+
+    /** Whether global module settings allow unattended `service.sh` auto-start. */
+    fun canAutoStart(): Boolean =
+        getAccessMode() == ModuleAccessMode.FULL && allowsBackground()
+
+    /** Module ids already auto-started for [sessionKey], or empty for a different session. */
+    fun autoStartedModuleIds(sessionKey: String): Set<String> = synchronized(autoStartPrefsLock) {
+        val prefs = ShizukuSettings.getPreferences()
+        if (prefs.getString(KEY_AUTO_START_SESSION, null) != sessionKey) return emptySet()
+        prefs.getStringSet(KEY_AUTO_START_IDS, null)?.toSet() ?: emptySet()
+    }
+
+    /**
+     * Records [moduleId] as auto-started for [sessionKey], replacing older session entries.
+     *
+     * Uses synchronous commit (called from `Dispatchers.IO`) so completion survives an immediate
+     * manager process kill while the Shizuku server stays running.
+     */
+    fun recordAutoStartedModule(sessionKey: String, moduleId: String) =
+        synchronized(autoStartPrefsLock) {
+            val prefs = ShizukuSettings.getPreferences()
+            val updated = if (prefs.getString(KEY_AUTO_START_SESSION, null) == sessionKey) {
+                prefs.getStringSet(KEY_AUTO_START_IDS, null)?.toMutableSet() ?: mutableSetOf()
+            } else {
+                mutableSetOf()
+            }
+            updated.add(moduleId)
+            prefs.edit()
+                .putString(KEY_AUTO_START_SESSION, sessionKey)
+                .putStringSet(KEY_AUTO_START_IDS, updated)
+                .commit()
+        }
 
     fun isTrusted(moduleId: String): Boolean =
         ShizukuSettings.getPreferences().getBoolean(KEY_TRUSTED_PREFIX + moduleId, false)
