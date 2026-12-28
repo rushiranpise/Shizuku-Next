@@ -471,4 +471,6 @@
     <string name="install_details_same">.</string>
     <string name="install_location_auto">Mga opsyon ng developer</string>
     <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <!-- Dhizuku -->
+    <string name="dhizuku_request_deny">Tanggihan</string>
 </resources>

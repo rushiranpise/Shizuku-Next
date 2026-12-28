@@ -395,4 +395,6 @@
     <string name="install_replace">Remplacer l\'application installée</string>
     <string name="install_location_auto">Options pour les développeurs</string>
     <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <!-- Dhizuku -->
+    <string name="dhizuku_request_deny">Refuser</string>
 </resources>

@@ -1551,4 +1551,10 @@
     <string name="install_source_aosp_package_installer">Instalador do pacote do AOSP</string>
     <!-- Network mode: the Labs screen and its quick settings tile. -->
     <string name="network_mode_target_auto">Automático</string>
+    <!-- Dhizuku -->
+    <string name="dhizuku_uninstall">Desinstalar</string>
+    <string name="dhizuku_allowed_apps_revoke">Revoke</string>
+    <string name="dhizuku_suspend_filter_suspended">Suspenso</string>
+    <string name="dhizuku_request_allow">Autorizar</string>
+    <string name="dhizuku_request_deny">Negar</string>
 </resources>
