@@ -769,10 +769,6 @@
     <string name="home_battery_warning">قد يوقف النظام تطبيق Shizuku في الخلفية. اسمح له بتجاهل تحسين البطارية.</string>
     <string name="batch_selected_count">المحدَّدة: %1$d</string>
     <string name="app_management_action_select_all">تحديد الكل</string>
-    <string name="app_management_action_api_scopes">نطاقات الـAPI</string>
-    <string name="app_management_action_select">اختر تطبيقات متعددة</string>
-    <string name="api_scopes_dialog_title">نطاقات الـ API: %1$s</string>
-    <string name="api_scopes_badge">النطاقات: %1$d/%2$d</string>
     <string name="app_management_action_grant">منح</string>
     <string name="app_management_action_revoke">سحب</string>
     <string name="app_management_batch_grant_title">منح الإذن</string>
