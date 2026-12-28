@@ -1504,13 +1504,12 @@ private fun RowScope.SwitchButton(
                 // those words still does not fit on its line.
                 text = when {
                     compact != null -> stringResource(compact)
-                    singleLineFallback != null -> label
                     else -> label.replaceFirst(' ', '\n')
                 },
                 // Both lines sit centred under each other, and the group is centred in the
                 // button by the row above.
                 textAlign = TextAlign.Center,
-                maxLines = if (singleLineFallback != null) 1 else 2,
+                maxLines = if (compact != null) 1 else 2,
                 fillWidth = false
             )
         }
