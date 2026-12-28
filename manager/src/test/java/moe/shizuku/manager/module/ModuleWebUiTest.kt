@@ -1,7 +1,10 @@
 package moe.shizuku.manager.module
 
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
@@ -86,6 +89,362 @@ class ModuleWebUiTest {
         assertFalse(ModuleWebUi.canRunService(module(), ModuleAccessMode.SAFE, true))
         assertFalse(ModuleWebUi.canRunService(module(), ModuleAccessMode.FULL, false))
         assertFalse(ModuleWebUi.canRunService(module(enabled = false), ModuleAccessMode.FULL, true))
+    }
+
+    @Test
+    fun `auto-starting a service also requires a service script and trust`() {
+        val withService = module(id = "with-service").also {
+            File(it.directory, ModuleProp.SERVICE_SCRIPT).writeText("#!/system/bin/sh\n")
+        }
+        val noService = module(id = "no-service")
+        val disabled = module(id = "disabled", enabled = false).also {
+            File(it.directory, ModuleProp.SERVICE_SCRIPT).writeText("#!/system/bin/sh\n")
+        }
+
+        assertTrue(
+            ModuleWebUi.canAutoStartService(withService, ModuleAccessMode.FULL, true, trusted = true)
+        )
+        assertFalse(
+            ModuleWebUi.canAutoStartService(withService, ModuleAccessMode.FULL, true, trusted = false)
+        )
+        assertFalse(
+            ModuleWebUi.canAutoStartService(withService, ModuleAccessMode.SAFE, true, trusted = true)
+        )
+        assertFalse(
+            ModuleWebUi.canAutoStartService(withService, ModuleAccessMode.FULL, false, trusted = true)
+        )
+        assertFalse(
+            ModuleWebUi.canAutoStartService(noService, ModuleAccessMode.FULL, true, trusted = true)
+        )
+        assertFalse(
+            ModuleWebUi.canAutoStartService(disabled, ModuleAccessMode.FULL, true, trusted = true)
+        )
+    }
+
+    @Test
+    fun `auto-start launches only eligible modules once per session and resets after stop`() =
+        runBlocking {
+            val root = folder.newFolder("modules")
+            fun makeModule(id: String, withService: Boolean = true, enabled: Boolean = true) {
+                val dir = File(root, id).apply { mkdirs() }
+                File(dir, ModuleProp.FILE_NAME).writeText("id=$id\nname=$id\n")
+                if (withService) File(dir, ModuleProp.SERVICE_SCRIPT).writeText("#!/system/bin/sh\n")
+                if (!enabled) File(dir, AdbModule.DISABLE_MARKER).writeText("")
+            }
+
+            makeModule("eligible")
+            makeModule("untrusted")
+            makeModule("disabled", enabled = false)
+            makeModule("no-service", withService = false)
+
+            AdbModuleManager.onSessionEnded()
+            val started = mutableListOf<String>()
+            val trusted = setOf("eligible", "disabled", "no-service")
+            val logs = mutableListOf<Pair<Boolean, String>>()
+
+            // First call in session starts only eligible module.
+            AdbModuleManager.autoStartServicesInRoot(
+                root = root,
+                currentSession = AdbModuleManager.currentSessionId(),
+                mode = ModuleAccessMode.FULL,
+                background = true,
+                isTrusted = { it in trusted },
+                starter = {
+                    started += it.id
+                    ModuleActionResult(0, "Started.", "")
+                },
+                log = { warn, msg -> logs += warn to msg },
+                resolveServerSession = { null }
+            )
+            assertEquals(listOf("eligible"), started)
+
+            // Safe mode or background off never starts anything.
+            AdbModuleManager.onSessionEnded()
+            val blocked = mutableListOf<String>()
+            AdbModuleManager.autoStartServicesInRoot(
+                root = root,
+                currentSession = AdbModuleManager.currentSessionId(),
+                mode = ModuleAccessMode.SAFE,
+                background = true,
+                isTrusted = { it in trusted },
+                starter = { blocked += it.id; ModuleActionResult(0, "Started.", "") },
+                log = { warn, msg -> logs += warn to msg },
+                resolveServerSession = { null }
+            )
+            assertTrue(blocked.isEmpty())
+
+            // Running twice in the same session does not relaunch, and a failure is retried.
+            AdbModuleManager.onSessionEnded()
+            var attempts = 0
+            val runIds = mutableListOf<String>()
+            val failFirst: suspend (AdbModule) -> ModuleActionResult = { m ->
+                runIds += m.id
+                if (attempts++ == 0) ModuleActionResult(-1, "", "not ready")
+                else ModuleActionResult(0, "Started.", "")
+            }
+            val session = AdbModuleManager.currentSessionId()
+            AdbModuleManager.autoStartServicesInRoot(
+                root, session, ModuleAccessMode.FULL, true, { it in trusted }, failFirst,
+                log = { warn, msg -> logs += warn to msg },
+                resolveServerSession = { null }
+            )
+            assertEquals(listOf("eligible"), runIds)
+
+            AdbModuleManager.autoStartServicesInRoot(
+                root, session, ModuleAccessMode.FULL, true, { it in trusted }, failFirst,
+                log = { warn, msg -> logs += warn to msg },
+                resolveServerSession = { null }
+            )
+            assertEquals(listOf("eligible", "eligible"), runIds)
+
+            // Third call in same session is skipped after success.
+            AdbModuleManager.autoStartServicesInRoot(
+                root, session, ModuleAccessMode.FULL, true, { it in trusted }, failFirst,
+                log = { warn, msg -> logs += warn to msg },
+                resolveServerSession = { null }
+            )
+            assertEquals(listOf("eligible", "eligible"), runIds)
+
+            // After session ends, the new session starts it once again.
+            AdbModuleManager.onSessionEnded()
+            AdbModuleManager.autoStartServicesInRoot(
+                root, AdbModuleManager.currentSessionId(), ModuleAccessMode.FULL, true, { it in trusted }, failFirst,
+                log = { warn, msg -> logs += warn to msg },
+                resolveServerSession = { null }
+            )
+            assertEquals(listOf("eligible", "eligible", "eligible"), runIds)
+        }
+
+    @Test
+    fun `parseServerSessionKey validates boot id, pid, and start time`() {
+        assertEquals(
+            "abc-123:4567:89012",
+            AdbModuleManager.parseServerSessionKey("abc-123:4567:89012\n")
+        )
+        assertNull(AdbModuleManager.parseServerSessionKey(null))
+        assertNull(AdbModuleManager.parseServerSessionKey(""))
+        assertNull(AdbModuleManager.parseServerSessionKey("abc-123:4567:"))
+        assertNull(AdbModuleManager.parseServerSessionKey(":4567:89012"))
+        assertNull(AdbModuleManager.parseServerSessionKey("abc-123:0:89012"))
+        assertNull(AdbModuleManager.parseServerSessionKey("abc-123:notnum:89012"))
+        assertNull(AdbModuleManager.parseServerSessionKey("abc-123:4567:-1"))
+        assertNull(AdbModuleManager.parseServerSessionKey("abc-123:4567"))
+    }
+
+    @Test
+    fun `auto-start skips modules persisted for the same server session and reruns on a new server`() =
+        runBlocking {
+            val root = folder.newFolder("persisted-modules")
+            val dir = File(root, "eligible").apply { mkdirs() }
+            File(dir, ModuleProp.FILE_NAME).writeText("id=eligible\nname=eligible\n")
+            File(dir, ModuleProp.SERVICE_SCRIPT).writeText("#!/system/bin/sh\n")
+
+            var storedSession: String? = null
+            var storedIds = mutableSetOf<String>()
+            var currentServer = "boot-1:100:50"
+            val runs = mutableListOf<String>()
+
+            suspend fun runScan(result: ModuleActionResult) {
+                AdbModuleManager.autoStartServicesInRoot(
+                    root = root,
+                    currentSession = AdbModuleManager.currentSessionId(),
+                    mode = ModuleAccessMode.FULL,
+                    background = true,
+                    isTrusted = { true },
+                    starter = {
+                        runs += it.id
+                        result
+                    },
+                    log = { _, _ -> },
+                    resolveServerSession = { currentServer },
+                    completedInServerSession = { key -> if (key == storedSession) storedIds.toSet() else emptySet() },
+                    recordCompletedInServerSession = { key, id ->
+                        if (key != storedSession) {
+                            storedSession = key
+                            storedIds = mutableSetOf()
+                        }
+                        storedIds.add(id)
+                    }
+                )
+            }
+
+            // Failed attempt is not persisted, so a later scan retries.
+            AdbModuleManager.onSessionEnded()
+            runScan(ModuleActionResult(-1, "", "boom"))
+            assertEquals(listOf("eligible"), runs)
+            assertTrue(storedIds.isEmpty())
+
+            // Successful attempt is persisted against boot-1:100:50.
+            AdbModuleManager.onSessionEnded()
+            runScan(ModuleActionResult(0, "Started.", ""))
+            assertEquals(listOf("eligible", "eligible"), runs)
+            assertEquals("boot-1:100:50", storedSession)
+            assertEquals(setOf("eligible"), storedIds)
+
+            // Simulated manager process recreation while the same server stays running:
+            // in-memory state resets via onSessionEnded, yet persisted session prevents re-execution.
+            AdbModuleManager.onSessionEnded()
+            runScan(ModuleActionResult(0, "Started.", ""))
+            assertEquals(listOf("eligible", "eligible"), runs)
+
+            // Genuinely new server session starts the module once again.
+            currentServer = "boot-1:200:90"
+            AdbModuleManager.onSessionEnded()
+            runScan(ModuleActionResult(0, "Started.", ""))
+            assertEquals(listOf("eligible", "eligible", "eligible"), runs)
+            assertEquals("boot-1:200:90", storedSession)
+        }
+
+    @Test
+    fun `late completion from an ended session cannot overwrite current session records`() =
+        runBlocking {
+            val root = folder.newFolder("stale-completion-modules")
+            val dir = File(root, "eligible").apply { mkdirs() }
+            File(dir, ModuleProp.FILE_NAME).writeText("id=eligible\nname=eligible\n")
+            File(dir, ModuleProp.SERVICE_SCRIPT).writeText("#!/system/bin/sh\n")
+
+            var storedSession: String? = null
+            var storedIds = mutableSetOf<String>()
+            val k1Started = java.util.concurrent.CountDownLatch(1)
+            val allowK1Finish = java.util.concurrent.CountDownLatch(1)
+            val recordedCalls = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>()
+
+            val record: (String, String) -> Unit = { key, id ->
+                recordedCalls.add(key to id)
+                if (key != storedSession) {
+                    storedSession = key
+                    storedIds = mutableSetOf()
+                }
+                storedIds.add(id)
+            }
+            val completed: (String) -> Set<String> = { key ->
+                if (key == storedSession) storedIds.toSet() else emptySet()
+            }
+
+            // Start scan for K1 and pause inside starter before returning and recording completion.
+            AdbModuleManager.onSessionEnded()
+            val k1Session = AdbModuleManager.currentSessionId()
+            val k1Error = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+            val k1Thread = Thread {
+                try {
+                    runBlocking {
+                        AdbModuleManager.autoStartServicesInRoot(
+                            root = root,
+                            currentSession = k1Session,
+                            mode = ModuleAccessMode.FULL,
+                            background = true,
+                            isTrusted = { true },
+                            starter = {
+                                k1Started.countDown()
+                                assertTrue(allowK1Finish.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                                ModuleActionResult(0, "Started.", "")
+                            },
+                            log = { _, _ -> },
+                            resolveServerSession = { "boot-1:100:50" },
+                            completedInServerSession = completed,
+                            recordCompletedInServerSession = record
+                        )
+                    }
+                } catch (t: Throwable) {
+                    k1Error.set(t)
+                }
+            }
+            k1Thread.start()
+            assertTrue(k1Started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+
+            // Shizuku restarts as K2 and records completion for K2.
+            AdbModuleManager.onSessionEnded()
+            val k2Session = AdbModuleManager.currentSessionId()
+            AdbModuleManager.autoStartServicesInRoot(
+                root = root,
+                currentSession = k2Session,
+                mode = ModuleAccessMode.FULL,
+                background = true,
+                isTrusted = { true },
+                starter = { ModuleActionResult(0, "Started.", "") },
+                log = { _, _ -> },
+                resolveServerSession = { "boot-1:200:90" },
+                completedInServerSession = completed,
+                recordCompletedInServerSession = record
+            )
+            assertEquals("boot-1:200:90", storedSession)
+            assertEquals(setOf("eligible"), storedIds)
+
+            // Let K1 resume and reach completion recording; K2 records must survive.
+            allowK1Finish.countDown()
+            k1Thread.join(5000)
+            assertFalse("K1 scan thread did not finish", k1Thread.isAlive)
+            assertNull(k1Error.get())
+
+            assertEquals("boot-1:200:90", storedSession)
+            assertEquals(setOf("eligible"), storedIds)
+            assertEquals(listOf("boot-1:200:90" to "eligible"), recordedCalls.toList())
+        }
+
+    @Test
+    fun `auto-start reservations stay owned by their originating session`() {
+        AdbModuleManager.onSessionEnded()
+        val oldSession = AdbModuleManager.currentSessionId()
+        assertEquals(true, AdbModuleManager.tryReserveAutoStart(oldSession, "mod-a"))
+        assertEquals(false, AdbModuleManager.tryReserveAutoStart(oldSession, "mod-a"))
+
+        // Session rolls over to a new session.
+        AdbModuleManager.onSessionEnded()
+        val newSession = AdbModuleManager.currentSessionId()
+
+        // Stale session cannot reserve into the new session's set.
+        assertNull(AdbModuleManager.tryReserveAutoStart(oldSession, "mod-b"))
+        assertEquals(true, AdbModuleManager.tryReserveAutoStart(newSession, "mod-b"))
+
+        // New session owns mod-a; old session failure cleanup must not clear it.
+        assertEquals(true, AdbModuleManager.tryReserveAutoStart(newSession, "mod-a"))
+        AdbModuleManager.releaseAutoStart(oldSession, "mod-a")
+        assertEquals(false, AdbModuleManager.tryReserveAutoStart(newSession, "mod-a"))
+
+        // New session cleanup does release its own reservation.
+        AdbModuleManager.releaseAutoStart(newSession, "mod-a")
+        assertEquals(true, AdbModuleManager.tryReserveAutoStart(newSession, "mod-a"))
+    }
+
+    @Test
+    fun `launchServiceIfNotRunning serializes concurrent starts for the same module`() {
+        val mod = module(id = "serial-mod")
+        val launchCount = java.util.concurrent.atomic.AtomicInteger(0)
+        val enteredLaunch = java.util.concurrent.CountDownLatch(1)
+        val startedGate = java.util.concurrent.CountDownLatch(1)
+        val fakeProcess = object : Process() {
+            override fun getOutputStream() = java.io.ByteArrayOutputStream()
+            override fun getInputStream() = java.io.ByteArrayInputStream(ByteArray(0))
+            override fun getErrorStream() = java.io.ByteArrayInputStream(ByteArray(0))
+            override fun waitFor() = 0
+            override fun exitValue(): Int = throw IllegalThreadStateException("still running")
+            override fun destroy() {}
+        }
+
+        val results = java.util.concurrent.CopyOnWriteArrayList<AdbModuleManager.ServiceStartAttempt>()
+        val threads = (1..2).map {
+            Thread {
+                val attempt = AdbModuleManager.launchServiceIfNotRunning(mod) {
+                    launchCount.incrementAndGet()
+                    enteredLaunch.countDown()
+                    startedGate.await(2, java.util.concurrent.TimeUnit.SECONDS)
+                    fakeProcess
+                }
+                results.add(attempt)
+            }
+        }
+        threads.forEach { it.start() }
+        assertTrue(enteredLaunch.await(2, java.util.concurrent.TimeUnit.SECONDS))
+        startedGate.countDown()
+        threads.forEach { it.join(5000) }
+
+        try {
+            assertEquals(1, launchCount.get())
+            assertEquals(1, results.count { it is AdbModuleManager.ServiceStartAttempt.Started })
+            assertEquals(1, results.count { it is AdbModuleManager.ServiceStartAttempt.AlreadyRunning })
+        } finally {
+            AdbModuleManager.stopService(mod)
+        }
     }
 
     @Test
