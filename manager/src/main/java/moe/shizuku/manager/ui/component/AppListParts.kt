@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,6 +39,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -485,6 +490,11 @@ private val ChipGap = 4.dp
  * what somebody is looking for, so the whole first line is its own now, and this is what moved
  * down: the package, the chips and the control on one line, the package giving way with an
  * ellipsis.
+ *
+ * The line is no taller than its tallest chip. A switch or an icon button is 48dp tall, and left
+ * to set the line's height it opened a wide gap under the name and another under the package
+ * name in every app list. Such a control is centred over the line instead, with its touch area
+ * kept, so the rows stay as tight as the rest of the lists in the app.
  */
 @Composable
 fun AppRowLine(
@@ -492,20 +502,52 @@ fun AppRowLine(
     modifier: Modifier = Modifier,
     actions: @Composable () -> Unit
 ) {
-    Row(
+    // Both baselines get the same value on purpose. Material's ListItem compares an app row's
+    // first and last supporting baseline to decide whether it holds two or three lines; a row
+    // built from layouts rather than one Text reads as three-line, which keeps the 88dp height
+    // and the wide gaps this line exists to remove. One line of text is what this is.
+    Layout(
         modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            text = text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        actions()
+        content = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Box(
+                    modifier = Modifier
+                        .height(AppRowLineMaxHeight)
+                        .wrapContentHeight(align = Alignment.CenterVertically, unbounded = true)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        actions()
+                    }
+                }
+            }
+        }
+    ) { measurables, constraints ->
+        val placeable = measurables.first().measure(constraints)
+        layout(
+            width = placeable.width,
+            height = placeable.height,
+            alignmentLines = mapOf(FirstBaseline to 0, LastBaseline to 0)
+        ) {
+            placeable.place(0, 0)
+        }
     }
 }
+
+/** The tallest the line under an app's name grows: a chip, not the control beside it. */
+private val AppRowLineMaxHeight = 24.dp
 
 /** Centred content for the states that aren't a list. */
 @Composable
