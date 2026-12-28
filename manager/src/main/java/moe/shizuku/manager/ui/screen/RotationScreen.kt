@@ -411,9 +411,10 @@ fun RotationScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             enabled = running && gateOn,
                             leadingContent = { AppIcon(pi) },
                             supportingContent = {
-                                AppRowLine(pi.packageLine()) {
-                                    AppStatusChips(pi, hidden = false)
-                                }
+                                AppRowLine(
+                                    text = pi.packageLine(),
+                                    chips = { AppStatusChips(pi, hidden = false) }
+                                )
                             },
                             trailingContent = {
                                 Icon(

@@ -399,9 +399,9 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                         stringResource(R.string.force_dark_toggled)
                                     } else {
                                         pi.packageName
-                                    }
+                                    },
+                                    chips = { AppStatusChips(pi, hidden = false) }
                                 ) {
-                                    AppStatusChips(pi, hidden = false)
                                     ExpressiveSwitch(
                                         checked = isForced,
                                         // Dimmed and inert while the gate is off: the list is being

@@ -450,12 +450,11 @@ fun appStatusChips(
 }
 
 /**
- * The chips of [appStatusChips], on one line, for the line under an app's name.
+ * The chips of [appStatusChips], side by side on one line under an app's package name.
  *
- * Side by side. They used to be stacked in a row's trailing slot, where two of them took the width
- * the name needed; they share the line under the name now, and the package name is what gives way.
- * Sized to their own words rather than one width for the group, because there is no column of them
- * down the list left to line up - and a stack of them here is what made every row three chips tall.
+ * They used to share the package line, and before that sat stacked in a row's trailing slot where
+ * they took the width the name needed. Now they get a line of their own, starting from the left
+ * under the package name, sized to their own words.
  */
 @Composable
 fun AppStatusChips(
@@ -478,57 +477,69 @@ fun AppStatusChips(
     }
 }
 
-/** The gap between two chips on the line under an app's name. */
+/** The gap between two chips on the line under the package name. */
 private val ChipGap = 4.dp
 
 /**
- * The line under an app's name: the package it is, the chips that say what kind of app it is, and
- * whatever the list does with the row.
+ * Everything under an app's name in a list row: the package name on its own line with whatever
+ * the row does beside it, and the chips that say what kind of app it is on a line below, from the
+ * left.
  *
- * The name used to share its line with those, and a long one wrapped onto a second line to make
- * room for them - "Root My Galaxy Next" beside a chip and a switch did exactly that. The name is
- * what somebody is looking for, so the whole first line is its own now, and this is what moved
- * down: the package, the chips and the control on one line, the package giving way with an
- * ellipsis.
+ * The name used to share its line with the package, chips and control, and a long one wrapped onto
+ * a second line to make room - "Root My Galaxy Next" beside a chip and a switch did exactly that.
+ * The name is what somebody is looking for, so it has the first line alone. The package and the
+ * control share the next line, the package giving way with an ellipsis, and the chips sit under
+ * them at the left edge instead of squeezing the package from the right.
  *
- * The line is capped at 24dp so it stays as short as one holding only a chip. A switch or an icon
- * button is 48dp tall and would otherwise set the line's height and open a wide gap under the
- * name and under the package name; it is centred over the line instead, with its touch area
+ * The package line is capped at 24dp so it stays as short as one holding only a chip. A switch or
+ * an icon button is 48dp tall and would otherwise set the line's height and open a wide gap under
+ * the name and under the package name; it is centred over the line instead, with its touch area
  * kept.
  */
 @Composable
 fun AppRowLine(
     text: String,
     modifier: Modifier = Modifier,
-    actions: @Composable () -> Unit
+    chips: @Composable () -> Unit = {},
+    actions: @Composable () -> Unit = {}
 ) {
-    // Equal baselines on purpose: Material's ListItem treats a supporting row whose first and
-    // last baseline differ as three lines (88dp tall). This is one line of text, so the row
-    // must read as two lines and take the tight height.
+    // Equal baselines on purpose: Material's ListItem gives a supporting row whose first and last
+    // baseline differ its tall three-line variant (88dp minimum, 12dp padding). Keeping them equal
+    // keeps the tighter two-line padding; the row still grows to fit the chips line.
     Layout(
         modifier = modifier.fillMaxWidth(),
         content = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Box(
-                    modifier = Modifier
-                        .height(AppRowLineMaxHeight)
-                        .wrapContentHeight(align = Alignment.CenterVertically, unbounded = true)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Text(
+                        text = text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .height(AppRowLineMaxHeight)
+                            .wrapContentHeight(align = Alignment.CenterVertically, unbounded = true)
                     ) {
-                        actions()
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            actions()
+                        }
                     }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(ChipGap)
+                ) {
+                    chips()
                 }
             }
         }

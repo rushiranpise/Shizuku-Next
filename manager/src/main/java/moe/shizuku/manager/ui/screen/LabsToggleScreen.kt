@@ -1043,7 +1043,20 @@ fun LabsToggleScreen(
                                 }
                             },
                             supportingContent = {
-                                AppRowLine(pi.packageLine()) {
+                                AppRowLine(
+                                    text = pi.packageLine(),
+                                    chips = {
+                                        // The chips the other app lists carry, so an app says the
+                                        // same things about itself wherever it is listed. Left off
+                                        // a watch row to keep the small screen to one line per app.
+                                        if (!LocalWatch.current) {
+                                            AppStatusChips(
+                                                pi,
+                                                hidden = pi.firewallKey() in launcherless
+                                            )
+                                        }
+                                    }
+                                ) {
                                     // Hiding an app while it is starting is the only way that works
                                     // for a check made during startup, so the list can open an app
                                     // the way the watch cannot: hide first, then launch. Offered only
@@ -1074,16 +1087,6 @@ fun LabsToggleScreen(
                                         }
                                     }
 
-                                    // The chips the other app lists carry, so an app says the
-                                    // same things about itself wherever it is listed. Left off a
-                                    // watch row: with the switch they leave the package name no
-                                    // room, and the row wraps past the card.
-                                    if (!LocalWatch.current) {
-                                        AppStatusChips(
-                                            pi,
-                                            hidden = pi.firewallKey() in launcherless
-                                        )
-                                    }
                                     if (!LocalWatch.current &&
                                         feature == AppToggleFeature.FIREWALL &&
                                         PackageTools.supportsMobileOnly()

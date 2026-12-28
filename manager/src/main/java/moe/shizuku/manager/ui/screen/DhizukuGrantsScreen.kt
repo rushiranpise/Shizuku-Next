@@ -363,10 +363,14 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             },
                             headlineContent = { Text(app.label) },
                             supportingContent = {
-                                AppRowLine(packageLine) {
-                                    if (info != null) {
-                                        AppStatusChips(info, hidden = false)
+                                AppRowLine(
+                                    text = packageLine,
+                                    chips = {
+                                        if (info != null) {
+                                            AppStatusChips(info, hidden = false)
+                                        }
                                     }
+                                ) {
                                     ExpressiveSwitch(
                                         checked = true,
                                         enabled = !busy,

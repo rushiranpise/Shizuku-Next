@@ -896,25 +896,29 @@ fun AppsScreen(
                                         .getOrDefault(pi.packageName)
                                 )
                             },
-                            // The name has the whole first line now, so a long one no longer wraps to
-                            // make room for the chip and the switch: they moved to the line under it,
-                            // with the package name giving way instead.
+                            // The name has the whole first line, the package and the switch share
+                            // the next one, and the chips sit on their own line below, from the
+                            // left under the package.
                             supportingContent = {
-                                AppRowLine(pi.packageLine()) {
-                                    // The process count comes first when there is one, then the
-                                    // same chips every app list carries.
-                                    if (!selectionMode && processes.isNotEmpty()) {
-                                        ProcessCountChip(
-                                            count = processes.size,
-                                            expanded = expandedProcessUid == uid,
-                                            onClick = { toggleProcesses(uid) }
+                                AppRowLine(
+                                    text = pi.packageLine(),
+                                    chips = {
+                                        // The process count comes first when there is one, then
+                                        // the same chips every app list carries.
+                                        if (!selectionMode && processes.isNotEmpty()) {
+                                            ProcessCountChip(
+                                                count = processes.size,
+                                                expanded = expandedProcessUid == uid,
+                                                onClick = { toggleProcesses(uid) }
+                                            )
+                                        }
+                                        AppStatusChips(
+                                            pi,
+                                            hidden = pi.firewallKey() in launcherless,
+                                            oneTime = oneTime
                                         )
                                     }
-                                    AppStatusChips(
-                                        pi,
-                                        hidden = pi.firewallKey() in launcherless,
-                                        oneTime = oneTime
-                                    )
+                                ) {
                                     if (selectionMode) {
                                         Checkbox(checked = isSelected, onCheckedChange = null)
                                     } else {

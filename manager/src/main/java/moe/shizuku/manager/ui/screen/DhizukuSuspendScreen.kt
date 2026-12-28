@@ -343,8 +343,10 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                 )
                             },
                             supportingContent = {
-                                AppRowLine(app.packageName) {
-                                    AppStatusChips(app.info, hidden = false)
+                                AppRowLine(
+                                    text = app.packageName,
+                                    chips = { AppStatusChips(app.info, hidden = false) }
+                                ) {
                                     ExpressiveSwitch(
                                         checked = isSuspended,
                                         enabled = !busy,

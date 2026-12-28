@@ -634,18 +634,23 @@ fun ManageScreen(
                                 if (removed) Box(modifier = Modifier.padding(20.dp)) else AppIcon(pi)
                             },
                             headlineContent = { Text(appLabel(pm, pi)) },
-                            // The name has the whole first line now; the package and the chips
-                            // share the line under it, and the package gives way.
+                            // The name has the whole first line; the package and the pin share
+                            // the line under it, and the chips sit on their own line below, from
+                            // the left under the package.
                             supportingContent = {
-                                AppRowLine(pi.packageLine()) {
-                                    // The same chips every app list carries, worked out in one
-                                    // place: what kind of app it is, and what is worth
-                                    // knowing about it.
-                                    AppStatusChips(
-                                        pi,
-                                        hidden = pi.firewallKey() in launcherless,
-                                        removed = removed
-                                    )
+                                AppRowLine(
+                                    text = pi.packageLine(),
+                                    chips = {
+                                        // The same chips every app list carries, worked out in
+                                        // one place: what kind of app it is, and what is worth
+                                        // knowing about it.
+                                        AppStatusChips(
+                                            pi,
+                                            hidden = pi.firewallKey() in launcherless,
+                                            removed = removed
+                                        )
+                                    }
+                                ) {
                                     IconButton(
                                         onClick = {
                                             val key = pi.firewallKey()
@@ -685,7 +690,7 @@ fun ManageScreen(
                             } else {
                                 null
                             },
-                            // Centred, so the chips and the pin sit against the row rather than
+                            // Centred, so the pin and the chips sit against the row rather than
                             // level with its first line, and the row's own padding keeps them off
                             // the card's edge.
                             centerSlots = true
