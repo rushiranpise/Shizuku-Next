@@ -596,9 +596,11 @@ fun AppRowLine(
                             .height(AppRowLineMaxHeight)
                             .wrapContentHeight(align = Alignment.CenterVertically, unbounded = true)
                     ) {
+                        // Tight: a row can carry two icon buttons and a switch, and each
+                        // button already leaves 8dp of air around its own glyph.
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             actions()
                         }
