@@ -50,7 +50,10 @@ object AdbModuleManager {
     /** Per-module locks serializing the running check, process creation, and registration. */
     private val serviceStartLocks = ConcurrentHashMap<String, Any>()
 
-    /** Guards [sessionId] and [autoStarted] so validation, reservation, and reset are atomic. */
+    /**
+     * Guards [sessionId] and [autoStarted] so validation, reservation, completion persistence, and
+     * reset are atomic. Lock order is `transitionLock` -> `sessionLock` -> `autoStartPrefsLock`.
+     */
     private val sessionLock = Any()
 
     /** Monotonic id for the current Shizuku session, bumped whenever the server stops or crashes. */
@@ -117,6 +120,24 @@ object AdbModuleManager {
                 autoStarted.remove(moduleId)
             }
         }
+    }
+
+    /**
+     * Atomically checks [expectedSession] and invokes [record] for [serverSessionKey] and
+     * [moduleId], preventing a late completion from an ended session from replacing the current
+     * session's persisted completion records.
+     *
+     * Returns `true` if [expectedSession] was still active, or `false` if the write was rejected.
+     */
+    internal fun recordAutoStartCompletion(
+        expectedSession: Long,
+        serverSessionKey: String,
+        moduleId: String,
+        record: (String, String) -> Unit = ModuleSettings::recordAutoStartedModule,
+    ): Boolean = synchronized(sessionLock) {
+        if (sessionId != expectedSession) return false
+        record(serverSessionKey, moduleId)
+        true
     }
 
     /** Where a service's output is read to, for as long as it runs. */
@@ -372,7 +393,14 @@ object AdbModuleManager {
                 log(true, "auto-start failed for ${module.id}: ${started.stderr}")
             } else {
                 if (serverSessionKey != null) {
-                    runCatching { recordCompletedInServerSession(serverSessionKey, module.id) }
+                    val sessionStillActive = recordAutoStartCompletion(
+                        expectedSession = currentSession,
+                        serverSessionKey = serverSessionKey,
+                        moduleId = module.id,
+                    ) { key, id ->
+                        runCatching { recordCompletedInServerSession(key, id) }
+                    }
+                    if (!sessionStillActive) return
                 }
                 log(false, "auto-start for ${module.id}: ${started.stdout}")
             }

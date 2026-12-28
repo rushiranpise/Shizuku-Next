@@ -296,6 +296,92 @@ class ModuleWebUiTest {
         }
 
     @Test
+    fun `late completion from an ended session cannot overwrite current session records`() =
+        runBlocking {
+            val root = folder.newFolder("stale-completion-modules")
+            val dir = File(root, "eligible").apply { mkdirs() }
+            File(dir, ModuleProp.FILE_NAME).writeText("id=eligible\nname=eligible\n")
+            File(dir, ModuleProp.SERVICE_SCRIPT).writeText("#!/system/bin/sh\n")
+
+            var storedSession: String? = null
+            var storedIds = mutableSetOf<String>()
+            val k1Started = java.util.concurrent.CountDownLatch(1)
+            val allowK1Finish = java.util.concurrent.CountDownLatch(1)
+            val recordedCalls = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>()
+
+            val record: (String, String) -> Unit = { key, id ->
+                recordedCalls.add(key to id)
+                if (key != storedSession) {
+                    storedSession = key
+                    storedIds = mutableSetOf()
+                }
+                storedIds.add(id)
+            }
+            val completed: (String) -> Set<String> = { key ->
+                if (key == storedSession) storedIds.toSet() else emptySet()
+            }
+
+            // Start scan for K1 and pause inside starter before returning and recording completion.
+            AdbModuleManager.onSessionEnded()
+            val k1Session = AdbModuleManager.currentSessionId()
+            val k1Error = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+            val k1Thread = Thread {
+                try {
+                    runBlocking {
+                        AdbModuleManager.autoStartServicesInRoot(
+                            root = root,
+                            currentSession = k1Session,
+                            mode = ModuleAccessMode.FULL,
+                            background = true,
+                            isTrusted = { true },
+                            starter = {
+                                k1Started.countDown()
+                                assertTrue(allowK1Finish.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                                ModuleActionResult(0, "Started.", "")
+                            },
+                            log = { _, _ -> },
+                            resolveServerSession = { "boot-1:100:50" },
+                            completedInServerSession = completed,
+                            recordCompletedInServerSession = record
+                        )
+                    }
+                } catch (t: Throwable) {
+                    k1Error.set(t)
+                }
+            }
+            k1Thread.start()
+            assertTrue(k1Started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+
+            // Shizuku restarts as K2 and records completion for K2.
+            AdbModuleManager.onSessionEnded()
+            val k2Session = AdbModuleManager.currentSessionId()
+            AdbModuleManager.autoStartServicesInRoot(
+                root = root,
+                currentSession = k2Session,
+                mode = ModuleAccessMode.FULL,
+                background = true,
+                isTrusted = { true },
+                starter = { ModuleActionResult(0, "Started.", "") },
+                log = { _, _ -> },
+                resolveServerSession = { "boot-1:200:90" },
+                completedInServerSession = completed,
+                recordCompletedInServerSession = record
+            )
+            assertEquals("boot-1:200:90", storedSession)
+            assertEquals(setOf("eligible"), storedIds)
+
+            // Let K1 resume and reach completion recording; K2 records must survive.
+            allowK1Finish.countDown()
+            k1Thread.join(5000)
+            assertFalse("K1 scan thread did not finish", k1Thread.isAlive)
+            assertNull(k1Error.get())
+
+            assertEquals("boot-1:200:90", storedSession)
+            assertEquals(setOf("eligible"), storedIds)
+            assertEquals(listOf("boot-1:200:90" to "eligible"), recordedCalls.toList())
+        }
+
+    @Test
     fun `auto-start reservations stay owned by their originating session`() {
         AdbModuleManager.onSessionEnded()
         val oldSession = AdbModuleManager.currentSessionId()
