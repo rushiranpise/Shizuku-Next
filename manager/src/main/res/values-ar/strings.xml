@@ -1496,7 +1496,7 @@
     <string name="private_dns_hostname_scheme">أزِل بادئة الرابط. استخدم اسم مضيف فقط، مثل dns.example.com.</string>
     <string name="private_dns_hostname_path">أزِل المسار. استخدم اسم المضيف فقط.</string>
     <string name="private_dns_hostname_port">أزِل رقم المنفذ. يستخدم DNS الخاص في Android المنفذ 853.</string>
-    <string name="private_dns_hostname_duplicate">يوجد بالفعل ملف بهذا اسم المضيف.</string>
+    <string name="private_dns_hostname_duplicate">يوجد بالفعل ملف باسم المضيف نفسه.</string>
     <string name="private_dns_hostname_invalid">أدخل اسم مضيف صالحاً، مثل dns.example.com.</string>
     <string name="private_dns_choose_preset">الاختيار من قائمة جاهزة</string>
     <string name="private_dns_test">اختبار الاتصال</string>
