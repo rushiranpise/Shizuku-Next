@@ -1504,6 +1504,7 @@ private fun RowScope.SwitchButton(
                 // those words still does not fit on its line.
                 text = when {
                     compact != null -> stringResource(compact)
+                    '\n' in label -> label
                     else -> label.replaceFirst(' ', '\n')
                 },
                 // Both lines sit centred under each other, and the group is centred in the
