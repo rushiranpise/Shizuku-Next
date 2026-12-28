@@ -1,6 +1,9 @@
 package moe.shizuku.manager.accessibility
 
+import android.media.AudioManager
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -39,5 +42,14 @@ class AccessibilitySettingsTest {
         assertEquals("pkg/", canonicalAccessibilityId("pkg/"))
         assertEquals("/Class", canonicalAccessibilityId("/Class"))
         assertEquals("pkg/Other", canonicalAccessibilityId("pkg/Other"))
+    }
+
+    @Test
+    fun `active call and ringtone audio modes pause accessibility restore`() {
+        assertTrue(isCallAudioMode(AudioManager.MODE_IN_CALL))
+        assertTrue(isCallAudioMode(AudioManager.MODE_IN_COMMUNICATION))
+        assertTrue(isCallAudioMode(AudioManager.MODE_RINGTONE))
+        assertFalse(isCallAudioMode(AudioManager.MODE_NORMAL))
+        assertFalse(isCallAudioMode(AudioManager.MODE_CALL_SCREENING))
     }
 }

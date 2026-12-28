@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
@@ -28,6 +29,17 @@ internal fun canonicalAccessibilityId(id: String): String {
     val cls = id.substring(slash + 1)
     return if (cls.startsWith(".")) "$pkg/$pkg$cls" else id
 }
+
+/**
+ * Whether an audio mode indicates a phone or VoIP call is active.
+ *
+ * Writing `enabled_accessibility_services` while a call is active triggers Google Play Services'
+ * in-call anti-scam dialog (`A11yAccessBlockedDialogActivity`) on Android 15+.
+ */
+internal fun isCallAudioMode(mode: Int): Boolean =
+    mode == AudioManager.MODE_IN_CALL ||
+        mode == AudioManager.MODE_IN_COMMUNICATION ||
+        mode == AudioManager.MODE_RINGTONE
 
 /** One service the accessibility list can offer, with the labels the row shows. */
 data class AccessibilityServiceEntry(
@@ -113,6 +125,10 @@ object AccessibilitySettings {
         // landed. Only a running watch can be holding the list down, so a stale hide left by a
         // dead process still gets its services put back here.
         if (HidingWatchService.isRunning() && Hiding.isHeld(Signal.ACCESSIBILITY)) return false
+
+        val audioMode = context.getSystemService(AudioManager::class.java)?.mode
+            ?: AudioManager.MODE_NORMAL
+        if (isCallAudioMode(audioMode)) return false
 
         val pinned = AccessibilityKeepAlive.pinned(context)
         if (pinned.isEmpty()) return false
