@@ -1,6 +1,7 @@
 package moe.shizuku.manager.manage
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.Intent
@@ -72,6 +73,8 @@ object InstalledPackages {
 
         val seen = mutableSetOf<String>()
         val packages = mutableListOf<PackageInfo>()
+        val installed = mutableSetOf<String>()
+        val notInstalled = mutableMapOf<String, PackageInfo>()
         ShizukuSystemApis.getUsers().forEach { user ->
             ShizukuSystemApis.getInstalledPackagesAsShell(flags.toLong(), user.id).forEach { pi ->
                 val uid = pi.applicationInfo?.uid
@@ -87,9 +90,15 @@ object InstalledPackages {
                     if (seen.add("${pi.packageName}#removed@${user.id}")) packages += removed
                     return@forEach
                 }
+                if ((pi.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_INSTALLED == 0) {
+                    notInstalled.putIfAbsent(pi.packageName, pi)
+                    return@forEach
+                }
+                installed += pi.packageName
                 if (seen.add("${pi.packageName}#$uid")) packages += pi
             }
         }
+        notInstalled.values.filterTo(packages) { it.packageName !in installed }
         return packages
     }
 
