@@ -4,12 +4,10 @@ package moe.shizuku.manager.ui.screen
 
 import android.content.pm.PackageInfo
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,12 +26,8 @@ import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -47,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -66,19 +59,21 @@ import moe.shizuku.manager.manage.RotationOverride
 import moe.shizuku.manager.manage.firewallKey
 import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.ui.component.AppFilterChip
+import moe.shizuku.manager.ui.component.AppFilterRow
 import moe.shizuku.manager.ui.component.AppIcon
-import moe.shizuku.manager.ui.component.AppRowLine
+import moe.shizuku.manager.ui.component.AppListRow
+import moe.shizuku.manager.ui.component.AppListSpacing
+import moe.shizuku.manager.ui.component.AppSearchField
 import moe.shizuku.manager.ui.component.AppStatusChips
+import moe.shizuku.manager.ui.component.appListPadding
 import moe.shizuku.manager.ui.component.CenteredMessage
 import moe.shizuku.manager.ui.component.ChoiceRow
 import moe.shizuku.manager.ui.component.ExpressiveSwitch
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.ScrollToTopButton
-import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.appLabel
 import moe.shizuku.manager.ui.component.packageLine
 import moe.shizuku.manager.ui.component.rowKey
-import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.component.WatchDialogPanel
 import moe.shizuku.manager.ui.component.WatchSearchField
 import moe.shizuku.manager.ui.theme.LocalWatch
@@ -313,14 +308,7 @@ fun RotationScreen(bottomPadding: Dp, onBack: () -> Unit) {
             )
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .alpha(contentAlpha)
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        AppFilterRow(modifier = Modifier.alpha(contentAlpha)) {
             AppFilterChip(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.apps_filter_all),
@@ -359,33 +347,12 @@ fun RotationScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     onQuery = { query = it }
                 )
             } else {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .alpha(contentAlpha)
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .televisionTextInput(MaterialTheme.shapes.extraLarge),
-                    enabled = gateOn,
-                    placeholder = { Text(stringResource(R.string.app_management_search_hint)) },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }) {
-                                Icon(
-                                    Icons.Filled.Close,
-                                    contentDescription = stringResource(android.R.string.cancel)
-                                )
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.extraLarge,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary
-                    )
+                AppSearchField(
+                    query = query,
+                    onQuery = { query = it },
+                    hint = stringResource(R.string.app_management_search_hint),
+                    modifier = Modifier.alpha(contentAlpha),
+                    enabled = gateOn
                 )
             }
         }
@@ -395,44 +362,31 @@ fun RotationScreen(bottomPadding: Dp, onBack: () -> Unit) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    top = 4.dp,
-                    end = 16.dp,
-                    bottom = bottomPadding
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                contentPadding = appListPadding(bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(AppListSpacing)
             ) {
                 items(shown, key = { it.rowKey() }) { pi ->
                     val mode = modes[pi.firewallKey()] ?: RotationMode.OFF
-                    SegmentedCard {
-                        ListItem(
-                            onClick = { picking = pi },
-                            enabled = running && gateOn,
-                            leadingContent = { AppIcon(pi) },
-                            supportingContent = {
-                                AppRowLine(
-                                    text = pi.packageLine(),
-                                    chips = { AppStatusChips(pi, hidden = false) }
-                                )
-                            },
-                            trailingContent = {
-                                Icon(
-                                    imageVector = mode.icon(),
-                                    contentDescription = stringResource(mode.labelRes),
-                                    tint = if (mode == RotationMode.OFF) {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
-                                    }
-                                )
-                            },
-                            verticalAlignment = Alignment.CenterVertically,
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                        ) {
-                            Text(appLabel(pm, pi))
+                    AppListRow(
+                        text = pi.packageLine(),
+                        headlineContent = { Text(appLabel(pm, pi)) },
+                        modifier = Modifier.clickable(enabled = running && gateOn) {
+                            picking = pi
+                        },
+                        leadingContent = { AppIcon(pi) },
+                        chips = { AppStatusChips(pi, hidden = false) },
+                        trailingContent = {
+                            Icon(
+                                imageVector = mode.icon(),
+                                contentDescription = stringResource(mode.labelRes),
+                                tint = if (mode == RotationMode.OFF) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                }
+                            )
                         }
-                    }
+                    )
                 }
             }
 

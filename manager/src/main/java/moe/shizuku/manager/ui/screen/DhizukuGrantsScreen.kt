@@ -10,7 +10,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,12 +24,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -43,7 +38,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -60,19 +54,22 @@ import moe.shizuku.manager.dhizuku.DhizukuGrants
 import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import moe.shizuku.manager.ui.component.AppFilterChip
+import moe.shizuku.manager.ui.component.AppFilterRow
 import moe.shizuku.manager.ui.component.AppIcon
-import moe.shizuku.manager.ui.component.AppRowLine
+import moe.shizuku.manager.ui.component.AppListRow
+import moe.shizuku.manager.ui.component.AppListSpacing
+import moe.shizuku.manager.ui.component.AppSearchField
 import moe.shizuku.manager.ui.component.AppStatusChips
+import moe.shizuku.manager.ui.component.appListPadding
+import moe.shizuku.manager.ui.component.packageLine
 import moe.shizuku.manager.ui.component.CenteredMessage
 import moe.shizuku.manager.ui.component.ExpressiveSwitch
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.ScrollToTopButton
-import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.WatchSearchField
 import moe.shizuku.manager.ui.component.appLabel
 import moe.shizuku.manager.ui.component.appRowKey
-import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.theme.LocalWatch
 import moe.shizuku.manager.utils.UserHandleCompat
 
@@ -247,13 +244,7 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
         )
 
         if (!LocalWatch.current) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            AppFilterRow {
                 GrantKinds.forEach { option ->
                     val count = when (option) {
                         ManageFilter.USER -> userKeys.size
@@ -300,31 +291,10 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     onQuery = { query = it }
                 )
             }
-        } else OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .televisionTextInput(MaterialTheme.shapes.extraLarge),
-            placeholder = { Text(stringResource(R.string.app_management_search_hint)) },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = "" }) {
-                        Icon(
-                            Icons.Filled.Close,
-                            contentDescription = stringResource(android.R.string.cancel)
-                        )
-                    }
-                }
-            },
-            singleLine = true,
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedBorderColor = MaterialTheme.colorScheme.primary
-            )
+        } else AppSearchField(
+            query = query,
+            onQuery = { query = it },
+            hint = stringResource(R.string.app_management_search_hint)
         )
 
         Box(modifier = Modifier.fillMaxSize()) {
@@ -332,53 +302,30 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    top = 4.dp,
-                    end = 16.dp,
-                    bottom = bottomPadding
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                contentPadding = appListPadding(bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(AppListSpacing)
             ) {
                 items(shown, key = { it.key }) { app ->
                     val info = app.info
-                    val otherUser =
-                        UserHandleCompat.getUserId(app.uid).takeIf {
-                            it != UserHandleCompat.myUserId()
-                        }
-                    val packageLine =
-                        if (otherUser == null) {
-                            app.packageName
-                        } else {
-                            app.packageName + "  \u00b7  " +
-                                stringResource(R.string.app_row_user, otherUser)
-                        }
-                    SegmentedCard {
-                        ListItem(
-                            modifier = Modifier.clickable(enabled = !busy) {
-                                requestRevoke(app)
-                            },
-                            leadingContent = {
-                                if (info != null) AppIcon(info) else AppIcon(app.packageName)
-                            },
-                            headlineContent = { Text(app.label) },
-                            supportingContent = {
-                                AppRowLine(
-                                    text = packageLine,
-                                    // A grant can outlive its package record; the missing record
-                                    // still gets a chip so the row keeps the same shape.
-                                    chips = { AppStatusChips(info?.applicationInfo, hidden = false) }
-                                ) {
-                                    ExpressiveSwitch(
-                                        checked = true,
-                                        enabled = !busy,
-                                        onCheckedChange = { checked ->
-                                            if (!checked) requestRevoke(app)
-                                        }
-                                    )
-                                }
-                            },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                    AppListRow(
+                        text = packageLine(app.packageName, app.uid),
+                        headlineContent = { Text(app.label) },
+                        modifier = Modifier.clickable(enabled = !busy) {
+                            requestRevoke(app)
+                        },
+                        leadingContent = {
+                            if (info != null) AppIcon(info) else AppIcon(app.packageName)
+                        },
+                        // A grant can outlive its package record; the missing record still
+                        // gets a chip so the row keeps the same shape.
+                        chips = { AppStatusChips(info?.applicationInfo, hidden = false) }
+                    ) {
+                        ExpressiveSwitch(
+                            checked = true,
+                            enabled = !busy,
+                            onCheckedChange = { checked ->
+                                if (!checked) requestRevoke(app)
+                            }
                         )
                     }
                 }

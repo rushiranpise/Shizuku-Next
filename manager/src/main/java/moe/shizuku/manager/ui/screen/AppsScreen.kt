@@ -11,21 +11,13 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
@@ -42,20 +34,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import moe.shizuku.manager.ui.component.RefreshBox
 import moe.shizuku.manager.ui.component.TelevisionRefreshButton
 import moe.shizuku.manager.ui.component.ExpressiveSwitch
-import moe.shizuku.manager.ui.component.televisionTextInput
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -69,11 +55,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
@@ -89,19 +73,20 @@ import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.manage.firewallKey
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.ui.component.AppFilterChip
+import moe.shizuku.manager.ui.component.AppFilterRow
 import moe.shizuku.manager.ui.component.AppIcon
+import moe.shizuku.manager.ui.component.AppListRow
+import moe.shizuku.manager.ui.component.AppListSpacing
+import moe.shizuku.manager.ui.component.AppSearchField
+import moe.shizuku.manager.ui.component.appListPadding
 import moe.shizuku.manager.ui.component.appLabel
 import moe.shizuku.manager.ui.component.isPersonalProfile
 import moe.shizuku.manager.ui.component.packageLine
 import moe.shizuku.manager.ui.component.rowKey
-import moe.shizuku.manager.ui.component.AppRowLine
 import moe.shizuku.manager.ui.component.AppStatusChips
 import moe.shizuku.manager.ui.component.ProcessCountChip
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.CenteredMessage
-import moe.shizuku.manager.ui.component.ChipEmphasis
-import moe.shizuku.manager.ui.component.SegmentedCard
-import moe.shizuku.manager.ui.component.StatusChip
 import moe.shizuku.manager.ui.component.stripHtmlTags
 import moe.shizuku.manager.ui.component.WatchSearchField
 import moe.shizuku.manager.ui.theme.LocalWatch
@@ -736,14 +721,7 @@ fun AppsScreen(
         // Filter first, search within it: the two answer different questions and the search
         // box alone cannot say "only what is granted".
         if (!LocalWatch.current) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            AppFilterRow(scrollable = true) {
                 ManageFilter.entries.filter {
                     hasWork || it == kind ||
                         (it != ManageFilter.PERSONAL && it != ManageFilter.WORK)
@@ -777,13 +755,7 @@ fun AppsScreen(
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            AppFilterRow {
                 AppFilterChip(
                     modifier = Modifier.weight(1f),
                     label = stringResource(R.string.apps_filter_granted),
@@ -813,29 +785,10 @@ fun AppsScreen(
                     onQuery = { query = it }
                 )
             } else {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .televisionTextInput(MaterialTheme.shapes.extraLarge),
-                    placeholder = { Text(stringResource(R.string.app_management_search_hint)) },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    trailingIcon = {
-                        // Clearing a search is the one thing you always end up wanting.
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Filled.Close, contentDescription = stringResource(android.R.string.cancel))
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.extraLarge,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary
-                    )
+                AppSearchField(
+                    query = query,
+                    onQuery = { query = it },
+                    hint = stringResource(R.string.app_management_search_hint)
                 )
             }
         }
@@ -850,8 +803,8 @@ fun AppsScreen(
             modifier = Modifier.fillMaxSize(),
             // Every app is its own card, so they need room between them; the padding
             // keeps the cards off the edges like the cards on the other tabs.
-            contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = appListPadding(bottomPadding),
+            verticalArrangement = Arrangement.spacedBy(AppListSpacing)
         ) {
             items(shown, key = { it.rowKey() }) { pi ->
                 val uid = pi.applicationInfo!!.uid
@@ -866,72 +819,47 @@ fun AppsScreen(
                 val isSelected = rowKey in selected
                 val processes = clientProcessesByUid[uid].orEmpty().filter { it.allowed }
 
-                SegmentedCard(
+                AppListRow(
+                    text = pi.packageLine(),
+                    headlineContent = { Text(appLabel(pm, pi)) },
                     // A selected row tints its card, so a multi-select pass reads at a
                     // glance instead of needing the checkbox to be spotted each time.
-                    color = if (selectionMode && isSelected) {
+                    cardColor = if (selectionMode && isSelected) {
                         MaterialTheme.colorScheme.secondaryContainer
                     } else {
                         MaterialTheme.colorScheme.surfaceContainerHigh
-                    }
-                ) {
-                    Column {
-                        ListItem(
-                            modifier = Modifier.combinedClickable(
-                                onClick = {
-                                    if (selectionMode) {
-                                        selected = if (isSelected) selected - rowKey else selected + rowKey
-                                    } else {
-                                        updateGrant(pi, !granted)
-                                    }
-                                },
-                                onLongClick = {
-                                    selected = if (isSelected) selected - rowKey else selected + rowKey
-                                }
-                            ),
-                            leadingContent = { AppIcon(pi) },
-                            headlineContent = {
-                                Text(
-                                    runCatching { pi.applicationInfo!!.loadLabel(pm).toString() }
-                                        .getOrDefault(pi.packageName)
-                                )
-                            },
-                            // The name has the whole first line, the package and the switch share
-                            // the next one, and the chips sit on their own line below, from the
-                            // left under the package.
-                            supportingContent = {
-                                AppRowLine(
-                                    text = pi.packageLine(),
-                                    chips = {
-                                        // The process count comes first when there is one, then
-                                        // the same chips every app list carries.
-                                        if (!selectionMode && processes.isNotEmpty()) {
-                                            ProcessCountChip(
-                                                count = processes.size,
-                                                expanded = expandedProcessUid == uid,
-                                                onClick = { toggleProcesses(uid) }
-                                            )
-                                        }
-                                        AppStatusChips(
-                                            pi,
-                                            hidden = pi.firewallKey() in launcherless,
-                                            oneTime = oneTime
-                                        )
-                                    }
-                                ) {
-                                    if (selectionMode) {
-                                        Checkbox(checked = isSelected, onCheckedChange = null)
-                                    } else {
-                                        ExpressiveSwitch(
-                                            checked = granted,
-                                            onCheckedChange = { checked -> updateGrant(pi, checked) }
-                                        )
-                                    }
-                                }
-                            },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                    },
+                    modifier = Modifier.combinedClickable(
+                        onClick = {
+                            if (selectionMode) {
+                                selected = if (isSelected) selected - rowKey else selected + rowKey
+                            } else {
+                                updateGrant(pi, !granted)
+                            }
+                        },
+                        onLongClick = {
+                            selected = if (isSelected) selected - rowKey else selected + rowKey
+                        }
+                    ),
+                    leadingContent = { AppIcon(pi) },
+                    chips = {
+                        // The process count comes first when there is one, then the same
+                        // chips every app list carries.
+                        if (!selectionMode && processes.isNotEmpty()) {
+                            ProcessCountChip(
+                                count = processes.size,
+                                expanded = expandedProcessUid == uid,
+                                onClick = { toggleProcesses(uid) }
+                            )
+                        }
+                        AppStatusChips(
+                            pi,
+                            hidden = pi.firewallKey() in launcherless,
+                            oneTime = oneTime
                         )
-                        if (expandedProcessUid == uid && processes.isNotEmpty()) {
+                    },
+                    footer = if (expandedProcessUid == uid && processes.isNotEmpty()) {
+                        {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             processes.forEach { process ->
                                 ClientProcessRow(
@@ -940,6 +868,17 @@ fun AppsScreen(
                                 )
                             }
                         }
+                    } else {
+                        null
+                    }
+                ) {
+                    if (selectionMode) {
+                        Checkbox(checked = isSelected, onCheckedChange = null)
+                    } else {
+                        ExpressiveSwitch(
+                            checked = granted,
+                            onCheckedChange = { checked -> updateGrant(pi, checked) }
+                        )
                     }
                 }
             }

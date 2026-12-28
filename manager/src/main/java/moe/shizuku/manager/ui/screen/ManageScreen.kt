@@ -3,20 +3,17 @@ package moe.shizuku.manager.ui.screen
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.util.Log
-import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.AppConstants
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,12 +41,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -57,7 +50,6 @@ import moe.shizuku.manager.ui.component.RefreshBox
 import moe.shizuku.manager.ui.component.TelevisionRefreshButton
 import moe.shizuku.manager.ui.component.WatchSearchField
 import moe.shizuku.manager.ui.theme.LocalWatch
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,7 +61,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -90,22 +81,22 @@ import moe.shizuku.manager.manage.PinnedApps
 import moe.shizuku.manager.manage.firewallKey
 import moe.shizuku.manager.utils.UserHandleCompat
 import moe.shizuku.manager.ui.component.AppFilterChip
+import moe.shizuku.manager.ui.component.AppFilterRow
+import moe.shizuku.manager.ui.component.AppListRow
+import moe.shizuku.manager.ui.component.AppListSpacing
+import moe.shizuku.manager.ui.component.AppSearchField
 import moe.shizuku.manager.ui.component.appLabel
+import moe.shizuku.manager.ui.component.appListPadding
 import moe.shizuku.manager.ui.component.isPersonalProfile
 import moe.shizuku.manager.ui.component.packageLine
 import moe.shizuku.manager.ui.component.rowKey
 import moe.shizuku.manager.ui.component.AppIcon
-import moe.shizuku.manager.ui.component.AppRowLine
 import moe.shizuku.manager.ui.component.AppStatusChips
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.CenteredMessage
 import moe.shizuku.manager.ui.component.ChoiceRow
-import moe.shizuku.manager.ui.component.ChipEmphasis
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
-import moe.shizuku.manager.ui.component.SegmentedCard
-import moe.shizuku.manager.ui.component.SegmentedListItem
-import moe.shizuku.manager.ui.component.StatusChip
 
 /** Which slice of the installed apps to list. */
 enum class ManageFilter {
@@ -498,14 +489,7 @@ fun ManageScreen(
         // sharing the width would shrink the labels past reading. On a watch the choices
         // become one chip and a menu: the row and a search button left the chosen one with
         // no room for its name.
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        AppFilterRow(scrollable = true) {
             if (LocalWatch.current) {
                 AppFilterChip(
                     modifier = Modifier.weight(1f),
@@ -564,28 +548,10 @@ fun ManageScreen(
                     onQuery = { query = it }
                 )
             }
-        } else OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .televisionTextInput(MaterialTheme.shapes.extraLarge),
-            placeholder = { Text(stringResource(R.string.manage_search_hint)) },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = "" }) {
-                        Icon(Icons.Filled.Close, contentDescription = stringResource(android.R.string.cancel))
-                    }
-                }
-            },
-            singleLine = true,
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedBorderColor = MaterialTheme.colorScheme.primary
-            )
+        } else AppSearchField(
+            query = query,
+            onQuery = { query = it },
+            hint = stringResource(R.string.manage_search_hint)
         )
 
         Box(
@@ -602,99 +568,84 @@ fun ManageScreen(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    top = 4.dp,
-                    end = 16.dp,
-                    bottom = bottomPadding + if (selecting) 88.dp else 0.dp
+                contentPadding = appListPadding(
+                    bottomPadding,
+                    if (selecting) 88.dp else 0.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(AppListSpacing)
             ) {
                 items(shown, key = { it.rowKey() }) { pi ->
                     val removed = pi.firewallKey() in removedPackages
 
-                    SegmentedCard {
-                        SegmentedListItem(
-                            onClick = {
-                                if (selecting) {
-                                    val key = pi.rowKey()
-                                    selected = if (key in selected) {
-                                        selected - key
-                                    } else {
-                                        selected + key
-                                    }
+                    AppListRow(
+                        text = pi.packageLine(),
+                        headlineContent = { Text(appLabel(pm, pi)) },
+                        modifier = Modifier.clickable {
+                            if (selecting) {
+                                val key = pi.rowKey()
+                                selected = if (key in selected) {
+                                    selected - key
                                 } else {
-                                    openPackage = pi.packageName
-                                    openUserId = FirewallKey.userIdOf(pi.firewallKey())
-                                }
-                            },
-                            leadingContent = {
-                                // A removed app has no icon to load the row keeps the
-                                // space so the labels stay aligned with the rest.
-                                if (removed) Box(modifier = Modifier.padding(20.dp)) else AppIcon(pi)
-                            },
-                            headlineContent = { Text(appLabel(pm, pi)) },
-                            // The name has the whole first line; the package and the pin share
-                            // the line under it, and the chips sit on their own line below, from
-                            // the left under the package.
-                            supportingContent = {
-                                AppRowLine(
-                                    text = pi.packageLine(),
-                                    chips = {
-                                        // The same chips every app list carries, worked out in
-                                        // one place: what kind of app it is, and what is worth
-                                        // knowing about it.
-                                        AppStatusChips(
-                                            pi,
-                                            hidden = pi.firewallKey() in launcherless,
-                                            removed = removed
-                                        )
-                                    }
-                                ) {
-                                    IconButton(
-                                        onClick = {
-                                            val key = pi.firewallKey()
-                                            val nowPinned = PinnedApps.toggle(key)
-                                            pinned = if (nowPinned) {
-                                                pinned + key
-                                            } else {
-                                                pinned - key
-                                            }
-                                            if (nowPinned) {
-                                                selected = selected - pi.rowKey()
-                                            }
-                                        }
-                                    ) {
-                                        Icon(
-                                            Icons.Outlined.PushPin,
-                                            contentDescription = stringResource(
-                                                if (pi.firewallKey() in pinned) R.string.manage_unpin_app
-                                                else R.string.manage_pin_app
-                                            ),
-                                            tint = if (pi.firewallKey() in pinned) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            }
-                                        )
-                                    }
-                                }
-                            },
-                            trailingContent = if (selecting) {
-                                {
-                                    Checkbox(
-                                        checked = pi.rowKey() in selected,
-                                        onCheckedChange = null
-                                    )
+                                    selected + key
                                 }
                             } else {
-                                null
-                            },
-                            // Centred, so the pin and the chips sit against the row rather than
-                            // level with its first line, and the row's own padding keeps them off
-                            // the card's edge.
-                            centerSlots = true
-                        )
+                                openPackage = pi.packageName
+                                openUserId = FirewallKey.userIdOf(pi.firewallKey())
+                            }
+                        },
+                        leadingContent = {
+                            // A removed app has no icon to load the row keeps the
+                            // space so the labels stay aligned with the rest.
+                            if (removed) Box(modifier = Modifier.padding(20.dp)) else AppIcon(pi)
+                        },
+                        chips = {
+                            // The same chips every app list carries, worked out in one
+                            // place: what kind of app it is, and what is worth knowing
+                            // about it.
+                            AppStatusChips(
+                                pi,
+                                hidden = pi.firewallKey() in launcherless,
+                                removed = removed
+                            )
+                        },
+                        trailingContent = if (selecting) {
+                            {
+                                Checkbox(
+                                    checked = pi.rowKey() in selected,
+                                    onCheckedChange = null
+                                )
+                            }
+                        } else {
+                            null
+                        }
+                    ) {
+                        IconButton(
+                            onClick = {
+                                val key = pi.firewallKey()
+                                val nowPinned = PinnedApps.toggle(key)
+                                pinned = if (nowPinned) {
+                                    pinned + key
+                                } else {
+                                    pinned - key
+                                }
+                                if (nowPinned) {
+                                    selected = selected - pi.rowKey()
+                                }
+                            }
+                        ) {
+                            Icon(
+                                Icons.Outlined.PushPin,
+                                contentDescription = stringResource(
+                                    if (pi.firewallKey() in pinned) R.string.manage_unpin_app
+                                    else R.string.manage_pin_app
+                                ),
+                                tint = if (pi.firewallKey() in pinned) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
                     }
                 }
             }

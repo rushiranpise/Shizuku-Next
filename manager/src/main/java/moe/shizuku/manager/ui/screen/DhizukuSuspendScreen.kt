@@ -6,11 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -21,12 +17,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -39,13 +31,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.Dispatchers
@@ -54,15 +44,17 @@ import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.dhizuku.DhizukuAdminControls
 import moe.shizuku.manager.ui.component.AppFilterChip
+import moe.shizuku.manager.ui.component.AppFilterRow
 import moe.shizuku.manager.ui.component.AppIcon
-import moe.shizuku.manager.ui.component.AppRowLine
+import moe.shizuku.manager.ui.component.AppListRow
+import moe.shizuku.manager.ui.component.AppListSpacing
+import moe.shizuku.manager.ui.component.AppSearchField
 import moe.shizuku.manager.ui.component.AppStatusChips
+import moe.shizuku.manager.ui.component.appListPadding
 import moe.shizuku.manager.ui.component.CenteredMessage
 import moe.shizuku.manager.ui.component.ExpressiveSwitch
 import moe.shizuku.manager.ui.component.ScrollToTopButton
-import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.WatchSearchField
-import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.theme.LocalWatch
 
 private enum class SuspendKindFilter { ALL, USER, SYSTEM }
@@ -203,13 +195,7 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
         )
 
         if (!LocalWatch.current) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            AppFilterRow {
                 SuspendKindFilter.entries.forEach { option ->
                     val count = when (option) {
                         SuspendKindFilter.ALL -> apps.size
@@ -233,13 +219,7 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        AppFilterRow {
             AppFilterChip(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.dhizuku_suspend_filter_not_suspended),
@@ -287,31 +267,10 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     onQuery = { query = it }
                 )
             }
-        } else OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .televisionTextInput(MaterialTheme.shapes.extraLarge),
-            placeholder = { Text(stringResource(R.string.app_management_search_hint)) },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = "" }) {
-                        Icon(
-                            Icons.Filled.Close,
-                            contentDescription = stringResource(android.R.string.cancel)
-                        )
-                    }
-                }
-            },
-            singleLine = true,
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedBorderColor = MaterialTheme.colorScheme.primary
-            )
+        } else AppSearchField(
+            query = query,
+            onQuery = { query = it },
+            hint = stringResource(R.string.app_management_search_hint)
         )
 
         Box(modifier = Modifier.fillMaxSize()) {
@@ -319,42 +278,30 @@ fun DhizukuSuspendScreen(bottomPadding: Dp, onBack: () -> Unit) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    top = 4.dp,
-                    end = 16.dp,
-                    bottom = bottomPadding
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                contentPadding = appListPadding(bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(AppListSpacing)
             ) {
                 items(shown, key = { it.packageName }) { app ->
                     val isSuspended = app.packageName in suspended
-                    SegmentedCard {
-                        ListItem(
-                            modifier = Modifier.clickable(enabled = !busy) {
-                                setSuspended(app, !isSuspended)
-                            },
-                            leadingContent = { AppIcon(app.info) },
-                            headlineContent = {
-                                Text(
-                                    app.label,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            supportingContent = {
-                                AppRowLine(
-                                    text = app.packageName,
-                                    chips = { AppStatusChips(app.info, hidden = false) }
-                                ) {
-                                    ExpressiveSwitch(
-                                        checked = isSuspended,
-                                        enabled = !busy,
-                                        onCheckedChange = { checked -> setSuspended(app, checked) }
-                                    )
-                                }
-                            },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                    AppListRow(
+                        text = app.packageName,
+                        headlineContent = {
+                            Text(
+                                app.label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        modifier = Modifier.clickable(enabled = !busy) {
+                            setSuspended(app, !isSuspended)
+                        },
+                        leadingContent = { AppIcon(app.info) },
+                        chips = { AppStatusChips(app.info, hidden = false) }
+                    ) {
+                        ExpressiveSwitch(
+                            checked = isSuspended,
+                            enabled = !busy,
+                            onCheckedChange = { checked -> setSuspended(app, checked) }
                         )
                     }
                 }

@@ -4,11 +4,7 @@ import android.content.pm.PackageInfo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,8 +20,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -50,16 +44,19 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.ForceDark
 import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.manage.firewallKey
 import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.ui.component.AppFilterChip
+import moe.shizuku.manager.ui.component.AppFilterRow
 import moe.shizuku.manager.ui.component.AppIcon
-import moe.shizuku.manager.ui.component.AppRowLine
+import moe.shizuku.manager.ui.component.AppListRow
+import moe.shizuku.manager.ui.component.AppListSpacing
+import moe.shizuku.manager.ui.component.AppSearchField
 import moe.shizuku.manager.ui.component.AppStatusChips
+import moe.shizuku.manager.ui.component.appListPadding
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.rowKey
 import moe.shizuku.manager.ui.component.CenteredMessage
@@ -68,6 +65,7 @@ import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.WatchSearchField
 import moe.shizuku.manager.ui.theme.LocalWatch
 import moe.shizuku.manager.ui.component.appLabel
+import moe.shizuku.manager.ui.component.packageLine
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.UserHandleCompat
 
@@ -291,14 +289,7 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
         // that is off.
         val contentAlpha = if (gateOn) 1f else GateOffAlpha
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .alpha(contentAlpha)
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        AppFilterRow(modifier = Modifier.alpha(contentAlpha)) {
             AppFilterChip(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.force_dark_filter_not),
@@ -340,35 +331,14 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     onQuery = { query = it }
                 )
             }
-        } else OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier
-                .fillMaxWidth()
-                .alpha(contentAlpha)
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .televisionTextInput(MaterialTheme.shapes.extraLarge),
+        } else AppSearchField(
+            query = query,
+            onQuery = { query = it },
+            hint = stringResource(R.string.app_management_search_hint),
+            modifier = Modifier.alpha(contentAlpha),
             // Shut with the list while the gate is off: what is shown then is what is being kept,
             // not something to sieve.
-            enabled = gateOn,
-            placeholder = { Text(stringResource(R.string.app_management_search_hint)) },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = "" }) {
-                        Icon(
-                            Icons.Filled.Close,
-                            contentDescription = stringResource(android.R.string.cancel)
-                        )
-                    }
-                }
-            },
-            singleLine = true,
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedBorderColor = MaterialTheme.colorScheme.primary
-            )
+            enabled = gateOn
         )
 
         Box(modifier = Modifier.fillMaxSize().alpha(contentAlpha)) {
@@ -376,43 +346,31 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    top = 4.dp,
-                    end = 16.dp,
-                    bottom = bottomPadding
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                contentPadding = appListPadding(bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(AppListSpacing)
             ) {
                 items(shown, key = { it.rowKey() }) { pi ->
                     val key = pi.firewallKey()
                     val isForced = key in forced
-                    SegmentedCard {
-                        ListItem(
-                            leadingContent = { AppIcon(pi) },
-                            headlineContent = { Text(appLabel(pm, pi)) },
-                            supportingContent = {
-                                AppRowLine(
-                                    // The line under the name answers the one question the switch
-                                    // raises the moment it moves: whether anything happened.
-                                    text = if (justToggled == key) {
-                                        stringResource(R.string.force_dark_toggled)
-                                    } else {
-                                        pi.packageName
-                                    },
-                                    chips = { AppStatusChips(pi, hidden = false) }
-                                ) {
-                                    ExpressiveSwitch(
-                                        checked = isForced,
-                                        // Dimmed and inert while the gate is off: the list is being
-                                        // kept, not applied, and a switch that changes nothing is
-                                        // one to stop offering.
-                                        enabled = running && gateOn,
-                                        onCheckedChange = { checked -> toggle(pi, checked) }
-                                    )
-                                }
-                            },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                    AppListRow(
+                        // The line under the name answers the one question the switch
+                        // raises the moment it moves: whether anything happened.
+                        text = if (justToggled == key) {
+                            stringResource(R.string.force_dark_toggled)
+                        } else {
+                            pi.packageLine()
+                        },
+                        headlineContent = { Text(appLabel(pm, pi)) },
+                        leadingContent = { AppIcon(pi) },
+                        chips = { AppStatusChips(pi, hidden = false) }
+                    ) {
+                        ExpressiveSwitch(
+                            checked = isForced,
+                            // Dimmed and inert while the gate is off: the list is being
+                            // kept, not applied, and a switch that changes nothing is
+                            // one to stop offering.
+                            enabled = running && gateOn,
+                            onCheckedChange = { checked -> toggle(pi, checked) }
                         )
                     }
                 }

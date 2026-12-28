@@ -9,11 +9,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -29,12 +26,8 @@ import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -50,7 +43,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -60,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
@@ -70,7 +61,11 @@ import moe.shizuku.manager.manage.ActivityFavorites
 import moe.shizuku.manager.manage.FirewallKey
 import moe.shizuku.manager.manage.firewallKey
 import moe.shizuku.manager.ui.component.AppIcon
-import moe.shizuku.manager.ui.component.AppRowLine
+import moe.shizuku.manager.ui.component.AppListRow
+import moe.shizuku.manager.ui.component.AppListSpacing
+import moe.shizuku.manager.ui.component.AppSearchField
+import moe.shizuku.manager.ui.component.AppStatusChips
+import moe.shizuku.manager.ui.component.appListPadding
 import moe.shizuku.manager.ui.component.rowKey
 import moe.shizuku.manager.ui.component.CenteredMessage
 import moe.shizuku.manager.manage.InstalledPackages
@@ -82,7 +77,6 @@ import moe.shizuku.manager.ui.component.IntentOperation
 import moe.shizuku.manager.ui.component.IntentForm
 import moe.shizuku.manager.ui.component.WatchSearchField
 import moe.shizuku.manager.ui.theme.LocalWatch
-import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.StatusChip
 import moe.shizuku.manager.ui.component.appLabel
 import moe.shizuku.manager.ui.component.packageLine
@@ -106,6 +100,9 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     var apps by remember { mutableStateOf<List<PackageInfo>>(emptyList()) }
+    // Apps with no launcher entry, for the Hidden chip on the app rows. Read with the app
+    // list so the rows say the same things about an app as every other app list does.
+    var launcherless by remember { mutableStateOf<Set<String>>(emptySet()) }
     // The chosen app is a package and a user, not a name: a work copy and a personal copy can
     // be the same package, and they declare different activities.
     var chosen by remember { mutableStateOf<String?>(null) }
@@ -140,6 +137,9 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
             InstalledPackages.all(context, android.content.pm.PackageManager.GET_ACTIVITIES)
                 // An app with no activities has nothing to show here, and there are a few.
                 .filter { !it.activities.isNullOrEmpty() }
+        }
+        launcherless = withContext(Dispatchers.IO) {
+            InstalledPackages.launcherless(context, apps)
         }
         loading = false
     }
@@ -475,31 +475,10 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     onQuery = { query = it }
                 )
             }
-        } else OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .televisionTextInput(MaterialTheme.shapes.extraLarge),
-            placeholder = { Text(stringResource(R.string.app_management_search_hint)) },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = "" }) {
-                        Icon(
-                            Icons.Filled.Close,
-                            contentDescription = stringResource(android.R.string.cancel)
-                        )
-                    }
-                }
-            },
-            singleLine = true,
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedBorderColor = MaterialTheme.colorScheme.primary
-            )
+        } else AppSearchField(
+            query = query,
+            onQuery = { query = it },
+            hint = stringResource(R.string.app_management_search_hint)
         )
 
         Box(modifier = Modifier.fillMaxSize()) {
@@ -508,13 +487,8 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        top = 4.dp,
-                        end = 16.dp,
-                        bottom = bottomPadding
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    contentPadding = appListPadding(bottomPadding),
+                    verticalArrangement = Arrangement.spacedBy(AppListSpacing)
                 ) {
                     if (shownSaved.isNotEmpty()) {
                         item(key = "saved_heading") {
@@ -526,40 +500,29 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                 it.firewallKey() ==
                                     FirewallKey.of(entry.userId, entry.packageName)
                             }
-                            SegmentedCard {
-                                ListItem(
-                                    modifier = Modifier.clickable { startSaved(entry) },
-                                    leadingContent = {
-                                        if (pi != null) {
-                                            AppIcon(pi)
-                                        } else {
-                                            Icon(Icons.Filled.Star, contentDescription = null)
-                                        }
-                                    },
-                                    headlineContent = { Text(entry.title) },
-                                    supportingContent = {
-                                        Text(
-                                            entry.name,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                            AppListRow(
+                                text = entry.name,
+                                headlineContent = { Text(entry.title) },
+                                modifier = Modifier.clickable { startSaved(entry) },
+                                leadingContent = {
+                                    if (pi != null) {
+                                        AppIcon(pi)
+                                    } else {
+                                        Icon(Icons.Filled.Star, contentDescription = null)
+                                    }
+                                },
+                                trailingContent = {
+                                    IconButton(onClick = { unsave(entry) }) {
+                                        Icon(
+                                            Icons.Filled.Star,
+                                            contentDescription = stringResource(
+                                                R.string.activities_unsave
+                                            ),
+                                            tint = MaterialTheme.colorScheme.primary
                                         )
-                                    },
-                                    trailingContent = {
-                                        IconButton(onClick = { unsave(entry) }) {
-                                            Icon(
-                                                Icons.Filled.Star,
-                                                contentDescription = stringResource(
-                                                    R.string.activities_unsave
-                                                ),
-                                                tint = MaterialTheme.colorScheme.primary
-                                            )
-                                        }
-                                    },
-                                    colors = ListItemDefaults.colors(
-                                        containerColor = Color.Transparent
-                                    )
-                                )
-                            }
+                                    }
+                                }
+                            )
                         }
 
                         // Named, because a saved row and an app row are different things and the
@@ -570,45 +533,37 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     }
 
                     items(shownApps, key = { it.rowKey() }) { pi ->
-                        SegmentedCard {
-                            ListItem(
-                                modifier = Modifier.clickable {
-                                    query = ""
-                                    message = null
-                                    chosen = pi.firewallKey()
-                                },
-                                leadingContent = { AppIcon(pi) },
-                                headlineContent = { Text(appLabel(pm, pi)) },
-                                supportingContent = {
-                                    Text(
-                                        pi.packageLine(),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                trailingContent = {
-                                    // A count, not a state: left to size to its own digits
-                                    // rather than given the status chips' width.
-                                    StatusChip(
-                                        text = (pi.activities?.size ?: 0).toString()
-                                    )
-                                },
-                                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                            )
-                        }
+                        AppListRow(
+                            text = pi.packageLine(),
+                            headlineContent = { Text(appLabel(pm, pi)) },
+                            modifier = Modifier.clickable {
+                                query = ""
+                                message = null
+                                chosen = pi.firewallKey()
+                            },
+                            leadingContent = { AppIcon(pi) },
+                            chips = {
+                                AppStatusChips(
+                                    pi,
+                                    hidden = pi.firewallKey() in launcherless
+                                )
+                            },
+                            trailingContent = {
+                                // A count, not a state: left to size to its own digits
+                                // rather than given the status chips' width.
+                                StatusChip(
+                                    text = (pi.activities?.size ?: 0).toString()
+                                )
+                            }
+                        )
                     }
                 }
             } else {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        top = 4.dp,
-                        end = 16.dp,
-                        bottom = bottomPadding
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    contentPadding = appListPadding(bottomPadding),
+                    verticalArrangement = Arrangement.spacedBy(AppListSpacing)
                 ) {
                     message?.let { text ->
                         item { Note(stringResource(text), error = true) }
@@ -624,65 +579,55 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     }
 
                     items(shownActivities, key = { it.name }) { activity ->
-                        SegmentedCard {
-                            ListItem(
-                                modifier = Modifier.combinedClickable(
-                                    // While the builder is waiting for a component this list is
-                                    // its picker, so a tap fills the form instead of starting the
-                                    // activity: the same list answering the question that is open.
-                                    onClick = {
-                                        if (picking) prefill(activity) else start(activity)
-                                    },
-                                    onLongClick = { details = activity }
-                                ),
-                                headlineContent = { Text(activity.title) },
-                                supportingContent = {
-                                    val saved = activity.key in savedKeys
-                                    // The app list's own shape: the class name and the star on
-                                    // one line, and the chip on its own line below, from the
-                                    // left, as the other app lists carry their chips.
-                                    AppRowLine(
-                                        text = activity.name,
-                                        chips = {
-                                            StatusChip(
-                                                // Launcher, Exported and Not exported are the
-                                                // labels this list can show, and the chips are all
-                                                // as wide as the longest of them so the column
-                                                // lines up.
-                                                minWidth = statusChipMinWidth(ActivityStatusLabels),
-                                                text = stringResource(
-                                                    when {
-                                                        activity.launcher -> R.string.activities_launcher
-                                                        activity.exported -> R.string.activities_exported
-                                                        else -> R.string.activities_not_exported
-                                                    }
-                                                ),
-                                                emphasis = if (activity.launcher || !activity.exported) {
-                                                    ChipEmphasis.SOFT
-                                                } else {
-                                                    ChipEmphasis.NONE
-                                                }
-                                            )
-                                        }
-                                    ) {
-                                        IconButton(onClick = { toggleSaved(activity) }) {
-                                            Icon(
-                                                if (saved) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                                contentDescription = stringResource(
-                                                    if (saved) R.string.activities_unsave
-                                                    else R.string.activities_save
-                                                ),
-                                                tint = if (saved) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                }
-                                            )
-                                        }
-                                    }
+                        val saved = activity.key in savedKeys
+                        AppListRow(
+                            text = activity.name,
+                            headlineContent = { Text(activity.title) },
+                            modifier = Modifier.combinedClickable(
+                                // While the builder is waiting for a component this list is
+                                // its picker, so a tap fills the form instead of starting the
+                                // activity: the same list answering the question that is open.
+                                onClick = {
+                                    if (picking) prefill(activity) else start(activity)
                                 },
-                                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                            )
+                                onLongClick = { details = activity }
+                            ),
+                            chips = {
+                                StatusChip(
+                                    // Launcher, Exported and Not exported are the
+                                    // labels this list can show, and the chips are all
+                                    // as wide as the longest of them so the column
+                                    // lines up.
+                                    minWidth = statusChipMinWidth(ActivityStatusLabels),
+                                    text = stringResource(
+                                        when {
+                                            activity.launcher -> R.string.activities_launcher
+                                            activity.exported -> R.string.activities_exported
+                                            else -> R.string.activities_not_exported
+                                        }
+                                    ),
+                                    emphasis = if (activity.launcher || !activity.exported) {
+                                        ChipEmphasis.SOFT
+                                    } else {
+                                        ChipEmphasis.NONE
+                                    }
+                                )
+                            }
+                        ) {
+                            IconButton(onClick = { toggleSaved(activity) }) {
+                                Icon(
+                                    if (saved) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                                    contentDescription = stringResource(
+                                        if (saved) R.string.activities_unsave
+                                        else R.string.activities_save
+                                    ),
+                                    tint = if (saved) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
                         }
                     }
                 }

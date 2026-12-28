@@ -8,11 +8,14 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,8 +27,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -428,6 +441,15 @@ fun PackageInfo.packageLine(): String {
         stringResource(R.string.app_row_user, other)
 }
 
+/** The same line for a row that carries the uid itself rather than a package record. */
+@Composable
+fun packageLine(packageName: String, uid: Int): String {
+    val other = UserHandleCompat.getUserId(uid)
+        .takeIf { it != UserHandleCompat.myUserId() }
+    return if (other == null) packageName else "$packageName  \u00b7  " +
+        stringResource(R.string.app_row_user, other)
+}
+
 /**
  * What a row says about the app beside its name.
  *
@@ -605,6 +627,120 @@ fun AppRowLine(
 
 /** The height the line under an app's name keeps, whatever control sits on it. */
 private val AppRowLineMaxHeight = 24.dp
+
+/** The inset every app list gives its cards. */
+fun appListPadding(bottom: Dp, extraBottom: Dp = 0.dp): PaddingValues =
+    PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = bottom + extraBottom)
+
+/** The gap every app list keeps between its cards. */
+val AppListSpacing = 8.dp
+
+/**
+ * One row of an app list: a card with the app icon, the name, and under it the package line
+ * with its control beside it and the status chips on a line below, from the left.
+ *
+ * Every app list draws its rows here, so the card, the padding, the chip line and the control's
+ * place on the package line stay the same from one list to the next. The slots are the
+ * differences the lists are allowed to have: [headlineContent] for the name, [chips] for the
+ * status chips, the trailing lambda for the control on the package line, [trailingContent] for
+ * a widget at the end of the row, and [footer] for extra content inside the card under the row.
+ *
+ * [modifier] goes on the row itself, which is where a list puts its click handling.
+ */
+@Composable
+fun AppListRow(
+    text: String,
+    headlineContent: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingContent: (@Composable () -> Unit)? = null,
+    chips: @Composable () -> Unit = {},
+    trailingContent: (@Composable () -> Unit)? = null,
+    cardColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    footer: (@Composable () -> Unit)? = null,
+    actions: @Composable () -> Unit = {}
+) {
+    SegmentedCard(color = cardColor) {
+        Column {
+            ListItem(
+                modifier = modifier,
+                leadingContent = leadingContent,
+                headlineContent = headlineContent,
+                supportingContent = {
+                    AppRowLine(text = text, chips = chips, actions = actions)
+                },
+                trailingContent = trailingContent,
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+            )
+            footer?.invoke()
+        }
+    }
+}
+
+/**
+ * The search box every app list uses: fully rounded, a magnifier at the start and a clear
+ * button once there is something to clear. The caller passes only the query, the hint and
+ * whatever modifier its list puts around the box, such as the dim alpha while its gate is off.
+ */
+@Composable
+fun AppSearchField(
+    query: String,
+    onQuery: (String) -> Unit,
+    hint: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQuery,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .televisionTextInput(MaterialTheme.shapes.extraLarge),
+        enabled = enabled,
+        placeholder = { Text(hint) },
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQuery("") }) {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = stringResource(android.R.string.cancel)
+                    )
+                }
+            }
+        },
+        singleLine = true,
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = OutlinedTextFieldDefaults.colors(
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            focusedBorderColor = MaterialTheme.colorScheme.primary
+        )
+    )
+}
+
+/**
+ * One row of filter chips: the same edge inset and gap between chips on every app list.
+ * [scrollable] is for the rows that can hold more chips than fit, which scroll sideways
+ * instead of sharing the width and shrinking their labels.
+ */
+@Composable
+fun AppFilterRow(
+    modifier: Modifier = Modifier,
+    scrollable: Boolean = false,
+    content: @Composable RowScope.() -> Unit
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (scrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier
+            )
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content
+    )
+}
 
 /** Centred content for the states that aren't a list. */
 @Composable

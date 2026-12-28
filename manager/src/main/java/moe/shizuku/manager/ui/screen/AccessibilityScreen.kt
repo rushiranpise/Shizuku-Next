@@ -4,11 +4,7 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,8 +20,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -57,15 +51,18 @@ import moe.shizuku.manager.accessibility.AccessibilityServiceEntry
 import moe.shizuku.manager.accessibility.AccessibilitySettings
 import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.ui.component.AppFilterChip
+import moe.shizuku.manager.ui.component.AppFilterRow
 import moe.shizuku.manager.ui.component.AppIcon
-import moe.shizuku.manager.ui.component.AppRowLine
+import moe.shizuku.manager.ui.component.AppListRow
+import moe.shizuku.manager.ui.component.AppListSpacing
+import moe.shizuku.manager.ui.component.AppSearchField
 import moe.shizuku.manager.ui.component.AppStatusChips
+import moe.shizuku.manager.ui.component.appListPadding
 import moe.shizuku.manager.ui.component.CenteredMessage
 import moe.shizuku.manager.ui.component.ExpressiveSwitch
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.WatchSearchField
-import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.theme.LocalWatch
 
 /** Which services the list is showing, the same two-chip filter its sibling lists use. */
@@ -244,13 +241,7 @@ fun AccessibilityScreen(bottomPadding: Dp, onBack: () -> Unit) {
             )
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        AppFilterRow {
             AppFilterChip(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.accessibility_filter_off),
@@ -292,31 +283,10 @@ fun AccessibilityScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     onQuery = { query = it }
                 )
             }
-        } else OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .televisionTextInput(MaterialTheme.shapes.extraLarge),
-            placeholder = { Text(stringResource(R.string.app_management_search_hint)) },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = "" }) {
-                        Icon(
-                            Icons.Filled.Close,
-                            contentDescription = stringResource(android.R.string.cancel)
-                        )
-                    }
-                }
-            },
-            singleLine = true,
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedBorderColor = MaterialTheme.colorScheme.primary
-            )
+        } else AppSearchField(
+            query = query,
+            onQuery = { query = it },
+            hint = stringResource(R.string.app_management_search_hint)
         )
 
         Box(modifier = Modifier.fillMaxSize()) {
@@ -324,38 +294,24 @@ fun AccessibilityScreen(bottomPadding: Dp, onBack: () -> Unit) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    top = 4.dp,
-                    end = 16.dp,
-                    bottom = bottomPadding
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                contentPadding = appListPadding(bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(AppListSpacing)
             ) {
                 items(shown, key = { it.id }) { entry ->
-                    SegmentedCard {
-                        ListItem(
-                            leadingContent = { AppIcon(entry.packageName) },
-                            headlineContent = { Text(entry.label) },
-                            supportingContent = {
-                                // The app list's own line: package name with the switch, and the
-                                // same status chips every app list shows on a line under it.
-                                AppRowLine(
-                                    text = entry.packageName,
-                                    chips = {
-                                        AppStatusChips(
-                                            entry.appInfo,
-                                            hidden = entry.firewallKey in launcherless
-                                        )
-                                    }
-                                ) {
-                                    ExpressiveSwitch(
-                                        checked = entry.id in enabled,
-                                        onCheckedChange = { setService(entry.id, it) }
-                                    )
-                                }
-                            },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                    AppListRow(
+                        text = entry.packageName,
+                        headlineContent = { Text(entry.label) },
+                        leadingContent = { AppIcon(entry.packageName) },
+                        chips = {
+                            AppStatusChips(
+                                entry.appInfo,
+                                hidden = entry.firewallKey in launcherless
+                            )
+                        }
+                    ) {
+                        ExpressiveSwitch(
+                            checked = entry.id in enabled,
+                            onCheckedChange = { setService(entry.id, it) }
                         )
                     }
                 }

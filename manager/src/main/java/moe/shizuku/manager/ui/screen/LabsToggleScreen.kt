@@ -10,10 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,8 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -52,8 +47,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -82,7 +75,6 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.AppConstants
@@ -105,9 +97,13 @@ import moe.shizuku.manager.manage.firewallKey
 import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.service.SmartForegroundFirewallService
 import moe.shizuku.manager.ui.component.AppFilterChip
+import moe.shizuku.manager.ui.component.AppFilterRow
 import moe.shizuku.manager.ui.component.AppIcon
+import moe.shizuku.manager.ui.component.AppListRow
+import moe.shizuku.manager.ui.component.AppListSpacing
+import moe.shizuku.manager.ui.component.AppSearchField
+import moe.shizuku.manager.ui.component.appListPadding
 import moe.shizuku.manager.ui.component.rowKey
-import moe.shizuku.manager.ui.component.AppRowLine
 import moe.shizuku.manager.ui.component.AppStatusChips
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.CenteredMessage
@@ -831,14 +827,9 @@ fun LabsToggleScreen(
         // left out: the state row is the question this screen is about, and two rows of chips
         // leave no list.
         if (!LocalWatch.current) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .alpha(contentAlpha)
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+            AppFilterRow(
+                modifier = Modifier.alpha(contentAlpha),
+                scrollable = true
             ) {
                 // Not on a hiding list: everything on one is an app somebody installed, so there
                 // is no second kind of app to tell it apart from.
@@ -877,14 +868,7 @@ fun LabsToggleScreen(
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .alpha(contentAlpha)
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        AppFilterRow(modifier = Modifier.alpha(contentAlpha)) {
             AppFilterChip(
                 modifier = Modifier.weight(1f),
                 label = stringResource(feature.offLabelRes),
@@ -930,35 +914,14 @@ fun LabsToggleScreen(
                     onQuery = { query = it }
                 )
             }
-        } else OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier
-                .fillMaxWidth()
-                .alpha(contentAlpha)
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .televisionTextInput(MaterialTheme.shapes.extraLarge),
+        } else AppSearchField(
+            query = query,
+            onQuery = { query = it },
+            hint = stringResource(R.string.app_management_search_hint),
+            modifier = Modifier.alpha(contentAlpha),
             // A search is part of working through the list, and the list is shut while the gate is
             // off: what is shown then is what is being kept, not something to sieve.
-            enabled = gateOn,
-            placeholder = { Text(stringResource(R.string.app_management_search_hint)) },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = "" }) {
-                        Icon(
-                            Icons.Filled.Close,
-                            contentDescription = stringResource(android.R.string.cancel)
-                        )
-                    }
-                }
-            },
-            singleLine = true,
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedBorderColor = MaterialTheme.colorScheme.primary
-            )
+            enabled = gateOn
         )
 
         Box(modifier = Modifier.fillMaxSize().alpha(contentAlpha)) {
@@ -966,13 +929,8 @@ fun LabsToggleScreen(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    top = 4.dp,
-                    end = 16.dp,
-                    bottom = bottomPadding
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                contentPadding = appListPadding(bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(AppListSpacing)
             ) {
                 // Said here rather than in one setting somewhere: the firewall's list is this
                 // app's own record, and the app's page is where the platform is asked.
@@ -1011,10 +969,9 @@ fun LabsToggleScreen(
                 items(shown, key = { it.rowKey() }) { pi ->
                     val slot = slotKey(pi)
                     val isBlocked = slot in blocked
-                    SegmentedCard {
-                        ListItem(
-                            leadingContent = { AppIcon(pi) },
-                            headlineContent = {
+                    AppListRow(
+                        text = pi.packageLine(),
+                        headlineContent = {
                                 Column {
                                     Text(appLabel(pm, pi))
                                     if (slot in uidWide) {
@@ -1041,22 +998,20 @@ fun LabsToggleScreen(
                                         }
                                     }
                                 }
-                            },
-                            supportingContent = {
-                                AppRowLine(
-                                    text = pi.packageLine(),
-                                    chips = {
-                                        // The chips the other app lists carry, so an app says the
-                                        // same things about itself wherever it is listed. Left off
-                                        // a watch row to keep the small screen to one line per app.
-                                        if (!LocalWatch.current) {
-                                            AppStatusChips(
-                                                pi,
-                                                hidden = pi.firewallKey() in launcherless
-                                            )
-                                        }
-                                    }
-                                ) {
+                        },
+                        leadingContent = { AppIcon(pi) },
+                        chips = {
+                            // The chips the other app lists carry, so an app says the
+                            // same things about itself wherever it is listed. Left off
+                            // a watch row to keep the small screen to one line per app.
+                            if (!LocalWatch.current) {
+                                AppStatusChips(
+                                    pi,
+                                    hidden = pi.firewallKey() in launcherless
+                                )
+                            }
+                        }
+                    ) {
                                     // Hiding an app while it is starting is the only way that works
                                     // for a check made during startup, so the list can open an app
                                     // the way the watch cannot: hide first, then launch. Offered only
@@ -1175,10 +1130,6 @@ fun LabsToggleScreen(
                                             toggle(slot, if (autostart) !checked else checked)
                                         }
                                     )
-                                }
-                            },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                        )
                     }
                 }
             }
