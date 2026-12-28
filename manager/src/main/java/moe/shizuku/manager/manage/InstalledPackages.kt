@@ -71,28 +71,45 @@ object InstalledPackages {
     private fun shellAllUsers(flags: Int): List<PackageInfo> {
         if (!ShizukuStateMachine.isRunning()) return emptyList()
 
+        val packagesByUser = ShizukuSystemApis.getUsers().map { user ->
+            user.id to ShizukuSystemApis.getInstalledPackagesAsShell(flags.toLong(), user.id)
+        }
+        return mergeUserPackages(packagesByUser)
+    }
+
+    /**
+     * Builds one list from each user's package records.
+     *
+     * A record without `FLAG_INSTALLED` only says the package is not installed for that user, so it
+     * is kept aside while other users are read. It becomes one row only if no user has an installed
+     * copy, which keeps a package installed for nobody visible. Removed packages have no
+     * application record and stay keyed by the user they were removed from.
+     */
+    internal fun mergeUserPackages(
+        packagesByUser: List<Pair<Int, List<PackageInfo>>>
+    ): List<PackageInfo> {
         val seen = mutableSetOf<String>()
         val packages = mutableListOf<PackageInfo>()
         val installed = mutableSetOf<String>()
         val notInstalled = mutableMapOf<String, PackageInfo>()
-        ShizukuSystemApis.getUsers().forEach { user ->
-            ShizukuSystemApis.getInstalledPackagesAsShell(flags.toLong(), user.id).forEach { pi ->
+        packagesByUser.forEach { (userId, packagesForUser) ->
+            packagesForUser.forEach inner@{ pi ->
                 val uid = pi.applicationInfo?.uid
                 if (uid == null) {
                     // A package with no application record is one that was removed. It has no
                     // uid, so the user it was removed from is carried on the row instead.
-                    val removed = RemovedPackageInfo(user.id)
+                    val removed = RemovedPackageInfo(userId)
                     removed.packageName = pi.packageName
                     removed.versionName = pi.versionName
                     removed.versionCode = pi.versionCode
                     removed.firstInstallTime = pi.firstInstallTime
                     removed.lastUpdateTime = pi.lastUpdateTime
-                    if (seen.add("${pi.packageName}#removed@${user.id}")) packages += removed
-                    return@forEach
+                    if (seen.add("${pi.packageName}#removed@$userId")) packages += removed
+                    return@inner
                 }
                 if ((pi.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_INSTALLED == 0) {
                     notInstalled.putIfAbsent(pi.packageName, pi)
-                    return@forEach
+                    return@inner
                 }
                 installed += pi.packageName
                 if (seen.add("${pi.packageName}#$uid")) packages += pi
