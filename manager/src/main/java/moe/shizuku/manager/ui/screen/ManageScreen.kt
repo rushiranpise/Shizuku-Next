@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -635,8 +634,8 @@ fun ManageScreen(
                                 if (removed) Box(modifier = Modifier.padding(20.dp)) else AppIcon(pi)
                             },
                             headlineContent = { Text(appLabel(pm, pi)) },
-                            // The name has the whole first line now; the package, the chips and
-                            // the arrow share the line under it, and the package gives way.
+                            // The name has the whole first line now; the package and the chips
+                            // share the line under it, and the package gives way.
                             supportingContent = {
                                 AppRowLine(pi.packageLine()) {
                                     // The same chips every app list carries, worked out in one
@@ -674,13 +673,6 @@ fun ManageScreen(
                                             }
                                         )
                                     }
-                                    if (!selecting) {
-                                        Icon(
-                                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
                                 }
                             },
                             trailingContent = if (selecting) {
@@ -693,7 +685,7 @@ fun ManageScreen(
                             } else {
                                 null
                             },
-                            // Centred, so the chip and the arrow sit against the row rather than
+                            // Centred, so the chips and the pin sit against the row rather than
                             // level with its first line, and the row's own padding keeps them off
                             // the card's edge.
                             centerSlots = true
