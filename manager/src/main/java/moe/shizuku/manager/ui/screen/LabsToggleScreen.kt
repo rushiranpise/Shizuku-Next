@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.AccessibilityNew
 import androidx.compose.material.icons.outlined.DeveloperMode
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.PublicOff
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Shield
@@ -1076,7 +1077,13 @@ fun LabsToggleScreen(
                                             }
                                         ) {
                                             Icon(
-                                                Icons.Outlined.SignalCellularAlt,
+                                                // No internet for every network reads as a slashed
+                                                // globe; the cellular limit reads as signal bars.
+                                                imageVector = if (isMobileOnly) {
+                                                    Icons.Outlined.SignalCellularAlt
+                                                } else {
+                                                    Icons.Outlined.PublicOff
+                                                },
                                                 contentDescription = stringResource(
                                                     if (isMobileOnly) {
                                                         R.string.firewall_mobile_only_on
