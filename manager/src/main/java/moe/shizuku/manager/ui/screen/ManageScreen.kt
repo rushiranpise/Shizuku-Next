@@ -87,6 +87,7 @@ import moe.shizuku.manager.ui.component.AppListSpacing
 import moe.shizuku.manager.ui.component.AppSearchField
 import moe.shizuku.manager.ui.component.appLabel
 import moe.shizuku.manager.ui.component.appListPadding
+import moe.shizuku.manager.ui.component.televisionFocusShape
 import moe.shizuku.manager.ui.component.isPersonalProfile
 import moe.shizuku.manager.ui.component.packageLine
 import moe.shizuku.manager.ui.component.rowKey
@@ -580,7 +581,7 @@ fun ManageScreen(
                     AppListRow(
                         text = pi.packageLine(),
                         headlineContent = { Text(appLabel(pm, pi)) },
-                        modifier = Modifier.clickable {
+                        modifier = Modifier.televisionFocusShape(null).clickable {
                             if (selecting) {
                                 val key = pi.rowKey()
                                 selected = if (key in selected) {

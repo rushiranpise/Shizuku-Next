@@ -370,9 +370,13 @@ fun RotationScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     AppListRow(
                         text = pi.packageLine(),
                         headlineContent = { Text(appLabel(pm, pi)) },
-                        modifier = Modifier.clickable(enabled = running && gateOn) {
-                            picking = pi
-                        },
+                        // Dimmed while the feature is shut or Shizuku is stopped, as a
+                        // row that cannot be opened was before it moved onto this shape.
+                        modifier = Modifier
+                            .alpha(if (running && gateOn) 1f else 0.38f)
+                            .clickable(enabled = running && gateOn) {
+                                picking = pi
+                            },
                         leadingContent = { AppIcon(pi) },
                         chips = { AppStatusChips(pi, hidden = false) },
                         trailingContent = {
