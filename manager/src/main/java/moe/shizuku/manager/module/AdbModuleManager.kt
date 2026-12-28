@@ -51,8 +51,10 @@ object AdbModuleManager {
     private val serviceStartLocks = ConcurrentHashMap<String, Any>()
 
     /**
-     * Guards [sessionId] and [autoStarted] so validation, reservation, completion persistence, and
-     * reset are atomic. Lock order is `transitionLock` -> `sessionLock` -> `autoStartPrefsLock`.
+     * Guards [sessionId] and [autoStarted] so validation, reservation, and reset are atomic.
+     * Completion persistence runs outside this lock so a synchronous prefs write cannot block
+     * state transitions. Lock order is `transitionLock` -> `sessionLock`, and a launch holds
+     * `serviceStartLocks[moduleId]` -> `sessionLock` while admitting an auto-start.
      */
     private val sessionLock = Any()
 
@@ -89,16 +91,38 @@ object AdbModuleManager {
         data class Started(val process: Process) : ServiceStartAttempt
         data object AlreadyRunning : ServiceStartAttempt
         data object Unavailable : ServiceStartAttempt
+        data object SessionEnded : ServiceStartAttempt
     }
 
     internal fun launchServiceIfNotRunning(
         module: AdbModule,
+        expectedSession: Long? = null,
         launch: () -> Process?,
     ): ServiceStartAttempt = synchronized(serviceLock(module.id)) {
+        if (expectedSession == null) {
+            admitLaunchIfNotRunning(module, launch)
+        } else {
+            synchronized(sessionLock) {
+                if (sessionId != expectedSession) {
+                    ServiceStartAttempt.SessionEnded
+                } else {
+                    // The launch runs while sessionLock is held so onSessionEnded cannot roll
+                    // the session between the check and process admission. A state transition
+                    // that resets the session may wait for this short Binder call to finish.
+                    admitLaunchIfNotRunning(module, launch)
+                }
+            }
+        }
+    }
+
+    private fun admitLaunchIfNotRunning(
+        module: AdbModule,
+        launch: () -> Process?,
+    ): ServiceStartAttempt {
         if (isServiceRunning(module)) return ServiceStartAttempt.AlreadyRunning
         val process = launch() ?: return ServiceStartAttempt.Unavailable
         services[module.id] = process
-        ServiceStartAttempt.Started(process)
+        return ServiceStartAttempt.Started(process)
     }
 
     /**
@@ -123,21 +147,25 @@ object AdbModuleManager {
     }
 
     /**
-     * Atomically checks [expectedSession] and invokes [record] for [serverSessionKey] and
-     * [moduleId], preventing a late completion from an ended session from replacing the current
-     * session's persisted completion records.
+     * Checks [expectedSession] and invokes [record] for [serverSessionKey] and [moduleId].
      *
-     * Returns `true` if [expectedSession] was still active, or `false` if the write was rejected.
+     * [record] runs outside [sessionLock] so its synchronous disk commit cannot block state
+     * transitions. Completion records are stored per server session key, so a late write that
+     * validated just before a rollover cannot replace the new session's records.
+     *
+     * Returns `true` if [expectedSession] was still active when checked, or `false` when the
+     * write was rejected.
      */
     internal fun recordAutoStartCompletion(
         expectedSession: Long,
         serverSessionKey: String,
         moduleId: String,
         record: (String, String) -> Unit = ModuleSettings::recordAutoStartedModule,
-    ): Boolean = synchronized(sessionLock) {
-        if (sessionId != expectedSession) return false
+    ): Boolean {
+        val active = synchronized(sessionLock) { sessionId == expectedSession }
+        if (!active) return false
         record(serverSessionKey, moduleId)
-        true
+        return true
     }
 
     /** Where a service's output is read to, for as long as it runs. */
@@ -267,6 +295,12 @@ object AdbModuleManager {
     suspend fun startService(
         module: AdbModule,
         approve: suspend (ModuleCommandRequest) -> Boolean,
+    ): ModuleActionResult = startService(module, approve, expectedSession = null)
+
+    private suspend fun startService(
+        module: AdbModule,
+        approve: suspend (ModuleCommandRequest) -> Boolean,
+        expectedSession: Long?,
     ): ModuleActionResult {
         if (isServiceRunning(module)) {
             return ModuleActionResult(0, "Already running.", "")
@@ -287,9 +321,10 @@ object AdbModuleManager {
             return ModuleActionResult(-1, "", "The command was not approved.")
         }
 
-        val process = when (val attempt = launchServiceIfNotRunning(module) { newShellProcess(command) }) {
+        val process = when (val attempt = launchServiceIfNotRunning(module, expectedSession) { newShellProcess(command) }) {
             ServiceStartAttempt.AlreadyRunning -> return ModuleActionResult(0, "Already running.", "")
-            ServiceStartAttempt.Unavailable -> return ModuleActionResult(-1, "", "Shizuku is not running.")
+            ServiceStartAttempt.Unavailable,
+            ServiceStartAttempt.SessionEnded -> return ModuleActionResult(-1, "", "Shizuku is not running.")
             is ServiceStartAttempt.Started -> attempt.process
         }
         Diag.info(TAG, "service started for ${module.id}")
@@ -357,7 +392,7 @@ object AdbModuleManager {
         background: Boolean,
         isTrusted: (String) -> Boolean = ModuleSettings::isTrusted,
         starter: suspend (AdbModule) -> ModuleActionResult = { module ->
-            startService(module) { isTrusted(it.module.id) }
+            startService(module, { isTrusted(it.module.id) }, currentSession)
         },
         log: (warn: Boolean, message: String) -> Unit = { warn, message ->
             if (warn) Diag.warn(TAG, message) else Diag.info(TAG, message)
@@ -376,7 +411,11 @@ object AdbModuleManager {
         if (currentSessionId() != currentSession) return
 
         val serverSessionKey = runCatching { resolveServerSession() }.getOrNull()
-        val persistedCompleted = serverSessionKey?.let(completedInServerSession).orEmpty()
+        if (serverSessionKey == null) {
+            log(true, "auto-start skipped: the Shizuku server session could not be identified")
+            return
+        }
+        val persistedCompleted = completedInServerSession(serverSessionKey)
 
         for (module in eligible) {
             if (module.id in persistedCompleted) continue
@@ -392,16 +431,14 @@ object AdbModuleManager {
                 releaseAutoStart(currentSession, module.id)
                 log(true, "auto-start failed for ${module.id}: ${started.stderr}")
             } else {
-                if (serverSessionKey != null) {
-                    val sessionStillActive = recordAutoStartCompletion(
-                        expectedSession = currentSession,
-                        serverSessionKey = serverSessionKey,
-                        moduleId = module.id,
-                    ) { key, id ->
-                        runCatching { recordCompletedInServerSession(key, id) }
-                    }
-                    if (!sessionStillActive) return
+                val sessionStillActive = recordAutoStartCompletion(
+                    expectedSession = currentSession,
+                    serverSessionKey = serverSessionKey,
+                    moduleId = module.id,
+                ) { key, id ->
+                    runCatching { recordCompletedInServerSession(key, id) }
                 }
+                if (!sessionStillActive) return
                 log(false, "auto-start for ${module.id}: ${started.stdout}")
             }
         }

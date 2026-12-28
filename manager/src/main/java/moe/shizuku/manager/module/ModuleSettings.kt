@@ -14,8 +14,9 @@ object ModuleSettings {
     private const val KEY_BACKGROUND = "module_allow_background"
     private const val KEY_TRUSTED_PREFIX = "module_trusted_"
     private const val KEY_SOURCE_PREFIX = "module_source_"
-    private const val KEY_AUTO_START_SESSION = "module_auto_start_session"
-    private const val KEY_AUTO_START_IDS = "module_auto_start_ids"
+    private const val KEY_AUTO_START_PREFIX = "module_auto_start_ids_"
+    private const val KEY_AUTO_START_SESSIONS = "module_auto_start_sessions"
+    private const val MAX_AUTO_START_SESSIONS = 8
 
     private val autoStartPrefsLock = Any()
 
@@ -40,28 +41,35 @@ object ModuleSettings {
     /** Module ids already auto-started for [sessionKey], or empty for a different session. */
     fun autoStartedModuleIds(sessionKey: String): Set<String> = synchronized(autoStartPrefsLock) {
         val prefs = ShizukuSettings.getPreferences()
-        if (prefs.getString(KEY_AUTO_START_SESSION, null) != sessionKey) return emptySet()
-        prefs.getStringSet(KEY_AUTO_START_IDS, null)?.toSet() ?: emptySet()
+        prefs.getStringSet(KEY_AUTO_START_PREFIX + sessionKey, null)?.toSet() ?: emptySet()
     }
 
     /**
-     * Records [moduleId] as auto-started for [sessionKey], replacing older session entries.
+     * Records [moduleId] as auto-started for [sessionKey].
      *
-     * Uses synchronous commit (called from `Dispatchers.IO`) so completion survives an immediate
-     * manager process kill while the Shizuku server stays running.
+     * Records are stored per server session key, so a late write from an ended session cannot
+     * replace another session's records. Uses synchronous commit (called from `Dispatchers.IO`)
+     * so completion survives an immediate manager process kill while the Shizuku server stays
+     * running.
      */
     fun recordAutoStartedModule(sessionKey: String, moduleId: String) =
         synchronized(autoStartPrefsLock) {
             val prefs = ShizukuSettings.getPreferences()
-            val updated = if (prefs.getString(KEY_AUTO_START_SESSION, null) == sessionKey) {
-                prefs.getStringSet(KEY_AUTO_START_IDS, null)?.toMutableSet() ?: mutableSetOf()
-            } else {
-                mutableSetOf()
-            }
+            val recordKey = KEY_AUTO_START_PREFIX + sessionKey
+            val updated = prefs.getStringSet(recordKey, null)?.toMutableSet() ?: mutableSetOf()
             updated.add(moduleId)
-            prefs.edit()
-                .putString(KEY_AUTO_START_SESSION, sessionKey)
-                .putStringSet(KEY_AUTO_START_IDS, updated)
+            val sessions = (prefs.getString(KEY_AUTO_START_SESSIONS, "") ?: "")
+                .split(',')
+                .filter { it.isNotBlank() }
+                .toMutableList()
+            if (sessionKey !in sessions) sessions.add(sessionKey)
+            val editor = prefs.edit()
+                .putStringSet(recordKey, updated)
+            while (sessions.size > MAX_AUTO_START_SESSIONS) {
+                val expired = sessions.removeAt(0)
+                editor.remove(KEY_AUTO_START_PREFIX + expired)
+            }
+            editor.putString(KEY_AUTO_START_SESSIONS, sessions.joinToString(","))
                 .commit()
         }
 
