@@ -1588,8 +1588,10 @@ private fun ServerActionButtons(
             ) else ButtonDefaults.buttonColors()
         ) {
             if (starting) {
-                // Material's morphing loader stays legible at button size.
+                // Material's morphing loader stays legible at button size, with the same
+                // gap the icon gets so the group stays centred as one.
                 LoadingIndicator(modifier = Modifier.size(22.dp), color = MaterialTheme.colorScheme.onError)
+                Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.action_stop))
             } else if (running) {
                 ButtonIconLabel(Icons.Rounded.Stop, stringResource(R.string.action_stop))
