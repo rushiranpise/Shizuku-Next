@@ -491,10 +491,10 @@ private val ChipGap = 4.dp
  * down: the package, the chips and the control on one line, the package giving way with an
  * ellipsis.
  *
- * The line is no taller than its tallest chip. A switch or an icon button is 48dp tall, and left
- * to set the line's height it opened a wide gap under the name and another under the package
- * name in every app list. Such a control is centred over the line instead, with its touch area
- * kept, so the rows stay as tight as the rest of the lists in the app.
+ * The line is capped at 24dp so it stays as short as one holding only a chip. A switch or an icon
+ * button is 48dp tall and would otherwise set the line's height and open a wide gap under the
+ * name and under the package name; it is centred over the line instead, with its touch area
+ * kept.
  */
 @Composable
 fun AppRowLine(
@@ -502,15 +502,13 @@ fun AppRowLine(
     modifier: Modifier = Modifier,
     actions: @Composable () -> Unit
 ) {
-    // Both baselines get the same value on purpose. Material's ListItem compares an app row's
-    // first and last supporting baseline to decide whether it holds two or three lines; a row
-    // built from layouts rather than one Text reads as three-line, which keeps the 88dp height
-    // and the wide gaps this line exists to remove. One line of text is what this is.
+    // Equal baselines on purpose: Material's ListItem treats a supporting row whose first and
+    // last baseline differ as three lines (88dp tall). This is one line of text, so the row
+    // must read as two lines and take the tight height.
     Layout(
         modifier = modifier.fillMaxWidth(),
         content = {
             Row(
-                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -546,7 +544,7 @@ fun AppRowLine(
     }
 }
 
-/** The tallest the line under an app's name grows: a chip, not the control beside it. */
+/** The height the line under an app's name keeps, whatever control sits on it. */
 private val AppRowLineMaxHeight = 24.dp
 
 /** Centred content for the states that aren't a list. */
