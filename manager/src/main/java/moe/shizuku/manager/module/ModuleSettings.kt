@@ -1,5 +1,6 @@
 package moe.shizuku.manager.module
 
+import android.content.SharedPreferences
 import moe.shizuku.manager.ShizukuSettings
 
 /**
@@ -16,6 +17,8 @@ object ModuleSettings {
     private const val KEY_SOURCE_PREFIX = "module_source_"
     private const val KEY_AUTO_START_PREFIX = "module_auto_start_ids_"
     private const val KEY_AUTO_START_SESSIONS = "module_auto_start_sessions"
+    private const val KEY_LEGACY_AUTO_START_SESSION = "module_auto_start_session"
+    private const val KEY_LEGACY_AUTO_START_IDS = "module_auto_start_ids"
     private const val MAX_AUTO_START_SESSIONS = 8
 
     private val autoStartPrefsLock = Any()
@@ -40,9 +43,22 @@ object ModuleSettings {
 
     /** Module ids already auto-started for [sessionKey], or empty for a different session. */
     fun autoStartedModuleIds(sessionKey: String): Set<String> = synchronized(autoStartPrefsLock) {
-        val prefs = ShizukuSettings.getPreferences()
-        prefs.getStringSet(KEY_AUTO_START_PREFIX + sessionKey, null)?.toSet() ?: emptySet()
+        autoStartedModuleIds(ShizukuSettings.getPreferences(), sessionKey)
     }
+
+    internal fun autoStartedModuleIds(prefs: SharedPreferences, sessionKey: String): Set<String> {
+        prefs.getStringSet(KEY_AUTO_START_PREFIX + sessionKey, null)?.let { return it.toSet() }
+        // Upgrade from the single-session keys written before records became per session.
+        if (prefs.getString(KEY_LEGACY_AUTO_START_SESSION, null) == sessionKey) {
+            return prefs.getStringSet(KEY_LEGACY_AUTO_START_IDS, null)?.toSet() ?: emptySet()
+        }
+        return emptySet()
+    }
+
+    fun recordAutoStartedModule(sessionKey: String, moduleId: String) =
+        synchronized(autoStartPrefsLock) {
+            recordAutoStartedModule(ShizukuSettings.getPreferences(), sessionKey, moduleId)
+        }
 
     /**
      * Records [moduleId] as auto-started for [sessionKey].
@@ -52,26 +68,42 @@ object ModuleSettings {
      * so completion survives an immediate manager process kill while the Shizuku server stays
      * running.
      */
-    fun recordAutoStartedModule(sessionKey: String, moduleId: String) =
-        synchronized(autoStartPrefsLock) {
-            val prefs = ShizukuSettings.getPreferences()
-            val recordKey = KEY_AUTO_START_PREFIX + sessionKey
-            val updated = prefs.getStringSet(recordKey, null)?.toMutableSet() ?: mutableSetOf()
-            updated.add(moduleId)
-            val sessions = (prefs.getString(KEY_AUTO_START_SESSIONS, "") ?: "")
-                .split(',')
-                .filter { it.isNotBlank() }
-                .toMutableList()
-            if (sessionKey !in sessions) sessions.add(sessionKey)
-            val editor = prefs.edit()
-                .putStringSet(recordKey, updated)
-            while (sessions.size > MAX_AUTO_START_SESSIONS) {
-                val expired = sessions.removeAt(0)
-                editor.remove(KEY_AUTO_START_PREFIX + expired)
+    internal fun recordAutoStartedModule(
+        prefs: SharedPreferences,
+        sessionKey: String,
+        moduleId: String,
+    ) {
+        val recordKey = KEY_AUTO_START_PREFIX + sessionKey
+        val legacySameSession =
+            prefs.getString(KEY_LEGACY_AUTO_START_SESSION, null) == sessionKey
+        val updated = prefs.getStringSet(recordKey, null)?.toMutableSet()
+            ?: if (legacySameSession) {
+                prefs.getStringSet(KEY_LEGACY_AUTO_START_IDS, null)?.toMutableSet()
+                    ?: mutableSetOf()
+            } else {
+                mutableSetOf()
             }
-            editor.putString(KEY_AUTO_START_SESSIONS, sessions.joinToString(","))
-                .commit()
+        updated.add(moduleId)
+        val sessions = (prefs.getString(KEY_AUTO_START_SESSIONS, "") ?: "")
+            .split(',')
+            .filter { it.isNotBlank() }
+            .toMutableList()
+        if (sessionKey !in sessions) sessions.add(sessionKey)
+        val editor = prefs.edit()
+            .putStringSet(recordKey, updated)
+        while (sessions.size > MAX_AUTO_START_SESSIONS) {
+            val expired = sessions.removeAt(0)
+            editor.remove(KEY_AUTO_START_PREFIX + expired)
         }
+        editor.putString(KEY_AUTO_START_SESSIONS, sessions.joinToString(","))
+        if (prefs.contains(KEY_LEGACY_AUTO_START_SESSION) ||
+            prefs.contains(KEY_LEGACY_AUTO_START_IDS)
+        ) {
+            editor.remove(KEY_LEGACY_AUTO_START_SESSION)
+            editor.remove(KEY_LEGACY_AUTO_START_IDS)
+        }
+        editor.commit()
+    }
 
     fun isTrusted(moduleId: String): Boolean =
         ShizukuSettings.getPreferences().getBoolean(KEY_TRUSTED_PREFIX + moduleId, false)

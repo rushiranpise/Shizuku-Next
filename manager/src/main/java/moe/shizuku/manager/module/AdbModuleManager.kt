@@ -153,8 +153,8 @@ object AdbModuleManager {
      * transitions. Completion records are stored per server session key, so a late write that
      * validated just before a rollover cannot replace the new session's records.
      *
-     * Returns `true` if [expectedSession] was still active when checked, or `false` when the
-     * write was rejected.
+     * Returns `true` only if [expectedSession] is still active after [record] runs, or `false`
+     * if the session ended before or during the write.
      */
     internal fun recordAutoStartCompletion(
         expectedSession: Long,
@@ -162,10 +162,9 @@ object AdbModuleManager {
         moduleId: String,
         record: (String, String) -> Unit = ModuleSettings::recordAutoStartedModule,
     ): Boolean {
-        val active = synchronized(sessionLock) { sessionId == expectedSession }
-        if (!active) return false
+        if (!synchronized(sessionLock) { sessionId == expectedSession }) return false
         record(serverSessionKey, moduleId)
-        return true
+        return synchronized(sessionLock) { sessionId == expectedSession }
     }
 
     /** Where a service's output is read to, for as long as it runs. */

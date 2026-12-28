@@ -1,10 +1,9 @@
 package moe.shizuku.manager.module
 
+import android.content.SharedPreferences
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
@@ -17,6 +16,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.lang.reflect.Proxy
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * What a module's WebUI may do, and what it is told.
@@ -50,6 +56,58 @@ class ModuleWebUiTest {
 
     private fun field(json: String, name: String): String? =
         (Json.parseToJsonElement(json) as? JsonObject)?.get(name)?.jsonPrimitive?.content
+
+    private fun fakeProcess(): Process = object : Process() {
+        override fun getOutputStream() = java.io.ByteArrayOutputStream()
+        override fun getInputStream() = java.io.ByteArrayInputStream(ByteArray(0))
+        override fun getErrorStream() = java.io.ByteArrayInputStream(ByteArray(0))
+        override fun waitFor() = 0
+        override fun exitValue(): Int = throw IllegalThreadStateException("still running")
+        override fun destroy() {}
+    }
+
+    /** In-memory [SharedPreferences] double for exercising the real record storage format. */
+    private fun fakePreferences(): SharedPreferences {
+        val values = mutableMapOf<String, Any?>()
+        fun editor(): SharedPreferences.Editor = Proxy.newProxyInstance(
+            SharedPreferences.Editor::class.java.classLoader,
+            arrayOf(SharedPreferences.Editor::class.java)
+        ) { proxy, method, args ->
+            when (method.name) {
+                "putString" -> {
+                    values[args[0] as String] = args[1]
+                    proxy
+                }
+                "putStringSet" -> {
+                    values[args[0] as String] =
+                        (args[1] as? Set<*>)?.map { it.toString() }?.toSet()
+                    proxy
+                }
+                "remove" -> {
+                    values.remove(args[0] as String)
+                    proxy
+                }
+                "commit" -> true
+                "apply" -> Unit
+                else -> throw AssertionError("Unexpected editor method: ${method.name}")
+            }
+        } as SharedPreferences.Editor
+
+        return Proxy.newProxyInstance(
+            SharedPreferences::class.java.classLoader,
+            arrayOf(SharedPreferences::class.java)
+        ) { _, method, args ->
+            when (method.name) {
+                "getString" -> values[args[0] as String] ?: args[1]
+                "getStringSet" ->
+                    (values[args[0] as String] as? Set<*>)?.map { it.toString() }?.toSet()
+                        ?: args[1]
+                "contains" -> values.containsKey(args[0] as String)
+                "edit" -> editor()
+                else -> throw AssertionError("Unexpected preferences method: ${method.name}")
+            }
+        } as SharedPreferences
+    }
 
     /** A field of a nested object, which is where the format's pages read their permissions. */
     private fun nested(json: String, parent: String, name: String): String? =
@@ -334,9 +392,9 @@ class ModuleWebUiTest {
 
             var storedSession: String? = null
             var storedIds = mutableSetOf<String>()
-            val k1Started = java.util.concurrent.CountDownLatch(1)
-            val allowK1Finish = java.util.concurrent.CountDownLatch(1)
-            val recordedCalls = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>()
+            val k1Started = CountDownLatch(1)
+            val allowK1Finish = CountDownLatch(1)
+            val recordedCalls = CopyOnWriteArrayList<Pair<String, String>>()
 
             val record: (String, String) -> Unit = { key, id ->
                 recordedCalls.add(key to id)
@@ -353,8 +411,8 @@ class ModuleWebUiTest {
             // Start scan for K1 and pause inside starter before returning and recording completion.
             AdbModuleManager.onSessionEnded()
             val k1Session = AdbModuleManager.currentSessionId()
-            val k1Error = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
-            val k1ReturnedSuccess = java.util.concurrent.atomic.AtomicBoolean(false)
+            val k1Error = AtomicReference<Throwable?>(null)
+            val k1ReturnedSuccess = AtomicBoolean(false)
             val k1Thread = Thread {
                 try {
                     runBlocking {
@@ -366,7 +424,7 @@ class ModuleWebUiTest {
                             isTrusted = { true },
                             starter = {
                                 k1Started.countDown()
-                                assertTrue(allowK1Finish.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                                assertTrue(allowK1Finish.await(5, TimeUnit.SECONDS))
                                 k1ReturnedSuccess.set(true)
                                 ModuleActionResult(0, "Started.", "")
                             },
@@ -381,7 +439,7 @@ class ModuleWebUiTest {
                 }
             }
             k1Thread.start()
-            assertTrue(k1Started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue(k1Started.await(5, TimeUnit.SECONDS))
 
             // Shizuku restarts as K2 and records completion for K2.
             AdbModuleManager.onSessionEnded()
@@ -445,14 +503,14 @@ class ModuleWebUiTest {
     fun `recording a completion does not hold the session lock`() {
         AdbModuleManager.onSessionEnded()
         val session = AdbModuleManager.currentSessionId()
-        val recordEntered = java.util.concurrent.CountDownLatch(1)
-        val releaseRecord = java.util.concurrent.CountDownLatch(1)
-        val recordError = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+        val recordEntered = CountDownLatch(1)
+        val releaseRecord = CountDownLatch(1)
+        val recordError = AtomicReference<Throwable?>(null)
         val recorder = Thread {
             try {
                 AdbModuleManager.recordAutoStartCompletion(session, "boot-1:100:50", "slow") { _, _ ->
                     recordEntered.countDown()
-                    releaseRecord.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    releaseRecord.await(5, TimeUnit.SECONDS)
                 }
             } catch (t: Throwable) {
                 recordError.set(t)
@@ -460,8 +518,8 @@ class ModuleWebUiTest {
         }
         recorder.start()
         try {
-            assertTrue(recordEntered.await(5, java.util.concurrent.TimeUnit.SECONDS))
-            val rolloverFinished = java.util.concurrent.CountDownLatch(1)
+            assertTrue(recordEntered.await(5, TimeUnit.SECONDS))
+            val rolloverFinished = CountDownLatch(1)
             val rollover = Thread {
                 AdbModuleManager.onSessionEnded()
                 rolloverFinished.countDown()
@@ -469,7 +527,7 @@ class ModuleWebUiTest {
             rollover.start()
             assertTrue(
                 "session rollover waited for completion persistence",
-                rolloverFinished.await(2, java.util.concurrent.TimeUnit.SECONDS)
+                rolloverFinished.await(2, TimeUnit.SECONDS)
             )
             rollover.join(5000)
         } finally {
@@ -482,33 +540,26 @@ class ModuleWebUiTest {
     @Test
     fun `session rollover waits for an admitted launch and stale launches are rejected`() {
         val mod = module(id = "admitted-launch")
-        val fakeProcess = object : Process() {
-            override fun getOutputStream() = java.io.ByteArrayOutputStream()
-            override fun getInputStream() = java.io.ByteArrayInputStream(ByteArray(0))
-            override fun getErrorStream() = java.io.ByteArrayInputStream(ByteArray(0))
-            override fun waitFor() = 0
-            override fun exitValue(): Int = throw IllegalThreadStateException("still running")
-            override fun destroy() {}
-        }
+        val fakeProcess = fakeProcess()
 
         AdbModuleManager.onSessionEnded()
         val session = AdbModuleManager.currentSessionId()
-        val launchEntered = java.util.concurrent.CountDownLatch(1)
-        val releaseLaunch = java.util.concurrent.CountDownLatch(1)
-        val attempt = java.util.concurrent.atomic.AtomicReference<AdbModuleManager.ServiceStartAttempt>()
+        val launchEntered = CountDownLatch(1)
+        val releaseLaunch = CountDownLatch(1)
+        val attempt = AtomicReference<AdbModuleManager.ServiceStartAttempt>()
         val launchThread = Thread {
             attempt.set(
                 AdbModuleManager.launchServiceIfNotRunning(mod, session) {
                     launchEntered.countDown()
-                    releaseLaunch.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    releaseLaunch.await(5, TimeUnit.SECONDS)
                     fakeProcess
                 }
             )
         }
         launchThread.start()
         try {
-            assertTrue(launchEntered.await(5, java.util.concurrent.TimeUnit.SECONDS))
-            val rolloverFinished = java.util.concurrent.CountDownLatch(1)
+            assertTrue(launchEntered.await(5, TimeUnit.SECONDS))
+            val rolloverFinished = CountDownLatch(1)
             val rollover = Thread {
                 AdbModuleManager.onSessionEnded()
                 rolloverFinished.countDown()
@@ -517,12 +568,12 @@ class ModuleWebUiTest {
             try {
                 assertFalse(
                     "session rollover completed while a launch from the old session was admitted",
-                    rolloverFinished.await(300, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    rolloverFinished.await(300, TimeUnit.MILLISECONDS)
                 )
             } finally {
                 releaseLaunch.countDown()
             }
-            assertTrue(rolloverFinished.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue(rolloverFinished.await(5, TimeUnit.SECONDS))
             launchThread.join(5000)
             rollover.join(5000)
             assertTrue(attempt.get() is AdbModuleManager.ServiceStartAttempt.Started)
@@ -536,6 +587,60 @@ class ModuleWebUiTest {
             throw AssertionError("stale session must not launch")
         }
         assertEquals(AdbModuleManager.ServiceStartAttempt.SessionEnded, staleAttempt)
+    }
+
+    @Test
+    fun `completion records stay per server session and late writes do not replace the new session`() {
+        val prefs = fakePreferences()
+        ModuleSettings.recordAutoStartedModule(prefs, "boot-1:100:50", "mod-a")
+        assertEquals(setOf("mod-a"), ModuleSettings.autoStartedModuleIds(prefs, "boot-1:100:50"))
+        assertEquals(emptySet<String>(), ModuleSettings.autoStartedModuleIds(prefs, "boot-1:200:90"))
+
+        // K2 records its own module; a late K1 write must not replace K2's record.
+        ModuleSettings.recordAutoStartedModule(prefs, "boot-1:200:90", "mod-b")
+        ModuleSettings.recordAutoStartedModule(prefs, "boot-1:100:50", "mod-c")
+        assertEquals(setOf("mod-b"), ModuleSettings.autoStartedModuleIds(prefs, "boot-1:200:90"))
+        assertEquals(
+            setOf("mod-a", "mod-c"),
+            ModuleSettings.autoStartedModuleIds(prefs, "boot-1:100:50")
+        )
+    }
+
+    @Test
+    fun `completion records keep the newest server sessions and drop the oldest`() {
+        val prefs = fakePreferences()
+        val sessions = (0..9).map { "boot-1:${100 + it}:50" }
+        sessions.forEachIndexed { index, key ->
+            ModuleSettings.recordAutoStartedModule(prefs, key, "mod-$index")
+        }
+
+        assertEquals(emptySet<String>(), ModuleSettings.autoStartedModuleIds(prefs, sessions.first()))
+        sessions.drop(2).forEachIndexed { index, key ->
+            assertEquals(
+                setOf("mod-${index + 2}"),
+                ModuleSettings.autoStartedModuleIds(prefs, key)
+            )
+        }
+    }
+
+    @Test
+    fun `legacy single-session completion records migrate on the next write`() {
+        val prefs = fakePreferences()
+        prefs.edit()
+            .putString("module_auto_start_session", "boot-1:100:50")
+            .putStringSet("module_auto_start_ids", setOf("old"))
+            .commit()
+
+        assertEquals(setOf("old"), ModuleSettings.autoStartedModuleIds(prefs, "boot-1:100:50"))
+        assertEquals(emptySet<String>(), ModuleSettings.autoStartedModuleIds(prefs, "boot-1:200:90"))
+
+        ModuleSettings.recordAutoStartedModule(prefs, "boot-1:100:50", "new")
+        assertEquals(
+            setOf("old", "new"),
+            ModuleSettings.autoStartedModuleIds(prefs, "boot-1:100:50")
+        )
+        assertFalse(prefs.contains("module_auto_start_session"))
+        assertFalse(prefs.contains("module_auto_start_ids"))
     }
 
     @Test
@@ -566,32 +671,25 @@ class ModuleWebUiTest {
     @Test
     fun `launchServiceIfNotRunning serializes concurrent starts for the same module`() {
         val mod = module(id = "serial-mod")
-        val launchCount = java.util.concurrent.atomic.AtomicInteger(0)
-        val enteredLaunch = java.util.concurrent.CountDownLatch(1)
-        val startedGate = java.util.concurrent.CountDownLatch(1)
-        val fakeProcess = object : Process() {
-            override fun getOutputStream() = java.io.ByteArrayOutputStream()
-            override fun getInputStream() = java.io.ByteArrayInputStream(ByteArray(0))
-            override fun getErrorStream() = java.io.ByteArrayInputStream(ByteArray(0))
-            override fun waitFor() = 0
-            override fun exitValue(): Int = throw IllegalThreadStateException("still running")
-            override fun destroy() {}
-        }
+        val launchCount = AtomicInteger(0)
+        val enteredLaunch = CountDownLatch(1)
+        val startedGate = CountDownLatch(1)
+        val fakeProcess = fakeProcess()
 
-        val results = java.util.concurrent.CopyOnWriteArrayList<AdbModuleManager.ServiceStartAttempt>()
+        val results = CopyOnWriteArrayList<AdbModuleManager.ServiceStartAttempt>()
         val threads = (1..2).map {
             Thread {
                 val attempt = AdbModuleManager.launchServiceIfNotRunning(mod) {
                     launchCount.incrementAndGet()
                     enteredLaunch.countDown()
-                    startedGate.await(2, java.util.concurrent.TimeUnit.SECONDS)
+                    startedGate.await(2, TimeUnit.SECONDS)
                     fakeProcess
                 }
                 results.add(attempt)
             }
         }
         threads.forEach { it.start() }
-        assertTrue(enteredLaunch.await(2, java.util.concurrent.TimeUnit.SECONDS))
+        assertTrue(enteredLaunch.await(2, TimeUnit.SECONDS))
         startedGate.countDown()
         threads.forEach { it.join(5000) }
 
