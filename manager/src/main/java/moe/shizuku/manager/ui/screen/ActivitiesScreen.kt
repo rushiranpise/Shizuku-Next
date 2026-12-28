@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
@@ -587,17 +586,11 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                     )
                                 },
                                 trailingContent = {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        // A count, not a state: left to size to its own digits
-                                        // rather than given the status chips' width.
-                                        StatusChip(
-                                            text = (pi.activities?.size ?: 0).toString()
-                                        )
-                                        Icon(Icons.Filled.ChevronRight, contentDescription = null)
-                                    }
+                                    // A count, not a state: left to size to its own digits
+                                    // rather than given the status chips' width.
+                                    StatusChip(
+                                        text = (pi.activities?.size ?: 0).toString()
+                                    )
                                 },
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                             )

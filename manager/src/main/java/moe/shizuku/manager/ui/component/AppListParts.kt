@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +62,7 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.FirewallKey
 import moe.shizuku.manager.manage.RemovedPackageInfo
 import moe.shizuku.manager.manage.firewallKey
+import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 import moe.shizuku.manager.utils.UserHandleCompat
 
 /**
@@ -311,6 +313,10 @@ fun StatusChip(
         ChipEmphasis.USER -> ChipGreenSurface
         ChipEmphasis.HIDDEN -> ChipBrownSurface
     }
+    // On the pure black theme the neutral fill is black too, so the chip blends into the card.
+    // It gets the hairline outline the quiet buttons and cards wear instead.
+    val outlined = emphasis == ChipEmphasis.NONE && LocalAmoledTheme.current &&
+        container == Color.Black
     // The page the chip sits on decides the label, not the system setting: the app's own
     // night mode can differ from it. A light page makes the translucent tint pale, so the
     // near-white label disappears into it and the dark shade of the same hue is used instead.
@@ -335,6 +341,17 @@ fun StatusChip(
             .then(if (minWidth != null) Modifier.widthIn(min = minWidth) else Modifier)
             .clip(MaterialTheme.shapes.small)
             .background(container)
+            .then(
+                if (outlined) {
+                    Modifier.border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant,
+                        MaterialTheme.shapes.small
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .padding(horizontal = ChipPadding, vertical = 3.dp)
     )
 }
