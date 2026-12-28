@@ -41,6 +41,21 @@ internal fun isCallAudioMode(mode: Int): Boolean =
         mode == AudioManager.MODE_IN_COMMUNICATION ||
         mode == AudioManager.MODE_RINGTONE
 
+/**
+ * The pinned services to write back, or null when nothing should be written.
+ *
+ * Call and ringtone audio modes pause restore, so a missing service stays missing until the mode
+ * returns to normal. Already enabled services and an empty pinned set also return null.
+ */
+internal fun missingRestoreIds(
+    pinned: Set<String>,
+    current: Set<String>,
+    audioMode: Int,
+): Set<String>? {
+    if (isCallAudioMode(audioMode)) return null
+    return (pinned - current).takeIf { it.isNotEmpty() }
+}
+
 /** One service the accessibility list can offer, with the labels the row shows. */
 data class AccessibilityServiceEntry(
     val id: String,
@@ -126,16 +141,13 @@ object AccessibilitySettings {
         // dead process still gets its services put back here.
         if (HidingWatchService.isRunning() && Hiding.isHeld(Signal.ACCESSIBILITY)) return false
 
-        val audioMode = context.getSystemService(AudioManager::class.java)?.mode
-            ?: AudioManager.MODE_NORMAL
-        if (isCallAudioMode(audioMode)) return false
-
         val pinned = AccessibilityKeepAlive.pinned(context)
         if (pinned.isEmpty()) return false
 
+        val audioMode = context.getSystemService(AudioManager::class.java)?.mode
+            ?: AudioManager.MODE_NORMAL
         val current = enabled(context)
-        val missing = pinned - current
-        if (missing.isEmpty()) return false
+        val missing = missingRestoreIds(pinned, current, audioMode) ?: return false
 
         return write(context, current + missing)
     }
