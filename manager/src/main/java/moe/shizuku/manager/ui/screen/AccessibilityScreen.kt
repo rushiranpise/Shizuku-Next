@@ -55,9 +55,11 @@ import moe.shizuku.manager.accessibility.AccessibilityKeepAlive
 import moe.shizuku.manager.accessibility.AccessibilityKeepAliveService
 import moe.shizuku.manager.accessibility.AccessibilityServiceEntry
 import moe.shizuku.manager.accessibility.AccessibilitySettings
+import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.ui.component.AppFilterChip
 import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.ui.component.AppRowLine
+import moe.shizuku.manager.ui.component.AppStatusChips
 import moe.shizuku.manager.ui.component.CenteredMessage
 import moe.shizuku.manager.ui.component.ExpressiveSwitch
 import moe.shizuku.manager.ui.component.ScrollToTopButton
@@ -87,6 +89,7 @@ fun AccessibilityScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var services by remember { mutableStateOf<List<AccessibilityServiceEntry>>(emptyList()) }
     var enabled by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var launcherless by remember { mutableStateOf<Set<String>>(emptySet()) }
     var keepAlive by remember { mutableStateOf(false) }
     var autoBoot by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -101,10 +104,19 @@ fun AccessibilityScreen(bottomPadding: Dp, onBack: () -> Unit) {
         keepAlive = AccessibilityKeepAlive.isEnabled(context)
         autoBoot = AccessibilityKeepAlive.isAutoBoot(context)
         val loaded = withContext(Dispatchers.IO) {
-            AccessibilitySettings.installed(context) to AccessibilitySettings.enabled(context)
+            val installed = AccessibilitySettings.installed(context)
+            val on = AccessibilitySettings.enabled(context)
+            // The same hidden mark the other app lists carry: a service whose app has nothing
+            // in the launcher.
+            val hidden = InstalledPackages.launcherlessByKey(
+                context,
+                installed.associate { it.firewallKey to it.packageName }
+            )
+            Triple(installed, on, hidden)
         }
         services = loaded.first
         enabled = loaded.second
+        launcherless = loaded.third
         loading = false
     }
 
@@ -326,9 +338,17 @@ fun AccessibilityScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             leadingContent = { AppIcon(entry.packageName) },
                             headlineContent = { Text(entry.label) },
                             supportingContent = {
-                                // The app list's own line: package name, then the switch, so a
-                                // long name gives way on one line instead of wrapping the row.
-                                AppRowLine(entry.packageName) {
+                                // The app list's own line: package name with the switch, and the
+                                // same status chips every app list shows on a line under it.
+                                AppRowLine(
+                                    text = entry.packageName,
+                                    chips = {
+                                        AppStatusChips(
+                                            entry.appInfo,
+                                            hidden = entry.firewallKey in launcherless
+                                        )
+                                    }
+                                ) {
                                     ExpressiveSwitch(
                                         checked = entry.id in enabled,
                                         onCheckedChange = { setService(entry.id, it) }

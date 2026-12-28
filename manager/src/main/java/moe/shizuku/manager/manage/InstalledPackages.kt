@@ -237,24 +237,31 @@ object InstalledPackages {
      * entries were the only ones asked for.
      */
     fun launcherless(context: Context, apps: List<PackageInfo>): Set<String> {
+        return launcherlessByKey(context, apps.associate { it.firewallKey() to it.packageName })
+    }
+
+    /**
+     * The keys of the packages in [packages] that have nothing in the launcher, where [packages]
+     * maps each row's firewall key to its package name. For rows that come from a service or
+     * activity record rather than a package record.
+     */
+    fun launcherlessByKey(context: Context, packages: Map<String, String>): Set<String> {
         val launchable = launchableKeys()
         if (launchable != null) {
-            return apps.filterNot { it.firewallKey() in launchable }
-                .map { it.firewallKey() }
-                .toSet()
+            return packages.keys.filterNot { it in launchable }.toSet()
         }
 
         val pm = context.packageManager
-        return apps.filterNot { pi ->
+        return packages.filterNot { (_, packageName) ->
             runCatching {
-                pm.getLaunchIntentForPackage(pi.packageName) != null ||
+                pm.getLaunchIntentForPackage(packageName) != null ||
                     pm.queryIntentActivities(
                         Intent(Intent.ACTION_MAIN)
                             .addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
-                            .setPackage(pi.packageName),
+                            .setPackage(packageName),
                         0
                     ).isNotEmpty()
             }.getOrDefault(true)
-        }.map { it.firewallKey() }.toSet()
+        }.keys
     }
 }

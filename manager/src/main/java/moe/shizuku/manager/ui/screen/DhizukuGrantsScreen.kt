@@ -365,11 +365,9 @@ fun DhizukuGrantsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             supportingContent = {
                                 AppRowLine(
                                     text = packageLine,
-                                    chips = {
-                                        if (info != null) {
-                                            AppStatusChips(info, hidden = false)
-                                        }
-                                    }
+                                    // A grant can outlive its package record; the missing record
+                                    // still gets a chip so the row keeps the same shape.
+                                    chips = { AppStatusChips(info?.applicationInfo, hidden = false) }
                                 ) {
                                     ExpressiveSwitch(
                                         checked = true,

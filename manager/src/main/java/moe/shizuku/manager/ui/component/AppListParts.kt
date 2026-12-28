@@ -426,8 +426,22 @@ fun appStatusChips(
     removed: Boolean = false,
     oneTime: Boolean = false
 ): List<Pair<Int, ChipEmphasis>> {
-    val ai = pi.applicationInfo
-    if (removed || ai == null) {
+    if (removed) {
+        return listOf(R.string.manage_status_removed to ChipEmphasis.WARN)
+    }
+    return appStatusChips(pi.applicationInfo, hidden, oneTime)
+}
+
+/**
+ * The same chips, read from the application record alone. For lists whose rows carry a service
+ * or activity record rather than a package record. A missing record is still shown as removed.
+ */
+fun appStatusChips(
+    ai: ApplicationInfo?,
+    hidden: Boolean,
+    oneTime: Boolean = false
+): List<Pair<Int, ChipEmphasis>> {
+    if (ai == null) {
         return listOf(R.string.manage_status_removed to ChipEmphasis.WARN)
     }
 
@@ -464,8 +478,25 @@ fun AppStatusChips(
     oneTime: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val chips = appStatusChips(pi, hidden, removed, oneTime)
+    AppStatusChipRow(appStatusChips(pi, hidden, removed, oneTime), modifier)
+}
 
+/** The chips of [appStatusChips], for a row that carries an application record instead. */
+@Composable
+fun AppStatusChips(
+    ai: ApplicationInfo?,
+    hidden: Boolean,
+    oneTime: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    AppStatusChipRow(appStatusChips(ai, hidden, oneTime), modifier)
+}
+
+@Composable
+private fun AppStatusChipRow(
+    chips: List<Pair<Int, ChipEmphasis>>,
+    modifier: Modifier = Modifier
+) {
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(ChipGap),

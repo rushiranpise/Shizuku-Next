@@ -4,11 +4,13 @@ import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import moe.shizuku.manager.manage.FirewallKey
 import moe.shizuku.manager.manage.Hiding
 import moe.shizuku.manager.manage.Signal
 import moe.shizuku.manager.service.HidingWatchService
@@ -61,8 +63,14 @@ data class AccessibilityServiceEntry(
     val id: String,
     val label: String,
     val appLabel: String,
-    val packageName: String
-)
+    val packageName: String,
+    /** The application record the row's status chips are read from. */
+    val appInfo: ApplicationInfo?
+) {
+    /** The key the hidden lookup uses for the service's app. */
+    val firewallKey: String
+        get() = FirewallKey.fromUid(appInfo?.uid ?: 0, packageName)
+}
 
 /**
  * Reads and writes the list of enabled accessibility services.
@@ -106,7 +114,8 @@ object AccessibilitySettings {
                     label = info.loadLabel(pm).toString(),
                     appLabel = info.applicationInfo?.loadLabel(pm)?.toString()
                         ?: info.packageName,
-                    packageName = info.packageName
+                    packageName = info.packageName,
+                    appInfo = info.applicationInfo
                 )
             }
             .distinctBy { it.id }
