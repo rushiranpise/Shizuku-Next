@@ -678,6 +678,29 @@ fun AppListRow(
     }
 }
 
+/** The size of an icon button on an app row's package line. */
+val AppRowActionButtonSize = 40.dp
+
+/**
+ * One icon button on an app row's package line. 40dp keeps the glyphs close together
+ * and leaves more room for the package name; the touch area still grows to the
+ * platform minimum.
+ */
+@Composable
+fun AppRowActionButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.size(AppRowActionButtonSize),
+        enabled = enabled,
+        content = content
+    )
+}
+
 /**
  * The search box every app list uses: fully rounded, a magnifier at the start and a clear
  * button once there is something to clear. The caller passes only the query, the hint and

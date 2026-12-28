@@ -84,6 +84,7 @@ import moe.shizuku.manager.ui.component.AppFilterChip
 import moe.shizuku.manager.ui.component.AppFilterRow
 import moe.shizuku.manager.ui.component.AppListRow
 import moe.shizuku.manager.ui.component.AppListSpacing
+import moe.shizuku.manager.ui.component.AppRowActionButton
 import moe.shizuku.manager.ui.component.AppSearchField
 import moe.shizuku.manager.ui.component.appLabel
 import moe.shizuku.manager.ui.component.appListPadding
@@ -620,7 +621,7 @@ fun ManageScreen(
                             null
                         }
                     ) {
-                        IconButton(
+                        AppRowActionButton(
                             onClick = {
                                 val key = pi.firewallKey()
                                 val nowPinned = PinnedApps.toggle(key)

@@ -63,6 +63,7 @@ import moe.shizuku.manager.manage.firewallKey
 import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.ui.component.AppListRow
 import moe.shizuku.manager.ui.component.AppListSpacing
+import moe.shizuku.manager.ui.component.AppRowActionButton
 import moe.shizuku.manager.ui.component.AppSearchField
 import moe.shizuku.manager.ui.component.AppStatusChips
 import moe.shizuku.manager.ui.component.appListPadding
@@ -512,7 +513,7 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                     }
                                 },
                                 trailingContent = {
-                                    IconButton(onClick = { unsave(entry) }) {
+                                    AppRowActionButton(onClick = { unsave(entry) }) {
                                         Icon(
                                             Icons.Filled.Star,
                                             contentDescription = stringResource(
@@ -614,7 +615,7 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                 )
                             }
                         ) {
-                            IconButton(onClick = { toggleSaved(activity) }) {
+                            AppRowActionButton(onClick = { toggleSaved(activity) }) {
                                 Icon(
                                     if (saved) Icons.Filled.Star else Icons.Outlined.StarBorder,
                                     contentDescription = stringResource(
