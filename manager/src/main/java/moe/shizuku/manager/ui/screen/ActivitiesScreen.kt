@@ -70,6 +70,7 @@ import moe.shizuku.manager.manage.ActivityFavorites
 import moe.shizuku.manager.manage.FirewallKey
 import moe.shizuku.manager.manage.firewallKey
 import moe.shizuku.manager.ui.component.AppIcon
+import moe.shizuku.manager.ui.component.AppRowLine
 import moe.shizuku.manager.ui.component.rowKey
 import moe.shizuku.manager.ui.component.CenteredMessage
 import moe.shizuku.manager.manage.InstalledPackages
@@ -636,36 +637,34 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                 ),
                                 headlineContent = { Text(activity.title) },
                                 supportingContent = {
-                                    Text(
-                                        activity.name,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                trailingContent = {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        StatusChip(
-                                            // Launcher, Exported and Not exported are the labels
-                                            // this list can show, and the chips are all as wide as
-                                            // the longest of them so the column lines up.
-                                            minWidth = statusChipMinWidth(ActivityStatusLabels),
-                                            text = stringResource(
-                                                when {
-                                                    activity.launcher -> R.string.activities_launcher
-                                                    activity.exported -> R.string.activities_exported
-                                                    else -> R.string.activities_not_exported
+                                    val saved = activity.key in savedKeys
+                                    // The app list's own shape: the class name and the star on
+                                    // one line, and the chip on its own line below, from the
+                                    // left, as the other app lists carry their chips.
+                                    AppRowLine(
+                                        text = activity.name,
+                                        chips = {
+                                            StatusChip(
+                                                // Launcher, Exported and Not exported are the
+                                                // labels this list can show, and the chips are all
+                                                // as wide as the longest of them so the column
+                                                // lines up.
+                                                minWidth = statusChipMinWidth(ActivityStatusLabels),
+                                                text = stringResource(
+                                                    when {
+                                                        activity.launcher -> R.string.activities_launcher
+                                                        activity.exported -> R.string.activities_exported
+                                                        else -> R.string.activities_not_exported
+                                                    }
+                                                ),
+                                                emphasis = if (activity.launcher || !activity.exported) {
+                                                    ChipEmphasis.SOFT
+                                                } else {
+                                                    ChipEmphasis.NONE
                                                 }
-                                            ),
-                                            emphasis = if (activity.launcher || !activity.exported) {
-                                                ChipEmphasis.SOFT
-                                            } else {
-                                                ChipEmphasis.NONE
-                                            }
-                                        )
-                                        val saved = activity.key in savedKeys
+                                            )
+                                        }
+                                    ) {
                                         IconButton(onClick = { toggleSaved(activity) }) {
                                             Icon(
                                                 if (saved) Icons.Filled.Star else Icons.Outlined.StarBorder,
