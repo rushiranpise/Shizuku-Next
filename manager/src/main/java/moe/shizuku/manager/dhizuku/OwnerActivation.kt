@@ -90,10 +90,16 @@ object OwnerActivation {
             ?.putStringSet(KEY_BASELINE, before.toSet())
             ?.apply()
         val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-        runCatching { dpm.setBackupServiceEnabled(component(context), true) }
-            .onFailure { Diag.warn("DhizukuActivation", "setBackupServiceEnabled after activation failed", it) }
-        // A Profile Owner may not be allowed to ask; unknown is not reported as off.
-        val backupOn = runCatching { dpm.isBackupServiceEnabled(component(context)) }.getOrDefault(true)
+        // Both calls exist from Android 8.0. A missing method is an Error, which runCatching
+        // does not catch, so the version is checked before either call.
+        val backupOn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching { dpm.setBackupServiceEnabled(component(context), true) }
+                .onFailure { Diag.warn("DhizukuActivation", "setBackupServiceEnabled after activation failed", it) }
+            // A Profile Owner may not be allowed to ask; unknown is not reported as off.
+            runCatching { dpm.isBackupServiceEnabled(component(context)) }.getOrDefault(true)
+        } else {
+            true
+        }
         return Result(output, backupOn)
     }
 
