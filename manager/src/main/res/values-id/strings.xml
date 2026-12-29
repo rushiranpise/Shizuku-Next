@@ -52,7 +52,6 @@
     <string name="diagnostics_available">tersedia</string>
     <string name="diagnostics_unavailable">tidak tersedia</string>
     <string name="diagnostics_closed">tertutup</string>
-    <string name="diagnostics_dhizuku"></string>
     <string name="diagnostics_dhizuku_device_owner">on (Device Owner)</string>
     <string name="diagnostics_dhizuku_profile_owner">on (Profile Owner)</string>
     <!-- Adb -->
@@ -1172,7 +1171,6 @@ Pengaturan baru · %1$s</string>
     <!-- Network mode: the Labs screen and its quick settings tile. -->
     <string name="network_mode_target_auto">Otomatis</string>
     <!-- Dhizuku -->
-    <string name="tools_dhizuku"></string>
     <string name="dhizuku_uninstall">Uninstal</string>
     <string name="dhizuku_allowed_apps_revoke">Cabut</string>
     <string name="dhizuku_request_allow">Izinkan</string>
