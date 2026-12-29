@@ -52,6 +52,10 @@
     <string name="diagnostics_available">доступен</string>
     <string name="diagnostics_unavailable">недоступен</string>
     <string name="diagnostics_closed">закрыт</string>
+    <string name="diagnostics_dhizuku">Dhizuku</string>
+    <string name="diagnostics_dhizuku_device_owner">на (Владельца Устройства)</string>
+    <string name="diagnostics_dhizuku_profile_owner">на (Владельца профиля)</string>
+    <string name="diagnostics_dhizuku_no_owner">на, но это приложение не является Владельцем Устройства</string>
     <!-- Adb -->
     <string name="dialog_adb_port">Порт</string>
     <string name="dialog_adb_invalid_port">Введите номер порта от 1 до 65535.</string>
@@ -711,6 +715,11 @@
     <string name="intents_watchdog_on">Системный таймер включён</string>
     <string name="intents_watchdog_off">Системный таймер выключен</string>
     <string name="intents_watchdog_toggle">Переключение системного таймера</string>
+    <string name="home_choose_start_method">Выберите способ запуска</string>
+    <string name="home_next_start_method">Следующий стартап: %1$s</string>
+    <string name="home_root_not_detected">Root доступ не обнаружен</string>
+    <string name="home_set_default_start_method">Установлено по умолчанию</string>
+    <string name="home_start_via_adb_command">Начать с ADB команды</string>
     <string name="intents_adb_command">Запуск с компьютера</string>
     <string name="intents_status_broadcast">Широковещательное сообщение о состоянии</string>
     <string name="intents_status_broadcast_extra">дополнение status: 1 = запущен, 0 = не запущен</string>
@@ -723,6 +732,7 @@
     <string name="app_management_action_select_all">Выбрать все</string>
     <string name="app_management_action_grant">Предоставить</string>
     <string name="app_management_action_revoke">Отозвать</string>
+    <string name="apps_selection_menu">Действия выбора</string>
     <string name="app_management_batch_grant_title">Предоставить разрешение</string>
     <string name="app_management_batch_revoke_title">Отозвать разрешение</string>
     <string name="app_management_batch_message">Применить к выбранным приложениям (%1$d)?</string>
@@ -1007,6 +1017,9 @@
     <string name="update_download_failed">Не удалось скачать обновление</string>
     <string name="update_success">Обновление завершено</string>
     <string name="update_failed">Не удалось обновить</string>
+    <string name="update_release_page">Страница релиза</string>
+    <string name="update_open_release_page">Открыть страницу релиза</string>
+    <string name="update_failure_hint">Вы можете загрузить последнюю версию из GitHub.</string>
     <!-- Toast -->
     <string name="toast_pairing_timeout">Время ожидания службы сопряжения Shizuku истекло</string>
     <!-- Dark Mode Setting Override -->
@@ -1380,11 +1393,40 @@
     <string name="lab_switch_locked">Разблокируйте телефон, чтобы изменить эту плитку.</string>
     <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
     <string name="tab_private_dns">Частный DNS</string>
+    <string name="private_dns_tile_picker_title">Выберите Приватный DNS</string>
     <string name="private_dns_state_on">Вкл</string>
+    <string name="private_dns_mode_title">Частный режим DNS</string>
     <string name="private_dns_off">Выкл</string>
+    <string name="private_dns_off_summary">Частный DNS не используется.</string>
     <string name="private_dns_auto">Автоматически</string>
+    <string name="private_dns_auto_summary">Использует сетевой DNS сервер, с шифрованием, если сеть это поддерживает.</string>
+    <string name="private_dns_profiles">Сохраненные DNS профили</string>
+    <string name="private_dns_profiles_summary">Коснитесь профиля, чтобы использовать его, или выберите его на плитке быстрой настройки.</string>
+    <string name="private_dns_profiles_empty">Нет сохраненных DNS профилей. Добавьте один, чтобы выбрать имя хоста.</string>
+    <string name="private_dns_current_off">Текущий: Выкл</string>
+    <string name="private_dns_current_auto">Текущий: Автоматический</string>
+    <string name="private_dns_current_profile">Текущий: %1$s (%2$s)</string>
     <string name="private_dns_current_custom">Текущее: %1$s</string>
+    <string name="private_dns_current_on">Текущий: Вкл</string>
+    <string name="private_dns_add">Добавить DNS</string>
+    <string name="private_dns_edit">Редактировать DNS</string>
+    <string name="private_dns_delete">Удалить DNS</string>
     <string name="private_dns_name">Имя</string>
+    <string name="private_dns_hostname">DNS имя хоста</string>
+    <string name="private_dns_hostname_hint">Например: dns.example.com</string>
+    <string name="private_dns_name_required">Введите имя.</string>
+    <string name="private_dns_hostname_empty">Введите DNS имя хоста.</string>
+    <string name="private_dns_hostname_ip">Используйте имя хоста. Частный DNS Android не принимает IP адреса.</string>
+    <string name="private_dns_hostname_scheme">Удалите URL префикс. Используйте простое имя хоста, например, dns.example.com.</string>
+    <string name="private_dns_hostname_path">Удалите путь. Используйте только имя хоста.</string>
+    <string name="private_dns_hostname_port">Удалите порт. Частный DNS Android использует порт 853.</string>
+    <string name="private_dns_hostname_duplicate">Профиль с таким именем хоста уже существует.</string>
+    <string name="private_dns_hostname_invalid">Введите допустимое имя хоста, например, dns.example.com.</string>
+    <string name="private_dns_choose_preset">Выберите из готовых вариантов</string>
+    <string name="private_dns_test">Проверить соединение</string>
+    <string name="private_dns_testing">Тестовый порт 853...</string>
+    <string name="private_dns_test_reachable">Доступный через порт 853 (DoT).</string>
+    <string name="private_dns_test_unreachable">Нет ответа на порт 853. Android может подключиться и другим способом.</string>
     <string name="private_dns_save">Сохранить</string>
     <string name="private_dns_unwritable">Не удалось записать файл. Подробности см. в журнале.</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
@@ -1417,7 +1459,7 @@
     <string name="accessibility_filter_on">Вкл</string>
     <string name="accessibility_no_match">Нет сервисов, соответствующих вашему поиску.</string>
     <string name="accessibility_write_failed">Не удается изменить сервис. Убедитесь, что Shizuku запущен.</string>
-    <string name="accessibility_notification_channel">Службы специальных возможностей</string>
+    <string name="accessibility_notification_channel">Сервисы доступности</string>
     <string name="accessibility_notification_title">Сервисы доступности остаются включенными</string>
     <string name="accessibility_notification_text">Shizuku-Next снова включает заблокированные сервисы, когда Android их отключает.</string>
     <string name="wifi_passwords_show">Показать пароль</string>
@@ -1566,8 +1608,17 @@
     <string name="install_source_google_package_installer">Установщик Пакетов Google</string>
     <string name="install_source_aosp_package_installer">Установщик Пакетов AOSP</string>
     <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <string name="tab_network_mode">Сетевой режим</string>
+    <string name="network_mode_four_g_only">Только 4G</string>
+    <string name="network_mode_five_g_only">Только 5G</string>
+    <string name="network_mode_preferred_5g">Предпочтительный 5G</string>
+    <string name="network_mode_preferred_4g">Предпочтительный 4G</string>
+    <string name="network_mode_preferred_3g">Предпочтительный 3G</string>
+    <string name="network_mode_two_g_only">Только 2G</string>
+    <string name="network_mode_preferred_4g_summary">Использует 4G и отключает 5G.</string>
     <string name="network_mode_target_auto">Авто</string>
     <!-- Dhizuku -->
+    <string name="tools_dhizuku">Dhizuku</string>
     <string name="dhizuku_uninstall">Удалить</string>
     <string name="dhizuku_allowed_apps_revoke">Отозвать</string>
     <string name="dhizuku_suspend_filter_suspended">suspend</string>

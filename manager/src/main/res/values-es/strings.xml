@@ -515,7 +515,7 @@
     <string name="home_status_transport_label">Transporte</string>
     <string name="home_status_started_with">Actual</string>
     <string name="home_status_started_default">Predeterminado</string>
-    <string name="uid_label">UID (Identificador único)</string>
+    <string name="uid_label">UID</string>
     <string name="uid_name_format">(%1$s)</string>
     <string name="uid_name_root">root</string>
     <string name="uid_name_system">sistema</string>

@@ -821,6 +821,7 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="state_on">Be</string>
     <string name="state_off">Ki</string>
     <string name="settings_persist_adb_port">Tartsa meg az ADB portot újraindítás után</string>
+    <string name="adb_persist_refused">A módosítás nem sikerült. Ellenőrizze a kiválasztott módszer jogosultságait.</string>
     <string name="settings_persist_adb_port_summary">Minden újraindítás után nyitva tartja az ADB portot, így a Shizuku Wi-Fi vagy hotspot nélkül is elindulhat.</string>
     <string name="settings_persist_adb_port_ok">Az ADB port az újraindítás után nyitva marad</string>
     <string name="settings_persist_adb_port_refused">Az Android ezt elutasította. A Shizukunak rootként vagy rendszerfelhasználóként kell futnia.</string>
@@ -1555,6 +1556,7 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <!-- Network mode: the Labs screen and its quick settings tile. -->
     <string name="network_mode_target_auto">Automatikus</string>
     <!-- Dhizuku -->
+    <string name="dhizuku_limited_mode_message">A Shizuku-Next az eszköz tulajdonosa (Device Owner) helyett a fő profilod tulajdonosa (Profile Owner) lesz. Az Android ezt engedélyezi a Biztonságos mappa és más profilok mellett, és nem távolítja el őket.\n\nA Dhizuku-alkalmazások továbbra is elrejthetnek és felfüggeszthetnek alkalmazásokat, adhatnak engedélyeket és állíthatnak be korlátozásokat, de nem telepíthetnek alkalmazásokat csendben, és nem módosíthatják az eszközszintű beállításokat. Az Android kikapcsolja a fő profil biztonsági mentését, a Shizuku-Next megpróbálja azt visszakapcsolni.\n\nKísérleti funkció: Samsung telefonokon a folytatás előtt készíts biztonsági mentést a Biztonságos mappáról a Smart Switch segítségével.</string>
     <string name="dhizuku_uninstall">Eltávolítás</string>
     <string name="dhizuku_allowed_apps_revoke">Visszavonás</string>
     <string name="dhizuku_suspend_filter_suspended">Felfüggesztve</string>
