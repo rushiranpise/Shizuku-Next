@@ -1446,7 +1446,7 @@ private fun DebuggingActionButtons(
         SwitchButton(
             icon = Icons.Rounded.Usb,
             label = stringResource(R.string.home_switch_usb),
-            singleLineFallback = R.string.start_method_usb,
+            compactOnWatch = true,
             on = usbDebugging,
             onClick = onUsbDebugging
         )
@@ -1608,7 +1608,7 @@ private fun RowScope.SwitchButton(
     icon: ImageVector,
     label: String,
     on: Boolean,
-    @StringRes singleLineFallback: Int? = null,
+    compactOnWatch: Boolean = false,
     onClick: () -> Unit
 ) {
     Button(
@@ -1647,9 +1647,10 @@ private fun RowScope.SwitchButton(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // On a watch the icon can leave less than one word of usable width.
-            val compact = if (LocalConfiguration.current.screenWidthDp < 300) singleLineFallback else null
-            if (compact == null) {
+            // On a watch the USB icon can leave less than one word of usable width. The
+            // label still keeps its full text on two lines and shrinks to fit.
+            val compact = compactOnWatch && LocalConfiguration.current.screenWidthDp < 300
+            if (!compact) {
                 Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
             }
@@ -1657,15 +1658,11 @@ private fun RowScope.SwitchButton(
                 // The break goes after the first word rather than into the string: a
                 // translation keeps its own words, and the font shrinks only if one of
                 // those words still does not fit on its line.
-                text = when {
-                    compact != null -> stringResource(compact)
-                    '\n' in label -> label
-                    else -> label.replaceFirst(' ', '\n')
-                },
+                text = if ('\n' in label) label else label.replaceFirst(' ', '\n'),
                 // Both lines sit centred under each other, and the group is centred in the
                 // button by the row above.
                 textAlign = TextAlign.Center,
-                maxLines = if (compact != null) 1 else 2,
+                maxLines = 2,
                 fillWidth = false
             )
         }
