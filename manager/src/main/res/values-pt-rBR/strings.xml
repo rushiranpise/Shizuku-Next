@@ -1367,6 +1367,7 @@
     <string name="private_dns_state_on">Ligado</string>
     <string name="private_dns_off">Desligado</string>
     <string name="private_dns_auto">Modo Automático</string>
+    <string name="private_dns_profiles">Perfis DNS salvados</string>
     <string name="private_dns_current_custom">Atual: %1$s</string>
     <string name="private_dns_name">Nome</string>
     <string name="private_dns_save">Guardar</string>

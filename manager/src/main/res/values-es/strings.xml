@@ -448,7 +448,7 @@
     <string name="permission_history_granted">Permitido</string>
     <string name="permission_history_granted_once">Permitido una vez</string>
     <string name="permission_history_denied">Denegado</string>
-    <string name="permission_history_revoked">Revocadas</string>
+    <string name="permission_history_revoked">Revocado</string>
     <string name="log_count">%1$d líneas, últimas 24 horas</string>
     <string name="log_search_hint">Buscar en el registro</string>
     <string name="log_empty">No se ha registrado nada en las últimas 24 horas.</string>
