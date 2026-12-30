@@ -5,6 +5,7 @@ package moe.shizuku.manager.ui.screen
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -57,8 +60,11 @@ import moe.shizuku.manager.dhizuku.DhizukuAdminReceiver
 import moe.shizuku.manager.dhizuku.DhizukuGrants
 import moe.shizuku.manager.dhizuku.DhizukuMode
 import moe.shizuku.manager.dhizuku.OwnerActivation
+import moe.shizuku.manager.dhizuku.OwnershipTransfer
 import moe.shizuku.manager.ui.Detail
 import moe.shizuku.manager.ui.component.AppAlertDialog
+import moe.shizuku.manager.ui.component.AppIcon
+import moe.shizuku.manager.ui.component.ChoiceRow
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.SegmentedColumn
@@ -82,6 +88,10 @@ private sealed interface DhizukuDialog {
     data class OtherUsers(val others: List<String>) : DhizukuDialog
     object OtherUsersUnknown : DhizukuDialog
     object ConfirmClearOwner : DhizukuDialog
+    data class TransferTargets(val targets: List<OwnershipTransfer.Target>) : DhizukuDialog
+    object NoTransferTargets : DhizukuDialog
+    data class ConfirmTransfer(val target: OwnershipTransfer.Target) : DhizukuDialog
+    data class TransferFailure(val output: String) : DhizukuDialog
     object Help : DhizukuDialog
     data class Leftovers(val items: List<String>) : DhizukuDialog
     data class Failure(val output: String) : DhizukuDialog
@@ -177,6 +187,52 @@ fun DhizukuScreen(
     fun setupCommand(): String {
         val component = "${context.packageName}/${DhizukuAdminReceiver::class.java.name}"
         return "adb shell dpm set-device-owner $component"
+    }
+
+    fun chooseTransferTarget() {
+        if (busy || !state.active || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+        busy = true
+        val appContext = context.applicationContext
+        scope.launch {
+            val found =
+                withContext(Dispatchers.IO) {
+                    runCatching { OwnershipTransfer.targets(appContext) }
+                }
+            val failure = found.exceptionOrNull()
+            val targets = found.getOrNull()
+            busy = false
+            dialog =
+                when {
+                    failure != null ->
+                        DhizukuDialog.TransferFailure(
+                            failure.message ?: failure.javaClass.simpleName
+                        )
+                    targets.isNullOrEmpty() -> DhizukuDialog.NoTransferTargets
+                    else -> DhizukuDialog.TransferTargets(targets)
+                }
+        }
+    }
+
+    fun transferOwnership(target: OwnershipTransfer.Target) {
+        if (busy || !state.active || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+        busy = true
+        val appContext = context.applicationContext
+        scope.launch {
+            val failure =
+                withContext(Dispatchers.IO) {
+                    runCatching { OwnershipTransfer.transfer(appContext, target.component) }
+                        .exceptionOrNull()
+                }
+            busy = false
+            if (failure == null) {
+                DhizukuMode.onOwnerRemoved()
+                OwnerActivation.clearBaseline()
+                toast(context.getString(R.string.dhizuku_transfer_success, target.label), long = true)
+                refresh++
+            } else {
+                dialog = DhizukuDialog.TransferFailure(failure.message ?: failure.javaClass.simpleName)
+            }
+        }
     }
 
     fun copyCommand(command: String) {
@@ -303,6 +359,16 @@ fun DhizukuScreen(
                             }
                         }
                     } else {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            Button(
+                                modifier = Modifier.fillMaxWidth(),
+                                shapes = ButtonDefaults.shapes(),
+                                onClick = { chooseTransferTarget() },
+                                enabled = !busy
+                            ) {
+                                Text(stringResource(R.string.dhizuku_transfer_owner))
+                            }
+                        }
                         Button(
                             modifier = Modifier.fillMaxWidth(),
                             shapes = ButtonDefaults.shapes(),
@@ -513,6 +579,87 @@ fun DhizukuScreen(
                 onDismissRequest = { dialog = null },
                 title = { Text(stringResource(R.string.dhizuku_help_title)) },
                 text = { Text(stringResource(R.string.dhizuku_help_message)) },
+                confirmButton = {
+                    PillButton(onClick = { dialog = null }) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                }
+            )
+        }
+        is DhizukuDialog.TransferTargets -> {
+            AppAlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.dhizuku_transfer_owner)) },
+                text = {
+                    val targets = shown.targets
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.dhizuku_transfer_pick_message),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        )
+                        targets.forEach { target ->
+                            ChoiceRow(
+                                selected = false,
+                                label = target.label,
+                                supporting = target.component.packageName,
+                                leading = { AppIcon(target.component.packageName) },
+                                onClick = { dialog = DhizukuDialog.ConfirmTransfer(target) }
+                            )
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    PillButtonQuiet(onClick = { dialog = null }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                }
+            )
+        }
+        DhizukuDialog.NoTransferTargets -> {
+            AppAlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.dhizuku_transfer_none_title)) },
+                text = { Text(stringResource(R.string.dhizuku_transfer_none_message)) },
+                confirmButton = {
+                    PillButton(onClick = { dialog = null }) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                }
+            )
+        }
+        is DhizukuDialog.ConfirmTransfer -> {
+            AppAlertDialog(
+                onDismissRequest = { dialog = null },
+                title = {
+                    Text(stringResource(R.string.dhizuku_transfer_confirm_title, shown.target.label))
+                },
+                text = { Text(stringResource(R.string.dhizuku_transfer_confirm_message)) },
+                confirmButton = {
+                    PillButton(onClick = {
+                        dialog = null
+                        transferOwnership(shown.target)
+                    }) { Text(stringResource(R.string.dhizuku_transfer_action)) }
+                },
+                dismissButton = {
+                    PillButtonQuiet(onClick = { dialog = null }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                }
+            )
+        }
+        is DhizukuDialog.TransferFailure -> {
+            AppAlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.dhizuku_transfer_failed_title)) },
+                text = {
+                    Text(stringResource(R.string.dhizuku_transfer_failed_message, shown.output))
+                },
                 confirmButton = {
                     PillButton(onClick = { dialog = null }) {
                         Text(stringResource(android.R.string.ok))

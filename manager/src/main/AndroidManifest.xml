@@ -181,6 +181,12 @@
             <action android:name="android.accessibilityservice.AccessibilityService" />
         </intent>
 
+        <!-- Ownership transfer lists the installed device admin receivers that can take over;
+             without this the query returns only this app on Android 11+. -->
+        <intent>
+            <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+        </intent>
+
         <!--
             The module index is opened in the browser, and picking one means asking which
             activities answer CATEGORY_APP_BROWSER. From Android 11 a package this app cannot

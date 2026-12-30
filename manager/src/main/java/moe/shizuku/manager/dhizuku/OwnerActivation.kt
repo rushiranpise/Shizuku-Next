@@ -89,18 +89,35 @@ object OwnerActivation {
             ?.edit()
             ?.putStringSet(KEY_BASELINE, before.toSet())
             ?.apply()
-        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        return Result(output, enableBackupService(context))
+    }
+
+    /**
+     * Runs after another app transfers ownership to this app. Android has already moved the old
+     * owner's policies here; this app turns sharing on and makes sure backup is on again.
+     */
+    fun onOwnershipReceived(context: Context) {
+        DhizukuMode.onOwnerActivated()
+        // Limits already on the phone came with the old owner, so removing this owner later
+        // still reports anything left behind.
+        ShizukuSettings
+            .getPreferences()
+            ?.edit()
+            ?.putStringSet(KEY_BASELINE, emptySet<String>())
+            ?.apply()
+        enableBackupService(context)
+    }
+
+    /** Turns backup back on after ownership changes, and reports whether it is on. */
+    internal fun enableBackupService(context: Context): Boolean {
         // Both calls exist from Android 8.0. A missing method is an Error, which runCatching
         // does not catch, so the version is checked before either call.
-        val backupOn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            runCatching { dpm.setBackupServiceEnabled(component(context), true) }
-                .onFailure { Diag.warn("DhizukuActivation", "setBackupServiceEnabled after activation failed", it) }
-            // A Profile Owner may not be allowed to ask; unknown is not reported as off.
-            runCatching { dpm.isBackupServiceEnabled(component(context)) }.getOrDefault(true)
-        } else {
-            true
-        }
-        return Result(output, backupOn)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        runCatching { dpm.setBackupServiceEnabled(component(context), true) }
+            .onFailure { Diag.warn("DhizukuActivation", "setBackupServiceEnabled after activation failed", it) }
+        // A Profile Owner may not be allowed to ask; unknown is not reported as off.
+        return runCatching { dpm.isBackupServiceEnabled(component(context)) }.getOrDefault(true)
     }
 
     /** Limits set now that were not before activating (empty when nothing was left behind). */

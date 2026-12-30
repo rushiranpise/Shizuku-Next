@@ -1837,6 +1837,16 @@
     <string name="dhizuku_clear_owner_success">Device Owner removed</string>
     <string name="dhizuku_clear_profile_owner_success">Profile Owner removed</string>
     <string name="dhizuku_clear_owner_failure">Could not remove the owner</string>
+    <string name="dhizuku_transfer_owner">Transfer ownership</string>
+    <string name="dhizuku_transfer_pick_message">Choose the app that will take over. The app must support ownership transfer and be installed on this phone.</string>
+    <string name="dhizuku_transfer_none_title">No app can take ownership</string>
+    <string name="dhizuku_transfer_none_message">No installed app supports ownership transfer. Install or open an app such as OwnDroid or Dhizuku, then try again.</string>
+    <string name="dhizuku_transfer_confirm_title">Transfer ownership to %1$s?</string>
+    <string name="dhizuku_transfer_confirm_message">Shizuku-Next will no longer be the Device Owner or Profile Owner. The chosen app takes over its policies, and Dhizuku apps lose access until the new owner shares access.</string>
+    <string name="dhizuku_transfer_action">Transfer</string>
+    <string name="dhizuku_transfer_success">Ownership transferred to %1$s</string>
+    <string name="dhizuku_transfer_failed_title">Could not transfer ownership</string>
+    <string name="dhizuku_transfer_failed_message">Android said:\n\n%1$s</string>
     <string name="dhizuku_leftovers_check_failed">Could not check for leftover limits. Start Shizuku and try again.</string>
     <string name="dhizuku_clear_owner_leftovers_title">Some limits are still set</string>
     <string name="dhizuku_clear_owner_leftovers_message">Shizuku-Next is no longer the owner, but these are still set:\n\n%1$s\n\nRestart the phone and check again. A Samsung (Knox) flag that stays set may only clear with a factory reset.</string>
