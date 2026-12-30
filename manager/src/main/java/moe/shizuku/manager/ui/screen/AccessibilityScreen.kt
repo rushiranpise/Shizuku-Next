@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
 import android.widget.Toast
@@ -13,15 +15,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,6 +64,7 @@ import moe.shizuku.manager.ui.component.ExpressiveSwitch
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.WatchSearchField
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
 import moe.shizuku.manager.ui.theme.LocalWatch
 
 /** Which services the list is showing, the same two-chip filter its sibling lists use. */
@@ -91,6 +93,8 @@ fun AccessibilityScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var autoBoot by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(ServiceFilter.ALL) }
+    // The kind of app, from the same set of filters the other app lists use.
+    var kind by remember { mutableStateOf(ManageFilter.ALL) }
     var searchOpen by remember { mutableStateOf(false) }
 
     // The system accessibility screen can switch a service too, so this is read again whenever
@@ -143,11 +147,20 @@ fun AccessibilityScreen(bottomPadding: Dp, onBack: () -> Unit) {
     }
 
     val onCount = services.count { it.id in enabled }
-    val shown = remember(services, enabled, query, filter) {
+    val serviceKeys = remember(services) { services.map { it.firewallKey } }
+    val kinds = remember(services, launcherless) {
+        AppKinds.of(
+            services.map { AppKindRow(it.firewallKey, it.appInfo) },
+            launcherless
+        )
+    }
+
+    val shown = remember(services, enabled, kinds, query, filter, kind) {
+        val byKind = services.filter { kinds.matches(kind, it.firewallKey) }
         val byState = when (filter) {
-            ServiceFilter.ALL -> services
-            ServiceFilter.ON -> services.filter { it.id in enabled }
-            ServiceFilter.OFF -> services.filter { it.id !in enabled }
+            ServiceFilter.ALL -> byKind
+            ServiceFilter.ON -> byKind.filter { it.id in enabled }
+            ServiceFilter.OFF -> byKind.filter { it.id !in enabled }
         }
         val trimmed = query.trim()
         val searched = if (trimmed.isBlank()) {
@@ -164,8 +177,12 @@ fun AccessibilityScreen(bottomPadding: Dp, onBack: () -> Unit) {
         searched.sortedWith(compareBy({ it.id !in enabled }, { it.label.lowercase() }))
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        ExpressiveTopAppBar(
+            flexible = false,
             title = {
                 Column {
                     Text(
@@ -175,8 +192,8 @@ fun AccessibilityScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         } else {
                             MaterialTheme.typography.titleLarge
                         },
-                        maxLines = if (LocalWatch.current) 1 else Int.MAX_VALUE,
-                        overflow = if (LocalWatch.current) TextOverflow.Ellipsis else TextOverflow.Clip
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = if (!keepAlive) {
@@ -223,7 +240,7 @@ fun AccessibilityScreen(bottomPadding: Dp, onBack: () -> Unit) {
         // screen puts its own: a single row above the list, not a card in it.
         SegmentedCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
             ListItem(
-                headlineContent = { Text(stringResource(R.string.accessibility_boot)) },
+                content = { Text(stringResource(R.string.accessibility_boot)) },
                 supportingContent = if (!LocalWatch.current) {
                     { Text(stringResource(R.string.accessibility_boot_summary)) }
                 } else null,
@@ -237,7 +254,17 @@ fun AccessibilityScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         }
                     )
                 },
+                shapes = ListItemDefaults.shapes(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+            )
+        }
+
+        if (!LocalWatch.current) {
+            ManageKindFilterRow(
+                options = kinds.options(kind),
+                selected = kind,
+                count = { option -> kinds.count(option, serviceKeys) },
+                onClick = { kind = it }
             )
         }
 
@@ -318,13 +345,16 @@ fun AccessibilityScreen(bottomPadding: Dp, onBack: () -> Unit) {
             }
 
             if (loading) {
-                CenteredMessage { CircularProgressIndicator() }
+                CenteredMessage { CircularWavyProgressIndicator() }
             } else if (shown.isEmpty()) {
                 CenteredMessage {
                     Text(
                         text = stringResource(
-                            if (query.isNotBlank()) R.string.accessibility_no_match
-                            else R.string.accessibility_empty
+                            when {
+                                query.isNotBlank() -> R.string.accessibility_no_match
+                                kind != ManageFilter.ALL -> R.string.apps_filter_empty
+                                else -> R.string.accessibility_empty
+                            }
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center

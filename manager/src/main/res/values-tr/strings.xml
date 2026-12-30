@@ -251,7 +251,11 @@
     <string name="hiding_restart_on_open_summary">Listesindeki uygulamalar başlatıldıklarında kapatılıp yeniden açılır, böylece gizli ayarları okurlar. Düzenleme aşamasında olan bir uygulama, kaydetmediği verileri kaybeder.</string>
     <string name="hiding_restore_delay">Geri yükleme gecikmesi</string>
     <string name="hiding_restore_delay_summary">Bir uygulamadan çıktığınızda ayarları geri yüklemeden önce bekle. İlerlemenizi korumak için bekleme süresinde geri dönün. Anında geri yüklemek için 0\'a ayarlayın.</string>
-    <string name="hiding_restore_delay_value">%1$d sn</string>
+    <string name="hiding_restore_delay_current">Mevcut: %1$s</string>
+    <plurals name="hiding_restore_delay_value">
+        <item quantity="one">%1$d sn</item>
+        <item quantity="other">%1$d sn</item>
+    </plurals>
     <string name="hiding_restore_delay_range">Saniye (0-3600)</string>
     <string name="hiding_gate_kept">%1$d korundu</string>
     <string name="hiding_filter_hidden">Gizli</string>
@@ -734,7 +738,6 @@
     <string name="home_choose_start_method">Başlangıç yöntemini seç</string>
     <string name="home_next_start_method">Sonraki başlangıç: %1$s</string>
     <string name="home_root_not_detected">Root erişimi algılanmadı</string>
-    <string name="home_set_default_start_method">Varsayılan olarak ayarla</string>
     <string name="home_start_via_adb_command">ADB komutuyla başla</string>
     <string name="intents_adb_command">Bilgisayar ile başlat</string>
     <string name="intents_status_broadcast">Yayın akışı</string>

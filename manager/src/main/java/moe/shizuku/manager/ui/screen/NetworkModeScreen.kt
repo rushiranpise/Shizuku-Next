@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
 import android.widget.Toast
@@ -12,11 +14,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +51,7 @@ import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
 
 /**
  * The Network mode screen in Labs, with the matching quick settings tile.
@@ -191,8 +193,12 @@ fun NetworkModeScreen(bottomPadding: Dp, onBack: () -> Unit) {
         else -> ""
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        ExpressiveTopAppBar(
+            flexible = false,
             title = { Text(stringResource(R.string.tab_network_mode)) },
             windowInsets = watchTopAppBarInsets(),
             navigationIcon = {

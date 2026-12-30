@@ -231,7 +231,11 @@
     <string name="hiding_restart_on_open_summary">Le app presenti in un elenco vengono chiuse e riaperte quando le avvii, così leggono le impostazioni nascoste. Un\'app in fase di modifica perde ciò che non aveva salvato.</string>
     <string name="hiding_restore_delay">Ritardo ripristino</string>
     <string name="hiding_restore_delay_summary">Attendi prima di ripristinare le impostazioni quando lasci un\'app. Ritorna durante l\'attesa per mantenere i tuoi progressi. Imposta a 0 per ripristinare immediatamente.</string>
-    <string name="hiding_restore_delay_value">%1$d s</string>
+    <string name="hiding_restore_delay_current">Attuale: %1$s</string>
+    <plurals name="hiding_restore_delay_value">
+        <item quantity="one">%1$d s</item>
+        <item quantity="other">%1$d s</item>
+    </plurals>
     <string name="hiding_restore_delay_range">Secondi (0–3600)</string>
     <string name="hiding_gate_kept">%1$d mantenuti</string>
     <string name="hiding_filter_hidden">Nascosto</string>
@@ -714,7 +718,6 @@
     <string name="home_choose_start_method">Scegli metodo di avvio</string>
     <string name="home_next_start_method">Prossimo avvio: %1$s</string>
     <string name="home_root_not_detected">L\'accesso root non è stato rilevato</string>
-    <string name="home_set_default_start_method">Imposta come predefinito</string>
     <string name="home_start_via_adb_command">Avvia con comando ADB</string>
     <string name="intents_adb_command">Avvia tramite computer</string>
     <string name="intents_status_broadcast">Stato broadcast</string>

@@ -271,7 +271,11 @@
     <string name="hiding_restart_on_open_summary">التطبيقات الموجودة في القائمة تُغلق وتُفتح من جديد عند تشغيلها، وذلك لكي تتمكن من قراءة الإعدادات الخفية. ولذلك، فإن أي تطبيق كان قيد التعديل سيفقد البيانات التي لم يتم حفظها.</string>
     <string name="hiding_restore_delay">تأخير الاستعادة</string>
     <string name="hiding_restore_delay_summary">انتظر قبل استعادة الإعدادات عند مغادرة التطبيق. العودة أثناء الانتظار للحفاظ على تقدمك. تعيين إلى 0 للاستعادة على الفور.</string>
-    <string name="hiding_restore_delay_value">%1$d ث</string>
+    <string name="hiding_restore_delay_current">الحالي: %1$s</string>
+    <plurals name="hiding_restore_delay_value">
+        <item quantity="one">%1$d ث</item>
+        <item quantity="other">%1$d ث</item>
+    </plurals>
     <string name="hiding_restore_delay_range">ثوان (0-3600)</string>
     <string name="hiding_gate_kept">تم الإبقاء على %1$d</string>
     <string name="hiding_filter_hidden">مخفي</string>
@@ -803,7 +807,6 @@ intent:#Intent;action=android.intent.action.VIEW;data=https://example.com;end
     <string name="home_choose_start_method">اختر طريقة البدء</string>
     <string name="home_next_start_method">طريقة البدء القادمة: %1$s</string>
     <string name="home_root_not_detected">صلاحية \"root\" لم يتم رصدها بعد</string>
-    <string name="home_set_default_start_method">ضبط كأساسي</string>
     <string name="home_start_via_adb_command">شغل مع \"ADB Command\"</string>
     <string name="intents_adb_command">البدء عبر الكمبيوتر</string>
     <string name="intents_status_broadcast">حالة البث</string>

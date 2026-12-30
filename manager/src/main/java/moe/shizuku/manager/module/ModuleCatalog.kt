@@ -4,6 +4,8 @@ import android.os.Build
 import android.os.SystemClock
 import java.io.IOException
 import java.io.InputStream
+import java.net.Inet6Address
+import java.net.InetAddress
 import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -20,6 +22,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okhttp3.Dns
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -162,28 +165,123 @@ object ModuleCatalog {
      * module *is*, `module.prop` at the repository's root, read by the same parser the installer
      * uses. A repository that does not answer with one is not a module and is not listed.
      *
-     * The search API is unauthenticated here and rate limited to ten calls a minute, which a person
-     * browsing a list will never reach. The checks are not API calls at all: a `module.prop` is
-     * read from the raw host, which is a file server with no such limit, a few repositories at a
-     * time rather than all of them at once.
+     * The search API is unauthenticated here and rate limited to ten calls a minute, so the three
+     * searches run together and their answer is kept for a few minutes: reopening the screen
+     * normally spends no call at all, and [refresh] asks GitHub again. The checks are not API
+     * calls at all: a `module.prop` is read from the raw host, which is a file server with no such
+     * limit, a few repositories at a time rather than all of them at once.
+     *
+     * A topic the search refuses - a rate limit, or no route to GitHub - is filled from the
+     * community index at once, without waiting for the other searches: the index is a plain file
+     * with no rate limit and tags its repositories with the same topics. Only when every search
+     * and the index have nothing is a list from earlier in this run used, and only when that is
+     * missing too is the failure shown.
      */
-    suspend fun modules(topics: List<String> = MODULE_TOPICS): List<ModuleRepo> =
+    suspend fun modules(
+        topics: List<String> = MODULE_TOPICS,
+        refresh: Boolean = false,
+    ): List<ModuleRepo> =
         withContext(Dispatchers.IO) {
-            val answers = topics.map { topic -> runCatching { searchTopic(topic) } }
+            val cacheApplies = topics == MODULE_TOPICS
+            val cached = cachedModules
+            if (cacheApplies && !refresh && cached != null &&
+                cached.isFresh(SystemClock.elapsedRealtime())) {
+                return@withContext cached.value
+            }
 
-            // One topic failing is one topic's worth of modules missing; every one of them failing
-            // is the search being unavailable, and that is worth saying rather than showing an
-            // empty list.
-            if (answers.all { it.isFailure }) throw answers.first().exceptionOrNull() ?: return@withContext emptyList()
+            val answers = coroutineScope {
+                topics.map { topic ->
+                    async {
+                        try {
+                            Result.success(searchTopic(topic))
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Result.failure(e)
+                        }
+                    }
+                }.awaitAll()
+            }
 
-            val candidates = mergeModules(*answers.mapNotNull { it.getOrNull() }.toTypedArray())
-
-            candidates.chunked(MODULE_CHECKS_AT_ONCE).flatMap { chunk ->
-                coroutineScope {
-                    chunk.map { repo -> async { repo.takeIf { isModule(it) } } }.awaitAll()
+            val allFailed = answers.all { it.isFailure }
+            val allSucceeded = answers.all { it.isSuccess }
+            val fromIndex = if (allSucceeded) {
+                null
+            } else {
+                val missing = topics.filterIndexed { index, _ -> answers[index].isFailure }
+                try {
+                    indexModules(index(), missing)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
                 }
-            }.filterNotNull()
+            }
+
+            // The list can only be given up on when every search failed: one topic's answer is
+            // still a list, and one failed topic is filled from the index above or simply left
+            // out. A list from earlier answers before the failure is shown.
+            if (allFailed && fromIndex.isNullOrEmpty()) {
+                if (cacheApplies && cached != null) return@withContext cached.value
+                throw answers.firstNotNullOfOrNull { it.exceptionOrNull() }
+                    ?: ModuleCatalogException("The search could not be reached.")
+            }
+
+            val candidates = mergeModules(
+                *answers.mapNotNull { it.getOrNull() }.toTypedArray(),
+                fromIndex.orEmpty()
+            )
+            val (found, complete) = verifiedModules(candidates)
+            if (candidates.isNotEmpty() && found.isEmpty() && !complete) {
+                throw ModuleCatalogException("The module files could not be read. Try again in a little while.")
+            }
+            if (allFailed && found.isEmpty()) {
+                throw answers.firstNotNullOfOrNull { it.exceptionOrNull() }
+                    ?: ModuleCatalogException("The search could not be reached.")
+            }
+
+            // A complete answer is kept; one that had to fall back to the index is kept for less
+            // time, so the next open spends a search again once the rate limit has passed.
+            if (cacheApplies && complete) {
+                cachedModules = Cached(
+                    found,
+                    SystemClock.elapsedRealtime(),
+                    if (allSucceeded) MODULES_CACHE_MS else FALLBACK_CACHE_MS
+                )
+            }
+
+            found
         }
+
+    /**
+     * The repositories in [index] tagged with one of [topics], case-insensitively.
+     *
+     * The community index is a plain file over https with no rate limit, so it fills in whatever
+     * GitHub's search refuses. It lists only part of GitHub, so the answer can be shorter than a
+     * search would give.
+     */
+    internal fun indexModules(index: List<ModuleRepo>, topics: List<String>): List<ModuleRepo> {
+        val wanted = topics.map { it.lowercase() }.toSet()
+
+        return index.filter { repo -> repo.topics.any { it.lowercase() in wanted } }
+    }
+
+    /**
+     * The candidates that hold a module, and whether every candidate could be checked.
+     *
+     * A candidate that could not be read is left out, which is all this app can do with it; the
+     * flag is what stops an unreadable host from turning into an empty list kept for five minutes.
+     */
+    private suspend fun verifiedModules(candidates: List<ModuleRepo>): Pair<List<ModuleRepo>, Boolean> {
+        val checks = candidates.chunked(MODULE_CHECKS_AT_ONCE).flatMap { chunk ->
+            coroutineScope {
+                chunk.map { repo -> async { repo to isModule(repo) } }.awaitAll()
+            }
+        }
+
+        return checks.mapNotNull { (repo, holds) -> repo.takeIf { holds == true } } to
+            checks.all { (_, holds) -> holds != null }
+    }
 
     /**
      * The repositories of [lists], one entry per repository.
@@ -205,52 +303,111 @@ object ModuleCatalog {
             get("https://api.github.com/search/repositories?q=topic:$topic&sort=stars&per_page=50")
         ).items
 
-    /** Whether [repo] holds a module at its root, asked once per repository per run. */
-    private suspend fun isModule(repo: ModuleRepo): Boolean {
+    /** Whether [repo] holds a module at its root, or null when it could not be read. */
+    private suspend fun isModule(repo: ModuleRepo): Boolean? {
         val key = repo.fullName.lowercase()
         verified[key]?.let { return it }
 
-        val holds = holdsModule(repo)
-        verified[key] = holds
+        // A repository that could not be read is not remembered either way: a network failure is
+        // not the repository saying it has no module.
+        val holds = holdsModule(repo) ?: return null
 
+        verified[key] = holds
         return holds
     }
 
     /**
-     * Whether a `module.prop` at the repository's root reads as a module.
+     * Whether a `module.prop` at the repository's root reads as a module, or null when the
+     * repository could not be read.
      *
      * The file the format names, read by the format's own parser: an id that could have been a
      * directory name and a name to show are the whole of what a repository has to prove to be
      * listed. The branch is the repository's own, with the two conventions tried after it, because
      * a search answer does not always carry one.
      */
-    private suspend fun holdsModule(repo: ModuleRepo): Boolean {
+    private suspend fun holdsModule(repo: ModuleRepo): Boolean? {
         val branches = (listOf(repo.defaultBranch) + listOf("main", "master"))
             .filter { it.isNotBlank() }
             .distinct()
+        var unread = false
 
         for (branch in branches) {
-            val text = runCatching {
+            val text = try {
                 get("https://raw.githubusercontent.com/${repo.fullName}/$branch/module.prop")
-            }.getOrNull() ?: continue
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpStatusException) {
+                if (e.code == 404) continue
+                unread = true
+                continue
+            } catch (e: Exception) {
+                unread = true
+                continue
+            }
 
             return ModuleProp.parse(text) != null
         }
 
-        return false
+        return if (unread) null else false
     }
 
-    /** The newest release of [repoFullName], or null when it has never published one. */
+    /**
+     * The newest release of [repoFullName], or null when it has never published one.
+     *
+     * A release that was read is kept for the rest of the run: every card on the list asks for
+     * one, and scrolling back or reopening the screen must not spend the API's hourly calls again.
+     */
     suspend fun latestRelease(repoFullName: String): Release? =
         withContext(Dispatchers.IO) {
-            runCatching { json.decodeFromString<Release>(get("https://api.github.com/repos/$repoFullName/releases/latest")) }
-                .getOrNull()
+            val key = repoFullName.lowercase()
+            releaseCache[key]?.let { return@withContext it }
+
+            val release = try {
+                json.decodeFromString<Release>(get("https://api.github.com/repos/$repoFullName/releases/latest"))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            release?.also { releaseCache[key] = it }
         }
 
+    /**
+     * Resolves a host with its IPv4 addresses first.
+     *
+     * OkHttp tries a route's addresses one after another, each with the full connect timeout. On
+     * a network whose IPv6 route drops packets, a host with four AAAA records
+     * (raw.githubusercontent.com) held every request for the whole of that before IPv4 was even
+     * tried, which is what left the Find modules screen on its spinner for a minute. IPv4 first
+     * connects at once; an IPv6-only network still gets its IPv6 answer because then that is all
+     * there is.
+     */
+    private val ipv4FirstDns = object : Dns {
+        override fun lookup(hostname: String): List<InetAddress> =
+            Dns.SYSTEM.lookup(hostname).sortedBy { if (it is Inet6Address) 1 else 0 }
+    }
+
     private val client = OkHttpClient.Builder()
+        .dns(ipv4FirstDns)
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
+
+    /** A metadata request is a small answer; a stalled one must not hold a screen. */
+    private val metaClient = client.newBuilder()
+        .callTimeout(META_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        .build()
+
+    /** The community index is a 2.7 MB file: a slower connection needs longer than a small answer. */
+    private val indexClient = client.newBuilder()
+        .callTimeout(INDEX_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        .build()
+
+    /** A mirror is only a second chance: a dead one must not hold a screen on its spinner. */
+    private val mirrorClient = client.newBuilder()
+        .callTimeout(MIRROR_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        .build()
+
     private val httpsClient = client.newBuilder().followSslRedirects(false).build()
     private val appClient = httpsClient.newBuilder().callTimeout(8, TimeUnit.SECONDS)
         .addNetworkInterceptor { chain ->
@@ -264,8 +421,24 @@ object ModuleCatalog {
     private val json = Json { ignoreUnknownKeys = true }
     private val appReleaseJson = Json(json) { coerceInputValues = true }
 
+    /**
+     * The community index. Kept for a few minutes once read, so falling back to it on a rate
+     * limit does not download the file again on every open.
+     */
     suspend fun index(url: String = INDEX_URL): List<ModuleRepo> =
-        withContext(Dispatchers.IO) { json.decodeFromString(get(url)) }
+        withContext(Dispatchers.IO) {
+            if (url == INDEX_URL) {
+                val cached = cachedIndex
+                if (cached != null && cached.isFresh(SystemClock.elapsedRealtime())) {
+                    return@withContext cached.value
+                }
+            }
+            val loaded = json.decodeFromString<List<ModuleRepo>>(get(url, indexClient))
+            if (url == INDEX_URL) {
+                cachedIndex = Cached(loaded, SystemClock.elapsedRealtime(), INDEX_CACHE_MS)
+            }
+            loaded
+        }
 
     /** The releases of [repoFullName], newest first, as GitHub lists them. */
     suspend fun releases(repoFullName: String): List<Release> =
@@ -404,62 +577,60 @@ object ModuleCatalog {
      */
     internal suspend fun <T> stream(release: ModuleRepo.RepoRelease, consume: suspend (InputStream) -> T): T =
         withContext(Dispatchers.IO) {
-            var failure: Exception? = null
             val httpClient = if (release.fromGitHub) httpsClient else client
 
-            for (candidate in appDownloadUrls(release)) {
-                val response = try {
-                    open(candidate, httpClient)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    failure = e
-                    if (!canTryAnother(e)) break
-                    continue
-                }
-
-                return@withContext response.use { answer ->
-                    val body = answer.body
-                        ?: throw ModuleCatalogException("The download came back empty.")
-                    body.byteStream().use { stream -> consume(stream) }
-                }
+            onCandidates(release.apkUrl, appDownloadUrls(release)) { candidate, _ ->
+                open(candidate, httpClient)
+            }.use { answer ->
+                val body = answer.body
+                    ?: throw ModuleCatalogException("The download came back empty.")
+                body.byteStream().use { stream -> consume(stream) }
             }
-
-            throw failure ?: ModuleCatalogException("The download could not be reached.")
         }
 
     /** The bytes of an asset. A module is a few hundred kilobytes at most, so it is held whole. */
     suspend fun download(url: String): ByteArray =
         withContext(Dispatchers.IO) {
-            var failure: Exception? = null
-
-            for (candidate in candidateUrls(url)) {
-                try {
-                    return@withContext open(candidate).use { response ->
-                        response.body?.bytes()
-                            ?: throw ModuleCatalogException("The download came back empty.")
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    failure = e
-                    if (!canTryAnother(e)) break
+            onCandidates(url) { candidate, _ ->
+                open(candidate).use { response ->
+                    response.body?.bytes()
+                        ?: throw ModuleCatalogException("The download came back empty.")
                 }
             }
-
-            throw failure ?: ModuleCatalogException("The download could not be reached.")
         }
 
-    private fun get(url: String): String {
+    private fun get(url: String, directClient: OkHttpClient = metaClient): String =
+        onCandidates(url) { candidate, mirror ->
+            getOnce(candidate, if (mirror) mirrorClient else directClient)
+        }
+
+    /**
+     * Runs [block] on the direct URL first, then on each mirror not in cooldown, and answers the
+     * first success.
+     *
+     * A mirror that cannot be reached goes into cooldown so the next request does not wait on it
+     * again; one that answers with an HTTP error is reachable and is left alone.
+     */
+    private inline fun <T> onCandidates(
+        url: String,
+        candidates: List<String> = candidateUrls(url),
+        block: (candidate: String, mirror: Boolean) -> T,
+    ): T {
         var failure: Exception? = null
 
-        for (candidate in candidateUrls(url)) {
+        for (candidate in candidates) {
+            val mirror = candidate != url
+            if (mirror && isMirrorDown(candidate)) continue
+
             try {
-                return getOnce(candidate)
+                val answer = block(candidate, mirror)
+                if (mirror) markMirrorUp(candidate)
+                return answer
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 failure = e
+                if (mirror && e !is HttpStatusException) markMirrorDown(candidate)
                 if (!canTryAnother(e)) break
             }
         }
@@ -512,6 +683,24 @@ object ModuleCatalog {
     private fun isGitHubApi(url: String): Boolean =
         runCatching { URI(url).host?.lowercase() }.getOrNull() == "api.github.com"
 
+    private fun mirrorHost(url: String): String? =
+        runCatching { URI(url).host?.lowercase() }.getOrNull()
+
+    /** A mirror that failed a moment ago is skipped, so no request waits on it again. */
+    private fun isMirrorDown(candidate: String): Boolean {
+        val until = mirrorHost(candidate)?.let { mirrorDownUntil[it] } ?: return false
+        return SystemClock.elapsedRealtime() < until
+    }
+
+    private fun markMirrorDown(candidate: String) {
+        val host = mirrorHost(candidate) ?: return
+        mirrorDownUntil[host] = SystemClock.elapsedRealtime() + MIRROR_COOLDOWN_MS
+    }
+
+    private fun markMirrorUp(candidate: String) {
+        mirrorHost(candidate)?.let { mirrorDownUntil.remove(it) }
+    }
+
     /**
      * A 403 is both a rate limit and a refusal, and this app only asks for public resources, so
      * trying a mirror is worthwhile. A 404 or a bad request will be the same everywhere.
@@ -527,6 +716,40 @@ object ModuleCatalog {
 
     /** What each repository turned out to hold, so a refresh does not ask the same question twice. */
     private val verified = ConcurrentHashMap<String, Boolean>()
+
+    /** A value kept for [ttl] milliseconds after [at], read and replaced as one record. */
+    private class Cached<T>(val value: T, val at: Long, val ttl: Long) {
+        fun isFresh(now: Long): Boolean = now - at < ttl
+    }
+
+    /** The last complete list found for the default topics. */
+    @Volatile private var cachedModules: Cached<List<ModuleRepo>>? = null
+    private const val MODULES_CACHE_MS = 5 * 60_000L
+
+    /** How long a list that needed the index fallback is kept: short, so the search is asked again soon. */
+    private const val FALLBACK_CACHE_MS = 60_000L
+
+    /** The community index, kept for a few minutes for the fallbacks that need it. */
+    @Volatile private var cachedIndex: Cached<List<ModuleRepo>>? = null
+    private const val INDEX_CACHE_MS = 5 * 60_000L
+
+    /** Releases that were read, by repository name in lower case. */
+    private val releaseCache = ConcurrentHashMap<String, Release>()
+
+    /** How long a mirror that failed is skipped before it is tried again. */
+    private const val MIRROR_COOLDOWN_MS = 5 * 60_000L
+
+    /** How long a metadata request through the direct host may take from start to finish. */
+    private const val META_CALL_TIMEOUT_MS = 15_000L
+
+    /** How long the community index download may take from start to finish. */
+    private const val INDEX_CALL_TIMEOUT_MS = 45_000L
+
+    /** How long a metadata request through a mirror may take from start to finish. */
+    private const val MIRROR_CALL_TIMEOUT_MS = 6_000L
+
+    /** When each mirror may be tried again, by host. */
+    private val mirrorDownUntil = ConcurrentHashMap<String, Long>()
 
     private const val USER_AGENT = "Shizuku-Next"
 

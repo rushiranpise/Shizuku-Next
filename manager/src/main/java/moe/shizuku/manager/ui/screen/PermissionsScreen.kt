@@ -33,10 +33,9 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,6 +67,10 @@ import moe.shizuku.manager.start.PhantomProcessKiller
 import moe.shizuku.manager.start.StartMethodGuard
 import moe.shizuku.manager.start.openAppSettings
 import moe.shizuku.manager.ui.component.SegmentedCard
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
+import moe.shizuku.manager.ui.component.expressiveTopAppBarScroll
+import moe.shizuku.manager.ui.component.rememberExpressiveTopAppBarFlexible
+import moe.shizuku.manager.ui.component.rememberExpressiveTopAppBarScrollBehavior
 import moe.shizuku.manager.start.localHotspotPermission
 import moe.shizuku.manager.start.localNetworkPermission
 import moe.shizuku.manager.utils.SettingsHelper
@@ -168,8 +171,16 @@ fun PermissionsScreen(onBack: () -> Unit) {
     val writeSecureSettingsCommand =
         "adb shell pm grant ${context.packageName} android.permission.WRITE_SECURE_SETTINGS"
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
+    val topBarFlexible = rememberExpressiveTopAppBarFlexible()
+    val topBarScrollBehavior = rememberExpressiveTopAppBarScrollBehavior()
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .expressiveTopAppBarScroll(topBarScrollBehavior, topBarFlexible)
+    ) {
+        ExpressiveTopAppBar(
+            flexible = topBarFlexible,
+            scrollBehavior = topBarScrollBehavior,
             title = { Text(stringResource(R.string.settings_permissions)) },
             windowInsets = watchTopAppBarInsets(),
             navigationIcon = {

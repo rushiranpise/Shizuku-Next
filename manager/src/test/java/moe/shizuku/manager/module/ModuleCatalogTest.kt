@@ -126,6 +126,20 @@ class ModuleCatalogTest {
     }
 
     @Test
+    fun `the index fallback keeps the repositories tagged with a module topic`() {
+        val index = listOf(
+            repo("author/module").copy(topics = listOf("shizuku-modules")),
+            repo("author/app").copy(topics = listOf("shizuku")),
+            repo("author/next").copy(topics = listOf("Shizuku-Next-Modules"))
+        )
+
+        assertEquals(
+            listOf("author/module", "author/next"),
+            ModuleCatalog.indexModules(index, ModuleCatalog.MODULE_TOPICS).map { it.fullName }
+        )
+    }
+
+    @Test
     fun `non GitHub URLs are left alone`() {
         val url = "https://example.com/module.prop"
 

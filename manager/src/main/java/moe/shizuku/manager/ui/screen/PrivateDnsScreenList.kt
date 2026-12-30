@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
 import androidx.compose.foundation.layout.Arrangement
@@ -15,16 +17,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenu
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenuItem
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +54,8 @@ internal fun PrivateDnsTopBar(
     onExport: () -> Unit
 ) {
     var actionsMenu by remember { mutableStateOf(false) }
-    TopAppBar(
+    ExpressiveTopAppBar(
+        flexible = false,
         title = { Text(stringResource(R.string.tab_private_dns)) },
         windowInsets = watchTopAppBarInsets(),
         navigationIcon = {
@@ -74,23 +77,27 @@ internal fun PrivateDnsTopBar(
                         contentDescription = stringResource(R.string.private_dns_actions)
                     )
                 }
-                DropdownMenu(
+                ExpressiveDropdownMenu(
                     expanded = actionsMenu,
                     onDismissRequest = { actionsMenu = false }
                 ) {
-                    DropdownMenuItem(
+                    ExpressiveDropdownMenuItem(
                         text = { Text(stringResource(R.string.private_dns_import)) },
                         onClick = {
                             actionsMenu = false
                             onImport()
-                        }
+                        },
+                        index = 0,
+                        count = 2
                     )
-                    DropdownMenuItem(
+                    ExpressiveDropdownMenuItem(
                         text = { Text(stringResource(R.string.private_dns_export)) },
                         onClick = {
                             actionsMenu = false
                             onExport()
-                        }
+                        },
+                        index = 1,
+                        count = 2
                     )
                 }
             }
@@ -226,17 +233,17 @@ private fun UnsavedCurrentRow(
     enabled: Boolean,
     onSaveCurrent: () -> Unit
 ) {
-    Row(
+    // The button sits on its own line under the note: beside it, the note was squeezed into a
+    // narrow column and wrapped to several short lines around the pill.
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
             text = stringResource(R.string.private_dns_current_unsaved),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 4.dp)
+            modifier = Modifier.padding(horizontal = 4.dp)
         )
         PillButtonQuiet(
             onClick = onSaveCurrent,
@@ -352,19 +359,25 @@ private fun ProfileRow(
                             )
                         )
                     }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = onMenuDismiss) {
-                        DropdownMenuItem(
+                    ExpressiveDropdownMenu(expanded = menuOpen, onDismissRequest = onMenuDismiss) {
+                        ExpressiveDropdownMenuItem(
                             text = { Text(stringResource(R.string.private_dns_edit)) },
-                            onClick = onEdit
+                            onClick = onEdit,
+                            index = 0,
+                            count = 3
                         )
-                        DropdownMenuItem(
+                        ExpressiveDropdownMenuItem(
                             text = { Text(stringResource(R.string.private_dns_test)) },
                             enabled = testEnabled,
-                            onClick = onTest
+                            onClick = onTest,
+                            index = 1,
+                            count = 3
                         )
-                        DropdownMenuItem(
+                        ExpressiveDropdownMenuItem(
                             text = { Text(stringResource(R.string.private_dns_delete)) },
-                            onClick = onDelete
+                            onClick = onDelete,
+                            index = 2,
+                            count = 3
                         )
                     }
                 }

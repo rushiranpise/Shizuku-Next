@@ -1,15 +1,26 @@
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class
+)
+
 package moe.shizuku.manager.legacy
 
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.activity.compose.setContent
+import androidx.compose.material3.Text
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.window.DialogProperties
 import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.R
 import moe.shizuku.manager.app.AppActivity
-import moe.shizuku.manager.ktx.toHtml
-import rikka.html.text.HtmlCompat
+import moe.shizuku.manager.ui.component.AppAlertDialog
+import moe.shizuku.manager.ui.component.PillButton
+import moe.shizuku.manager.ui.component.PillButtonQuiet
+import moe.shizuku.manager.ui.component.stripHtmlTags
+import moe.shizuku.manager.ui.theme.ShizukuTheme
 
 class LegacyIsNotSupportedActivity : AppActivity() {
 
@@ -50,32 +61,54 @@ class LegacyIsNotSupportedActivity : AppActivity() {
         }
 
         val v3Support = ai.metaData?.getBoolean("moe.shizuku.client.V3_SUPPORT") == true
-        if (v3Support) {
-            MaterialAlertDialogBuilder(this)
-                    .setTitle(getString(R.string.dialog_requesting_legacy_title, label))
-                    .setMessage(getString(R.string.dialog_requesting_legacy_message, label).toHtml(HtmlCompat.FROM_HTML_OPTION_TRIM_WHITESPACE))
-                    .setPositiveButton(android.R.string.ok, null)
-                    .setNeutralButton(R.string.dialog_requesting_legacy_button_open_shizuku) { _, _ ->
-                        startActivity(Intent(this, MainActivity::class.java)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                    .setOnDismissListener {
-                        setResult(RESULT_ERROR)
-                        finish()
-                    }
-                    .setCancelable(false)
-                    .show()
+        val title = if (v3Support) {
+            getString(R.string.dialog_requesting_legacy_title, label)
         } else {
-            MaterialAlertDialogBuilder(this)
-                    .setTitle(getString(R.string.dialog_legacy_not_support_title, label))
-                    .setMessage(getString(R.string.dialog_legacy_not_support_message, label).toHtml(HtmlCompat.FROM_HTML_OPTION_TRIM_WHITESPACE))
-                    .setPositiveButton(android.R.string.ok, null)
-                    .setOnDismissListener {
-                        setResult(RESULT_ERROR)
-                        finish()
-                    }
-                    .setCancelable(false)
-                    .show()
+            getString(R.string.dialog_legacy_not_support_title, label)
         }
+        val message = if (v3Support) {
+            getString(R.string.dialog_requesting_legacy_message, label).stripHtmlTags()
+        } else {
+            getString(R.string.dialog_legacy_not_support_message, label).stripHtmlTags()
+        }
+
+        setContent {
+            ShizukuTheme {
+                AppAlertDialog(
+                    onDismissRequest = {},
+                    title = { Text(title) },
+                    text = { Text(message) },
+                    confirmButton = {
+                        PillButton(onClick = { closeWithError() }) {
+                            Text(stringResource(android.R.string.ok))
+                        }
+                    },
+                    dismissButton = if (v3Support) {
+                        {
+                            PillButtonQuiet(onClick = {
+                                startActivity(
+                                    Intent(this@LegacyIsNotSupportedActivity, MainActivity::class.java)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                                closeWithError()
+                            }) {
+                                Text(stringResource(R.string.dialog_requesting_legacy_button_open_shizuku))
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    properties = DialogProperties(
+                        dismissOnBackPress = false,
+                        dismissOnClickOutside = false
+                    )
+                )
+            }
+        }
+    }
+
+    private fun closeWithError() {
+        setResult(RESULT_ERROR)
+        finish()
     }
 }

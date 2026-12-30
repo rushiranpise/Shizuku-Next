@@ -2,7 +2,6 @@ package moe.shizuku.manager.ui.component
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -25,7 +24,7 @@ import androidx.compose.ui.unit.dp
 fun FeaturePlateIcon(icon: ImageVector, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.size(40.dp),
-        shape = RoundedCornerShape(10.dp),
+        shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.primaryContainer
     ) {
         Box(contentAlignment = Alignment.Center) {

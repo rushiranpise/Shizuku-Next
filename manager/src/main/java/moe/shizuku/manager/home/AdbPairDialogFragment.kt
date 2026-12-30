@@ -1,20 +1,60 @@
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class
+)
+
 package moe.shizuku.manager.home
 
 import android.annotation.SuppressLint
 import android.app.Application
 import android.app.Dialog
-import android.content.ActivityNotFoundException
 import android.content.DialogInterface
-import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Build.VERSION_CODES
 import android.os.Bundle
-import android.provider.Settings
 import android.view.Gravity
-import android.view.LayoutInflater
+import android.view.Window
+import android.view.WindowManager
 import android.widget.Toast
+import androidx.activity.ComponentDialog
 import androidx.annotation.RequiresApi
-import androidx.appcompat.app.AlertDialog
-import androidx.core.widget.doAfterTextChanged
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.activityViewModels
@@ -22,22 +62,22 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.*
-import moe.shizuku.manager.databinding.AdbPairDialogBinding
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
+import moe.shizuku.manager.ui.component.PillButton
+import moe.shizuku.manager.ui.component.PillButtonQuiet
+import moe.shizuku.manager.ui.theme.LocalWatch
+import moe.shizuku.manager.ui.theme.ShizukuTheme
+import moe.shizuku.manager.utils.EnvironmentUtils
 import moe.shizuku.manager.utils.SettingsHelper
-import moe.shizuku.manager.utils.SettingsPage
 import java.net.ConnectException
 
 @RequiresApi(VERSION_CODES.R)
 class AdbPairDialogFragment : DialogFragment() {
-
-    private lateinit var binding: AdbPairDialogBinding
 
     /** Run when the dialog closes, including a successful pairing. */
     var dismissAction: (() -> Unit)? = null
@@ -46,79 +86,39 @@ class AdbPairDialogFragment : DialogFragment() {
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val context = requireContext()
-        binding = AdbPairDialogBinding.inflate(LayoutInflater.from(context))
-
-        val builder = MaterialAlertDialogBuilder(context).apply {
-            setTitle(R.string.dialog_adb_pairing_title)
-            setView(binding.root)
-            setNegativeButton(android.R.string.cancel, null)
-            setPositiveButton(android.R.string.ok, null)
-        }
-        val dialog = builder.create()
+        // A ComponentDialog owns the lifecycle, so the ComposeView inside it can live in the
+        // dialog window without looking for owners on an activity view tree.
+        val dialog = ComponentDialog(context)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setCanceledOnTouchOutside(false)
-        dialog.setOnShowListener { onDialogShow(dialog) }
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+
+        val content = ComposeView(context).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindowOrReleasedFromPool)
+            setContent {
+                ShizukuTheme {
+                    AdbPairDialogPanel(
+                        viewModel = viewModel,
+                        onDismiss = { dismissAllowingStateLoss() }
+                    )
+                }
+            }
+        }
+        dialog.setContentView(content)
         return dialog
     }
 
-    private fun onDialogShow(dialog: AlertDialog) {
-        binding.pairingCode.editText!!.doAfterTextChanged {
-            binding.pairingCode.error = null
-        }
-
-        binding.pairingCode.error = null
-
-        binding.developerOptions.setOnClickListener {
-            SettingsHelper.launchOrHighlightWirelessDebugging(it.context)
-        }
-
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val context = it.context
-            val port = try {
-                binding.port.editText!!.text.toString().toInt()
-            } catch (e: Exception) {
-                -1
-            }
-            if (port > 65535 || port < 1) {
-                binding.port.error = context.getString(R.string.dialog_adb_invalid_port)
-                return@setOnClickListener
-            }
-
-            val password = binding.pairingCode.editText!!.text.toString()
-
-            viewModel.run(port, password)
-        }
-
-        // Discovery normally fills this in. When it finds nothing, the port shown in the
-        // system pairing dialog can be typed instead, so the field stays usable either way.
-        viewModel.port.observe(this) { port ->
-            val field = binding.port.editText!!
-            if (port > 0 && field.text.isNullOrEmpty()) {
-                field.setText(port.toString())
-            }
-        }
-    }
-
-    override fun onActivityCreated(savedInstanceState: Bundle?) {
-        super.onActivityCreated(savedInstanceState)
-
-        val context = requireContext()
-
-        viewModel.result.observe(this) {
-            if (it == null) {
-                dismissAllowingStateLoss()
+    override fun onStart() {
+        super.onStart()
+        dialog?.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            if (EnvironmentUtils.isWatch()) {
+                val metrics = resources.displayMetrics
+                val side = (minOf(metrics.widthPixels, metrics.heightPixels) - 48 * metrics.density).toInt()
+                setGravity(Gravity.CENTER)
+                setLayout(side, side)
             } else {
-                when (it) {
-                    is ConnectException -> {
-                        binding.port.error = context.getString(R.string.cannot_connect_port)
-                    }
-                    is AdbInvalidPairingCodeException -> {
-                        binding.pairingCode.error = context.getString(R.string.paring_code_is_wrong)
-                    }
-                    is AdbKeyException -> {
-                        Toast.makeText(context, context.getString(R.string.adb_error_key_store), Toast.LENGTH_LONG)
-                            .apply { setGravity(Gravity.CENTER, 0, 0) }.show()
-                    }
-                }
+                setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
             }
         }
     }
@@ -132,9 +132,166 @@ class AdbPairDialogFragment : DialogFragment() {
         super.onDismiss(dialog)
         dismissAction?.invoke()
     }
+}
 
-    override fun getDialog(): AlertDialog? {
-        return super.getDialog() as AlertDialog?
+/** Marker for a LiveData that has not produced a pairing result yet. */
+private val NoResult = Any()
+
+@Composable
+private fun AdbPairDialogPanel(
+    viewModel: ViewModel,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val watch = LocalWatch.current
+
+    var pairingCode by rememberSaveable { mutableStateOf("") }
+    var portText by rememberSaveable { mutableStateOf("") }
+    var codeError by remember { mutableStateOf<String?>(null) }
+    var portError by remember { mutableStateOf<String?>(null) }
+
+    // Discovery normally fills the port in. When it finds nothing, the port shown in the
+    // system pairing dialog can be typed instead, so the field stays usable either way.
+    val discoveredPort by viewModel.port.observeAsState()
+    LaunchedEffect(discoveredPort) {
+        val port = discoveredPort
+        if (port != null && port > 0 && portText.isEmpty()) {
+            portText = port.toString()
+        }
+    }
+
+    // A null result means pairing succeeded and the dialog can close; an error is shown on
+    // the field it belongs to. NoResult is the state before OK was ever pressed.
+    val result: Any? by viewModel.result.observeAsState(initial = NoResult)
+    LaunchedEffect(result) {
+        when (val value = result) {
+            NoResult -> Unit
+            null -> onDismiss()
+            is ConnectException -> portError = context.getString(R.string.cannot_connect_port)
+            is AdbInvalidPairingCodeException -> codeError = context.getString(R.string.paring_code_is_wrong)
+            is AdbKeyException -> Toast.makeText(
+                context,
+                context.getString(R.string.adb_error_key_store),
+                Toast.LENGTH_LONG
+            ).apply { setGravity(Gravity.CENTER, 0, 0) }.show()
+        }
+    }
+
+    fun submit() {
+        val port = portText.toIntOrNull() ?: -1
+        if (port > 65535 || port < 1) {
+            portError = context.getString(R.string.dialog_adb_invalid_port)
+            return
+        }
+        viewModel.run(port, pairingCode)
+    }
+
+    val content: @Composable (Modifier) -> Unit = { scrollModifier ->
+        Text(
+            stringResource(R.string.dialog_adb_pairing_title),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(Modifier.height(16.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(scrollModifier)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                stringResource(R.string.dialog_adb_pairing_message_manual),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(
+                onClick = { SettingsHelper.launchOrHighlightWirelessDebugging(context) },
+                shapes = ButtonDefaults.shapes()
+            ) {
+                Text(stringResource(R.string.adb_pairing_developer_options))
+            }
+            // The label shrinks to fit the field when the translation is long.
+            OutlinedTextField(
+                shape = OutlinedTextFieldDefaults.roundedShape,
+                value = pairingCode,
+                onValueChange = { value ->
+                    codeError = null
+                    pairingCode = value.filter { it.isDigit() }.take(6)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.dialog_adb_pairing_paring_code)) },
+                supportingText = codeError?.let { message -> { Text(message) } },
+                isError = codeError != null,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+            )
+            OutlinedTextField(
+                shape = OutlinedTextFieldDefaults.roundedShape,
+                value = portText,
+                onValueChange = { value ->
+                    portError = null
+                    portText = value.filter { it.isDigit() }.take(5)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.dialog_adb_port)) },
+                supportingText = portError?.let { message -> { Text(message) } },
+                isError = portError != null,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PillButtonQuiet(onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+            PillButton(onClick = { submit() }) {
+                Text(stringResource(android.R.string.ok))
+            }
+        }
+    }
+
+    if (watch) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            shape = MaterialTheme.shapes.largeIncreased,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(20.dp)
+            ) {
+                // Let the fields scroll while the buttons stay pinned at the bottom.
+                content(Modifier.weight(1f))
+            }
+        }
+    } else {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 32.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                modifier = Modifier
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth(),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 6.dp
+            ) {
+                Column(modifier = Modifier.padding(24.dp)) {
+                    // Wrap the fields when there is room and scroll them when there is not.
+                    content(Modifier.weight(1f, fill = false))
+                }
+            }
+        }
     }
 }
 
@@ -168,7 +325,7 @@ class ViewModel(application: Application) : AndroidViewModel(application) {
             val host = resolvedHost
 
             val key = try {
-                AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), "shizuku")
+                AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), AdbKey.KEY_NAME)
             } catch (e: Throwable) {
                 e.printStackTrace()
                 _result.postValue(AdbKeyException(e))

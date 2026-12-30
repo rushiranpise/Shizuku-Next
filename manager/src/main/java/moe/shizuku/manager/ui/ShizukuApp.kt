@@ -60,6 +60,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FlexibleBottomAppBar
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -1005,7 +1006,7 @@ private fun PhoneTabBar(
         0f to colors.secondaryContainer,
         1f to lerp(colors.secondaryContainer, colors.secondary, 0.12f)
     )
-    Row(
+    FlexibleBottomAppBar(
         modifier = Modifier
             .width(width)
             .height(height)
@@ -1034,8 +1035,14 @@ private fun PhoneTabBar(
                 }
                 drawContent()
             },
+        // The glass pill draws its own container, so the bar inside it stays transparent and
+        // keeps the same height animation as the bar compacts while scrolling.
+        containerColor = Color.Transparent,
+        contentColor = colors.onSurface,
+        contentPadding = PaddingValues(0.dp),
         horizontalArrangement = Arrangement.spacedBy(tabSpacing),
-        verticalAlignment = Alignment.CenterVertically
+        expandedHeight = height,
+        windowInsets = WindowInsets(0, 0, 0, 0)
     ) {
         val visualSelected = pillPosition.value.roundToInt().coerceIn(0, tabs.lastIndex)
         tabs.forEachIndexed { index, tab ->
@@ -1066,7 +1073,7 @@ private fun PhoneTabBar(
                 ),
                 // The bar draws one pill for the whole move. A checked fill here would draw
                 // a second highlight before that pill arrives.
-                colors = ToggleButtonDefaults.toggleButtonColors(
+                colors = ToggleButtonDefaults.colors(
                     containerColor = Color.Transparent,
                     contentColor = iconColor,
                     checkedContainerColor = Color.Transparent,

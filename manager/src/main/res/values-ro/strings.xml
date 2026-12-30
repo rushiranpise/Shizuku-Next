@@ -245,7 +245,11 @@
     <string name="hiding_restart_on_open_summary">Aplicațiile din listă sunt închise și redeschise atunci când le pornești, astfel încât acestea citesc setările ascunse. O aplicație care se afla în mijlocul unei operațiuni de editare pierde ceea ce nu a fost salvat.</string>
     <string name="hiding_restore_delay">Întârziere restaurare</string>
     <string name="hiding_restore_delay_summary">Așteaptă înainte de a restabili setările atunci când ieși dintr-o aplicație. Revino în timpul perioadei de așteptare pentru a-ți păstra progresul. Setează valoarea la 0 pentru a restabili imediat.</string>
-    <string name="hiding_restore_delay_value">%1$d s</string>
+    <string name="hiding_restore_delay_current">Actual: %1$s</string>
+    <plurals name="hiding_restore_delay_value">
+        <item quantity="one">%1$d s</item>
+        <item quantity="other">%1$d s</item>
+    </plurals>
     <string name="hiding_restore_delay_range">Secunde (0–3600)</string>
     <string name="hiding_gate_kept">%1$d păstrat</string>
     <string name="hiding_filter_hidden">Ascuns</string>
@@ -728,7 +732,6 @@
     <string name="home_choose_start_method">Alege metoda de pornire</string>
     <string name="home_next_start_method">Următoarea pornire: %1$s</string>
     <string name="home_root_not_detected">Accesul root nu a fost detectat</string>
-    <string name="home_set_default_start_method">Setează ca implicit</string>
     <string name="home_start_via_adb_command">Pornește cu comanda ADB</string>
     <string name="intents_adb_command">Pornește de pe calculator</string>
     <string name="intents_status_broadcast">Status transmisiune</string>

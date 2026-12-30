@@ -12,12 +12,40 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
+import moe.shizuku.manager.ui.component.IconButton
+import moe.shizuku.manager.ui.component.expressiveTopAppBarScroll
+import moe.shizuku.manager.ui.component.rememberExpressiveTopAppBarFlexible
+import moe.shizuku.manager.ui.component.rememberExpressiveTopAppBarScrollBehavior
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.topjohnwu.superuser.CallbackList
 import com.topjohnwu.superuser.Shell
 import java.io.File
@@ -41,11 +69,13 @@ import moe.shizuku.manager.adb.AdbPairingHelper
 import moe.shizuku.manager.adb.AdbStarter
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
-import moe.shizuku.manager.app.AppBarActivity
+import moe.shizuku.manager.app.AppActivity
 import moe.shizuku.manager.start.StartStatus
 import moe.shizuku.manager.start.StartStatusReporter
+import moe.shizuku.manager.ui.component.AppAlertDialog
+import moe.shizuku.manager.ui.component.PillButton
+import moe.shizuku.manager.ui.theme.ShizukuTheme
 import moe.shizuku.manager.utils.ShizukuStateMachine
-import moe.shizuku.manager.databinding.StarterActivityBinding
 import rikka.lifecycle.Resource
 import rikka.lifecycle.Status
 
@@ -80,20 +110,30 @@ private const val STAGE_EXTRA = "stage"
 private const val STAGE_AT_SHELL = "payload_reached_the_shell"
 private const val STAGE_AFTER_STARTER = "the_starter_returned"
 
-class StarterActivity : AppBarActivity() {
+class StarterActivity : AppActivity() {
 
     private val viewModel: ViewModel by viewModels()
 
+    private var outputText by mutableStateOf("")
+    private var errorRes by mutableStateOf<Int?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
 
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.setHomeAsUpIndicator(R.drawable.ic_close_24)
-
-        val binding = StarterActivityBinding.inflate(layoutInflater, rootView, true)
+        setContent {
+            ShizukuTheme {
+                StarterScreen(
+                    output = outputText,
+                    errorRes = errorRes,
+                    onClose = { finish() },
+                    onDismissError = { errorRes = null }
+                )
+            }
+        }
 
         viewModel.output.observe(this) {
-            val output = it.data!!.trim()
+            val output = it.data!!.trim().toString()
             if (output.endsWith(Starter.serviceStartedMessage)) {
                 window?.decorView?.postDelayed({
                     if (!isFinishing) finish()
@@ -134,13 +174,10 @@ class StarterActivity : AppBarActivity() {
                 }
 
                 if (message != 0) {
-                    MaterialAlertDialogBuilder(this)
-                        .setMessage(message)
-                        .setPositiveButton(android.R.string.ok, null)
-                        .show()
+                    errorRes = message
                 }
             }
-            binding.text1.text = output
+            outputText = output
         }
 
         viewModel.agentStopped = { agentWasStopped }
@@ -209,6 +246,61 @@ class StarterActivity : AppBarActivity() {
         const val EXTRA_IS_SYSTEM = "$EXTRA.IS_SYSTEM"
         const val EXTRA_SYSTEM_CUSTOM = "$EXTRA.SYSTEM_CUSTOM"
         const val EXTRA_PORT = "$EXTRA.PORT"
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StarterScreen(
+    output: String,
+    errorRes: Int?,
+    onClose: () -> Unit,
+    onDismissError: () -> Unit
+) {
+    val topBarFlexible = rememberExpressiveTopAppBarFlexible()
+    val topBarScrollBehavior = rememberExpressiveTopAppBarScrollBehavior()
+    Scaffold(
+        modifier = Modifier.expressiveTopAppBarScroll(topBarScrollBehavior, topBarFlexible),
+        topBar = {
+            ExpressiveTopAppBar(
+                flexible = topBarFlexible,
+                scrollBehavior = topBarScrollBehavior,
+                title = { Text(stringResource(R.string.starter)) },
+                navigationIcon = {
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Rounded.Close, contentDescription = null)
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            SelectionContainer {
+                Text(
+                    text = output,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+    }
+    if (errorRes != null) {
+        AppAlertDialog(
+            onDismissRequest = onDismissError,
+            text = { Text(stringResource(errorRes)) },
+            confirmButton = {
+                PillButton(onClick = onDismissError) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
+        )
     }
 }
 

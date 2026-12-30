@@ -229,7 +229,11 @@
     <string name="hiding_restart_on_open_summary">목록에 있는 앱을 실행하면 앱을 닫았다가 다시 열어, 숨기기가 적용된 설정값을 읽도록 합니다. 편집 중이던 앱은 저장하지 않은 내용을 잃게 됩니다.</string>
     <string name="hiding_restore_delay">복원 지연</string>
     <string name="hiding_restore_delay_summary">앱을 나갈 때 설정을 복원하기 전에 기다립니다. 대기 중에 돌아오면 진행 상태가 유지됩니다. 0으로 설정하면 즉시 복원합니다.</string>
-    <string name="hiding_restore_delay_value">%1$d초</string>
+    <string name="hiding_restore_delay_current">현재: %1$s</string>
+    <plurals name="hiding_restore_delay_value">
+        <item quantity="one">%1$d초</item>
+        <item quantity="other">%1$d초</item>
+    </plurals>
     <string name="hiding_restore_delay_range">초 (0–3600)</string>
     <string name="hiding_gate_kept">%1$d개 유지됨</string>
     <string name="hiding_filter_hidden">숨김</string>

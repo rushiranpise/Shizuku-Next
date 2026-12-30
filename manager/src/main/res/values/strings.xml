@@ -217,6 +217,7 @@
     <string name="rotation_gate_off">Off, %1$d configured</string>
     <string name="rotation_gate_disabled">Rotation is off</string>
     <string name="rotation_note">Auto follows the system rotation. Portrait and Landscape hold the display while the app is open and put it back when you leave.</string>
+    <string name="rotation_filter_not_configured">Not configured</string>
     <string name="rotation_filter_configured">Configured</string>
     <string name="rotation_empty">No apps have a rotation mode.</string>
     <string name="rotation_needs_shizuku">Start Shizuku to change rotation.</string>
@@ -245,7 +246,11 @@
     <string name="hiding_restart_on_open_summary">Apps on a list are closed and opened again when you start them, so they read the hidden settings. An app that was mid-edit loses what it had not saved.</string>
     <string name="hiding_restore_delay">Restore delay</string>
     <string name="hiding_restore_delay_summary">Wait before restoring settings when you leave an app. Return during the wait to keep your progress. Set to 0 to restore immediately.</string>
-    <string name="hiding_restore_delay_value">%1$d s</string>
+    <string name="hiding_restore_delay_current">Current: %1$s</string>
+    <plurals name="hiding_restore_delay_value">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
     <string name="hiding_restore_delay_range">Seconds (0–3600)</string>
     <string name="hiding_gate_kept">%1$d kept</string>
     <string name="hiding_filter_hidden">Hidden</string>
@@ -749,7 +754,6 @@
     <string name="home_choose_start_method">Choose startup method</string>
     <string name="home_next_start_method">Next startup: %1$s</string>
     <string name="home_root_not_detected">Root access has not been detected</string>
-    <string name="home_set_default_start_method">Set as default</string>
     <string name="home_start_via_adb_command">Start with ADB command</string>
     <string name="intents_adb_command">Start via Computer</string>
     <string name="intents_status_broadcast">Status broadcast</string>
@@ -1600,6 +1604,8 @@
     <string name="files_root_tmp">Tmp</string>
     <string name="files_root_root">Root</string>
     <string name="files_empty">Nothing in this folder.</string>
+    <string name="files_search">Search files</string>
+    <string name="files_no_match">No files match your search</string>
     <string name="files_all_hidden">Everything in this folder is hidden.</string>
     <string name="files_sort">Sort</string>
     <string name="files_sort_name">Sort by name</string>

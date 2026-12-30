@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -43,8 +42,14 @@ import androidx.compose.material.icons.outlined.LibraryBooks
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenu
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenuItem
+import moe.shizuku.manager.ui.component.AppSearchField
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
+import moe.shizuku.manager.ui.component.WatchSearchField
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -55,7 +60,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -84,11 +88,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -250,15 +250,11 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
 
     // Finding one line in a few thousand. The rows are kept and the matches marked rather than
     // filtered: in a dump, the line above the answer is usually part of the answer.
-    var searching by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    var searchOpen by remember { mutableStateOf(false) }
     var matchAt by remember { mutableIntStateOf(0) }
     var menuOpen by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
-    // Opening the search puts the caret in it, because a search box that has to be tapped
-    // after being opened is a search box with a step missing.
-    val searchFocus = remember { FocusRequester() }
-    LaunchedEffect(searching) { if (searching) runCatching { searchFocus.requestFocus() } }
 
     // Recomputed when the output grows or the query changes, and never per frame.
     // The size stops changing once the buffer trims at its cap, so the last line is part of the
@@ -266,6 +262,7 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
     // lines once the buffer was full.
     val printed = remember(lines.size, lines.lastOrNull()?.text) { lines.map { it.text } }
     val matches = remember(printed, searchQuery) { ShellOutput.matchingLines(printed, searchQuery) }
+    val activeMatch = if (matches.isEmpty()) -1 else matchAt.coerceIn(0, matches.lastIndex)
 
     // Writing the output out, through the system file picker: no storage permission, and the
     // file lands where the user chose rather than somewhere only this app can reach.
@@ -334,8 +331,8 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
 
     // A search that counted the matches without going to them would be a riddle, so each step
     // through them is a scroll.
-    LaunchedEffect(matchAt, matches) {
-        matches.getOrNull(matchAt)?.let { listState.animateScrollToItem(it) }
+    LaunchedEffect(activeMatch, matches) {
+        matches.getOrNull(activeMatch)?.let { listState.animateScrollToItem(it) }
     }
 
     LaunchedEffect(Unit) {
@@ -541,226 +538,169 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
             // cannot do without.
             .padding(bottom = bottomPadding)
     ) {
-        if (searching) {
-            // The search takes the bar rather than a row of its own: the title says nothing
-            // while you are looking for a line, and the space is worth more to the query.
-            TopAppBar(
-                title = {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it; matchAt = 0 },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(searchFocus),
-                        placeholder = { Text(stringResource(R.string.shell_search_hint)) },
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyMedium
+        ExpressiveTopAppBar(
+            flexible = false,
+            title = {
+                Column {
+                    Text(
+                        stringResource(R.string.shell_title),
+                        style = if (LocalWatch.current) {
+                            MaterialTheme.typography.titleSmall
+                        } else {
+                            MaterialTheme.typography.titleLarge
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                },
-                windowInsets = watchTopAppBarInsets(),
-                navigationIcon = {
-                    IconButton(onClick = { searching = false; searchQuery = "" }) {
+                    Text(
+                        text = when {
+                            backend == ShellBackend.ROOT ->
+                                stringResource(R.string.shell_backend_root_status)
+                            uid >= 0 -> stringResource(
+                                if (LocalWatch.current) R.string.shell_backend_shizuku_status_short
+                                else R.string.shell_backend_shizuku_status,
+                                uid
+                            )
+                            else -> stringResource(
+                                if (LocalWatch.current) R.string.shell_backend_offline_short
+                                else R.string.shell_backend_offline
+                            )
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            windowInsets = watchTopAppBarInsets(),
+            // An arrow only when this was opened from the Labs list: it used to be a tab,
+            // where the bar underneath was how you left, and it is a screen over the tabs
+            // now, so the arrow is the way back.
+            navigationIcon = {
+                if (onBack != null) {
+                    IconButton(onClick = onBack) {
                         Icon(
-                            Icons.Filled.Close,
-                            contentDescription = stringResource(R.string.shell_search_close)
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = null
                         )
-                    }
-                },
-                actions = {
-                    if (searchQuery.isNotBlank()) {
-                        Text(
-                            stringResource(
-                                R.string.shell_search_position,
-                                if (matches.isEmpty()) 0 else matchAt + 1,
-                                matches.size
-                            ),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        IconButton(
-                            onClick = { matchAt = (matchAt - 1 + matches.size) % matches.size },
-                            enabled = matches.isNotEmpty()
-                        ) {
-                            Icon(
-                                Icons.Filled.KeyboardArrowUp,
-                                contentDescription = stringResource(R.string.shell_search_previous)
-                            )
-                        }
-                        IconButton(
-                            onClick = { matchAt = (matchAt + 1) % matches.size },
-                            enabled = matches.isNotEmpty()
-                        ) {
-                            Icon(
-                                Icons.Filled.KeyboardArrowDown,
-                                contentDescription = stringResource(R.string.shell_search_next)
-                            )
-                        }
                     }
                 }
-            )
-        } else {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            stringResource(R.string.shell_title),
-                            style = if (LocalWatch.current) {
-                                MaterialTheme.typography.titleSmall
-                            } else {
-                                MaterialTheme.typography.titleLarge
-                            },
-                            maxLines = if (LocalWatch.current) 1 else Int.MAX_VALUE,
-                            overflow = if (LocalWatch.current) {
-                                TextOverflow.Ellipsis
-                            } else {
-                                TextOverflow.Clip
-                            }
-                        )
-                        Text(
-                            text = when {
-                                backend == ShellBackend.ROOT ->
-                                    stringResource(R.string.shell_backend_root_status)
-                                uid >= 0 -> stringResource(
-                                    if (LocalWatch.current) R.string.shell_backend_shizuku_status_short
-                                    else R.string.shell_backend_shizuku_status,
-                                    uid
-                                )
-                                else -> stringResource(
-                                    if (LocalWatch.current) R.string.shell_backend_offline_short
-                                    else R.string.shell_backend_offline
-                                )
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                windowInsets = watchTopAppBarInsets(),
-                // An arrow only when this was opened from the Labs list: it used to be a tab,
-                // where the bar underneath was how you left, and it is a screen over the tabs
-                // now, so the arrow is the way back.
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = null
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    // Always offered, because the most common thing to do with a shell is run
-                    // something copied from somewhere else, and that is the first thing you
-                    // want on an empty screen as much as on a full one.
-                    IconButton(onClick = { pasteFromClipboard() }) {
+            },
+            actions = {
+                // Always offered, because the most common thing to do with a shell is run
+                // something copied from somewhere else, and that is the first thing you
+                // want on an empty screen as much as on a full one.
+                IconButton(onClick = { pasteFromClipboard() }) {
+                    Icon(
+                        Icons.Filled.ContentPaste,
+                        contentDescription = stringResource(R.string.shell_paste)
+                    )
+                }
+                if (!LocalWatch.current && field.text.isNotBlank()) {
+                    IconButton(onClick = { naming = NameRequest(command = field.text.trim()) }) {
                         Icon(
-                            Icons.Filled.ContentPaste,
-                            contentDescription = stringResource(R.string.shell_paste)
+                            Icons.Outlined.BookmarkAdd,
+                            contentDescription = stringResource(R.string.shell_bookmark_save)
                         )
                     }
-                    if (!LocalWatch.current && field.text.isNotBlank()) {
-                        IconButton(onClick = { naming = NameRequest(command = field.text.trim()) }) {
-                            Icon(
-                                Icons.Outlined.BookmarkAdd,
-                                contentDescription = stringResource(R.string.shell_bookmark_save)
-                            )
-                        }
+                }
+                if (lines.isNotEmpty()) {
+                    // The rest are used often enough to keep, and rare enough not to hold a
+                    // place in the bar on a screen where the log wants the room.
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(
+                            Icons.Filled.MoreVert,
+                            contentDescription = stringResource(R.string.shell_more)
+                        )
                     }
-                    if (lines.isNotEmpty()) {
-                        if (!LocalWatch.current) {
-                            IconButton(onClick = { searching = true }) {
-                                Icon(
-                                    Icons.Filled.Search,
-                                    contentDescription = stringResource(R.string.shell_search)
-                                )
-                            }
-                        }
-                        // The rest are used often enough to keep, and rare enough not to hold a
-                        // place in the bar on a screen where the log wants the room.
-                        IconButton(onClick = { menuOpen = true }) {
-                            Icon(
-                                Icons.Filled.MoreVert,
-                                contentDescription = stringResource(R.string.shell_more)
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = menuOpen,
-                            onDismissRequest = { menuOpen = false }
-                        ) {
-                            if (LocalWatch.current) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.shell_search)) },
-                                    onClick = {
-                                        menuOpen = false
-                                        searching = true
-                                    }
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.shell_copy)) },
+                    ExpressiveDropdownMenu(
+                        expanded = menuOpen,
+                        onDismissRequest = { menuOpen = false }
+                    ) {
+                        val count = if (LocalWatch.current) 5 else 4
+                        val first = if (LocalWatch.current) 1 else 0
+                        if (LocalWatch.current) {
+                            ExpressiveDropdownMenuItem(
+                                text = { Text(stringResource(R.string.shell_search)) },
                                 onClick = {
                                     menuOpen = false
-                                    val text = ShellOutput.clipboardText(printed)
-                                    if (text == null) {
-                                        scope.launch {
-                                            feedback.showSnackbar(
-                                                context.getString(R.string.shell_copy_too_large)
-                                            )
-                                        }
-                                    } else {
-                                        val copied = try {
-                                            clipboard.setText(AnnotatedString(text))
-                                            true
-                                        } catch (e: Exception) {
-                                            Log.w(
-                                                AppConstants.TAG,
-                                                "Could not copy the shell output",
-                                                e
-                                            )
-                                            false
-                                        }
-                                        scope.launch {
-                                            feedback.showSnackbar(
-                                                context.getString(
-                                                    if (copied) {
-                                                        R.string.toast_copied_to_clipboard
-                                                    } else {
-                                                        R.string.shell_copy_failed
-                                                    }
-                                                )
-                                            )
-                                        }
-                                    }
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.shell_save_output)) },
-                                onClick = {
-                                    menuOpen = false
-                                    saveOutput.launch(defaultFileName())
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        stringResource(
-                                            if (expanded) R.string.shell_collapse
-                                            else R.string.shell_expand
-                                        )
-                                    )
+                                    searchOpen = !searchOpen
+                                    if (!searchOpen) searchQuery = ""
                                 },
-                                onClick = { menuOpen = false; expanded = !expanded }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.shell_clear)) },
-                                onClick = { menuOpen = false; lines.clear() }
+                                index = 0,
+                                count = count
                             )
                         }
+                        ExpressiveDropdownMenuItem(
+                            text = { Text(stringResource(R.string.shell_copy)) },
+                            index = first,
+                            count = count,
+                            onClick = {
+                                menuOpen = false
+                                val text = ShellOutput.clipboardText(printed)
+                                if (text == null) {
+                                    scope.launch {
+                                        feedback.showSnackbar(
+                                            context.getString(R.string.shell_copy_too_large)
+                                        )
+                                    }
+                                } else {
+                                    val copied = try {
+                                        clipboard.setText(AnnotatedString(text))
+                                        true
+                                    } catch (e: Exception) {
+                                        Log.w(
+                                            AppConstants.TAG,
+                                            "Could not copy the shell output",
+                                            e
+                                        )
+                                        false
+                                    }
+                                    scope.launch {
+                                        feedback.showSnackbar(
+                                            context.getString(
+                                                if (copied) {
+                                                    R.string.toast_copied_to_clipboard
+                                                } else {
+                                                    R.string.shell_copy_failed
+                                                }
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        )
+                        ExpressiveDropdownMenuItem(
+                            text = { Text(stringResource(R.string.shell_save_output)) },
+                            onClick = {
+                                menuOpen = false
+                                saveOutput.launch(defaultFileName())
+                            },
+                            index = first + 1,
+                            count = count
+                        )
+                        ExpressiveDropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(
+                                        if (expanded) R.string.shell_collapse
+                                        else R.string.shell_expand
+                                    )
+                                )
+                            },
+                            onClick = { menuOpen = false; expanded = !expanded },
+                            index = first + 2,
+                            count = count
+                        )
+                        ExpressiveDropdownMenuItem(
+                            text = { Text(stringResource(R.string.shell_clear)) },
+                            onClick = { menuOpen = false; lines.clear() },
+                            index = first + 3,
+                            count = count
+                        )
                     }
                 }
-            )
-        }
+            }
+        )
 
         Row(
             modifier = Modifier
@@ -770,6 +710,7 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             FilterChip(
+                shapes = FilterChipDefaults.shapes(),
                 selected = backend == ShellBackend.SHIZUKU,
                 onClick = { backend = ShellBackend.SHIZUKU },
                 enabled = shizukuRunning,
@@ -778,6 +719,7 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
             // Never disabled: a chip that cannot be pressed is also a chip that cannot ask
             // for root, and asking is what makes the root manager offer the grant.
             FilterChip(
+                shapes = FilterChipDefaults.shapes(),
                 selected = backend == ShellBackend.ROOT,
                 onClick = {
                     backend = ShellBackend.ROOT
@@ -818,7 +760,7 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .background(
                         MaterialTheme.colorScheme.surfaceContainerHighest,
-                        RoundedCornerShape(12.dp)
+                        MaterialTheme.shapes.small
                     )
                     .padding(16.dp)
             ) {
@@ -827,6 +769,63 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+
+        if (LocalWatch.current) {
+            if (searchOpen) {
+                WatchSearchField(
+                    query = searchQuery,
+                    hint = stringResource(R.string.shell_search_hint),
+                    onQuery = { searchQuery = it; matchAt = 0 }
+                )
+            }
+        } else {
+            AppSearchField(
+                query = searchQuery,
+                onQuery = { searchQuery = it; matchAt = 0 },
+                hint = stringResource(R.string.shell_search_hint)
+            )
+        }
+        if (searchQuery.isNotBlank() && (!LocalWatch.current || searchOpen)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    stringResource(
+                        R.string.shell_search_position,
+                        if (activeMatch < 0) 0 else activeMatch + 1,
+                        matches.size
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                IconButton(
+                    onClick = {
+                        if (activeMatch >= 0) {
+                            matchAt = (activeMatch - 1 + matches.size) % matches.size
+                        }
+                    },
+                    enabled = matches.isNotEmpty()
+                ) {
+                    Icon(
+                        Icons.Filled.KeyboardArrowUp,
+                        contentDescription = stringResource(R.string.shell_search_previous)
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        if (activeMatch >= 0) matchAt = (activeMatch + 1) % matches.size
+                    },
+                    enabled = matches.isNotEmpty()
+                ) {
+                    Icon(
+                        Icons.Filled.KeyboardArrowDown,
+                        contentDescription = stringResource(R.string.shell_search_next)
+                    )
+                }
             }
         }
 
@@ -844,8 +843,8 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
                     SelectionContainer {
                         OutputLineText(
                             line = line,
-                            query = if (searching) searchQuery else "",
-                            current = matches.getOrNull(matchAt) == index
+                            query = searchQuery,
+                            current = matches.getOrNull(activeMatch) == index
                         )
                     }
                 }
@@ -884,8 +883,8 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
         // suggestions for what is being typed once there is. The saved commands lead the row in
         // both a row that lost its way into them the moment something was typed would hide
         // the very command that was just saved.
-        // The tools give the log the whole screen when it is expanded: an output worth
-        // searching is an output worth reading without a chip row in the way.
+        // Expanded gives the log the whole screen: an output being read does not need a
+        // chip row in the way.
         if (!expanded) {
             Box(modifier = Modifier.fillMaxWidth().height(64.dp)) {
                 val offered = remember(field.text, suggestions) {
@@ -1192,7 +1191,7 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
                                 fill(bookmark.command)
                                 sheetOpen = false
                             },
-                            headlineContent = { Text(bookmark.name) },
+                            content = { Text(bookmark.name) },
                             supportingContent = {
                                 Text(
                                     bookmark.command,
@@ -1226,6 +1225,7 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
                                     }
                                 }
                             },
+                            shapes = ListItemDefaults.shapes(),
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                         )
                     }
@@ -1362,6 +1362,7 @@ private fun NameDialog(
         title = { Text(title) },
         text = {
             OutlinedTextField(
+                shape = OutlinedTextFieldDefaults.roundedShape,
                 value = name,
                 onValueChange = { name = it },
                 modifier = Modifier.fillMaxWidth(),
@@ -1418,6 +1419,7 @@ private fun PackagePickerDialog(
         text = {
             Column {
                 OutlinedTextField(
+                    shape = OutlinedTextFieldDefaults.roundedShape,
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(),
@@ -1443,7 +1445,7 @@ private fun PackagePickerDialog(
                             ListItem(
                                 modifier = Modifier.clickable { onPick(pi) },
                                 leadingContent = { AppIcon(pi) },
-                                headlineContent = { Text(appLabel(pm, pi)) },
+                                content = { Text(appLabel(pm, pi)) },
                                 supportingContent = {
                                     // The package and, for a work copy, the user it belongs
                                     // to: two rows of the same app are not the same app.
@@ -1453,6 +1455,7 @@ private fun PackagePickerDialog(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 },
+                                shapes = ListItemDefaults.shapes(),
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                             )
                         }

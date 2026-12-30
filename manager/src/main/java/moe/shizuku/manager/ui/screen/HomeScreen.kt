@@ -16,14 +16,15 @@ import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
-import moe.shizuku.manager.start.hasWriteSecureSettings
+import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -63,6 +64,9 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.material.icons.rounded.Wifi
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.Button
@@ -79,7 +83,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
+import moe.shizuku.manager.ui.component.expressiveTopAppBarScroll
+import moe.shizuku.manager.ui.component.rememberExpressiveTopAppBarFlexible
+import moe.shizuku.manager.ui.component.rememberExpressiveTopAppBarScrollBehavior
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -97,6 +104,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -113,7 +121,6 @@ import androidx.work.WorkManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ShizukuSettings.StartMethod
-import moe.shizuku.manager.ui.component.ChoiceRow
 import moe.shizuku.manager.Manifest
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
@@ -147,6 +154,10 @@ import moe.shizuku.manager.starter.Starter
 import moe.shizuku.manager.ui.component.AutoSizeText
 import moe.shizuku.manager.ui.component.ExpressiveCard
 import moe.shizuku.manager.ui.component.SegmentedColumn
+import moe.shizuku.manager.ui.theme.ExpressiveExtraSmallCorner
+import moe.shizuku.manager.ui.theme.ExpressiveLargeCorner
+import moe.shizuku.manager.ui.theme.ExpressiveMediumCorner
+import moe.shizuku.manager.ui.theme.ExpressiveSmallCorner
 import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 import moe.shizuku.manager.ui.component.SegmentedListItem
 import moe.shizuku.manager.ui.component.UpdateNotesDialog
@@ -193,8 +204,6 @@ fun HomeScreen(bottomPadding: Dp) {
     // configured Root method and Settings share this availability hint. Root stays selectable.
     val adbRootSupported = remember { AdbRoot.isSupported() }
     var defaultMethod by remember { mutableStateOf(ShizukuSettings.getStartMethod()) }
-    var noWifi by remember { mutableStateOf(ShizukuSettings.getForceWirelessDebugging()) }
-    val classicFallback by classicPortFallbackState(context)
     var startOnBoot by remember { mutableStateOf(ShizukuSettings.getStartOnBoot(context)) }
     var batteryPrompt by rememberSaveable { mutableStateOf(false) }
     var nextMethod by rememberSaveable(defaultMethod) { mutableStateOf<Int?>(null) }
@@ -220,8 +229,9 @@ fun HomeScreen(bottomPadding: Dp) {
         mutableStateOf(EnvironmentUtils.isWirelessDebuggingEnabled())
     }
     var hidingActive by remember { mutableStateOf(false) }
-    // Saved, so the section somebody opened is still open after a rotation.
-    var otherMethodsOpen by rememberSaveable { mutableStateOf(false) }
+    // Open by default while the server is stopped, so its start methods sit on the home
+    // screen without a tap. The screen folds them away once a start begins.
+    var otherMethodsOpen by rememberSaveable { mutableStateOf(true) }
     var selinuxRes by remember { mutableStateOf<Int?>(null) }
     var seccompRes by remember { mutableStateOf<Int?>(null) }
     var diagnostics by remember { mutableStateOf("") }
@@ -235,6 +245,20 @@ fun HomeScreen(bottomPadding: Dp) {
         }
     }
     val starting = startStatus is StartStatus.Starting || (!running && pendingAdbStart)
+    val stopped = !running && !starting
+
+    // The start methods drop down while Shizuku is stopped and fold away once a start is under
+    // way. A tap on the card can still fold them while stopped. The first frame keeps the saved
+    // choice, so a folded picker stays folded across rotation instead of reopening.
+    var stopStateSeen by remember { mutableStateOf(false) }
+    LaunchedEffect(stopped) {
+        if (stopStateSeen) {
+            otherMethodsOpen = stopped
+        } else {
+            stopStateSeen = true
+            if (!stopped) otherMethodsOpen = false
+        }
+    }
 
     // A start on a device that has not paired fails at the handshake. The pairing record says
     // where that stands before the attempt, so the wireless Start becomes a Pair button on a
@@ -485,9 +509,6 @@ fun HomeScreen(bottomPadding: Dp) {
     DisposableEffect(Unit) {
         val preferences = ShizukuSettings.getPreferences()
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == null || key == ShizukuSettings.Keys.KEY_FORCE_WIRELESS_DEBUGGING) {
-                noWifi = ShizukuSettings.getForceWirelessDebugging()
-            }
             if (key == null || key == ShizukuSettings.Keys.KEY_START_ON_BOOT) {
                 startOnBoot = ShizukuSettings.getStartOnBoot(context)
             }
@@ -535,9 +556,14 @@ fun HomeScreen(bottomPadding: Dp) {
             if (UpdateHelper.isCheckForUpdatesEnabled()) UpdateHelper.availableRelease() else null
         }.getOrNull()    }
 
+    val topBarFlexible = rememberExpressiveTopAppBarFlexible()
+    val topBarScrollBehavior = rememberExpressiveTopAppBarScrollBehavior()
+
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
+        ExpressiveTopAppBar(
             title = { Text(stringResource(R.string.app_name)) },
+            flexible = topBarFlexible,
+            scrollBehavior = topBarScrollBehavior,
             windowInsets = watchTopAppBarInsets(),
         )
 
@@ -545,6 +571,7 @@ fun HomeScreen(bottomPadding: Dp) {
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
+                .expressiveTopAppBarScroll(topBarScrollBehavior, topBarFlexible)
         ) {
             val listState = rememberLazyListState()
             LazyColumn(
@@ -677,6 +704,7 @@ fun HomeScreen(bottomPadding: Dp) {
                                 if (developerOptionsHidden) {
                                     Button(
                                         modifier = Modifier.fillMaxWidth(),
+                                        shapes = ButtonDefaults.shapes(),
                                         onClick = { turnDeveloperOptionsBackOn() },
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = MaterialTheme.colorScheme.error,
@@ -688,6 +716,7 @@ fun HomeScreen(bottomPadding: Dp) {
                                 } else if (failed.kind == StartFailureKind.WIFI) {
                                     Button(
                                         modifier = Modifier.fillMaxWidth(),
+                                        shapes = ButtonDefaults.shapes(),
                                         onClick = {
                                             runCatching {
                                                 context.startActivity(
@@ -700,12 +729,16 @@ fun HomeScreen(bottomPadding: Dp) {
                                             contentColor = MaterialTheme.colorScheme.onError
                                         )
                                     ) { Text(stringResource(R.string.action_connect_wifi)) }
-                                    TextButton(onClick = { showAdbCommand = true }) {
+                                    TextButton(
+                                        onClick = { showAdbCommand = true },
+                                        shapes = ButtonDefaults.shapes()
+                                    ) {
                                         Text(stringResource(R.string.home_start_via_adb_command))
                                     }
                                 } else if (failed.kind == StartFailureKind.PORT) {
                                     Button(
                                         modifier = Modifier.fillMaxWidth(),
+                                        shapes = ButtonDefaults.shapes(),
                                         onClick = {
                                             // Opens the port and starts over it; if that
                                             // needs Wi-Fi, the card comes back offering
@@ -726,6 +759,7 @@ fun HomeScreen(bottomPadding: Dp) {
                                     // the user can, and not everyone has adb to hand.
                                     Button(
                                         modifier = Modifier.fillMaxWidth(),
+                                        shapes = ButtonDefaults.shapes(),
                                         onClick = {
                                             runCatching {
                                                 SettingsPage.Developer.HighlightWirelessDebugging
@@ -740,6 +774,7 @@ fun HomeScreen(bottomPadding: Dp) {
                                 } else if (failed.kind == StartFailureKind.PAIRING) {
                                     Button(
                                         modifier = Modifier.fillMaxWidth(),
+                                        shapes = ButtonDefaults.shapes(),
                                         onClick = {
                                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                                                 // Pair without typing: the code is read out
@@ -757,6 +792,7 @@ fun HomeScreen(bottomPadding: Dp) {
 
                                 OutlinedButton(
                                     modifier = Modifier.fillMaxWidth(),
+                                    shapes = ButtonDefaults.shapes(),
                                     onClick = { StartStatusReporter.clear() },
                                     border = BorderStroke(
                                         1.dp,
@@ -793,6 +829,7 @@ fun HomeScreen(bottomPadding: Dp) {
                             ) {
                                 Button(
                                     modifier = Modifier.fillMaxWidth(),
+                                    shapes = ButtonDefaults.shapes(),
                                     onClick = {
                                         SettingsHelper.requestIgnoreBatteryOptimizationsPrivileged(context) {
                                             batteryIgnored = SettingsHelper.isIgnoringBatteryOptimizations(context)
@@ -835,16 +872,18 @@ fun HomeScreen(bottomPadding: Dp) {
             item {
                 // Fold the alternatives into the status card. Restart owns a running server,
                 // so choosing a one-time method is only useful while stopped.
-                val canChoose = !running && !starting
+                val canChoose = stopped
+                val toggle: (() -> Unit)? = if (canChoose) {
+                    { otherMethodsOpen = !otherMethodsOpen }
+                } else {
+                    null
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                    val toggle = Modifier.clickable(enabled = canChoose) { otherMethodsOpen = !otherMethodsOpen }
-                    Box(toggle) {
-                        StatusSummaryCard(running, canChoose, otherMethodsOpen, nextMethod,
-                            (startStatus as? StartStatus.Starting)?.method)
-                    }
+                    StatusSummaryCard(running, canChoose, otherMethodsOpen, nextMethod,
+                        (startStatus as? StartStatus.Starting)?.method, onClick = toggle)
                     if (canChoose && otherMethodsOpen) {
                         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                            Column(Modifier.padding(8.dp)) {
+                            Column(Modifier.padding(8.dp).selectableGroup()) {
                                 val methods = listOfNotNull(
                                     if (wirelessSupported) StartMethod.WIRELESS to Icons.Rounded.Wifi else null,
                                     StartMethod.USB to Icons.Rounded.Usb,
@@ -855,10 +894,11 @@ fun HomeScreen(bottomPadding: Dp) {
                                     // Root always names the method, even after a root start. The hash
                                     // matches the shell prompt. Restart has its own button below.
                                     val selected = startMethod == method
-                                    ChoiceRow(
-                                        selected, stringResource(startMethodLabelRes(method, full = true)),
+                                    MethodRow(
+                                        selected = selected,
+                                        label = stringResource(startMethodLabelRes(method, full = true)),
+                                        icon = icon,
                                         onClick = { nextMethod = method.takeUnless { it == defaultMethod } },
-                                        leading = { Icon(icon, null) },
                                         supporting = if (!selected) null else when (method) {
                                             // A USB start needs the classic port. On Android 11+ wireless
                                             // is another way in. Older devices need the computer command.
@@ -875,44 +915,18 @@ fun HomeScreen(bottomPadding: Dp) {
                                             else -> null
                                         }
                                     )
-                                    if (selected && method == StartMethod.WIRELESS) {
-                                        val enabled = noWifi || (classicFallback != null && context.hasWriteSecureSettings())
-                                        Row(
-                                            Modifier.fillMaxWidth().toggleable(noWifi, enabled, Role.Checkbox) {
-                                                setNoWifiStart(it, classicFallback == true)
-                                            }.padding(horizontal = 12.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                        ) {
-                                            Checkbox(noWifi, onCheckedChange = null, enabled = enabled)
-                                            Column {
-                                                Text(stringResource(R.string.settings_force_wireless_debugging))
-                                                if (!enabled) Text(stringResource(R.string.settings_needs_write_secure_settings),
-                                                    style = MaterialTheme.typography.bodySmall)
-                                            }
-                                        }
-                                    }
-                                    if (selected) Row(Modifier.align(Alignment.End)) {
-                                        if (method == StartMethod.WIRELESS) {
-                                            TextButton(onClick = { pairWireless() }) { Text(stringResource(R.string.action_pair)) }
-                                        }
-                                        if (method != defaultMethod) {
-                                            TextButton(onClick = { ShizukuSettings.setStartMethod(method) }) {
-                                                Text(stringResource(R.string.home_set_default_start_method))
-                                            }
-                                        }
-                                    }
                                 }
                                 // The computer command lives in a copyable dialog. It is not a
-                                // method the phone can execute on its own or save as the default.
-                                ChoiceRow(false, stringResource(R.string.home_start_via_adb_command),
-                                    onClick = { showAdbCommand = true }, leading = { Icon(Icons.Rounded.Computer, null) })
+                                // method the phone can execute on its own.
+                                ActionRow(
+                                    label = stringResource(R.string.home_start_via_adb_command),
+                                    icon = Icons.Rounded.Computer,
+                                    onClick = { showAdbCommand = true }
+                                )
                             }
                         }
                     }
-                    Box(toggle) {
-                        StatusFactsCard(running, uid, startMethodLabelRes(defaultMethod))
-                    }
+                    StatusFactsCard(running, uid, startMethodLabelRes(defaultMethod), onClick = toggle)
                 }
             }
 
@@ -1120,7 +1134,8 @@ fun HomeScreen(bottomPadding: Dp) {
  */
 @Composable
 private fun StatusSummaryCard(
-    running: Boolean, canChoose: Boolean, expanded: Boolean, nextMethod: Int?, pendingMethod: Int?
+    running: Boolean, canChoose: Boolean, expanded: Boolean, nextMethod: Int?, pendingMethod: Int?,
+    onClick: (() -> Unit)? = null
 ) {
     // A Root probe can still be waiting while the saved launch method belongs to an older run.
     val activeMethod = pendingMethod ?: ShizukuSettings.getRunningStartMethod()
@@ -1139,20 +1154,7 @@ private fun StatusSummaryCard(
     val shape = MaterialTheme.shapes.large
     val outlined = LocalAmoledTheme.current && !running
 
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (outlined) {
-                    Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-                } else {
-                    Modifier
-                }
-            ),
-        color = containerColor,
-        contentColor = contentColor,
-        shape = shape
-    ) {
+    val content: @Composable () -> Unit = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1219,6 +1221,15 @@ private fun StatusSummaryCard(
             }
         }
     }
+
+    StatusCardFrame(
+        onClick = onClick,
+        shape = shape,
+        color = containerColor,
+        contentColor = contentColor,
+        border = if (outlined) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+        content = content
+    )
 }
 
 /**
@@ -1230,7 +1241,8 @@ private fun StatusSummaryCard(
 private fun StatusFactsCard(
     running: Boolean,
     uid: Int,
-    @StringRes startMethodLabelRes: Int
+    @StringRes startMethodLabelRes: Int,
+    onClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val shape = MaterialTheme.shapes.large
@@ -1261,14 +1273,7 @@ private fun StatusFactsCard(
         )
     )
 
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, borderColor, shape),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = shape
-    ) {
+    val content: @Composable () -> Unit = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1296,6 +1301,15 @@ private fun StatusFactsCard(
             }
         }
     }
+
+    StatusCardFrame(
+        onClick = onClick,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, borderColor),
+        content = content
+    )
 }
 
 /**
@@ -1443,6 +1457,148 @@ private fun DebuggingActionButtons(
                 on = wirelessDebugging,
                 onClick = onWirelessDebugging
             )
+        }
+    }
+}
+
+/**
+ * One row of the start method picker: an expressive toggle button that keeps the row's icon,
+ * label and supporting text. Its corner tightens while pressed and the selected row carries
+ * the tinted checked container instead of a plain radio circle.
+ */
+@Composable
+private fun MethodRow(
+    selected: Boolean,
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    supporting: String? = null
+) {
+    ToggleButton(
+        checked = selected,
+        onCheckedChange = { onClick() },
+        // The picker is one-of-many: keep the expressive toggle look, but announce it as a
+        // radio choice rather than the checkbox role ToggleButton sets by default.
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { role = Role.RadioButton },
+        shapes = ToggleButtonShapes(
+            shape = MaterialTheme.shapes.small,
+            pressedShape = MaterialTheme.shapes.extraSmall,
+            checkedShape = MaterialTheme.shapes.small
+        ),
+        colors = ToggleButtonDefaults.colors(
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer
+        ),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            if (supporting != null) {
+                Text(supporting, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+/**
+ * The shape of a tappable card or row while pressed: its corner tightens from [resting] to
+ * [pressed], the same shape change Material's expressive controls make.
+ */
+@Composable
+private fun rememberPressedShape(
+    interactionSource: MutableInteractionSource,
+    resting: Dp,
+    pressed: Dp
+): Shape {
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (isPressed) pressed else resting,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>(),
+        label = "pressShape"
+    )
+    return RoundedCornerShape(corner)
+}
+
+/**
+ * A status card: static when [onClick] is null, and with the pressed corner morph when it can
+ * be tapped.
+ */
+@Composable
+private fun StatusCardFrame(
+    onClick: (() -> Unit)?,
+    shape: Shape,
+    color: Color,
+    contentColor: Color,
+    border: BorderStroke?,
+    content: @Composable () -> Unit
+) {
+    if (onClick != null) {
+        val interactionSource = remember { MutableInteractionSource() }
+        Surface(
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth(),
+            shape = rememberPressedShape(
+                interactionSource,
+                resting = ExpressiveLargeCorner,
+                pressed = ExpressiveMediumCorner
+            ),
+            color = color,
+            contentColor = contentColor,
+            border = border,
+            interactionSource = interactionSource,
+            content = content
+        )
+    } else {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (border != null) Modifier.border(border, shape) else Modifier),
+            color = color,
+            contentColor = contentColor,
+            shape = shape,
+            content = content
+        )
+    }
+}
+
+/**
+ * A one-off action inside the start method picker, such as the copyable ADB command. It keeps
+ * the picker row layout but is a plain button, not a toggle that never stays checked.
+ */
+@Composable
+private fun ActionRow(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Surface(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { role = Role.Button },
+        shape = rememberPressedShape(
+            interactionSource,
+            resting = ExpressiveSmallCorner,
+            pressed = ExpressiveExtraSmallCorner
+        ),
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        interactionSource = interactionSource
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(label, style = MaterialTheme.typography.bodyLarge)
         }
     }
 }

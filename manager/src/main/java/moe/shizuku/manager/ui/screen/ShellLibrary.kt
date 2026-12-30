@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
 import androidx.compose.foundation.clickable
@@ -20,12 +22,13 @@ import androidx.compose.material.icons.outlined.Search
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -62,6 +65,7 @@ internal fun LibrarySheet(
         val matches = ShellCommands.search(query)
         Column(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
             OutlinedTextField(
+                shape = OutlinedTextFieldDefaults.roundedShape,
                 value = query,
                 onValueChange = onQueryChange,
                 modifier = Modifier
@@ -90,7 +94,7 @@ internal fun LibrarySheet(
                     items(matches, key = { it.command }) { entry ->
                         ListItem(
                             modifier = Modifier.clickable { onPick(entry) },
-                            headlineContent = {
+                            content = {
                                 Text(
                                     entry.command,
                                     fontFamily = FontFamily.Monospace,
@@ -100,6 +104,7 @@ internal fun LibrarySheet(
                             supportingContent = {
                                 Text(entry.description, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             },
+                            shapes = ListItemDefaults.shapes(),
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                         )
                     }
@@ -153,6 +158,7 @@ internal fun VariablesDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedTextField(
+                            shape = OutlinedTextFieldDefaults.roundedShape,
                             value = values[name].orEmpty(),
                             onValueChange = { onValueChange(name, it) },
                             modifier = Modifier.weight(1f),

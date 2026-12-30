@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
 import android.widget.Toast
@@ -18,15 +20,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,6 +55,7 @@ import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedCard
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.runShellCommand
 
@@ -196,8 +201,12 @@ fun DisplayScreen(bottomPadding: Dp, onBack: () -> Unit) {
         run(what, command(number))
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        ExpressiveTopAppBar(
+            flexible = false,
             title = { Text(stringResource(R.string.tab_display)) },
             windowInsets = watchTopAppBarInsets(),
             navigationIcon = {
@@ -427,6 +436,7 @@ private fun RefreshControl(
                     color = MaterialTheme.colorScheme.error
                 )
                 OutlinedTextField(
+                    shape = OutlinedTextFieldDefaults.roundedShape,
                     value = field,
                     onValueChange = onFieldChange,
                     modifier = Modifier.fillMaxWidth(),
@@ -442,6 +452,7 @@ private fun RefreshControl(
                 ) {
                     rates.forEach { rate ->
                         FilterChip(
+                            shapes = FilterChipDefaults.shapes(),
                             selected = currentRate == rate,
                             onClick = { onPick(rate) },
                             enabled = enabled,
@@ -456,11 +467,19 @@ private fun RefreshControl(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (rates.isEmpty()) {
-                    Button(onClick = onApplyManual, enabled = enabled) {
+                    Button(
+                        onClick = onApplyManual,
+                        enabled = enabled,
+                        shapes = ButtonDefaults.shapes()
+                    ) {
                         Text(stringResource(R.string.display_apply))
                     }
                 }
-                TextButton(onClick = onReset, enabled = enabled) {
+                TextButton(
+                    onClick = onReset,
+                    enabled = enabled,
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text(stringResource(R.string.display_reset))
                 }
             }
@@ -501,6 +520,7 @@ private fun DisplayControl(
                 fontFamily = FontFamily.Monospace
             )
             OutlinedTextField(
+                shape = OutlinedTextFieldDefaults.roundedShape,
                 value = field,
                 onValueChange = onFieldChange,
                 modifier = Modifier.fillMaxWidth(),
@@ -513,10 +533,18 @@ private fun DisplayControl(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(onClick = onApply, enabled = applyEnabled) {
+                Button(
+                    onClick = onApply,
+                    enabled = applyEnabled,
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text(stringResource(R.string.display_apply))
                 }
-                TextButton(onClick = onReset, enabled = applyEnabled) {
+                TextButton(
+                    onClick = onReset,
+                    enabled = applyEnabled,
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text(stringResource(R.string.display_reset))
                 }
             }

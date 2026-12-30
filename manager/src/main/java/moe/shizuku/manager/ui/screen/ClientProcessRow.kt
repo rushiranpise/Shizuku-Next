@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
 import androidx.compose.foundation.layout.padding
@@ -23,12 +25,13 @@ import moe.shizuku.manager.authorization.ClientProcessInfo
 fun ClientProcessRow(process: ClientProcessInfo, onStop: () -> Unit) {
     ListItem(
         modifier = Modifier.padding(start = 16.dp),
-        headlineContent = {
+        content = {
             Text(stringResource(R.string.apps_process_pid, process.pid))
         },
         trailingContent = {
             FilledIconButton(
                 onClick = onStop,
+                shapes = IconButtonDefaults.shapes(shape = IconButtonDefaults.filledShape),
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError
@@ -40,6 +43,7 @@ fun ClientProcessRow(process: ClientProcessInfo, onStop: () -> Unit) {
                 )
             }
         },
+        shapes = ListItemDefaults.shapes(),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent)
     )
 }

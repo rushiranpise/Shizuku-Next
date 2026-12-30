@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
 import android.content.pm.PackageInfo
@@ -15,13 +17,12 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -66,6 +67,7 @@ import moe.shizuku.manager.ui.component.WatchSearchField
 import moe.shizuku.manager.ui.theme.LocalWatch
 import moe.shizuku.manager.ui.component.appLabel
 import moe.shizuku.manager.ui.component.packageLine
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.UserHandleCompat
 
@@ -94,6 +96,8 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var searchOpen by remember { mutableStateOf(false) }
     var showOnlyForced by remember { mutableStateOf(false) }
+    // The kind of app, from the same set of filters the other app lists use.
+    var kind by remember { mutableStateOf(ManageFilter.ALL) }
     var version by remember { mutableIntStateOf(0) }
     var running by remember { mutableStateOf(ShizukuStateMachine.isRunning()) }
     var gateOn by remember { mutableStateOf(ForceDark.isEnabled()) }
@@ -168,8 +172,16 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
         onDispose { ShizukuStateMachine.removeListener(listener) }
     }
 
-    val shown = remember(apps, forced, query, showOnlyForced, sort.order, sort.keepInPlace) {
-        val byState = if (showOnlyForced) apps.filter { it.firewallKey() in forced } else apps
+    val appKeys = remember(apps) { apps.map { it.firewallKey() } }
+    val kinds = remember(apps) {
+        AppKinds.of(apps.map { it.toAppKindRow() })
+    }
+
+    val shown = remember(
+        apps, forced, kinds, query, showOnlyForced, kind, sort.order, sort.keepInPlace
+    ) {
+        val byKind = apps.filter { kinds.matches(kind, it.firewallKey()) }
+        val byState = if (showOnlyForced) byKind.filter { it.firewallKey() in forced } else byKind
         val trimmed = query.trim()
         val searched = if (trimmed.isBlank()) {
             byState
@@ -203,8 +215,12 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        ExpressiveTopAppBar(
+            flexible = false,
             title = {
                 Column {
                     Text(
@@ -214,8 +230,8 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         } else {
                             MaterialTheme.typography.titleLarge
                         },
-                        maxLines = if (LocalWatch.current) 1 else Int.MAX_VALUE,
-                        overflow = if (LocalWatch.current) TextOverflow.Ellipsis else TextOverflow.Clip
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = if (!gateOn) {
@@ -262,7 +278,7 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
         SegmentedCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
             ListItem(
-                headlineContent = { Text(stringResource(R.string.force_dark_system_theme)) },
+                content = { Text(stringResource(R.string.force_dark_system_theme)) },
                 trailingContent = {
                     ExpressiveSwitch(
                         checked = systemTheme,
@@ -280,6 +296,7 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         }
                     )
                 },
+                shapes = ListItemDefaults.shapes(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             )
         }
@@ -288,6 +305,18 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
         // preserve, and the per-app switches on it are one of the reasons to come back to a mode
         // that is off.
         val contentAlpha = if (gateOn) 1f else GateOffAlpha
+
+        if (!LocalWatch.current) {
+            // Every app on this list can be opened, so Hidden is not a kind it can show.
+            ManageKindFilterRow(
+                options = kinds.options(kind, hiddenAvailable = false),
+                selected = kind,
+                count = { option -> kinds.count(option, appKeys) },
+                modifier = Modifier.alpha(contentAlpha),
+                enabled = gateOn,
+                onClick = { kind = it }
+            )
+        }
 
         AppFilterRow(modifier = Modifier.alpha(contentAlpha)) {
             AppFilterChip(
@@ -396,6 +425,12 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
                             showOnlyForced -> Text(
                                 text = stringResource(R.string.force_dark_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                textAlign = TextAlign.Center
+                            )
+
+                            kind != ManageFilter.ALL -> Text(
+                                text = stringResource(R.string.apps_filter_empty),
                                 style = MaterialTheme.typography.bodyMedium,
                                 textAlign = TextAlign.Center
                             )

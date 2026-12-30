@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.component
 
 import androidx.compose.foundation.border
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -188,13 +191,12 @@ fun SegmentedListItem(
     if (!centerSlots) {
         ListItem(
             modifier = clickable,
-            headlineContent = headlineContent,
-            supportingContent = supportingContent,
             leadingContent = leadingContent,
             trailingContent = resolvedTrailing,
-            colors = androidx.compose.material3.ListItemDefaults.colors(
-                containerColor = androidx.compose.ui.graphics.Color.Transparent
-            )
+            supportingContent = supportingContent,
+            shapes = ListItemDefaults.shapes(),
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            content = headlineContent
         )
         return
     }

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
 import android.content.pm.ApplicationInfo
@@ -25,15 +27,16 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sort
 import moe.shizuku.manager.ui.component.AppAlertDialog
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenu
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenuItem
+import moe.shizuku.manager.ui.component.ExpressiveSelectableMenuItem
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -44,6 +47,7 @@ import moe.shizuku.manager.ui.component.TelevisionRefreshButton
 import moe.shizuku.manager.ui.component.ExpressiveSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -57,6 +61,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -425,8 +431,12 @@ fun AppsScreen(
     }
 
     val listState = rememberLazyListState()
+    // This tab keeps the single-row top bar; the title does not fold on scroll.
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
     Column(modifier = Modifier.fillMaxSize()) {
         if (selectionMode && LocalWatch.current) {
             TopAppBar(
@@ -448,30 +458,36 @@ fun AppsScreen(
                         IconButton(onClick = { selectionMenu = true }) {
                             Icon(Icons.Filled.MoreVert, contentDescription = null)
                         }
-                        DropdownMenu(
+                        ExpressiveDropdownMenu(
                             expanded = selectionMenu,
                             onDismissRequest = { selectionMenu = false }
                         ) {
-                            DropdownMenuItem(
+                            ExpressiveDropdownMenuItem(
                                 text = { Text(stringResource(R.string.app_management_action_select_all)) },
                                 onClick = {
                                     selected = shown.map { it.rowKey() }.toSet()
                                     selectionMenu = false
-                                }
+                                },
+                                index = 0,
+                                count = 3
                             )
-                            DropdownMenuItem(
+                            ExpressiveDropdownMenuItem(
                                 text = { Text(stringResource(R.string.app_management_action_grant)) },
                                 onClick = {
                                     pendingBatch = true
                                     selectionMenu = false
-                                }
+                                },
+                                index = 1,
+                                count = 3
                             )
-                            DropdownMenuItem(
+                            ExpressiveDropdownMenuItem(
                                 text = { Text(stringResource(R.string.app_management_action_revoke)) },
                                 onClick = {
                                     pendingBatch = false
                                     selectionMenu = false
-                                }
+                                },
+                                index = 2,
+                                count = 3
                             )
                         }
                     }
@@ -487,7 +503,10 @@ fun AppsScreen(
                     }
                 },
                 actions = {
-                    PillButtonQuiet(onClick = { pendingBatch = true }) {
+                    PillButtonQuiet(
+                        onClick = { pendingBatch = true },
+                        modifier = Modifier.padding(end = 8.dp)
+                    ) {
                         Text(stringResource(R.string.app_management_action_grant))
                     }
                     PillButtonQuiet(onClick = { pendingBatch = false }) {
@@ -500,16 +519,18 @@ fun AppsScreen(
                                 contentDescription = stringResource(R.string.apps_selection_menu)
                             )
                         }
-                        DropdownMenu(
+                        ExpressiveDropdownMenu(
                             expanded = selectionMenu,
                             onDismissRequest = { selectionMenu = false }
                         ) {
-                            DropdownMenuItem(
+                            ExpressiveDropdownMenuItem(
                                 text = { Text(stringResource(R.string.app_management_action_select_all)) },
                                 onClick = {
                                     selected = shown.map { it.rowKey() }.toSet()
                                     selectionMenu = false
-                                }
+                                },
+                                index = 0,
+                                count = 1
                             )
                         }
                     }
@@ -550,15 +571,17 @@ fun AppsScreen(
                                 }
                             )
                         }
-                        DropdownMenu(
+                        ExpressiveDropdownMenu(
                             expanded = filterMenu,
                             onDismissRequest = { filterMenu = false }
                         ) {
-                            ManageFilter.entries.filter {
+                            val kinds = ManageFilter.entries.filter {
                                 hasWork || it == kind ||
                                     (it != ManageFilter.PERSONAL && it != ManageFilter.WORK)
-                            }.forEach { option ->
-                                val count = when (option) {
+                            }
+                            val count = kinds.size + 2
+                            kinds.forEachIndexed { index, option ->
+                                val optionCount = when (option) {
                                     ManageFilter.ALL -> all.size
                                     ManageFilter.USER -> userPackages.size
                                     ManageFilter.SYSTEM -> systemPackages.size
@@ -567,7 +590,8 @@ fun AppsScreen(
                                     ManageFilter.PERSONAL -> personalCount
                                     ManageFilter.WORK -> all.size - personalCount
                                 }
-                                DropdownMenuItem(
+                                ExpressiveSelectableMenuItem(
+                                    selected = kind == option,
                                     text = {
                                         Text(
                                             stringResource(
@@ -580,16 +604,19 @@ fun AppsScreen(
                                                     ManageFilter.PERSONAL -> R.string.manage_filter_personal
                                                     ManageFilter.WORK -> R.string.manage_filter_work
                                                 }
-                                            ) + "  " + count
+                                            ) + "  " + optionCount
                                         )
                                     },
                                     onClick = {
                                         kind = option
                                         filterMenu = false
-                                    }
+                                    },
+                                    index = index,
+                                    count = count
                                 )
                             }
-                            DropdownMenuItem(
+                            ExpressiveSelectableMenuItem(
+                                selected = filter == AppFilter.GRANTED,
                                 text = {
                                     Text(
                                         stringResource(R.string.apps_filter_granted) +
@@ -603,9 +630,12 @@ fun AppsScreen(
                                         AppFilter.GRANTED
                                     }
                                     filterMenu = false
-                                }
+                                },
+                                index = kinds.size,
+                                count = count
                             )
-                            DropdownMenuItem(
+                            ExpressiveSelectableMenuItem(
+                                selected = filter == AppFilter.REVOKED,
                                 text = {
                                     Text(
                                         stringResource(R.string.apps_filter_revoked) +
@@ -619,7 +649,9 @@ fun AppsScreen(
                                         AppFilter.REVOKED
                                     }
                                     filterMenu = false
-                                }
+                                },
+                                index = kinds.size + 1,
+                                count = count
                             )
                         }
                     }
@@ -627,12 +659,14 @@ fun AppsScreen(
                         IconButton(onClick = { moreMenu = true }) {
                             Icon(Icons.Filled.MoreVert, contentDescription = null)
                         }
-                        DropdownMenu(
+                        ExpressiveDropdownMenu(
                             expanded = moreMenu,
                             onDismissRequest = { moreMenu = false }
                         ) {
+                            val sortStart = if (shown.isNotEmpty()) 1 else 0
+                            val count = sortStart + 3
                             if (shown.isNotEmpty()) {
-                                DropdownMenuItem(
+                                ExpressiveDropdownMenuItem(
                                     text = {
                                         Text(stringResource(R.string.app_management_toggle_all))
                                     },
@@ -644,36 +678,45 @@ fun AppsScreen(
                                             }
                                             pendingToggleAll = !allGranted
                                         }
-                                    }
+                                    },
+                                    index = 0,
+                                    count = count
                                 )
                             }
-                            DropdownMenuItem(
+                            ExpressiveDropdownMenuItem(
                                 text = { Text(stringResource(R.string.app_management_sort_last_added)) },
                                 onClick = {
                                     sort.order = SortOrder.RECENTLY_INSTALLED
                                     moreMenu = false
-                                }
+                                },
+                                index = sortStart,
+                                count = count
                             )
-                            DropdownMenuItem(
+                            ExpressiveDropdownMenuItem(
                                 text = { Text(stringResource(R.string.app_management_sort_updated)) },
                                 onClick = {
                                     sort.order = SortOrder.RECENTLY_UPDATED
                                     moreMenu = false
-                                }
+                                },
+                                index = sortStart + 1,
+                                count = count
                             )
-                            DropdownMenuItem(
+                            ExpressiveDropdownMenuItem(
                                 text = { Text(stringResource(R.string.app_management_sort_alphabetical)) },
                                 onClick = {
                                     sort.order = SortOrder.ALPHABETICAL
                                     moreMenu = false
-                                }
+                                },
+                                index = sortStart + 2,
+                                count = count
                             )
                         }
                     }
                 }
             )
         } else {
-            TopAppBar(
+            ExpressiveTopAppBar(
+                flexible = false,
                 title = { Text(stringResource(R.string.tab_apps)) },
                 windowInsets = watchTopAppBarInsets(),
                 actions = {
@@ -694,18 +737,27 @@ fun AppsScreen(
                     IconButton(onClick = { sortMenu = true }) {
                         Icon(Icons.Filled.Sort, contentDescription = null)
                     }
-                    DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                        DropdownMenuItem(
+                    ExpressiveDropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                        ExpressiveSelectableMenuItem(
+                            selected = sort.order == SortOrder.RECENTLY_INSTALLED,
                             text = { Text(stringResource(R.string.app_management_sort_last_added)) },
-                            onClick = { sort.order = SortOrder.RECENTLY_INSTALLED; sortMenu = false }
+                            onClick = { sort.order = SortOrder.RECENTLY_INSTALLED; sortMenu = false },
+                            index = 0,
+                            count = 3
                         )
-                        DropdownMenuItem(
+                        ExpressiveSelectableMenuItem(
+                            selected = sort.order == SortOrder.RECENTLY_UPDATED,
                             text = { Text(stringResource(R.string.app_management_sort_updated)) },
-                            onClick = { sort.order = SortOrder.RECENTLY_UPDATED; sortMenu = false }
+                            onClick = { sort.order = SortOrder.RECENTLY_UPDATED; sortMenu = false },
+                            index = 1,
+                            count = 3
                         )
-                        DropdownMenuItem(
+                        ExpressiveSelectableMenuItem(
+                            selected = sort.order == SortOrder.ALPHABETICAL,
                             text = { Text(stringResource(R.string.app_management_sort_alphabetical)) },
-                            onClick = { sort.order = SortOrder.ALPHABETICAL; sortMenu = false }
+                            onClick = { sort.order = SortOrder.ALPHABETICAL; sortMenu = false },
+                            index = 2,
+                            count = 3
                         )
                     }
                 }
@@ -716,17 +768,21 @@ fun AppsScreen(
         // rounded shape and a quieter outline, so this reads as "search" at a glance
         // instead of as a box someone put a magnifier in.
         // Same two rows as the app-ops and Labs lists: what kind of app it is on one row,
-        // then Shizuku's own question on a row of its own. The kind row scrolls sideways:
-        // with the profile filters there are more than fit.
+        // then Shizuku's own question on a row of its own. The kind filters share the width
+        // so the row fits inside the screen; with a work profile (or a large font) the chips
+        // wrap onto the next line instead of hanging off the edge.
         // Filter first, search within it: the two answer different questions and the search
         // box alone cannot say "only what is granted".
         if (!LocalWatch.current) {
-            AppFilterRow(scrollable = true) {
-                ManageFilter.entries.filter {
-                    hasWork || it == kind ||
-                        (it != ManageFilter.PERSONAL && it != ManageFilter.WORK)
-                }.forEach { option ->
-                    val count = when (option) {
+            val kinds = ManageFilter.entries.filter {
+                hasWork || it == kind ||
+                    (it != ManageFilter.PERSONAL && it != ManageFilter.WORK)
+            }
+            ManageKindFilterRow(
+                options = kinds,
+                selected = kind,
+                count = { option ->
+                    when (option) {
                         ManageFilter.ALL -> all.size
                         ManageFilter.USER -> userPackages.size
                         ManageFilter.SYSTEM -> systemPackages.size
@@ -735,25 +791,9 @@ fun AppsScreen(
                         ManageFilter.PERSONAL -> personalCount
                         ManageFilter.WORK -> all.size - personalCount
                     }
-                    AppFilterChip(
-                        label = stringResource(
-                            when (option) {
-                                ManageFilter.ALL -> R.string.manage_filter_all
-                                ManageFilter.USER -> R.string.manage_filter_user
-                                ManageFilter.SYSTEM -> R.string.manage_filter_system
-                                ManageFilter.DISABLED -> R.string.manage_filter_disabled
-                                ManageFilter.HIDDEN -> R.string.manage_filter_hidden
-                                ManageFilter.PERSONAL -> R.string.manage_filter_personal
-                                ManageFilter.WORK -> R.string.manage_filter_work
-                            }
-                        ),
-                        count = count,
-                        selected = kind == option,
-                        fill = false,
-                        onClick = { kind = option }
-                    )
-                }
-            }
+                },
+                onClick = { kind = it }
+            )
 
             AppFilterRow {
                 AppFilterChip(
@@ -823,24 +863,26 @@ fun AppsScreen(
                     text = pi.packageLine(),
                     headlineContent = { Text(appLabel(pm, pi)) },
                     // A selected row tints its card, so a multi-select pass reads at a
-                    // glance instead of needing the checkbox to be spotted each time.
+                    // glance.
                     cardColor = if (selectionMode && isSelected) {
                         MaterialTheme.colorScheme.secondaryContainer
                     } else {
                         MaterialTheme.colorScheme.surfaceContainerHigh
                     },
-                    modifier = Modifier.combinedClickable(
-                        onClick = {
-                            if (selectionMode) {
+                    modifier = Modifier
+                        .combinedClickable(
+                            onClick = {
+                                if (selectionMode) {
+                                    selected = if (isSelected) selected - rowKey else selected + rowKey
+                                } else {
+                                    updateGrant(pi, !granted)
+                                }
+                            },
+                            onLongClick = {
                                 selected = if (isSelected) selected - rowKey else selected + rowKey
-                            } else {
-                                updateGrant(pi, !granted)
                             }
-                        },
-                        onLongClick = {
-                            selected = if (isSelected) selected - rowKey else selected + rowKey
-                        }
-                    ),
+                        )
+                        .semantics { if (selectionMode) this.selected = isSelected },
                     leadingContent = { AppIcon(pi) },
                     chips = {
                         // The process count comes first when there is one, then the same
@@ -872,9 +914,7 @@ fun AppsScreen(
                         null
                     }
                 ) {
-                    if (selectionMode) {
-                        Checkbox(checked = isSelected, onCheckedChange = null)
-                    } else {
+                    if (!selectionMode) {
                         ExpressiveSwitch(
                             checked = granted,
                             onCheckedChange = { checked -> updateGrant(pi, checked) }
@@ -905,6 +945,7 @@ fun AppsScreen(
                         )
                         Button(
                             modifier = Modifier.padding(top = 12.dp),
+                            shapes = ButtonDefaults.shapes(),
                             onClick = {
                                 ShizukuReceiverStarter.start(context, userInitiated = true, reason = "apps-screen")
                             }

@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
+import moe.shizuku.manager.ui.theme.LocalWatch
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -43,16 +46,19 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Sort
 import moe.shizuku.manager.ui.component.AppAlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import moe.shizuku.manager.ui.component.AppSearchField
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenu
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenuItem
+import moe.shizuku.manager.ui.component.ExpressiveSelectableMenuItem
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import moe.shizuku.manager.ui.component.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -72,6 +78,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -102,6 +110,7 @@ import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.component.WatchSearchField
 
 /** How the rows of a folder are ordered. Folders are always first, whatever this says. */
 private enum class Sort {
@@ -159,6 +168,8 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var showHidden by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<Preview?>(null) }
+    var query by remember { mutableStateOf("") }
+    var searchOpen by remember { mutableStateOf(false) }
 
     // Selected by full path rather than by name: two folders in one pane can hold the same name,
     // and a selection that survives a rename has to be about the file, not the row.
@@ -257,10 +268,14 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
     LaunchedEffect(path) {
         probe?.cancel()
         selected = emptySet()
+        query = ""
     }
 
-    val shown = remember(entries, sort, descending, showHidden) {
-        val visible = entries.orEmpty().filter { showHidden || !it.name.startsWith(".") }
+    val shown = remember(entries, sort, descending, showHidden, query) {
+        val match = query.trim()
+        val visible = entries.orEmpty()
+            .filter { showHidden || !it.name.startsWith(".") }
+            .filter { match.isEmpty() || it.name.contains(match, ignoreCase = true) }
         val by = when (sort) {
             Sort.NAME -> compareBy<PrivilegedFiles.Entry> { it.name.lowercase() }
             Sort.SIZE -> compareBy { it.size }
@@ -286,7 +301,10 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
         return
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
         if (selecting) {
             TopAppBar(
                 // One line, and room for it: six action icons in this bar left the title about
@@ -317,50 +335,62 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     IconButton(onClick = { actionsMenu = true }) {
                         Icon(Icons.Outlined.MoreVert, contentDescription = null)
                     }
-                    DropdownMenu(expanded = actionsMenu, onDismissRequest = { actionsMenu = false }) {
-                        DropdownMenuItem(
+                    ExpressiveDropdownMenu(expanded = actionsMenu, onDismissRequest = { actionsMenu = false }) {
+                        val canRename = selected.size == 1
+                        val count = if (canRename) 5 else 4
+                        ExpressiveDropdownMenuItem(
                             text = { Text(stringResource(R.string.files_action_select_all)) },
                             leadingIcon = { Icon(Icons.Outlined.SelectAll, contentDescription = null) },
                             onClick = {
                                 actionsMenu = false
                                 probe?.cancel()
                                 selected = shown.map { join(path, it.name) }.toSet()
-                            }
+                            },
+                            index = 0,
+                            count = count
                         )
-                        if (selected.size == 1) {
-                            DropdownMenuItem(
+                        if (canRename) {
+                            ExpressiveDropdownMenuItem(
                                 text = { Text(stringResource(R.string.files_action_rename)) },
                                 leadingIcon = {
                                     Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = null)
                                 },
                                 onClick = {
                                     actionsMenu = false
-                                    val only = selectedPaths().firstOrNull() ?: return@DropdownMenuItem
+                                    val only = selectedPaths().firstOrNull() ?: return@ExpressiveDropdownMenuItem
                                     ask = Ask.Rename(only.substringAfterLast('/'))
-                                }
+                                },
+                                index = 1,
+                                count = count
                             )
                         }
-                        DropdownMenuItem(
+                        ExpressiveDropdownMenuItem(
                             text = { Text(stringResource(R.string.files_action_copy)) },
                             leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
                             onClick = {
                                 actionsMenu = false
                                 clipboard = selectedPaths() to false
                                 selected = emptySet()
-                            }
+                            },
+                            index = if (canRename) 2 else 1,
+                            count = count
                         )
-                        DropdownMenuItem(
+                        ExpressiveDropdownMenuItem(
                             text = { Text(stringResource(R.string.files_action_cut)) },
                             leadingIcon = { Icon(Icons.Outlined.ContentCut, contentDescription = null) },
                             onClick = {
                                 actionsMenu = false
                                 clipboard = selectedPaths() to true
                                 selected = emptySet()
-                            }
+                            },
+                            index = if (canRename) 3 else 2,
+                            count = count
                         )
-                        DropdownMenuItem(
+                        ExpressiveDropdownMenuItem(
                             text = { Text(stringResource(R.string.files_action_compress)) },
                             leadingIcon = { Icon(Icons.Outlined.FolderZip, contentDescription = null) },
+                            index = if (canRename) 4 else 3,
+                            count = count,
                             onClick = {
                                 actionsMenu = false
                                 val only = selectedPaths()
@@ -387,7 +417,8 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 }
             )
         } else {
-            TopAppBar(
+            ExpressiveTopAppBar(
+                flexible = false,
                 title = { Text(stringResource(R.string.tab_files)) },
                 windowInsets = watchTopAppBarInsets(),
                 navigationIcon = {
@@ -438,9 +469,26 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             contentDescription = stringResource(R.string.files_sort)
                         )
                     }
-                    DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                        Sort.entries.forEach { option ->
-                            DropdownMenuItem(
+                    ExpressiveDropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                        // A watch header has no room for another icon, so the search opens
+                        // from this menu there instead of taking a place in the bar.
+                        val first = if (LocalWatch.current) 1 else 0
+                        val count = Sort.entries.size + 2 + first
+                        if (LocalWatch.current) {
+                            ExpressiveDropdownMenuItem(
+                                text = { Text(stringResource(R.string.files_search)) },
+                                onClick = {
+                                    searchOpen = !searchOpen
+                                    if (!searchOpen) query = ""
+                                    sortMenu = false
+                                },
+                                index = 0,
+                                count = count
+                            )
+                        }
+                        Sort.entries.forEachIndexed { index, option ->
+                            ExpressiveSelectableMenuItem(
+                                selected = sort == option,
                                 text = {
                                     Text(
                                         stringResource(
@@ -452,10 +500,12 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                         )
                                     )
                                 },
-                                onClick = { sort = option; sortMenu = false }
+                                onClick = { sort = option; sortMenu = false },
+                                index = first + index,
+                                count = count
                             )
                         }
-                        DropdownMenuItem(
+                        ExpressiveDropdownMenuItem(
                             text = {
                                 Text(
                                     stringResource(
@@ -464,9 +514,11 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                     )
                                 )
                             },
-                            onClick = { descending = !descending; sortMenu = false }
+                            onClick = { descending = !descending; sortMenu = false },
+                            index = first + Sort.entries.size,
+                            count = count
                         )
-                        DropdownMenuItem(
+                        ExpressiveDropdownMenuItem(
                             text = {
                                 Text(
                                     stringResource(
@@ -475,7 +527,9 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                     )
                                 )
                             },
-                            onClick = { showHidden = !showHidden; sortMenu = false }
+                            onClick = { showHidden = !showHidden; sortMenu = false },
+                            index = first + Sort.entries.size + 1,
+                            count = count
                         )
                     }
                     IconButton(onClick = { version++ }) {
@@ -517,6 +571,22 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
             }
         }
 
+        if (LocalWatch.current) {
+            if (searchOpen) {
+                WatchSearchField(
+                    query = query,
+                    hint = stringResource(R.string.files_search),
+                    onQuery = { query = it }
+                )
+            }
+        } else {
+            AppSearchField(
+                query = query,
+                onQuery = { query = it },
+                hint = stringResource(R.string.files_search)
+            )
+        }
+
         val current = entries
         when {
             current == null && failure == null -> CenteredMessage { LoadingIndicator() }
@@ -545,10 +615,10 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
             shown.isEmpty() -> CenteredMessage {
                 Text(
                     text = stringResource(
-                        if (!showHidden && current.orEmpty().isNotEmpty()) {
-                            R.string.files_all_hidden
-                        } else {
-                            R.string.files_empty
+                        when {
+                            query.isNotBlank() -> R.string.files_no_match
+                            !showHidden && current.orEmpty().isNotEmpty() -> R.string.files_all_hidden
+                            else -> R.string.files_empty
                         }
                     ),
                     style = MaterialTheme.typography.bodyMedium,
@@ -729,8 +799,7 @@ private fun FileRow(
     onLongClick: () -> Unit
 ) {
     SegmentedCard(
-        // A selected row tints its card, so a multi-select pass reads at a glance instead of
-        // needing the checkbox to be spotted on every row.
+        // A selected row tints its card, so a multi-select pass reads at a glance.
         color = if (selected) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {
@@ -738,7 +807,9 @@ private fun FileRow(
         }
     ) {
         SegmentedListItem(
-            modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            modifier = Modifier
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .semantics { if (selecting) this.selected = selected },
             focusableOnTelevision = false,
             headlineContent = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             supportingContent = {
@@ -747,11 +818,6 @@ private fun FileRow(
                 }
             },
             leadingContent = { Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp)) },
-            trailingContent = {
-                if (selecting) {
-                    Checkbox(checked = selected, onCheckedChange = null)
-                }
-            },
             centerSlots = true
         )
     }
@@ -828,7 +894,7 @@ private fun ProgressDialog(progress: FileOperations.Progress, onCancel: () -> Un
                     // first part of the work, and a bar at zero would say it had not started.
                     LoadingIndicator()
                 } else {
-                    LinearProgressIndicator(
+                    LinearWavyProgressIndicator(
                         progress = { fraction },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -853,6 +919,7 @@ private fun NameDialog(ask: Ask, onDismiss: () -> Unit, onConfirm: (String) -> U
         title = { Text(stringResource(ask.title)) },
         text = {
             OutlinedTextField(
+                shape = OutlinedTextFieldDefaults.roundedShape,
                 value = value,
                 onValueChange = { value = it },
                 label = { Text(stringResource(R.string.files_field_name)) },

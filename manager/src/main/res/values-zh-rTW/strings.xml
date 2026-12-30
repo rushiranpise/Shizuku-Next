@@ -229,7 +229,11 @@
     <string name="hiding_restart_on_open_summary">啟動清單中的應用程式時會先將其關閉再重新開啟，使其讀取到已隱藏的設定。正在編輯但未儲存的內容會遺失。</string>
     <string name="hiding_restore_delay">還原延遲</string>
     <string name="hiding_restore_delay_summary">離開應用程式後，等待一段時間再還原設定。若在等待期間返回該應用程式，則會保留目前狀態。設為 0 可立即還原。</string>
-    <string name="hiding_restore_delay_value">%1$d 秒</string>
+    <string name="hiding_restore_delay_current">目前：%1$s</string>
+    <plurals name="hiding_restore_delay_value">
+        <item quantity="one">%1$d 秒</item>
+        <item quantity="other">%1$d 秒</item>
+    </plurals>
     <string name="hiding_restore_delay_range">秒數（0–3600）</string>
     <string name="hiding_gate_kept">保留 %1$d 項</string>
     <string name="hiding_filter_hidden">已隱藏</string>
@@ -712,7 +716,6 @@
     <string name="home_choose_start_method">選擇啟動方式</string>
     <string name="home_next_start_method">下次啟動：%1$s</string>
     <string name="home_root_not_detected">尚未偵測到 Root 權限</string>
-    <string name="home_set_default_start_method">設為預設</string>
     <string name="home_start_via_adb_command">使用 ADB 指令啟動</string>
     <string name="intents_adb_command">透過電腦啟動</string>
     <string name="intents_status_broadcast">狀態廣播</string>

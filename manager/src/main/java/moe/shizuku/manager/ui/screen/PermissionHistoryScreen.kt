@@ -1,25 +1,28 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
 import android.text.format.DateUtils
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,10 +32,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.Dispatchers
@@ -44,10 +50,13 @@ import moe.shizuku.manager.authorization.PermissionEvent
 import moe.shizuku.manager.authorization.PermissionHistoryLog
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import moe.shizuku.manager.ui.component.CenteredMessage
+import moe.shizuku.manager.ui.component.PillButton
+import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
 import moe.shizuku.manager.ui.component.otherUserId
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
 import moe.shizuku.manager.utils.UserHandleCompat
 
 /**
@@ -64,6 +73,7 @@ fun PermissionHistoryScreen(bottomPadding: Dp, onBack: () -> Unit) {
     val context = LocalContext.current
     var events by remember { mutableStateOf<List<PermissionEvent>?>(null) }
     var labels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var icons by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
     var version by remember { mutableIntStateOf(0) }
     var confirmClear by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -75,25 +85,38 @@ fun PermissionHistoryScreen(bottomPadding: Dp, onBack: () -> Unit) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { version++ }
 
     LaunchedEffect(version) {
-        // Labels are looked up on IO, but both values are published back on the effect's own
-        // context, so a reload that was cancelled by a newer one cannot put old rows back.
-        val (read, loadedLabels) = withContext(Dispatchers.IO) {
+        // Labels and icons are looked up on IO, but all values are published back on the effect's
+        // own context, so a reload that was cancelled by a newer one cannot put old rows back.
+        val (read, loadedLabels, loadedIcons) = withContext(Dispatchers.IO) {
             val read = PermissionHistoryLog.read()
             val pm = context.packageManager
             // An app that has since been uninstalled keeps its line, under its package name.
-            val loadedLabels = read.map { it.packageName }.distinct().associateWith { name ->
+            // Labels and icons are read once per package, not once per row: the same app can
+            // have many lines and the list is short enough that decoding them twice is waste.
+            val names = read.map { it.packageName }.distinct()
+            val loadedLabels = names.associateWith { name ->
                 runCatching {
                     pm.getApplicationLabel(pm.getApplicationInfo(name, 0)).toString()
                 }.getOrElse { name }
             }
-            read to loadedLabels
+            val loadedIcons = names.mapNotNull { name ->
+                runCatching {
+                    pm.getApplicationIcon(name).toBitmap(96, 96).asImageBitmap()
+                }.getOrNull()?.let { name to it }
+            }.toMap()
+            Triple(read, loadedLabels, loadedIcons)
         }
         labels = loadedLabels
+        icons = loadedIcons
         events = read
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        ExpressiveTopAppBar(
+            flexible = false,
             title = { Text(stringResource(R.string.tab_permission_history)) },
             windowInsets = watchTopAppBarInsets(),
             navigationIcon = {
@@ -147,6 +170,18 @@ fun PermissionHistoryScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                 shown.forEach { event ->
                                     item {
                                         SegmentedListItem(
+                                            leadingContent = {
+                                                val icon = icons[event.packageName]
+                                                if (icon != null) {
+                                                    Image(
+                                                        bitmap = icon,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(40.dp)
+                                                    )
+                                                } else {
+                                                    Spacer(modifier = Modifier.size(40.dp))
+                                                }
+                                            },
                                             headlineContent = {
                                                 Text(labels[event.packageName] ?: event.packageName)
                                             },
@@ -192,7 +227,7 @@ fun PermissionHistoryScreen(bottomPadding: Dp, onBack: () -> Unit) {
             title = { Text(stringResource(R.string.permission_history_clear)) },
             text = { Text(stringResource(R.string.permission_history_clear_message)) },
             confirmButton = {
-                TextButton(onClick = {
+                PillButton(onClick = {
                     confirmClear = false
                     // The clear is submitted to the history's own scope before this screen can
                     // go away, so leaving the screen cannot cancel it. The list is read again
@@ -205,7 +240,7 @@ fun PermissionHistoryScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 }) { Text(stringResource(R.string.permission_history_clear)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClear = false }) {
+                PillButtonQuiet(onClick = { confirmClear = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }

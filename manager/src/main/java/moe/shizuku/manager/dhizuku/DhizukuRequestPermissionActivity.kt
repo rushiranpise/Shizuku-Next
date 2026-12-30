@@ -1,22 +1,34 @@
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class
+)
+
 package moe.shizuku.manager.dhizuku
 
-import android.content.Context
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
-import android.os.Parcel
-import android.view.WindowManager
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.rosan.dhizuku.aidl.IDhizukuRequestPermissionListener
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.app.AppActivity
+import moe.shizuku.manager.ui.component.PermissionDialog
+import moe.shizuku.manager.ui.component.PillButton
+import moe.shizuku.manager.ui.component.PillButtonQuiet
+import moe.shizuku.manager.ui.component.stripHtmlTags
+import moe.shizuku.manager.ui.theme.ShizukuTheme
 import moe.shizuku.manager.utils.Diag
-import rikka.html.text.HtmlCompat
 
 /**
  * Answers Dhizuku.requestPermission() from Dhizuku-API 2.5+ clients, which start
@@ -26,8 +38,11 @@ import rikka.html.text.HtmlCompat
  * a Shizuku grant, so the two access systems stay separate.
  */
 class DhizukuRequestPermissionActivity : AppActivity() {
+    private data class PermissionRequest(val packageName: String, val uid: Int, val label: String)
+
     private var listener: IBinder? = null
     private var answered = false
+    private var request by mutableStateOf<PermissionRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,6 +63,43 @@ class DhizukuRequestPermissionActivity : AppActivity() {
             finish()
             return
         }
+        setContent {
+            ShizukuTheme {
+                request?.let { current ->
+                    PermissionDialog(
+                        title = stringResource(R.string.dhizuku_request_title, current.label).stripHtmlTags(),
+                        message = stringResource(R.string.dhizuku_request_message),
+                        filterTouchesWhenObscured = true
+                    ) {
+                        PillButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                lifecycleScope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        DhizukuGrants.grant(current.packageName, current.uid)
+                                    }
+                                    Diag.info("Dhizuku", "Granted ${current.packageName} (${current.uid})")
+                                    reply(true)
+                                    finish()
+                                }
+                            }
+                        ) {
+                            Text(stringResource(R.string.dhizuku_request_allow))
+                        }
+                        PillButtonQuiet(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                Diag.info("Dhizuku", "Denied ${current.packageName} (${current.uid})")
+                                reply(false)
+                                finish()
+                            }
+                        ) {
+                            Text(stringResource(R.string.dhizuku_request_deny))
+                        }
+                    }
+                }
+            }
+        }
         lifecycleScope.launch {
             val alreadyGranted = withContext(Dispatchers.IO) { DhizukuGrants.isGranted(packageName, uid) }
             if (alreadyGranted) {
@@ -56,46 +108,13 @@ class DhizukuRequestPermissionActivity : AppActivity() {
                 return@launch
             }
             if (isFinishing || isDestroyed) return@launch
-            showDialog(packageName, uid)
-        }
-    }
-
-    private fun showDialog(packageName: String, uid: Int) {
-        val label =
-            try {
-                packageManager.getApplicationInfo(packageName, 0).loadLabel(packageManager)
-            } catch (_: PackageManager.NameNotFoundException) {
-                packageName
-            }
-        val dialog =
-            MaterialAlertDialogBuilder(this)
-                .setTitle(HtmlCompat.fromHtml(getString(R.string.dhizuku_request_title, label)))
-                .setMessage(R.string.dhizuku_request_message)
-                .setPositiveButton(R.string.dhizuku_request_allow) { _, _ ->
-                    lifecycleScope.launch {
-                        withContext(Dispatchers.IO) { DhizukuGrants.grant(packageName, uid) }
-                        Diag.info("Dhizuku", "Granted $packageName ($uid)")
-                        reply(true)
-                        finish()
-                    }
-                }.setNegativeButton(R.string.dhizuku_request_deny) { _, _ ->
-                    Diag.info("Dhizuku", "Denied $packageName ($uid)")
-                    reply(false)
-                }.setOnDismissListener { if (answered) finish() }
-                .setCancelable(false)
-                .create()
-        dialog.setCanceledOnTouchOutside(false)
-        try {
-            dialog.show()
-            // Ignore taps that pass through another app's overlay (tapjacking). Only where the
-            // system does not block those itself (Android 11 and older): on newer releases this
-            // would also swallow taps under a screen dimmer or blue-light filter.
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                dialog.window?.decorView?.filterTouchesWhenObscured = true
-            }
-        } catch (_: WindowManager.BadTokenException) {
-            reply(false)
-            finish()
+            val label =
+                try {
+                    packageManager.getApplicationInfo(packageName, 0).loadLabel(packageManager)
+                } catch (_: PackageManager.NameNotFoundException) {
+                    packageName
+                }
+            request = PermissionRequest(packageName, uid, label.toString())
         }
     }
 

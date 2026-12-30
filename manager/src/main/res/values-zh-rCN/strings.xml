@@ -226,7 +226,11 @@
     <string name="hiding_restart_on_open_summary">打开列表中的应用会重启一次，使其读取到已隐藏的设置。正在编辑但未保存的内容会丢失。</string>
     <string name="hiding_restore_delay">恢复延迟</string>
     <string name="hiding_restore_delay_summary">​离开应用后等待一段时间再恢复设置。在等待期间返回可保留进度。设为 0 则立即恢复。</string>
-    <string name="hiding_restore_delay_value">​%1$d 秒</string>
+    <string name="hiding_restore_delay_current">当前：%1$s</string>
+    <plurals name="hiding_restore_delay_value">
+        <item quantity="one">​%1$d 秒</item>
+        <item quantity="other">​%1$d 秒</item>
+    </plurals>
     <string name="hiding_restore_delay_range">秒（0–3600）</string>
     <string name="hiding_gate_kept">保留 %1$d 项</string>
     <string name="hiding_filter_hidden">已隐藏</string>

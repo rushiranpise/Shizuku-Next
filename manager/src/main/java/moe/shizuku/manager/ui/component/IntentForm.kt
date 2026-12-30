@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.component
 
 import android.content.ComponentName
@@ -19,11 +21,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -261,6 +262,7 @@ internal fun IntentForm(draft: IntentDraft, bottomPadding: Dp, onPick: () -> Uni
             ) {
                 IntentOperation.entries.forEach { operation ->
                     FilterChip(
+                        shapes = FilterChipDefaults.shapes(),
                         selected = draft.operation == operation,
                         onClick = { draft.operation = operation },
                         label = {
@@ -333,7 +335,7 @@ internal fun IntentForm(draft: IntentDraft, bottomPadding: Dp, onPick: () -> Uni
                     // Outlined, because it opens a picker rather than doing something on the spot:
                     // a text button has no border and no container, so this sat under the fields
                     // as bare words and read as a label rather than as the way to fill them.
-                    OutlinedButton(onClick = onPick) {
+                    OutlinedButton(onClick = onPick, shapes = ButtonDefaults.shapes()) {
                         Icon(Icons.Filled.Search, contentDescription = null)
                         Text(
                             text = stringResource(R.string.intent_choose_activity),
@@ -414,6 +416,7 @@ internal fun IntentForm(draft: IntentDraft, bottomPadding: Dp, onPick: () -> Uni
             ) {
                 Flags.forEach { flag ->
                     FilterChip(
+                        shapes = FilterChipDefaults.shapes(),
                         selected = flag.value in draft.flags,
                         onClick = {
                             draft.flags = if (flag.value in draft.flags) {
@@ -470,18 +473,22 @@ private fun ExtraTypeMenu(selected: ExtraType, onSelect: (ExtraType) -> Unit) {
     Box {
         // The six types are a menu, so this is drawn as something that opens one: the borders and
         // the arrow are what say it can be changed, and neither was there before.
-        OutlinedButton(onClick = { open = true }) {
+        OutlinedButton(onClick = { open = true }, shapes = ButtonDefaults.shapes()) {
             Text(selected.name.lowercase().replaceFirstChar { it.uppercase() })
             Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            ExtraType.entries.forEach { candidate ->
-                DropdownMenuItem(
+        ExpressiveDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            val count = ExtraType.entries.size
+            ExtraType.entries.forEachIndexed { index, candidate ->
+                ExpressiveSelectableMenuItem(
+                    selected = candidate == selected,
                     text = { Text(candidate.name.lowercase().replaceFirstChar { it.uppercase() }) },
                     onClick = {
                         onSelect(candidate)
                         open = false
-                    }
+                    },
+                    index = index,
+                    count = count
                 )
             }
         }
@@ -491,9 +498,10 @@ private fun ExtraTypeMenu(selected: ExtraType, onSelect: (ExtraType) -> Unit) {
 @Composable
 private fun Field(value: String, onValueChange: (String) -> Unit, label: String) {
     OutlinedTextField(
+        shape = OutlinedTextFieldDefaults.roundedShape,
         value = value,
         onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth().televisionTextInput(OutlinedTextFieldDefaults.shape),
+        modifier = Modifier.fillMaxWidth().televisionTextInput(OutlinedTextFieldDefaults.roundedShape),
         label = { Text(label) },
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyMedium

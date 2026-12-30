@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.theme
 
 import android.app.Activity
@@ -6,11 +8,14 @@ import android.content.ContextWrapper
 import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.RippleConfiguration
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -28,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsControllerCompat
 import com.materialkolor.Contrast
 import com.materialkolor.PaletteStyle
@@ -35,6 +41,48 @@ import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicColorScheme
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.utils.EnvironmentUtils
+
+/** The corner radii the theme shares with controls that animate between them. */
+internal val ExpressiveExtraSmallCorner = 8.dp
+internal val ExpressiveSmallCorner = 12.dp
+internal val ExpressiveMediumCorner = 16.dp
+internal val ExpressiveLargeCorner = 24.dp
+
+/**
+ * The expressive corner scale: noticeably rounder than the baseline Material 3 one, so cards,
+ * dialogs, buttons and menus all read as the same soft family.
+ */
+private val ExpressiveShapes = Shapes(
+    extraSmall = RoundedCornerShape(ExpressiveExtraSmallCorner),
+    small = RoundedCornerShape(ExpressiveSmallCorner),
+    medium = RoundedCornerShape(ExpressiveMediumCorner),
+    large = RoundedCornerShape(ExpressiveLargeCorner),
+    largeIncreased = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(36.dp),
+    extraLargeIncreased = RoundedCornerShape(40.dp),
+    extraExtraLarge = RoundedCornerShape(48.dp),
+)
+
+/** The expressive type scale: every role uses the emphasized cut of its Material 3 style. */
+private val ExpressiveTypography: Typography = Typography().let { base ->
+    base.copy(
+        displayLarge = base.displayLargeEmphasized,
+        displayMedium = base.displayMediumEmphasized,
+        displaySmall = base.displaySmallEmphasized,
+        headlineLarge = base.headlineLargeEmphasized,
+        headlineMedium = base.headlineMediumEmphasized,
+        headlineSmall = base.headlineSmallEmphasized,
+        titleLarge = base.titleLargeEmphasized,
+        titleMedium = base.titleMediumEmphasized,
+        titleSmall = base.titleSmallEmphasized,
+        bodyLarge = base.bodyLargeEmphasized,
+        bodyMedium = base.bodyMediumEmphasized,
+        bodySmall = base.bodySmallEmphasized,
+        labelLarge = base.labelLargeEmphasized,
+        labelMedium = base.labelMediumEmphasized,
+        labelSmall = base.labelSmallEmphasized,
+    )
+}
 
 /** Shizuku brand indigo, matching the XML theme's primaryColor. */
 private val BrandColor = Color(0xFF3F51B5)
@@ -172,7 +220,9 @@ fun ShizukuTheme(content: @Composable () -> Unit) {
             isAmoled = amoled && !amoledBackgroundOnly,
             style = paletteStyle,
             contrastLevel = if (highContrast) Contrast.High.value else Contrast.Default.value,
-            specVersion = ColorSpec.SpecVersion.SPEC_2021,
+            // The 2025 spec is the Material 3 Expressive colour system, the same family the
+            // system palette uses on Android 16.
+            specVersion = ColorSpec.SpecVersion.SPEC_2025,
         )
     }
 
@@ -219,9 +269,11 @@ fun ShizukuTheme(content: @Composable () -> Unit) {
         LocalRippleConfiguration provides
             if (television) TelevisionRipple else LocalRippleConfiguration.current
     ) {
-        MaterialTheme(
+        MaterialExpressiveTheme(
             colorScheme = colorScheme,
             motionScheme = MotionScheme.expressive(),
+            shapes = ExpressiveShapes,
+            typography = ExpressiveTypography,
             content = content
         )
     }

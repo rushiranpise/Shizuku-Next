@@ -231,7 +231,11 @@
     <string name="hiding_restart_on_open_summary">Las aplicaciones de una lista se cierran y se vuelven a abrir al iniciarlas para que lean los ajustes ocultos. Si una aplicación estaba a mitad de una edición, perderá lo que no se haya guardado.</string>
     <string name="hiding_restore_delay">Restaurar retraso</string>
     <string name="hiding_restore_delay_summary">Espere antes de restaurar la configuración cuando salga de una aplicación. Regrese durante la espera para mantener su progreso. Establezca en 0 para restaurar inmediatamente.</string>
-    <string name="hiding_restore_delay_value">%1$d s</string>
+    <string name="hiding_restore_delay_current">Actual: %1$s</string>
+    <plurals name="hiding_restore_delay_value">
+        <item quantity="one">%1$d s</item>
+        <item quantity="other">%1$d s</item>
+    </plurals>
     <string name="hiding_restore_delay_range">Segundos (0–3600)</string>
     <string name="hiding_gate_kept">%1$d mantenidas</string>
     <string name="hiding_filter_hidden">Oculto</string>
@@ -714,7 +718,6 @@
     <string name="home_choose_start_method">Elegir método de inicio</string>
     <string name="home_next_start_method">Próximo inicio: %1$s</string>
     <string name="home_root_not_detected">No se ha detectado acceso root</string>
-    <string name="home_set_default_start_method">Establecer como predeterminado</string>
     <string name="home_start_via_adb_command">Iniciar mediante un comando ADB</string>
     <string name="intents_adb_command">Iniciar mediante computadora</string>
     <string name="intents_status_broadcast">Difusión (broadcast) de estado</string>

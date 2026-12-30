@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
 import android.content.Context
@@ -13,12 +15,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -293,7 +295,7 @@ internal fun DiagnosticsCard(text: String, onCopy: () -> Unit) {
             ) {
                 Surface(
                     modifier = Modifier.size(44.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -335,7 +337,11 @@ internal fun DiagnosticsCard(text: String, onCopy: () -> Unit) {
 
             // An outlined button rather than a text one: a control that puts something on the
             // clipboard has to look like a control, and this is the card's whole purpose.
-            OutlinedButton(onClick = onCopy, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = onCopy,
+                modifier = Modifier.fillMaxWidth(),
+                shapes = ButtonDefaults.shapes()
+            ) {
                 Icon(
                     imageVector = Icons.Outlined.ContentCopy,
                     contentDescription = null,

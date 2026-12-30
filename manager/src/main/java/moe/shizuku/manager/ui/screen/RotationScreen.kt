@@ -25,11 +25,10 @@ import androidx.compose.material.icons.outlined.ScreenRotation
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,10 +75,14 @@ import moe.shizuku.manager.ui.component.packageLine
 import moe.shizuku.manager.ui.component.rowKey
 import moe.shizuku.manager.ui.component.WatchDialogPanel
 import moe.shizuku.manager.ui.component.WatchSearchField
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
 import moe.shizuku.manager.ui.theme.LocalWatch
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.UserHandleCompat
+
+/** Which apps the list is showing: all, or only the ones with a mode set, or only those without. */
+private enum class RotationFilter { ALL, NOT_CONFIGURED, CONFIGURED }
 
 private fun RotationMode.icon(): ImageVector = when (this) {
     RotationMode.OFF -> Icons.Outlined.Block
@@ -107,7 +110,9 @@ fun RotationScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
     var searchOpen by remember { mutableStateOf(false) }
-    var showOnlyConfigured by remember { mutableStateOf(false) }
+    var stateFilter by remember { mutableStateOf(RotationFilter.ALL) }
+    // The kind of app, from the same set of filters the other app lists use.
+    var kind by remember { mutableStateOf(ManageFilter.ALL) }
     var picking by remember { mutableStateOf<PackageInfo?>(null) }
     var version by remember { mutableIntStateOf(0) }
     var running by remember { mutableStateOf(ShizukuStateMachine.isRunning()) }
@@ -180,11 +185,19 @@ fun RotationScreen(bottomPadding: Dp, onBack: () -> Unit) {
         }
     }
 
-    val shown = remember(apps, modes, query, showOnlyConfigured, sort.order, sort.keepInPlace) {
-        val byState = if (showOnlyConfigured) {
-            apps.filter { it.firewallKey() in modes }
-        } else {
-            apps
+    val appKeys = remember(apps) { apps.map { it.firewallKey() } }
+    val kinds = remember(apps) {
+        AppKinds.of(apps.map { it.toAppKindRow() })
+    }
+
+    val shown = remember(
+        apps, modes, kinds, query, stateFilter, kind, sort.order, sort.keepInPlace
+    ) {
+        val byKind = apps.filter { kinds.matches(kind, it.firewallKey()) }
+        val byState = when (stateFilter) {
+            RotationFilter.ALL -> byKind
+            RotationFilter.CONFIGURED -> byKind.filter { it.firewallKey() in modes }
+            RotationFilter.NOT_CONFIGURED -> byKind.filter { it.firewallKey() !in modes }
         }
         val trimmed = query.trim()
         val searched = if (trimmed.isBlank()) {
@@ -248,8 +261,12 @@ fun RotationScreen(bottomPadding: Dp, onBack: () -> Unit) {
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        ExpressiveTopAppBar(
+            flexible = false,
             title = {
                 Column {
                     Text(
@@ -259,8 +276,8 @@ fun RotationScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         } else {
                             MaterialTheme.typography.titleLarge
                         },
-                        maxLines = if (LocalWatch.current) 1 else Int.MAX_VALUE,
-                        overflow = if (LocalWatch.current) TextOverflow.Ellipsis else TextOverflow.Clip
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = if (!gateOn) {
@@ -308,22 +325,46 @@ fun RotationScreen(bottomPadding: Dp, onBack: () -> Unit) {
             )
         }
 
+        if (!LocalWatch.current) {
+            // Every app on this list can be opened, so Hidden is not a kind it can show.
+            ManageKindFilterRow(
+                options = kinds.options(kind, hiddenAvailable = false),
+                selected = kind,
+                count = { option -> kinds.count(option, appKeys) },
+                modifier = Modifier.alpha(contentAlpha),
+                enabled = gateOn,
+                onClick = { kind = it }
+            )
+        }
+
         AppFilterRow(modifier = Modifier.alpha(contentAlpha)) {
             AppFilterChip(
                 modifier = Modifier.weight(1f),
-                label = stringResource(R.string.apps_filter_all),
-                count = apps.size,
-                selected = !showOnlyConfigured,
+                label = stringResource(R.string.rotation_filter_not_configured),
+                count = apps.count { it.firewallKey() !in modes },
+                selected = stateFilter == RotationFilter.NOT_CONFIGURED,
                 enabled = gateOn,
-                onClick = { showOnlyConfigured = false }
+                onClick = {
+                    stateFilter = if (stateFilter == RotationFilter.NOT_CONFIGURED) {
+                        RotationFilter.ALL
+                    } else {
+                        RotationFilter.NOT_CONFIGURED
+                    }
+                }
             )
             AppFilterChip(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.rotation_filter_configured),
                 count = apps.count { it.firewallKey() in modes },
-                selected = showOnlyConfigured,
+                selected = stateFilter == RotationFilter.CONFIGURED,
                 enabled = gateOn,
-                onClick = { showOnlyConfigured = true }
+                onClick = {
+                    stateFilter = if (stateFilter == RotationFilter.CONFIGURED) {
+                        RotationFilter.ALL
+                    } else {
+                        RotationFilter.CONFIGURED
+                    }
+                }
             )
             if (LocalWatch.current) {
                 IconButton(onClick = {
@@ -412,8 +453,15 @@ fun RotationScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                 textAlign = TextAlign.Center
                             )
 
-                            showOnlyConfigured -> Text(
+                            stateFilter == RotationFilter.CONFIGURED -> Text(
                                 text = stringResource(R.string.rotation_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                textAlign = TextAlign.Center
+                            )
+
+                            kind != ManageFilter.ALL ||
+                                stateFilter == RotationFilter.NOT_CONFIGURED -> Text(
+                                text = stringResource(R.string.apps_filter_empty),
                                 style = MaterialTheme.typography.bodyMedium,
                                 textAlign = TextAlign.Center
                             )

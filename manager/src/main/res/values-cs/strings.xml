@@ -235,7 +235,11 @@
     <string name="hiding_restart_on_open_summary">Aplikace v seznamu jsou uzavřeny a znovu otevřeny při jejich spuštění, takže si přečtou skrytá nastavení. Aplikace, která byla upravována, ztratí to, co nebyla uloženo.</string>
     <string name="hiding_restore_delay">Zpoždění obnovení</string>
     <string name="hiding_restore_delay_summary">Při opuštění aplikace počkejte, než dojde k obnovení nastavení. Vraťte se během čekání, abyste si zachovali svůj pokrok. Chcete-li nastavení obnovit okamžitě, nastavte hodnotu na 0.</string>
-    <string name="hiding_restore_delay_value">%1$d s</string>
+    <string name="hiding_restore_delay_current">Aktuální: %1$s</string>
+    <plurals name="hiding_restore_delay_value">
+        <item quantity="one">%1$d s</item>
+        <item quantity="other">%1$d s</item>
+    </plurals>
     <string name="hiding_restore_delay_range">Sekundy (0–3600)</string>
     <string name="hiding_gate_kept">%1$d uloženo</string>
     <string name="hiding_filter_hidden">Skryto</string>
@@ -718,7 +722,6 @@
     <string name="home_choose_start_method">Vyberte způsob spuštění</string>
     <string name="home_next_start_method">Příští spuštění: %1$s</string>
     <string name="home_root_not_detected">Nebyl zjištěn root přístup</string>
-    <string name="home_set_default_start_method">Nastavit jako výchozí</string>
     <string name="home_start_via_adb_command">Spustit s ADB příkazem</string>
     <string name="intents_adb_command">Spustit přes počítač</string>
     <string name="intents_status_broadcast">Stav vysílání</string>

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
 import android.content.Intent
@@ -33,19 +35,18 @@ import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.outlined.PushPin
 import moe.shizuku.manager.ui.component.AppAlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenu
+import moe.shizuku.manager.ui.component.ExpressiveSelectableMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import moe.shizuku.manager.ui.component.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import moe.shizuku.manager.ui.component.RefreshBox
 import moe.shizuku.manager.ui.component.TelevisionRefreshButton
 import moe.shizuku.manager.ui.component.WatchSearchField
@@ -62,7 +63,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -81,6 +85,7 @@ import moe.shizuku.manager.manage.PinnedApps
 import moe.shizuku.manager.manage.firewallKey
 import moe.shizuku.manager.utils.UserHandleCompat
 import moe.shizuku.manager.ui.component.AppFilterChip
+import moe.shizuku.manager.ui.component.AppFilterFlowRow
 import moe.shizuku.manager.ui.component.AppFilterRow
 import moe.shizuku.manager.ui.component.AppListRow
 import moe.shizuku.manager.ui.component.AppListSpacing
@@ -99,6 +104,7 @@ import moe.shizuku.manager.ui.component.CenteredMessage
 import moe.shizuku.manager.ui.component.ChoiceRow
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
 
 /** Which slice of the installed apps to list. */
 enum class ManageFilter {
@@ -130,7 +136,7 @@ enum class ManageFilter {
 }
 
 @StringRes
-private fun ManageFilter.labelRes(): Int = when (this) {
+internal fun ManageFilter.labelRes(): Int = when (this) {
     ManageFilter.ALL -> R.string.manage_filter_all
     ManageFilter.USER -> R.string.manage_filter_user
     ManageFilter.SYSTEM -> R.string.manage_filter_system
@@ -149,6 +155,52 @@ private fun ManageFilter.next(): ManageFilter = when (this) {
     ManageFilter.HIDDEN -> ManageFilter.PERSONAL
     ManageFilter.PERSONAL -> ManageFilter.WORK
     ManageFilter.WORK -> ManageFilter.ALL
+}
+
+
+/**
+ * The app-kind filter row. Five kinds share one row inside the screen, each taking an equal
+ * slot with its label fitted inside it. More kinds than that (a work profile adds two) or a
+ * large font would squeeze the labels, so those cases wrap whole chips onto the next line
+ * inside the screen instead.
+ */
+@Composable
+internal fun ManageKindFilterRow(
+    options: List<ManageFilter>,
+    selected: ManageFilter,
+    count: (ManageFilter) -> Int,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: (ManageFilter) -> Unit
+) {
+    val largeFont = LocalDensity.current.fontScale > 1.2f
+    if (options.size > 5 || largeFont) {
+        AppFilterFlowRow(modifier = modifier) {
+            options.forEach { option ->
+                AppFilterChip(
+                    label = stringResource(option.labelRes()),
+                    count = count(option),
+                    selected = selected == option,
+                    enabled = enabled,
+                    fill = false,
+                    onClick = { onClick(option) }
+                )
+            }
+        }
+    } else {
+        AppFilterRow(modifier = modifier) {
+            options.forEach { option ->
+                AppFilterChip(
+                    modifier = Modifier.weight(1f),
+                    label = stringResource(option.labelRes()),
+                    count = count(option),
+                    selected = selected == option,
+                    enabled = enabled,
+                    onClick = { onClick(option) }
+                )
+            }
+        }
+    }
 }
 
 private data class BulkTarget(
@@ -390,8 +442,12 @@ fun ManageScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        ExpressiveTopAppBar(
+            flexible = false,
             title = {
                 Text(
                     if (selecting) {
@@ -469,30 +525,40 @@ fun ManageScreen(
                     IconButton(onClick = { sortMenu = true }) {
                         Icon(Icons.Filled.Sort, contentDescription = null)
                     }
-                    DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                        DropdownMenuItem(
+                    ExpressiveDropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                        ExpressiveSelectableMenuItem(
+                            selected = sort.order == SortOrder.ALPHABETICAL,
                             text = { Text(stringResource(R.string.app_management_sort_alphabetical)) },
-                            onClick = { sort.order = SortOrder.ALPHABETICAL; sortMenu = false }
+                            onClick = { sort.order = SortOrder.ALPHABETICAL; sortMenu = false },
+                            index = 0,
+                            count = 3
                         )
-                        DropdownMenuItem(
+                        ExpressiveSelectableMenuItem(
+                            selected = sort.order == SortOrder.RECENTLY_INSTALLED,
                             text = { Text(stringResource(R.string.app_management_sort_last_added)) },
-                            onClick = { sort.order = SortOrder.RECENTLY_INSTALLED; sortMenu = false }
+                            onClick = { sort.order = SortOrder.RECENTLY_INSTALLED; sortMenu = false },
+                            index = 1,
+                            count = 3
                         )
-                        DropdownMenuItem(
+                        ExpressiveSelectableMenuItem(
+                            selected = sort.order == SortOrder.RECENTLY_UPDATED,
                             text = { Text(stringResource(R.string.app_management_sort_updated)) },
-                            onClick = { sort.order = SortOrder.RECENTLY_UPDATED; sortMenu = false }
+                            onClick = { sort.order = SortOrder.RECENTLY_UPDATED; sortMenu = false },
+                            index = 2,
+                            count = 3
                         )
                     }
                 }
             }
         )
 
-        // The chips scroll sideways: with the profile filters there are more than fit, and
-        // sharing the width would shrink the labels past reading. On a watch the choices
-        // become one chip and a menu: the row and a search button left the chosen one with
-        // no room for its name.
-        AppFilterRow(scrollable = true) {
-            if (LocalWatch.current) {
+        // The kind filters share one row inside the screen, each taking an equal slot with
+        // its label fitted inside it. With a work profile there are more kinds than fit, so
+        // the chips wrap onto the next line instead of hanging off the edge. On a watch the
+        // choices become one chip and a menu: the row and a search button left the chosen
+        // one with no room for its name.
+        if (LocalWatch.current) {
+            AppFilterRow {
                 AppFilterChip(
                     modifier = Modifier.weight(1f),
                     label = stringResource(filter.labelRes()),
@@ -517,12 +583,17 @@ fun ManageScreen(
                         contentDescription = stringResource(R.string.manage_search_hint)
                     )
                 }
-            } else {
-                ManageFilter.entries.filter {
-                    hasWork || it == filter ||
-                        (it != ManageFilter.PERSONAL && it != ManageFilter.WORK)
-                }.forEach { option ->
-                    val count = when (option) {
+            }
+        } else {
+            val kinds = ManageFilter.entries.filter {
+                hasWork || it == filter ||
+                    (it != ManageFilter.PERSONAL && it != ManageFilter.WORK)
+            }
+            ManageKindFilterRow(
+                options = kinds,
+                selected = filter,
+                count = { option ->
+                    when (option) {
                         ManageFilter.ALL -> apps.size
                         ManageFilter.USER -> userPackages.size
                         ManageFilter.SYSTEM -> systemPackages.size
@@ -531,15 +602,9 @@ fun ManageScreen(
                         ManageFilter.PERSONAL -> personalCount
                         ManageFilter.WORK -> apps.size - personalCount
                     }
-                    AppFilterChip(
-                        label = stringResource(option.labelRes()),
-                        count = count,
-                        selected = filter == option,
-                        fill = false,
-                        onClick = { filter = option }
-                    )
-                }
-            }
+                },
+                onClick = { filter = it }
+            )
         }
 
         if (LocalWatch.current) {
@@ -578,23 +643,34 @@ fun ManageScreen(
             ) {
                 items(shown, key = { it.rowKey() }) { pi ->
                     val removed = pi.firewallKey() in removedPackages
+                    val rowKey = pi.rowKey()
+                    val isSelected = selecting && rowKey in selected
 
                     AppListRow(
                         text = pi.packageLine(),
                         headlineContent = { Text(appLabel(pm, pi)) },
-                        modifier = Modifier.televisionFocusShape(null).clickable {
-                            if (selecting) {
-                                val key = pi.rowKey()
-                                selected = if (key in selected) {
-                                    selected - key
-                                } else {
-                                    selected + key
-                                }
-                            } else {
-                                openPackage = pi.packageName
-                                openUserId = FirewallKey.userIdOf(pi.firewallKey())
-                            }
+                        // A selected row tints its card, so a multi-select pass reads at a
+                        // glance.
+                        cardColor = if (isSelected) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
                         },
+                        modifier = Modifier
+                            .televisionFocusShape(null)
+                            .clickable {
+                                if (selecting) {
+                                    selected = if (rowKey in selected) {
+                                        selected - rowKey
+                                    } else {
+                                        selected + rowKey
+                                    }
+                                } else {
+                                    openPackage = pi.packageName
+                                    openUserId = FirewallKey.userIdOf(pi.firewallKey())
+                                }
+                            }
+                            .semantics { if (selecting) this.selected = isSelected },
                         leadingContent = {
                             // A removed app has no icon to load the row keeps the
                             // space so the labels stay aligned with the rest.
@@ -610,16 +686,6 @@ fun ManageScreen(
                                 removed = removed
                             )
                         },
-                        trailingContent = if (selecting) {
-                            {
-                                Checkbox(
-                                    checked = pi.rowKey() in selected,
-                                    onCheckedChange = null
-                                )
-                            }
-                        } else {
-                            null
-                        }
                     ) {
                         AppRowActionButton(
                             onClick = {
@@ -817,6 +883,7 @@ private fun BulkOpDialog(
                 ) {
                     OpMode.entries.forEach { mode ->
                         FilterChip(
+                            shapes = FilterChipDefaults.shapes(),
                             selected = selectedMode == mode,
                             onClick = { selectedMode = mode },
                             label = { Text(opModeLabel(mode)) }
@@ -951,7 +1018,7 @@ private fun BulkProgressDialog(state: BulkState.Running) {
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                LinearProgressIndicator(
+                LinearWavyProgressIndicator(
                     progress = {
                         if (total == 0) 0f else state.completed.toFloat() / total
                     },
@@ -998,6 +1065,7 @@ private fun BulkResultDialog(report: BulkReport, onDismiss: () -> Unit) {
                 if (failed > 0) {
                     Spacer(modifier = Modifier.height(8.dp))
                     FilterChip(
+                        shapes = FilterChipDefaults.shapes(),
                         selected = failuresOnly,
                         onClick = { failuresOnly = !failuresOnly },
                         label = { Text(stringResource(R.string.manage_bulk_failures_only)) }

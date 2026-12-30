@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.component
 
 import androidx.compose.foundation.BorderStroke
@@ -39,7 +41,9 @@ fun PillButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        shape = CircleShape,
+        // The shapes overload is what gives the pill the Material 3 Expressive press morph:
+        // it squashes into the theme's small corner while held, then springs back.
+        shapes = ButtonDefaults.shapes(shape = CircleShape),
         contentPadding = PillPadding,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
@@ -74,7 +78,7 @@ fun PillButtonQuiet(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        shape = CircleShape,
+        shapes = ButtonDefaults.shapes(shape = CircleShape),
         colors = colors,
         border = if (LocalAmoledTheme.current) {
             BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
 import android.content.ClipData
@@ -32,17 +34,17 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Wifi
 import moe.shizuku.manager.ui.component.AppAlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenu
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,6 +80,7 @@ import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
 
 /**
  * One row: the name, the key from the privileged read, and the id the platform knows the network
@@ -227,8 +230,12 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        ExpressiveTopAppBar(
+            flexible = false,
             title = { Text(stringResource(R.string.tab_wifi_passwords)) },
             windowInsets = watchTopAppBarInsets(),
             navigationIcon = {
@@ -254,11 +261,11 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             contentDescription = stringResource(R.string.wifi_passwords_all_actions)
                         )
                     }
-                    DropdownMenu(
+                    ExpressiveDropdownMenu(
                         expanded = actionsMenu,
                         onDismissRequest = { actionsMenu = false }
                     ) {
-                    DropdownMenuItem(
+                    ExpressiveDropdownMenuItem(
                         text = { Text(stringResource(R.string.wifi_backup_export)) },
                         enabled = !busy,
                         onClick = {
@@ -268,9 +275,11 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             }
                             exportPassword = ""
                             choosingExport = true
-                        }
+                        },
+                        index = 0,
+                        count = 3
                     )
-                    DropdownMenuItem(
+                    ExpressiveDropdownMenuItem(
                         text = { Text(stringResource(R.string.wifi_backup_import)) },
                         enabled = !busy,
                         onClick = {
@@ -280,15 +289,19 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             // .json as nothing in particular leaves it unpickable when the picker
                             // is asked to show only the types we expect.
                             openFile.launch(arrayOf("*/*"))
-                        }
+                        },
+                        index = 1,
+                        count = 3
                     )
-                    DropdownMenuItem(
+                    ExpressiveDropdownMenuItem(
                         text = { Text(stringResource(R.string.wifi_passwords_forget_all)) },
                         enabled = !busy,
                         onClick = {
                             actionsMenu = false
                             forgettingAll = true
-                        }
+                        },
+                        index = 2,
+                        count = 3
                     )
                     }
                 }
@@ -477,15 +490,17 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                                     )
                                                 )
                                             }
-                                            DropdownMenu(
+                                            ExpressiveDropdownMenu(
                                                 expanded = menuFor == network.ssid,
                                                 onDismissRequest = { menuFor = null }
                                             ) {
-                                                DropdownMenuItem(
+                                                ExpressiveDropdownMenuItem(
                                                     text = {
                                                         Text(stringResource(R.string.wifi_passwords_connect))
                                                     },
                                                     enabled = !busy && !isConnected,
+                                                    index = 0,
+                                                    count = 2,
                                                     onClick = {
                                                         menuFor = null
                                                         perform {
@@ -515,11 +530,13 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                                         }
                                                     }
                                                 )
-                                                DropdownMenuItem(
+                                                ExpressiveDropdownMenuItem(
                                                     text = {
                                                         Text(stringResource(R.string.wifi_passwords_forget))
                                                     },
                                                     enabled = !busy,
+                                                    index = 1,
+                                                    count = 2,
                                                     onClick = {
                                                         menuFor = null
                                                         forgetting = network
@@ -631,6 +648,7 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         }
                     }
                     OutlinedTextField(
+                        shape = OutlinedTextFieldDefaults.roundedShape,
                         value = exportPassword,
                         onValueChange = { exportPassword = it },
                         singleLine = true,
@@ -674,6 +692,7 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
             title = { Text(stringResource(R.string.wifi_backup_password)) },
             text = {
                 OutlinedTextField(
+                    shape = OutlinedTextFieldDefaults.roundedShape,
                     value = importPassword,
                     onValueChange = { importPassword = it },
                     singleLine = true,

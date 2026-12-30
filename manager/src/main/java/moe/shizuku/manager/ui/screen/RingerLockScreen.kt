@@ -10,10 +10,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +27,7 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.RingerLock
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
 
 /**
  * The switch for the sound lock, and what it can and cannot do.
@@ -44,8 +44,12 @@ fun RingerLockScreen(bottomPadding: Dp, onBack: () -> Unit) {
     val context = LocalContext.current
     var enabled by remember { mutableStateOf(RingerLock.isEnabled()) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        ExpressiveTopAppBar(
+            flexible = false,
             title = { Text(stringResource(R.string.tab_sound_lock)) },
             windowInsets = watchTopAppBarInsets(),
             navigationIcon = {

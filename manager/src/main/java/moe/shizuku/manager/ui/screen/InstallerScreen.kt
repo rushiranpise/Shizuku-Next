@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
 import android.content.ComponentName
@@ -37,17 +39,16 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenu
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenuItem
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -89,6 +90,7 @@ import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
 import moe.shizuku.manager.utils.ExternalApkInstaller
 
 /** Where a package may be put, as `pm` numbers it. */
@@ -263,8 +265,12 @@ internal fun InstallerScreen(initial: ExternalApkInstaller.Source?, bottomPaddin
         onDispose { picked?.release() }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        ExpressiveTopAppBar(
+            flexible = false,
             title = { Text(stringResource(R.string.tab_install)) },
             windowInsets = watchTopAppBarInsets(),
             navigationIcon = {
@@ -412,6 +418,7 @@ internal fun InstallerScreen(initial: ExternalApkInstaller.Source?, bottomPaddin
                     Column(modifier = Modifier.padding(16.dp)) {
                         Box(modifier = Modifier.fillMaxWidth()) {
                             OutlinedTextField(
+                                shape = OutlinedTextFieldDefaults.roundedShape,
                                 value = options.installerPackage.orEmpty(),
                                 onValueChange = { entered ->
                                     options = options.copy(installerPackage = entered.ifBlank { null })
@@ -429,19 +436,22 @@ internal fun InstallerScreen(initial: ExternalApkInstaller.Source?, bottomPaddin
                                     }
                                 },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth().televisionTextInput(OutlinedTextFieldDefaults.shape)
+                                modifier = Modifier.fillMaxWidth().televisionTextInput(OutlinedTextFieldDefaults.roundedShape)
                             )
-                            DropdownMenu(
+                            ExpressiveDropdownMenu(
                                 expanded = sourceMenu,
                                 onDismissRequest = { sourceMenu = false }
                             ) {
-                                InstallSources.forEach { (label, packageName) ->
-                                    DropdownMenuItem(
+                                val count = InstallSources.size
+                                InstallSources.forEachIndexed { index, (label, packageName) ->
+                                    ExpressiveDropdownMenuItem(
                                         text = { Text(stringResource(label)) },
                                         onClick = {
                                             options = options.copy(installerPackage = packageName)
                                             sourceMenu = false
-                                        }
+                                        },
+                                        index = index,
+                                        count = count
                                     )
                                 }
                             }
@@ -451,6 +461,7 @@ internal fun InstallerScreen(initial: ExternalApkInstaller.Source?, bottomPaddin
                         // end: which package the app is told installed it, and which URI it is
                         // told sent it there.
                         OutlinedTextField(
+                            shape = OutlinedTextFieldDefaults.roundedShape,
                             value = options.referrer.orEmpty(),
                             onValueChange = { entered ->
                                 options = options.copy(referrer = entered.ifBlank { null })
@@ -461,7 +472,7 @@ internal fun InstallerScreen(initial: ExternalApkInstaller.Source?, bottomPaddin
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 12.dp)
-                                .televisionTextInput(OutlinedTextFieldDefaults.shape)
+                                .televisionTextInput(OutlinedTextFieldDefaults.roundedShape)
                         )
                     }
                 }
@@ -816,14 +827,17 @@ private fun Choice(
         centerSlots = true
     )
 
-    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-        choices.forEach { (text, value) ->
-            DropdownMenuItem(
+    ExpressiveDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        val count = choices.size
+        choices.forEachIndexed { index, (text, value) ->
+            ExpressiveDropdownMenuItem(
                 text = { Text(text) },
                 onClick = {
                     open = false
                     onPick(value)
-                }
+                },
+                index = index,
+                count = count
             )
         }
     }

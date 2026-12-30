@@ -1,6 +1,7 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,14 +15,16 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,7 +35,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
@@ -56,6 +61,7 @@ import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedCard
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
 
 /**
  * One mode, and the three things worth knowing about it from here.
@@ -156,6 +162,7 @@ fun HidingScreen(
             title = { Text(stringResource(R.string.hiding_restore_delay)) },
             text = {
                 OutlinedTextField(
+                    shape = OutlinedTextFieldDefaults.roundedShape,
                     value = draft,
                     onValueChange = { if (it.all(Char::isDigit)) draft = it },
                     label = { Text(stringResource(R.string.hiding_restore_delay_range)) },
@@ -181,8 +188,12 @@ fun HidingScreen(
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        ExpressiveTopAppBar(
+            flexible = false,
             title = { Text(stringResource(R.string.tab_hiding)) },
             windowInsets = watchTopAppBarInsets(),
             navigationIcon = {
@@ -216,13 +227,12 @@ fun HidingScreen(
 
                 SegmentedCard {
                     ListItem(
-                        modifier = Modifier.clickable(enabled = feature != null) {
-                            feature?.let { Detail.of(it) }?.let(onOpenDetail)
-                        },
+                        onClick = { feature?.let { Detail.of(it) }?.let(onOpenDetail) },
+                        enabled = feature != null,
                         leadingContent = {
                             feature?.let { toggle -> FeaturePlateIcon(toggle.icon) }
                         },
-                        headlineContent = { Text(stringResource(row.signal.labelRes)) },
+                        content = { Text(stringResource(row.signal.labelRes)) },
                         supportingContent = {
                             Column {
                                 // The mode's own answer while it is off, and what it covers while
@@ -259,7 +269,9 @@ fun HidingScreen(
                                 checked = row.enabled,
                                 onCheckedChange = { setEnabled(row.signal, it) }
                             )
-                        }
+                        },
+                        shapes = ListItemDefaults.shapes(),
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                     )
                 }
             }
@@ -267,7 +279,7 @@ fun HidingScreen(
                 item {
                     SegmentedCard {
                         ListItem(
-                            headlineContent = { Text(stringResource(R.string.hiding_restart_on_open)) },
+                            content = { Text(stringResource(R.string.hiding_restart_on_open)) },
                             supportingContent = {
                                 Text(stringResource(R.string.hiding_restart_on_open_summary))
                             },
@@ -284,21 +296,45 @@ fun HidingScreen(
                                         }
                                     }
                                 )
-                            }
+                            },
+                            shapes = ListItemDefaults.shapes(),
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                         )
                     }
                 }
                 item {
                     SegmentedCard {
                         ListItem(
-                            modifier = Modifier.clickable { editDelay = true },
-                            headlineContent = { Text(stringResource(R.string.hiding_restore_delay)) },
+                            onClick = { editDelay = true },
+                            content = { Text(stringResource(R.string.hiding_restore_delay)) },
                             supportingContent = {
-                                Text(stringResource(R.string.hiding_restore_delay_summary))
+                                // The current value sits under the title, at the start of the text
+                                // column, not at the far right beside the title: across from a
+                                // long note it looked like a badge for the row, not its value.
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.hiding_restore_delay_current,
+                                            pluralStringResource(
+                                                R.plurals.hiding_restore_delay_value,
+                                                delaySeconds,
+                                                delaySeconds
+                                            )
+                                        ),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(stringResource(R.string.hiding_restore_delay_summary))
+                                }
                             },
                             trailingContent = {
-                                Text(stringResource(R.string.hiding_restore_delay_value, delaySeconds))
-                            }
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null
+                                )
+                            },
+                            shapes = ListItemDefaults.shapes(),
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                         )
                     }
                 }

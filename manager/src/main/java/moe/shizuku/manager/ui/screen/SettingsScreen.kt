@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
 import android.content.Context
@@ -70,9 +72,10 @@ import moe.shizuku.manager.ui.component.AppAlertDialog
 import moe.shizuku.manager.ui.component.UpdateNotesDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
@@ -84,7 +87,10 @@ import moe.shizuku.manager.ui.component.ContributorWall
 import moe.shizuku.manager.ui.component.ExpressiveSwitch
 import moe.shizuku.manager.ui.component.SegmentedCard
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
+import moe.shizuku.manager.ui.component.expressiveTopAppBarScroll
+import moe.shizuku.manager.ui.component.rememberExpressiveTopAppBarFlexible
+import moe.shizuku.manager.ui.component.rememberExpressiveTopAppBarScrollBehavior
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import android.widget.Toast
@@ -511,14 +517,19 @@ fun SettingsScreen(
     // Back leaves the category before it leaves the tab.
     BackHandler(enabled = currentSection != null) { section = null }
 
+    val topBarFlexible = rememberExpressiveTopAppBarFlexible()
+    val topBarScrollBehavior = rememberExpressiveTopAppBarScrollBehavior()
+
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
+        ExpressiveTopAppBar(
             title = {
                 Text(
                     if (currentSection == null) stringResource(R.string.tab_settings)
                     else stringResource(currentSection.titleRes)
                 )
             },
+            flexible = topBarFlexible,
+            scrollBehavior = topBarScrollBehavior,
             navigationIcon = {
                 if (currentSection != null) {
                     IconButton(onClick = { section = null }) {
@@ -533,6 +544,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
+                .expressiveTopAppBarScroll(topBarScrollBehavior, topBarFlexible)
         ) {
             val listState = rememberLazyListState()
             LazyColumn(
@@ -1676,22 +1688,30 @@ fun SettingsScreen(
     }
 
     if (themeDialog) {
+        // The same radio-row dialog as accent color, palette style and language: the theme is
+        // one choice from a short list, the same kind of setting as those, not a special case
+        // with its own pill-button dialog.
         ChoiceDialog(
             title = stringResource(R.string.settings_theme),
             options = listOf(
-                AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM.toString() to stringResource(R.string.settings_theme_system),
-                AppCompatDelegate.MODE_NIGHT_NO.toString() to stringResource(R.string.settings_theme_light),
-                AppCompatDelegate.MODE_NIGHT_YES.toString() to stringResource(R.string.settings_theme_dark),
+                AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM.toString() to
+                    stringResource(R.string.settings_theme_system),
+                AppCompatDelegate.MODE_NIGHT_NO.toString() to
+                    stringResource(R.string.settings_theme_light),
+                AppCompatDelegate.MODE_NIGHT_YES.toString() to
+                    stringResource(R.string.settings_theme_dark),
             ),
             selected = nightMode.toString(),
             onDismiss = { themeDialog = false },
-            onSelect = {
-                val value = it.toIntOrNull() ?: AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-                ShizukuSettings.getPreferences().edit()
-                    .putInt(ShizukuSettings.Keys.KEY_NIGHT_MODE, value).apply()
-                AppCompatDelegate.setDefaultNightMode(value)
-                nightMode = value
-                ThemeState.refresh()
+            onSelect = { value ->
+                val mode = value.toIntOrNull() ?: AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                if (nightMode != mode) {
+                    ShizukuSettings.getPreferences().edit()
+                        .putInt(ShizukuSettings.Keys.KEY_NIGHT_MODE, mode).apply()
+                    AppCompatDelegate.setDefaultNightMode(mode)
+                    nightMode = mode
+                    ThemeState.refresh()
+                }
                 themeDialog = false
             }
         )
@@ -1737,6 +1757,7 @@ fun SettingsScreen(
             title = { Text(stringResource(R.string.settings_accent_custom_title)) },
             text = {
                 OutlinedTextField(
+                    shape = OutlinedTextFieldDefaults.roundedShape,
                     value = customAccentDraft,
                     onValueChange = { input ->
                         val digits = input.filter {
@@ -1809,6 +1830,7 @@ fun SettingsScreen(
             title = { Text(stringResource(R.string.settings_tcp_port)) },
             text = {
                 OutlinedTextField(
+                    shape = OutlinedTextFieldDefaults.roundedShape,
                     value = draft,
                     onValueChange = { s -> draft = s.filter { it.isDigit() }.take(5) },
                     singleLine = true,

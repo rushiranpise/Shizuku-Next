@@ -1,7 +1,8 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.util.Log
 import android.widget.Toast
@@ -38,19 +39,20 @@ import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material.icons.outlined.WifiOff
 import moe.shizuku.manager.ui.component.AppAlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenu
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenuItem
+import moe.shizuku.manager.ui.component.ExpressiveSelectableMenuItem
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import moe.shizuku.manager.ui.component.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -114,8 +116,8 @@ import moe.shizuku.manager.ui.component.ExpressiveSwitch
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.WatchSearchField
 import moe.shizuku.manager.ui.component.appLabel
-import moe.shizuku.manager.ui.component.isPersonalProfile
 import moe.shizuku.manager.ui.component.packageLine
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.ShizukuStateMachine
 
@@ -200,15 +202,6 @@ enum class AppToggleFeature(
     @get:StringRes
     val offLabelRes: Int
         get() = if (signal != null) R.string.hiding_filter_shown else R.string.labs_filter_allowed
-
-    /**
-     * Whether the list is only about apps somebody installed.
-     *
-     * A setting like this is not one a system app asks about: the packages that read developer
-     * options to decide whether to run are the ones you installed, and six hundred system
-     * packages listed against a question they never ask would bury the six that do.
-     */
-    val userAppsOnly: Boolean get() = signal != null
 
     /** Whether the list cannot do anything at all without the shell. */
     val needsShell: Boolean get() = signal != null || this == AUTOSTART
@@ -430,20 +423,6 @@ fun LabsToggleScreen(
     // What "hidden" means here as well: installed, and never in the app drawer. Asked of the
     // package manager once per app, off the main thread, which is why it is worked out once per
     // read rather than per keystroke.
-    val systemPackages = remember(apps) {
-        apps.filter { (it.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM != 0 }
-            .map { it.packageName }.toSet()
-    }
-    val userPackages = remember(apps, systemPackages) {
-        apps.filter { it.applicationInfo != null && it.packageName !in systemPackages }
-            .map { it.packageName }.toSet()
-    }
-    val disabledPackages = remember(apps) {
-        apps.filter {
-            val ai = it.applicationInfo ?: return@filter false
-            !ai.enabled || (ai.flags and ApplicationInfo.FLAG_SUSPENDED) != 0
-        }.map { it.firewallKey() }.toSet()
-    }
     var launcherless by remember { mutableStateOf<Set<String>>(emptySet()) }
     LaunchedEffect(apps) {
         launcherless = if (apps.isEmpty()) {
@@ -454,27 +433,16 @@ fun LabsToggleScreen(
             }
         }
     }
-
-    // A work profile is another Android user, so the uid says which side of the profile
-    // filter a row belongs to.
-    val personalCount = remember(apps) { apps.count { it.isPersonalProfile() } }
-    val hasWork = personalCount < apps.size
+    val appKeys = remember(apps) { apps.map { it.firewallKey() } }
+    val kinds = remember(apps, launcherless) {
+        AppKinds.of(apps.map { it.toAppKindRow() }, launcherless)
+    }
 
     val shown = remember(
-        apps, blocked, launcherless, systemPackages, userPackages, disabledPackages,
+        apps, blocked, kinds,
         query, filter, kind, pinned, sort.order, sort.keepInPlace
     ) {
-        val byKind = if (feature.userAppsOnly) {
-            apps.filter { it.packageName in userPackages }
-        } else when (kind) {
-            ManageFilter.ALL -> apps
-            ManageFilter.USER -> apps.filter { it.packageName in userPackages }
-            ManageFilter.SYSTEM -> apps.filter { it.packageName in systemPackages }
-            ManageFilter.DISABLED -> apps.filter { it.firewallKey() in disabledPackages }
-            ManageFilter.HIDDEN -> apps.filter { it.firewallKey() in launcherless }
-            ManageFilter.PERSONAL -> apps.filter { it.isPersonalProfile() }
-            ManageFilter.WORK -> apps.filterNot { it.isPersonalProfile() }
-        }
+        val byKind = apps.filter { kinds.matches(kind, it.firewallKey()) }
         val byState = when (filter) {
             ToggleFilter.ALL -> byKind
             ToggleFilter.BLOCKED -> byKind.filter { slotKey(it) in blocked }
@@ -672,14 +640,15 @@ fun LabsToggleScreen(
                     contentDescription = stringResource(R.string.labs_bulk_actions)
                 )
             }
-            DropdownMenu(
+            ExpressiveDropdownMenu(
                 expanded = bulkMenu,
                 onDismissRequest = { bulkMenu = false }
             ) {
                 val canBulk = gateOn && !carriesSession && (!autostart || canEditAutostartApps) &&
                     (!feature.needsShell || running) &&
                     shown.any(::canBulkEdit)
-                DropdownMenuItem(
+                val count = if (pinned.isNotEmpty()) 3 else 2
+                ExpressiveDropdownMenuItem(
                     text = {
                         Text(
                             stringResource(
@@ -689,9 +658,11 @@ fun LabsToggleScreen(
                         )
                     },
                     onClick = { beginBulk(false) },
-                    enabled = canBulk
+                    enabled = canBulk,
+                    index = 0,
+                    count = count
                 )
-                DropdownMenuItem(
+                ExpressiveDropdownMenuItem(
                     text = {
                         Text(
                             stringResource(
@@ -701,24 +672,32 @@ fun LabsToggleScreen(
                         )
                     },
                     onClick = { beginBulk(true) },
-                    enabled = canBulk
+                    enabled = canBulk,
+                    index = 1,
+                    count = count
                 )
                 if (pinned.isNotEmpty()) {
-                    DropdownMenuItem(
+                    ExpressiveDropdownMenuItem(
                         text = { Text(stringResource(R.string.labs_clear_pins)) },
                         onClick = {
                             PinnedApps.clear()
                             pinned = emptySet()
                             bulkMenu = false
-                        }
+                        },
+                        index = 2,
+                        count = count
                     )
                 }
             }
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        ExpressiveTopAppBar(
+            flexible = false,
             title = {
                 Column {
                     Text(
@@ -728,8 +707,8 @@ fun LabsToggleScreen(
                         } else {
                             MaterialTheme.typography.titleLarge
                         },
-                        maxLines = if (LocalWatch.current) 1 else Int.MAX_VALUE,
-                        overflow = if (LocalWatch.current) TextOverflow.Ellipsis else TextOverflow.Clip
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     // How many are blocked, next to the name: the list's filters can say it,
                     // but the count is the thing somebody opens this screen to see.
@@ -758,19 +737,6 @@ fun LabsToggleScreen(
                 }
             },
             actions = {
-                // In the header, where the whole screen is about it and one look at the title says
-                // which mode is being switched: on a card of its own it took the top of the list
-                // and said nothing the switch does not say itself.
-                // Every list here has a gate: the hiding ones had it already, and the two that are
-                // about an app op have one now, which keeps the list itself.
-                ExpressiveSwitch(
-                    checked = if (autostart) supported && !applyingRestrictions else gateOn,
-                    enabled = !autostart || canChangeAutostart,
-                    onCheckedChange = { checked -> setGate(checked) },
-                    // Inset the way the title is, rather than hard against the edge: the bar has no
-                    // padding of its own, so a switch put in it lands on the glass.
-                    modifier = Modifier.padding(start = 4.dp)
-                )
                 if (!LocalWatch.current) {
                     AppSortMenu(
                         sortOrder = sort.order,
@@ -778,8 +744,22 @@ fun LabsToggleScreen(
                         keepInPlace = sort.keepInPlace,
                         onKeepInPlaceChange = { sort.keepInPlace = it }
                     )
-                    bulkActions(Modifier.padding(end = 8.dp))
+                    bulkActions(Modifier)
                 }
+                // In the header, where the whole screen is about it and one look at the title says
+                // which mode is being switched: on a card of its own it took the top of the list
+                // and said nothing the switch does not say itself.
+                // Every list here has a gate: the hiding ones had it already, and the two that are
+                // about an app op have one now, which keeps the list itself. It sits last, so it
+                // stays at the far right like the gate switches on the other feature screens.
+                ExpressiveSwitch(
+                    checked = if (autostart) supported && !applyingRestrictions else gateOn,
+                    enabled = !autostart || canChangeAutostart,
+                    onCheckedChange = { checked -> setGate(checked) },
+                    // Inset the way the title is, rather than hard against the edge: the bar has no
+                    // padding of its own, so a switch put in it lands on the glass.
+                    modifier = Modifier.padding(start = 4.dp, end = 16.dp)
+                )
             }
         )
 
@@ -814,60 +794,31 @@ fun LabsToggleScreen(
             ) {
                 ListItem(
                     modifier = Modifier.clickable { pickingVpn = true },
-                    headlineContent = { Text(stringResource(R.string.hiding_vpn_client)) },
+                    content = { Text(stringResource(R.string.hiding_vpn_client)) },
                     supportingContent = { Text(vpnClientLabel) },
                     trailingContent = {
                         Icon(Icons.Filled.ChevronRight, contentDescription = null)
                     },
+                    shapes = ListItemDefaults.shapes(),
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                 )
             }
         }
 
-        // The chips scroll sideways: with the profile filters there are more than fit, and
-        // sharing the width would shrink the labels past reading. On a watch the kind row is
-        // left out: the state row is the question this screen is about, and two rows of chips
-        // leave no list.
+        // The kind filters share one row inside the screen, each taking an equal slot with
+        // its label fitted inside it. With a work profile (or a large font) there are more
+        // kinds than fit, so the chips wrap onto the next line. On a watch the kind row is
+        // left out: the state row is the question this screen is about, and two rows of
+        // chips leave no list.
         if (!LocalWatch.current) {
-            AppFilterRow(
+            ManageKindFilterRow(
+                options = kinds.options(kind),
+                selected = kind,
+                count = { option -> kinds.count(option, appKeys) },
                 modifier = Modifier.alpha(contentAlpha),
-                scrollable = true
-            ) {
-                // Not on a hiding list: everything on one is an app somebody installed, so there
-                // is no second kind of app to tell it apart from.
-                if (!feature.userAppsOnly) ManageFilter.entries.filter {
-                    hasWork || it == kind ||
-                        (it != ManageFilter.PERSONAL && it != ManageFilter.WORK)
-                }.forEach { option ->
-                    val count = when (option) {
-                        ManageFilter.ALL -> apps.size
-                        ManageFilter.USER -> userPackages.size
-                        ManageFilter.SYSTEM -> systemPackages.size
-                        ManageFilter.DISABLED -> disabledPackages.size
-                        ManageFilter.HIDDEN -> launcherless.size
-                        ManageFilter.PERSONAL -> personalCount
-                        ManageFilter.WORK -> apps.size - personalCount
-                    }
-                    AppFilterChip(
-                        label = stringResource(
-                            when (option) {
-                                ManageFilter.ALL -> R.string.manage_filter_all
-                                ManageFilter.USER -> R.string.manage_filter_user
-                                ManageFilter.SYSTEM -> R.string.manage_filter_system
-                                ManageFilter.DISABLED -> R.string.manage_filter_disabled
-                                ManageFilter.HIDDEN -> R.string.manage_filter_hidden
-                                ManageFilter.PERSONAL -> R.string.manage_filter_personal
-                                ManageFilter.WORK -> R.string.manage_filter_work
-                            }
-                        ),
-                        count = count,
-                        selected = kind == option,
-                        enabled = gateOn,
-                        fill = false,
-                        onClick = { kind = option }
-                    )
-                }
-            }
+                enabled = gateOn,
+                onClick = { kind = it }
+            )
         }
 
         AppFilterRow(modifier = Modifier.alpha(contentAlpha)) {
@@ -1279,7 +1230,7 @@ private fun BulkProgressDialog(feature: AppToggleFeature, state: BulkToggleState
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                LinearProgressIndicator(
+                LinearWavyProgressIndicator(
                     progress = {
                         if (total == 0) 0f else state.completed.toFloat() / total
                     },
@@ -1382,14 +1333,16 @@ private fun FirewallModePicker(mode: FirewallMode, enabled: Boolean) {
     SegmentedCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
         ListItem(
             modifier = Modifier.clickable(enabled = canChoose) { expanded = true },
-            headlineContent = { Text(stringResource(mode.label)) },
+            content = { Text(stringResource(mode.label)) },
             supportingContent = { Text(stringResource(summary)) },
             trailingContent = {
                 Box {
                     Icon(Icons.Filled.ArrowDropDown, stringResource(R.string.firewall_mode_title))
-                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        FirewallMode.entries.forEach { choice ->
-                            DropdownMenuItem(
+                    ExpressiveDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        val count = FirewallMode.entries.size
+                        FirewallMode.entries.forEachIndexed { index, choice ->
+                            ExpressiveSelectableMenuItem(
+                                selected = choice == mode,
                                 text = { Text(stringResource(choice.label)) },
                                 enabled = choice != mode && (enabled || choice == FirewallMode.DEFAULT),
                                 onClick = {
@@ -1400,12 +1353,15 @@ private fun FirewallModePicker(mode: FirewallMode, enabled: Boolean) {
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     }
-                                }
+                                },
+                                index = index,
+                                count = count
                             )
                         }
                     }
                 }
             },
+            shapes = ListItemDefaults.shapes(),
             colors = ListItemDefaults.colors(containerColor = Color.Transparent)
         )
     }
@@ -1417,19 +1373,27 @@ private fun FirewallAppModePicker(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { expanded = true }, enabled = enabled) {
+        TextButton(
+            onClick = { expanded = true },
+            enabled = enabled,
+            shapes = ButtonDefaults.shapes()
+        ) {
             Text(stringResource(mode.label))
             Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            FirewallAppMode.entries.forEach { choice ->
-                DropdownMenuItem(
+        ExpressiveDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            val count = FirewallAppMode.entries.size
+            FirewallAppMode.entries.forEachIndexed { index, choice ->
+                ExpressiveSelectableMenuItem(
+                    selected = choice == mode,
                     text = { Text(stringResource(choice.label)) },
                     enabled = choice != mode,
                     onClick = {
                         expanded = false
                         onSelect(choice)
-                    }
+                    },
+                    index = index,
+                    count = count
                 )
             }
         }

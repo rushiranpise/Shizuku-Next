@@ -235,7 +235,11 @@
     <string name="hiding_restart_on_open_summary">Приложения из списка при запуске закрываются и открываются заново, чтобы они прочитали скрытые настройки. Приложение, которое что-то редактировало, потеряет несохранённое.</string>
     <string name="hiding_restore_delay">Восстановить задержку</string>
     <string name="hiding_restore_delay_summary">Подождите, прежде чем восстанавливать настройки после выхода из приложения. Чтобы сохранить достигнутый прогресс, вернитесь во время ожидания. Установите значение 0 для немедленного восстановления.</string>
-    <string name="hiding_restore_delay_value">%1$d сек</string>
+    <string name="hiding_restore_delay_current">Текущее: %1$s</string>
+    <plurals name="hiding_restore_delay_value">
+        <item quantity="one">%1$d сек</item>
+        <item quantity="other">%1$d сек</item>
+    </plurals>
     <string name="hiding_restore_delay_range">Секунды (0–3600)</string>
     <string name="hiding_gate_kept">Удерживается: %1$d</string>
     <string name="hiding_filter_hidden">hide</string>
@@ -718,7 +722,6 @@
     <string name="home_choose_start_method">Выберите способ запуска</string>
     <string name="home_next_start_method">Следующий стартап: %1$s</string>
     <string name="home_root_not_detected">Root доступ не обнаружен</string>
-    <string name="home_set_default_start_method">Установлено по умолчанию</string>
     <string name="home_start_via_adb_command">Начать с ADB команды</string>
     <string name="intents_adb_command">Запуск с компьютера</string>
     <string name="intents_status_broadcast">Широковещательное сообщение о состоянии</string>

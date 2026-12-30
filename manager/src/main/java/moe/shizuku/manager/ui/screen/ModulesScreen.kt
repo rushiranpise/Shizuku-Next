@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
+import androidx.compose.ui.graphics.Color
 import android.graphics.BitmapFactory
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -18,6 +21,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
@@ -33,7 +38,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Wysiwyg
@@ -60,13 +64,8 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.component.RefreshBox
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.TelevisionRefreshButton
@@ -74,9 +73,11 @@ import moe.shizuku.manager.ui.component.televisionEnterOnRight
 import moe.shizuku.manager.ui.component.televisionFocusShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenu
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenuItem
+import moe.shizuku.manager.ui.component.ExpressiveSelectableMenuItem
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -89,7 +90,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -113,6 +113,9 @@ import moe.shizuku.manager.module.ModuleInstallException
 import moe.shizuku.manager.module.ModuleInstallProblem
 import moe.shizuku.manager.module.ModuleSettings
 import moe.shizuku.manager.module.ModuleUpdate
+import moe.shizuku.manager.ui.component.AppSearchField
+import moe.shizuku.manager.ui.component.ExpressiveSwitch
+import moe.shizuku.manager.ui.component.WatchSearchField
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.cardOutline
@@ -145,7 +148,7 @@ fun ModulesScreen(
     var modules by remember { mutableStateOf<List<AdbModule>>(emptyList()) }
     var updates by remember { mutableStateOf<Map<String, ModuleUpdate>>(emptyMap()) }
     var query by remember { mutableStateOf("") }
-    var searching by remember { mutableStateOf(false) }
+    var searchOpen by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     var sortDialog by remember { mutableStateOf(false) }
     var sort by remember { mutableStateOf(ModuleSort.load()) }
@@ -325,30 +328,20 @@ fun ModulesScreen(
 
     val listState = rememberLazyListState()
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    // This tab keeps the single-row top bar; the title does not fold on scroll.
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            TopAppBar(
+            ExpressiveTopAppBar(
+                flexible = false,
                 title = {
-                    // Their search bar: the title itself becomes the field, rather than a field
-                    // sitting in the list below it.
-                    if (searching) {
-                        TextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            modifier = Modifier.fillMaxWidth().televisionTextInput(TextFieldDefaults.shape),
-                            placeholder = { Text(stringResource(R.string.modules_search)) },
-                            singleLine = true,
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent
-                            )
-                        )
-                    } else if (!LocalWatch.current) {
-                        // A watch header with four actions has no width left for a title: it
-                        // showed as an ellipsis. The selected tab already says which screen
-                        // this is, so the room goes to the actions instead.
+                    // A watch header with five actions has no width left for a title: it
+                    // showed as an ellipsis. The selected tab already says which screen
+                    // this is, so the room goes to the actions instead.
+                    if (!LocalWatch.current) {
                         Text(
                             text = stringResource(R.string.tools_modules),
                             style = MaterialTheme.typography.titleLarge,
@@ -360,86 +353,115 @@ fun ModulesScreen(
                 windowInsets = watchTopAppBarInsets(),
                 actions = {
                     TelevisionRefreshButton(refreshing, refresh)
-                    if (searching) {
-                        IconButton(onClick = { searching = false; query = "" }) {
-                            Icon(Icons.Filled.Close, contentDescription = null)
-                        }
-                    } else {
-                        IconButton(onClick = { searching = true }) {
+                    if (LocalWatch.current) {
+                        IconButton(onClick = {
+                            searchOpen = !searchOpen
+                            if (!searchOpen) query = ""
+                        }) {
                             Icon(
-                                imageVector = Icons.Outlined.Search,
+                                imageVector = if (searchOpen) Icons.Filled.Close else Icons.Outlined.Search,
                                 contentDescription = stringResource(R.string.modules_search)
                             )
                         }
-
-                        // Their sort, behind the overflow as a menu: one order at a time and their
-                        // three preferences for what comes first.
-                        Box {
-                            IconButton(onClick = { sortDialog = true }) {
-                                Icon(
-                                    imageVector = Icons.Filled.Sort,
-                                    contentDescription = stringResource(R.string.modules_sort)
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = sortDialog,
-                                onDismissRequest = { sortDialog = false }
-                            ) {
-                                SortChoice(R.string.modules_sort_a_to_z, sort.aToZ) {
-                                    sort = sort.copy(
-                                        aToZ = true, zToA = false, sizeLowToHigh = false,
-                                        sizeHighToLow = false
-                                    ).saved()
-                                }
-                                SortChoice(R.string.modules_sort_z_to_a, sort.zToA) {
-                                    sort = sort.copy(
-                                        aToZ = false, zToA = true, sizeLowToHigh = false,
-                                        sizeHighToLow = false
-                                    ).saved()
-                                }
-                                SortChoice(R.string.modules_sort_size_low_to_high, sort.sizeLowToHigh) {
-                                    sort = sort.copy(
-                                        aToZ = false, zToA = false, sizeLowToHigh = true,
-                                        sizeHighToLow = false
-                                    ).saved()
-                                }
-                                SortChoice(R.string.modules_sort_size_high_to_low, sort.sizeHighToLow) {
-                                    sort = sort.copy(
-                                        aToZ = false, zToA = false, sizeLowToHigh = false,
-                                        sizeHighToLow = true
-                                    ).saved()
-                                }
-                                SortChoice(R.string.modules_sort_enabled_first, sort.enabledFirst) {
-                                    sort = sort.copy(enabledFirst = !sort.enabledFirst).saved()
-                                }
-                                SortChoice(R.string.modules_sort_action_first, sort.actionFirst) {
-                                    sort = sort.copy(actionFirst = !sort.actionFirst).saved()
-                                }
-                                SortChoice(R.string.modules_sort_webui_first, sort.webUiFirst) {
-                                    sort = sort.copy(webUiFirst = !sort.webUiFirst).saved()
-                                }
-                                if (LocalWatch.current) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.modules_settings_item)) },
-                                        onClick = {
-                                            sortDialog = false
-                                            tuneDialog = true
-                                        }
-                                    )
-                                }
-                            }
-                        }
+                    }
 
                     // The catalog is where modules are found, so its icon stays in the
-                    // header on every layout. A watch has room for one more beside it: the
-                    // install button. The module settings move into the sort menu there, so
-                    // the row still fits across the round display.
+                    // header on every layout. A watch has room for one more in the header:
+                    // the install button. The module settings move into the sort menu there,
+                    // so the row still fits across the round display.
                     IconButton(onClick = { catalogOpen = true }) {
                         Icon(
                             imageVector = Icons.Filled.Cloud,
                             contentDescription = stringResource(R.string.modules_find_modules)
                         )
                     }
+
+                    // Their sort, behind the overflow as a menu: one order at a time and their
+                    // three preferences for what comes first.
+                    Box {
+                        IconButton(onClick = { sortDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Filled.Sort,
+                                contentDescription = stringResource(R.string.modules_sort)
+                            )
+                        }
+                        ExpressiveDropdownMenu(
+                            expanded = sortDialog,
+                            onDismissRequest = { sortDialog = false }
+                        ) {
+                            val count = if (LocalWatch.current) 8 else 7
+                            SortChoice(R.string.modules_sort_a_to_z, sort.aToZ, index = 0, count = count) {
+                                sort = sort.copy(
+                                    aToZ = true, zToA = false, sizeLowToHigh = false,
+                                    sizeHighToLow = false
+                                ).saved()
+                            }
+                            SortChoice(R.string.modules_sort_z_to_a, sort.zToA, index = 1, count = count) {
+                                sort = sort.copy(
+                                    aToZ = false, zToA = true, sizeLowToHigh = false,
+                                    sizeHighToLow = false
+                                ).saved()
+                            }
+                            SortChoice(
+                                R.string.modules_sort_size_low_to_high,
+                                sort.sizeLowToHigh,
+                                index = 2,
+                                count = count
+                            ) {
+                                sort = sort.copy(
+                                    aToZ = false, zToA = false, sizeLowToHigh = true,
+                                    sizeHighToLow = false
+                                ).saved()
+                            }
+                            SortChoice(
+                                R.string.modules_sort_size_high_to_low,
+                                sort.sizeHighToLow,
+                                index = 3,
+                                count = count
+                            ) {
+                                sort = sort.copy(
+                                    aToZ = false, zToA = false, sizeLowToHigh = false,
+                                    sizeHighToLow = true
+                                ).saved()
+                            }
+                            SortChoice(
+                                R.string.modules_sort_enabled_first,
+                                sort.enabledFirst,
+                                index = 4,
+                                count = count
+                            ) {
+                                sort = sort.copy(enabledFirst = !sort.enabledFirst).saved()
+                            }
+                            SortChoice(
+                                R.string.modules_sort_action_first,
+                                sort.actionFirst,
+                                index = 5,
+                                count = count
+                            ) {
+                                sort = sort.copy(actionFirst = !sort.actionFirst).saved()
+                            }
+                            SortChoice(
+                                R.string.modules_sort_webui_first,
+                                sort.webUiFirst,
+                                index = 6,
+                                count = count
+                            ) {
+                                sort = sort.copy(webUiFirst = !sort.webUiFirst).saved()
+                            }
+                            if (LocalWatch.current) {
+                                ExpressiveDropdownMenuItem(
+                                    text = { Text(stringResource(R.string.modules_settings_item)) },
+                                    onClick = {
+                                        sortDialog = false
+                                        tuneDialog = true
+                                    },
+                                    index = 7,
+                                    count = count
+                                )
+                            }
+                        }
+                    }
+
                     if (LocalWatch.current) {
                         IconButton(onClick = { installDialog = true }) {
                             Icon(
@@ -455,12 +477,27 @@ fun ModulesScreen(
                             )
                         }
                     }
-                    }
                 }
             )
 
             if (busy) {
                 LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
+            if (LocalWatch.current) {
+                if (searchOpen) {
+                    WatchSearchField(
+                        query = query,
+                        hint = stringResource(R.string.modules_search),
+                        onQuery = { query = it }
+                    )
+                }
+            } else {
+                AppSearchField(
+                    query = query,
+                    onQuery = { query = it },
+                    hint = stringResource(R.string.modules_search)
+                )
             }
 
             // Their pull-to-refresh: a module is somebody else's file, and it changes from
@@ -661,7 +698,7 @@ fun ModulesScreen(
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
-                        Switch(
+                        ExpressiveSwitch(
                             checked = fullAccess,
                             onCheckedChange = { checked ->
                                 fullAccess = checked
@@ -690,7 +727,7 @@ fun ModulesScreen(
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
-                        Switch(
+                        ExpressiveSwitch(
                             checked = backgroundAllowed,
                             enabled = fullAccess,
                             onCheckedChange = { checked ->
@@ -819,7 +856,7 @@ fun ModulesScreen(
  * text: a module that has a picture shows it, and one that has none is a plain card. The card opens
  * on a tap and there is no arrow saying so, because that is how theirs opens too.
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ModuleCard(
     module: AdbModule,
@@ -849,7 +886,29 @@ private fun ModuleCard(
         }.getOrNull()
     }
 
+    // A waiting update and Delete are drawn in two places: pinned to the right on a phone,
+    // and inside the wrapping action row on a watch, where a pinned column would squeeze them.
+    val updateAction: @Composable () -> Unit = {
+        update?.let { manifest ->
+            ModuleCompactButton(
+                icon = Icons.Outlined.Download,
+                label = stringResource(R.string.modules_update),
+                showLabel = !module.hasAction && !module.hasWebUi && !module.hasService,
+                onClick = { onUpdate(manifest) }
+            )
+        }
+    }
+    val deleteAction: @Composable () -> Unit = {
+        ModuleCompactButton(
+            icon = Icons.Outlined.DeleteForever,
+            label = stringResource(R.string.modules_delete),
+            showLabel = false,
+            onClick = onDelete
+        )
+    }
+
     Card(
+        shape = MaterialTheme.shapes.large,
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
@@ -921,18 +980,20 @@ private fun ModuleCard(
                         )
                     }
 
-                    Switch(
+                    ExpressiveSwitch(
                         checked = enabled,
                         onCheckedChange = onEnabledChange
                     )
                 }
 
                 // Their chip row: what a module is, at a glance, always there rather than
-                // folded away - the size, and a chip for each thing it can do.
-                Row(
+                // folded away - the size, and a chip for each thing it can do. It wraps when
+                // there are more chips than one line can hold, so their gap stays and none is
+                // cut off.
+                FlowRow(
                     modifier = Modifier.padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     // Their size pill is the one label drawn in the app's own accent colour - a
                     // filled primary chip, from the library's own default - where the rest of the
@@ -986,8 +1047,14 @@ private fun ModuleCard(
 
                 Spacer(modifier = Modifier.height(2.dp))
 
-                // Their action row, to the letter: compact tonal buttons in one line, their icons
-                // at 20dp and their words only when there is no second button to make room for.
+                // Their action row: compact tonal buttons with their icons at 20dp and their
+                // words only when there is no second button to make room for - except Action
+                // and Trust, which keep their word because they are the two worth naming.
+                //
+                // The actions are a FlowRow with a gap between them rather than a Row that
+                // squeezes: a module can show five buttons once Trust is revealed, and more
+                // than one line can hold used to touch and clip. They wrap with the gap kept;
+                // an update and Delete stay pinned on the right, or join the row on a watch.
                 AnimatedVisibility(
                     visible = expanded,
                     enter = fadeIn() + expandVertically(),
@@ -997,84 +1064,82 @@ private fun ModuleCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 10.dp, bottom = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (module.hasAction) {
-                            ModuleCompactButton(
-                                icon = Icons.Outlined.Terminal,
-                                label = stringResource(R.string.modules_action_short),
-                                // Their rule would hide this word behind the WebUI button; here it
-                                // is the one thing on the row worth naming, so it keeps its word and
-                                // the icon buttons give up theirs.
-                                showLabel = true,
-                                onClick = onRunAction
-                            )
-                            Spacer(modifier = Modifier.weight(0.1f, true))
+                        // No vertical gap: a button's touch target is already 8dp taller than
+                        // its pill on each side, so wrapped lines keep a visible gap without one.
+                        FlowRow(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (module.hasAction) {
+                                ModuleCompactButton(
+                                    icon = Icons.Outlined.Terminal,
+                                    label = stringResource(R.string.modules_action_short),
+                                    // Their rule would hide this word behind the WebUI button;
+                                    // here it is the one thing on the row worth naming, so it
+                                    // keeps its word and the icon buttons give up theirs.
+                                    showLabel = true,
+                                    onClick = onRunAction
+                                )
+                            }
+
+                            if (module.hasService) {
+                                ModuleCompactButton(
+                                    icon = Icons.Outlined.Stop,
+                                    label = stringResource(
+                                        if (serviceRunning) {
+                                            R.string.modules_service_stop
+                                        } else {
+                                            R.string.modules_service_start
+                                        }
+                                    ),
+                                    showLabel = !module.hasAction && !module.hasWebUi,
+                                    onClick = onToggleService
+                                )
+                            }
+
+                            if (module.hasWebUi) {
+                                ModuleCompactButton(
+                                    icon = Icons.AutoMirrored.Outlined.Wysiwyg,
+                                    label = stringResource(R.string.modules_web_ui_short),
+                                    showLabel = !module.hasAction && !module.hasService,
+                                    onClick = onOpenWebUi
+                                )
+                            }
+
+                            // Only while it has been long-pressed into view, and never the other
+                            // way round: this is the one action on the row that a person has to
+                            // ask for.
+                            if (trustRevealed) {
+                                ModuleCompactButton(
+                                    icon = Icons.Outlined.VerifiedUser,
+                                    label = stringResource(
+                                        if (trusted) R.string.modules_untrust else R.string.modules_trust
+                                    ),
+                                    showLabel = true,
+                                    onClick = { onTrustToggle(!trusted) }
+                                )
+                            }
+
+                            if (LocalWatch.current) {
+                                updateAction()
+                                deleteAction()
+                            }
                         }
 
-                        if (module.hasService) {
-                            ModuleCompactButton(
-                                icon = Icons.Outlined.Stop,
-                                label = stringResource(
-                                    if (serviceRunning) {
-                                        R.string.modules_service_stop
-                                    } else {
-                                        R.string.modules_service_start
-                                    }
-                                ),
-                                showLabel = !module.hasAction && !module.hasWebUi,
-                                onClick = onToggleService
-                            )
-                            Spacer(modifier = Modifier.weight(0.1f, true))
+                        if (!LocalWatch.current) {
+                            Spacer(modifier = Modifier.width(8.dp))
+
+                            // A waiting update sits to the right of the row, before the
+                            // destructive button, the way theirs does.
+                            updateAction()
+                            if (update != null) Spacer(modifier = Modifier.width(8.dp))
+
+                            // Delete is the only destructive thing a card offers: a module
+                            // is switched off with the switch above, and Delete ends it.
+                            deleteAction()
                         }
-
-                        if (module.hasWebUi) {
-                            ModuleCompactButton(
-                                icon = Icons.AutoMirrored.Outlined.Wysiwyg,
-                                label = stringResource(R.string.modules_web_ui_short),
-                                showLabel = !module.hasAction && !module.hasService,
-                                onClick = onOpenWebUi
-                            )
-                            Spacer(modifier = Modifier.weight(0.1f, true))
-                        }
-
-                        // Only while it has been long-pressed into view, and never the other way
-                        // round: this is the one action on the row that a person has to ask for.
-                        if (trustRevealed) {
-                            ModuleCompactButton(
-                                icon = Icons.Outlined.VerifiedUser,
-                                label = stringResource(
-                                    if (trusted) R.string.modules_untrust else R.string.modules_trust
-                                ),
-                                showLabel = true,
-                                onClick = { onTrustToggle(!trusted) }
-                            )
-                            Spacer(modifier = Modifier.weight(0.1f, true))
-                        }
-
-                        Spacer(modifier = Modifier.weight(1f, true))
-
-                        // A waiting update sits to the right of the row, before the destructive
-                        // button, the way theirs does.
-                        update?.let { manifest ->
-                            ModuleCompactButton(
-                                icon = Icons.Outlined.Download,
-                                label = stringResource(R.string.modules_update),
-                                showLabel = !module.hasAction && !module.hasWebUi && !module.hasService,
-                                onClick = { onUpdate(manifest) }
-                            )
-                            Spacer(modifier = Modifier.weight(0.1f, true))
-                        }
-
-                        // Delete is the only destructive thing a card offers: a module is
-                        // switched off with the switch above, and Delete is what ends it.
-                        ModuleCompactButton(
-                            icon = Icons.Outlined.DeleteForever,
-                            label = stringResource(R.string.modules_delete),
-                            showLabel = false,
-                            onClick = onDelete
-                        )
                     }
                 }
             }
@@ -1095,6 +1160,7 @@ private fun ModuleCompactButton(
 ) {
     FilledTonalButton(
         modifier = Modifier.defaultMinSize(52.dp, 32.dp),
+        shapes = ButtonDefaults.shapes(),
         onClick = onClick,
         contentPadding = ButtonDefaults.TextButtonContentPadding
     ) {
@@ -1121,6 +1187,7 @@ private fun ModuleDialogButton(
 ) {
     FilledTonalButton(
         modifier = Modifier.fillMaxWidth(),
+        shapes = ButtonDefaults.shapes(),
         onClick = onClick,
         contentPadding = ButtonDefaults.TextButtonContentPadding
     ) {
@@ -1148,7 +1215,7 @@ private fun ModuleChip(
     Surface(
         color = container,
         contentColor = content,
-        shape = RoundedCornerShape(8.dp)
+        shape = MaterialTheme.shapes.extraSmall
     ) {
         Text(
             text = text,
@@ -1230,13 +1297,21 @@ private data class ModuleSort(
     }
 }
 
-/** One of their sort options: the word, and a tick when it is the one in force. */
+/** One of their sort options: the word, highlighted when it is the one in force. */
 @Composable
-private fun SortChoice(label: Int, selected: Boolean, onClick: () -> Unit) {
-    DropdownMenuItem(
+private fun SortChoice(
+    label: Int,
+    selected: Boolean,
+    index: Int,
+    count: Int,
+    onClick: () -> Unit
+) {
+    ExpressiveSelectableMenuItem(
+        selected = selected,
         text = { Text(stringResource(label)) },
-        trailingIcon = { Checkbox(checked = selected, onCheckedChange = null) },
-        onClick = onClick
+        onClick = onClick,
+        index = index,
+        count = count
     )
 }
 

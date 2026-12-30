@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
 import android.content.Context
@@ -38,21 +40,19 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Stop
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -92,9 +92,11 @@ import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.manage.Logcat
 import moe.shizuku.manager.ui.component.AppFilterChip
 import moe.shizuku.manager.ui.component.CenteredMessage
+import moe.shizuku.manager.ui.component.ExpressiveTabRow
 import moe.shizuku.manager.ui.component.packageLine
 import moe.shizuku.manager.ui.component.rowKey
 import moe.shizuku.manager.ui.component.appLabel
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
 import moe.shizuku.manager.ui.theme.LocalWatch
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -123,11 +125,19 @@ private enum class LogFilter { ALL, PROBLEMS, CRASHES }
 fun LogScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        ExpressiveTopAppBar(
+            flexible = false,
             title = {
                 Column {
-                    Text(stringResource(R.string.tab_log))
+                    Text(
+                        stringResource(R.string.tab_log),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Text(
                         text = stringResource(
                             when (tab) {
@@ -149,23 +159,15 @@ fun LogScreen(bottomPadding: Dp, onBack: () -> Unit) {
             }
         )
 
-        PrimaryTabRow(selectedTabIndex = tab) {
-            Tab(
-                selected = tab == 0,
-                onClick = { tab = 0 },
-                text = { Text(stringResource(R.string.log_tab_app)) }
-            )
-            Tab(
-                selected = tab == 1,
-                onClick = { tab = 1 },
-                text = { Text(stringResource(R.string.log_tab_capture)) }
-            )
-            Tab(
-                selected = tab == 2,
-                onClick = { tab = 2 },
-                text = { Text(stringResource(R.string.log_tab_saved)) }
-            )
-        }
+        ExpressiveTabRow(
+            labels = listOf(
+                stringResource(R.string.log_tab_app),
+                stringResource(R.string.log_tab_capture),
+                stringResource(R.string.log_tab_saved)
+            ),
+            selectedIndex = tab,
+            onSelect = { tab = it }
+        )
 
         when (tab) {
             0 -> AppLogTab(bottomPadding)
@@ -398,6 +400,7 @@ private fun CaptureTab(bottomPadding: Dp) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Button(
+                shapes = ButtonDefaults.shapes(),
                 onClick = {
                     if (Logcat.isRunning()) {
                         Logcat.stop()
@@ -432,6 +435,7 @@ private fun CaptureTab(bottomPadding: Dp) {
             OutlinedButton(
                 onClick = { picking = true },
                 enabled = !state.running,
+                shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
@@ -624,7 +628,7 @@ private fun SessionRow(
 
     ListItem(
         modifier = Modifier.clickable(onClick = onOpen),
-        headlineContent = { Text(session.file.name, maxLines = 1) },
+        content = { Text(session.file.name, maxLines = 1) },
         supportingContent = {
             Text(
                 text = buildString {
@@ -654,6 +658,7 @@ private fun SessionRow(
                 }
             }
         },
+        shapes = ListItemDefaults.shapes(),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent)
     )
 }
@@ -732,7 +737,8 @@ private fun AppPickerDialog(onDismiss: () -> Unit, onPick: (Logcat.Scope.App) ->
                                         )
                                     )
                                 },
-                                headlineContent = { Text(appLabel(pm, pi), maxLines = 1) },
+                                content = { Text(appLabel(pm, pi), maxLines = 1) },
+                                shapes = ListItemDefaults.shapes(),
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                             )
                         }
@@ -761,8 +767,9 @@ private fun AppPickerDialog(onDismiss: () -> Unit, onPick: (Logcat.Scope.App) ->
                                     )
                                 )
                             },
-                            headlineContent = { Text(appLabel(pm, pi), maxLines = 1) },
+                            content = { Text(appLabel(pm, pi), maxLines = 1) },
                             supportingContent = { Text(pi.packageLine(), maxLines = 1) },
+                            shapes = ListItemDefaults.shapes(),
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                         )
                     }

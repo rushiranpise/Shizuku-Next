@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.component
 
 import androidx.compose.foundation.layout.Box
@@ -7,9 +9,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,7 +27,8 @@ import moe.shizuku.manager.ui.theme.LocalTelevision
  * scrolls it from the D-pad, and the pull indicator answered that scroll - it came down over the
  * top of the list on its way past without anyone asking for a refresh. On a TV the list is a plain
  * box, a thin bar along its top says a read is under way, and [TelevisionRefreshButton] in the
- * screen's bar is what asks for one. On a phone this is [PullToRefreshBox], unchanged.
+ * screen's bar is what asks for one. On a phone this is [PullToRefreshBox] with Material's
+ * expressive [PullToRefreshDefaults.LoadingIndicator] as the pull indicator.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,10 +39,19 @@ fun RefreshBox(
     content: @Composable BoxScope.() -> Unit
 ) {
     if (!LocalTelevision.current) {
+        val state = rememberPullToRefreshState()
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
             modifier = modifier,
+            state = state,
+            indicator = {
+                PullToRefreshDefaults.LoadingIndicator(
+                    state = state,
+                    isRefreshing = isRefreshing,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
+            },
             content = content
         )
         return
@@ -46,7 +59,7 @@ fun RefreshBox(
     Box(modifier = modifier) {
         content()
         if (isRefreshing) {
-            LinearProgressIndicator(
+            LinearWavyProgressIndicator(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()

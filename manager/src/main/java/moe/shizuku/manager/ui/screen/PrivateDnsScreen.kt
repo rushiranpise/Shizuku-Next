@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
 import android.widget.Toast
@@ -314,7 +316,10 @@ fun PrivateDnsScreen(bottomPadding: Dp, onBack: () -> Unit) {
         ?.hostname
         .orEmpty()
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
         PrivateDnsTopBar(
             onBack = onBack,
             onRefresh = { version++ },
@@ -322,7 +327,7 @@ fun PrivateDnsScreen(bottomPadding: Dp, onBack: () -> Unit) {
             onExport = {
                 val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
                 createFile.launch("shizuku-private-dns-$stamp.json")
-            }
+            },
         )
 
         if (!PrivateDns.isSupported()) {

@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
+import moe.shizuku.manager.ui.theme.LocalWatch
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -16,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -28,20 +30,20 @@ import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Star
 import moe.shizuku.manager.ui.component.AppAlertDialog
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenu
+import moe.shizuku.manager.ui.component.ExpressiveSelectableMenuItem
+import moe.shizuku.manager.ui.component.AppSearchField
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
+import moe.shizuku.manager.ui.component.WatchSearchField
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -53,7 +55,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -72,7 +73,6 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.install.AppInstall
 import moe.shizuku.manager.module.ModuleCatalog
 import moe.shizuku.manager.module.ModuleRepo
-import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
@@ -159,7 +159,10 @@ private fun <T> CatalogFilter(
     var open by remember { mutableStateOf(false) }
 
     Box {
-        FilledTonalButton(onClick = { open = true }) {
+        FilledTonalButton(
+            onClick = { open = true },
+            shapes = ButtonDefaults.shapes()
+        ) {
             // The name of the control rather than the value in force: three of these sit in a row,
             // and three answers spelled out do not fit. What each is set to is in its menu.
             Text(
@@ -169,15 +172,18 @@ private fun <T> CatalogFilter(
             )
         }
 
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            options.forEach { option ->
-                DropdownMenuItem(
+        ExpressiveDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            val count = options.size
+            options.forEachIndexed { index, option ->
+                ExpressiveSelectableMenuItem(
+                    selected = option == selected,
                     text = { Text(text(option)) },
-                    trailingIcon = { Checkbox(checked = option == selected, onCheckedChange = null) },
                     onClick = {
                         onSelect(option)
                         open = false
-                    }
+                    },
+                    index = index,
+                    count = count
                 )
             }
         }
@@ -229,7 +235,7 @@ fun CatalogScreen(
     var category by remember { mutableStateOf<String?>(null) }
     var updatedWithin by remember { mutableStateOf(UpdatedWithin.ANY) }
 
-    var searching by remember { mutableStateOf(false) }
+    var searchOpen by remember { mutableStateOf(false) }
     var openRepo by remember { mutableStateOf<String?>(null) }
     var installing by remember { mutableStateOf<String?>(null) }
     var installOutcome by remember { mutableStateOf<String?>(null) }
@@ -333,29 +339,13 @@ fun CatalogScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                // The search the module screens have: the title itself becomes the field when the
-                // magnifier is pressed, rather than a field sitting in the list under it.
-                if (searching) {
-                    TextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        modifier = Modifier.fillMaxWidth().televisionTextInput(TextFieldDefaults.shape),
-                        placeholder = { Text(stringResource(R.string.catalog_search)) },
-                        singleLine = true,
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent
-                        )
-                    )
-                } else {
-                    Text(stringResource(R.string.catalog_apps_title))
-                }
-            },
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        ExpressiveTopAppBar(
+            flexible = false,
+            title = { Text(stringResource(R.string.catalog_apps_title)) },
             windowInsets = watchTopAppBarInsets(),
             navigationIcon = {
                 IconButton(onClick = onBack) {
@@ -366,14 +356,13 @@ fun CatalogScreen(
                 IconButton(onClick = { if (!refreshing) refreshRequest++ }) {
                     Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.device_refresh))
                 }
-                if (searching) {
-                    IconButton(onClick = { searching = false; query = "" }) {
-                        Icon(Icons.Filled.Close, contentDescription = null)
-                    }
-                } else {
-                    IconButton(onClick = { searching = true }) {
+                if (LocalWatch.current) {
+                    IconButton(onClick = {
+                        searchOpen = !searchOpen
+                        if (!searchOpen) query = ""
+                    }) {
                         Icon(
-                            imageVector = Icons.Outlined.Search,
+                            imageVector = if (searchOpen) Icons.Filled.Close else Icons.Outlined.Search,
                             contentDescription = stringResource(R.string.catalog_search)
                         )
                     }
@@ -383,6 +372,22 @@ fun CatalogScreen(
 
         if (refreshing || (repos == null && error == null)) {
             LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+
+        if (LocalWatch.current) {
+            if (searchOpen) {
+                WatchSearchField(
+                    query = query,
+                    hint = stringResource(R.string.catalog_search),
+                    onQuery = { query = it }
+                )
+            }
+        } else {
+            AppSearchField(
+                query = query,
+                onQuery = { query = it },
+                hint = stringResource(R.string.catalog_search)
+            )
         }
 
         Box(
@@ -457,6 +462,7 @@ fun CatalogScreen(
                 }
 
                 Card(
+                    shape = MaterialTheme.shapes.large,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.large)
@@ -646,7 +652,7 @@ private fun Avatar(url: String?) {
             contentDescription = null,
             modifier = Modifier
                 .size(44.dp)
-                .clip(RoundedCornerShape(12.dp)),
+                .clip(MaterialTheme.shapes.small),
             contentScale = ContentScale.Crop
         )
     } else {
@@ -654,8 +660,8 @@ private fun Avatar(url: String?) {
         Box(
             modifier = Modifier
                 .size(44.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clip(MaterialTheme.shapes.small)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
         )
     }
 }

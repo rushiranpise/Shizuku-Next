@@ -5,10 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -18,6 +17,8 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.PrivateDns
 import moe.shizuku.manager.manage.PrivateDnsPresets
 import moe.shizuku.manager.ui.component.AppAlertDialog
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenu
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenuItem
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.televisionTextInput
@@ -64,28 +65,30 @@ internal fun PrivateDnsEditorDialog(
                     ) {
                         Text(stringResource(R.string.private_dns_choose_preset))
                     }
-                    DropdownMenu(
+                    ExpressiveDropdownMenu(
                         expanded = editor.presetMenuOpen,
                         onDismissRequest = onPresetMenuDismiss
                     ) {
-                        PrivateDnsPresets.all.forEach { preset ->
-                            DropdownMenuItem(
-                                text = {
-                                    Column {
-                                        Text(preset.name)
-                                        Text(
-                                            preset.hostname,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                        val count = PrivateDnsPresets.all.size
+                        PrivateDnsPresets.all.forEachIndexed { index, preset ->
+                            ExpressiveDropdownMenuItem(
+                                text = { Text(preset.name) },
+                                supportingText = {
+                                    Text(
+                                        preset.hostname,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 },
-                                onClick = { onPresetPick(preset) }
+                                onClick = { onPresetPick(preset) },
+                                index = index,
+                                count = count
                             )
                         }
                     }
                 }
                 OutlinedTextField(
+                    shape = OutlinedTextFieldDefaults.roundedShape,
                     value = editor.name,
                     onValueChange = onNameChange,
                     singleLine = true,
@@ -99,9 +102,10 @@ internal fun PrivateDnsEditorDialog(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .televisionTextInput()
+                        .televisionTextInput(OutlinedTextFieldDefaults.roundedShape)
                 )
                 OutlinedTextField(
+                    shape = OutlinedTextFieldDefaults.roundedShape,
                     value = editor.hostname,
                     onValueChange = onHostnameChange,
                     singleLine = true,
@@ -125,7 +129,7 @@ internal fun PrivateDnsEditorDialog(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .televisionTextInput()
+                        .televisionTextInput(OutlinedTextFieldDefaults.roundedShape)
                 )
                 PillButtonQuiet(
                     onClick = onTest,

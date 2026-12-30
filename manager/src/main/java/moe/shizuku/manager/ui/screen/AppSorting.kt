@@ -2,14 +2,17 @@ package moe.shizuku.manager.ui.screen
 
 import android.content.pm.PackageInfo
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Sort
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MenuDefaults
+import moe.shizuku.manager.ui.component.ExpressiveCheckableMenuItem
+import moe.shizuku.manager.ui.component.ExpressiveDropdownMenu
+import moe.shizuku.manager.ui.component.ExpressiveSelectableMenuItem
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -162,40 +165,51 @@ fun AppSortMenu(
                 contentDescription = stringResource(R.string.app_management_sort)
             )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
+        ExpressiveDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            val count = if (keepInPlace != null) 4 else 3
+            ExpressiveSelectableMenuItem(
+                selected = sortOrder == SortOrder.RECENTLY_INSTALLED,
                 text = { Text(stringResource(R.string.app_management_sort_last_added)) },
                 onClick = {
                     onSortOrderChange(SortOrder.RECENTLY_INSTALLED)
                     open = false
-                }
+                },
+                index = 0,
+                count = count
             )
-            DropdownMenuItem(
+            ExpressiveSelectableMenuItem(
+                selected = sortOrder == SortOrder.RECENTLY_UPDATED,
                 text = { Text(stringResource(R.string.app_management_sort_updated)) },
                 onClick = {
                     onSortOrderChange(SortOrder.RECENTLY_UPDATED)
                     open = false
-                }
+                },
+                index = 1,
+                count = count
             )
-            DropdownMenuItem(
+            ExpressiveSelectableMenuItem(
+                selected = sortOrder == SortOrder.ALPHABETICAL,
                 text = { Text(stringResource(R.string.app_management_sort_alphabetical)) },
                 onClick = {
                     onSortOrderChange(SortOrder.ALPHABETICAL)
                     open = false
-                }
+                },
+                index = 2,
+                count = count
             )
             if (keepInPlace != null) {
-                HorizontalDivider()
-                DropdownMenuItem(
+                HorizontalDivider(modifier = Modifier.padding(MenuDefaults.HorizontalDividerPadding))
+                ExpressiveCheckableMenuItem(
+                    checked = keepInPlace,
+                    onCheckedChange = onKeepInPlaceChange,
                     text = { Text(stringResource(R.string.apps_sort_keep_in_place)) },
-                    leadingIcon = {
-                        if (keepInPlace) {
-                            Icon(Icons.Filled.Check, contentDescription = null)
-                        }
+                    checkedLeadingIcon = {
+                        Icon(Icons.Filled.Check, contentDescription = null)
                     },
                     // Stays open after the tap, so the tick that just changed is seen where it
                     // changed. The other items close the menu because they are the whole answer.
-                    onClick = { onKeepInPlaceChange(!keepInPlace) }
+                    index = 3,
+                    count = count
                 )
             }
         }

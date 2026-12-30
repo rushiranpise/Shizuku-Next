@@ -32,16 +32,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -76,6 +76,10 @@ import moe.shizuku.manager.stealth.validateDisplayName
 import moe.shizuku.manager.stealth.validatePackageName
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
+import moe.shizuku.manager.ui.component.expressiveTopAppBarScroll
+import moe.shizuku.manager.ui.component.rememberExpressiveTopAppBarFlexible
+import moe.shizuku.manager.ui.component.rememberExpressiveTopAppBarScrollBehavior
 import moe.shizuku.manager.utils.ApkUtils.ORIGINAL_PACKAGE_NAME
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.ApkUtils.buildApkFilename
@@ -200,8 +204,17 @@ fun StealthScreen(onBack: () -> Unit) {
     val packageNameError = packageName.validatePackageName()
     val displayNameError = displayName.validateDisplayName()
 
-    Column(modifier = Modifier.fillMaxSize().imePadding()) {
-        TopAppBar(
+    val topBarFlexible = rememberExpressiveTopAppBarFlexible()
+    val topBarScrollBehavior = rememberExpressiveTopAppBarScrollBehavior()
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding()
+            .expressiveTopAppBarScroll(topBarScrollBehavior, topBarFlexible)
+    ) {
+        ExpressiveTopAppBar(
+            flexible = topBarFlexible,
+            scrollBehavior = topBarScrollBehavior,
             title = { Text(stringResource(R.string.tools_stealth)) },
             windowInsets = watchTopAppBarInsets(),
             navigationIcon = {
@@ -317,9 +330,10 @@ fun StealthScreen(onBack: () -> Unit) {
                 // built - the APK carries the name, and changing it afterwards means hiding again.
                 item {
                     OutlinedTextField(
+                        shape = OutlinedTextFieldDefaults.roundedShape,
                         value = displayName,
                         onValueChange = { displayName = it },
-                        modifier = Modifier.fillMaxWidth().televisionTextInput(OutlinedTextFieldDefaults.shape),
+                        modifier = Modifier.fillMaxWidth().televisionTextInput(OutlinedTextFieldDefaults.roundedShape),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         label = { Text(stringResource(R.string.stealth_display_name)) },
                         supportingText = {
@@ -336,9 +350,10 @@ fun StealthScreen(onBack: () -> Unit) {
 
                 item {
                     OutlinedTextField(
+                        shape = OutlinedTextFieldDefaults.roundedShape,
                         value = packageName,
                         onValueChange = { packageName = it },
-                        modifier = Modifier.fillMaxWidth().televisionTextInput(OutlinedTextFieldDefaults.shape),
+                        modifier = Modifier.fillMaxWidth().televisionTextInput(OutlinedTextFieldDefaults.roundedShape),
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Ascii,
                             autoCorrectEnabled = false,
@@ -373,6 +388,7 @@ fun StealthScreen(onBack: () -> Unit) {
 
             item {
                 Button(
+                    shapes = ButtonDefaults.shapes(),
                     onClick = {
                         when (action) {
                             Action.HIDE -> {

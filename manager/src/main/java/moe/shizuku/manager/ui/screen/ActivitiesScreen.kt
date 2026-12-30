@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
 import android.content.pm.PackageInfo
@@ -25,13 +27,10 @@ import androidx.compose.material.icons.outlined.StarBorder
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +68,7 @@ import moe.shizuku.manager.ui.component.AppStatusChips
 import moe.shizuku.manager.ui.component.appListPadding
 import moe.shizuku.manager.ui.component.rowKey
 import moe.shizuku.manager.ui.component.CenteredMessage
+import moe.shizuku.manager.ui.component.ExpressiveTabRow
 import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.ui.component.ActivityStatusLabels
 import moe.shizuku.manager.ui.component.ChipEmphasis
@@ -81,6 +81,7 @@ import moe.shizuku.manager.ui.theme.LocalWatch
 import moe.shizuku.manager.ui.component.StatusChip
 import moe.shizuku.manager.ui.component.appLabel
 import moe.shizuku.manager.ui.component.packageLine
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
 import rikka.core.util.ClipboardUtils
 
 /**
@@ -111,6 +112,8 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var activitiesLoading by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    // The kind of app, from the same set of filters the other app lists use.
+    var kind by remember { mutableStateOf(ManageFilter.ALL) }
     var searchOpen by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<Int?>(null) }
     // The activities somebody saved, newest first. Shown above the apps, because the reason to
@@ -279,12 +282,18 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
         }
     }
 
-    val shownApps = remember(apps, query) {
+    val appKeys = remember(apps) { apps.map { it.firewallKey() } }
+    val kinds = remember(apps, launcherless) {
+        AppKinds.of(apps.map { it.toAppKindRow() }, launcherless)
+    }
+
+    val shownApps = remember(apps, query, kind, kinds) {
+        val byKind = apps.filter { kinds.matches(kind, it.firewallKey()) }
         val trimmed = query.trim()
         val filtered = if (trimmed.isBlank()) {
-            apps
+            byKind
         } else {
-            apps.filter {
+            byKind.filter {
                 appLabel(pm, it).contains(trimmed, ignoreCase = true) ||
                     it.packageName.contains(trimmed, ignoreCase = true)
             }
@@ -308,12 +317,15 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
         savedActivities.mapTo(HashSet()) { it.key }
     }
 
-    val shownSaved = remember(savedActivities, query) {
+    val shownSaved = remember(savedActivities, query, kind, kinds) {
+        val byKind = savedActivities.filter {
+            kinds.matches(kind, FirewallKey.of(it.userId, it.packageName))
+        }
         val trimmed = query.trim()
         if (trimmed.isBlank()) {
-            savedActivities
+            byKind
         } else {
-            savedActivities.filter {
+            byKind.filter {
                 it.title.contains(trimmed, ignoreCase = true) ||
                     it.name.contains(trimmed, ignoreCase = true) ||
                     it.packageName.contains(trimmed, ignoreCase = true)
@@ -352,8 +364,12 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
             ?.let { appLabel(pm, it) } ?: packageName.orEmpty()
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        ExpressiveTopAppBar(
+            flexible = false,
             title = {
                 Column {
                     Text(
@@ -436,23 +452,19 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
         // Two halves of one question, so one screen with two tabs rather than two doors on the
         // grid: what this app can open, and what to open.
-        PrimaryTabRow(selectedTabIndex = tab) {
-            Tab(
-                selected = tab == 0,
-                onClick = { tab = 0 },
-                text = { Text(stringResource(R.string.tab_activities)) }
-            )
-            Tab(
-                selected = tab == 1,
-                onClick = {
-                    // Reached by hand, so the picker that may have been opened from the form is
-                    // no longer being waited on.
-                    picking = false
-                    tab = 1
-                },
-                text = { Text(stringResource(R.string.tab_intent_builder)) }
-            )
-        }
+        ExpressiveTabRow(
+            labels = listOf(
+                stringResource(R.string.tab_activities),
+                stringResource(R.string.tab_intent_builder)
+            ),
+            selectedIndex = tab,
+            onSelect = { index ->
+                // Reached by hand, so the picker that may have been opened from the form is
+                // no longer being waited on.
+                if (index == 1) picking = false
+                tab = index
+            }
+        )
 
         if (tab == 1) {
             IntentForm(
@@ -466,6 +478,15 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 }
             )
             return@Column
+        }
+
+        if (!LocalWatch.current && packageName == null) {
+            ManageKindFilterRow(
+                options = kinds.options(kind),
+                selected = kind,
+                count = { option -> kinds.count(option, appKeys) },
+                onClick = { kind = it }
+            )
         }
 
         if (LocalWatch.current) {
@@ -650,6 +671,12 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         when {
                             query.isNotBlank() -> Text(
                                 text = stringResource(R.string.apps_no_match),
+                                style = MaterialTheme.typography.bodyMedium,
+                                textAlign = TextAlign.Center
+                            )
+
+                            packageName == null && kind != ManageFilter.ALL -> Text(
+                                text = stringResource(R.string.apps_filter_empty),
                                 style = MaterialTheme.typography.bodyMedium,
                                 textAlign = TextAlign.Center
                             )

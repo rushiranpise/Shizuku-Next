@@ -229,7 +229,11 @@
     <string name="hiding_restart_on_open_summary">一覧に登録されたアプリは、起動時に一度閉じてから再起動され、非表示の設定が読み込まれます。編集中のアプリでは、保存していない変更が失われます。</string>
     <string name="hiding_restore_delay">復元までの待機時間</string>
     <string name="hiding_restore_delay_summary">アプリから離れたときに、設定を復元するまで待機します。待機時間内にアプリに戻ると、途中から続けることができます。0に設定すると、すぐに復元します。</string>
-    <string name="hiding_restore_delay_value">%1$d秒</string>
+    <string name="hiding_restore_delay_current">現在：%1$s</string>
+    <plurals name="hiding_restore_delay_value">
+        <item quantity="one">%1$d秒</item>
+        <item quantity="other">%1$d秒</item>
+    </plurals>
     <string name="hiding_restore_delay_range">秒 (0–3600)</string>
     <string name="hiding_gate_kept">%1$d件保持</string>
     <string name="hiding_filter_hidden">非表示</string>
@@ -712,7 +716,6 @@
     <string name="home_choose_start_method">開始方法を選択</string>
     <string name="home_next_start_method">次回の開始方法: %1$s</string>
     <string name="home_root_not_detected">rootアクセスが検出されていません</string>
-    <string name="home_set_default_start_method">デフォルトに設定</string>
     <string name="home_start_via_adb_command">ADBコマンドで開始</string>
     <string name="intents_adb_command">コンピュータ経由で開始</string>
     <string name="intents_status_broadcast">ステータスブロードキャスト</string>

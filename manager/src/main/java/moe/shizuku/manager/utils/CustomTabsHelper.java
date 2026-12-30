@@ -5,14 +5,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.net.Uri;
+import android.widget.Toast;
 
 import androidx.browser.customtabs.CustomTabsIntent;
 
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-
+import kotlin.Unit;
 import moe.shizuku.manager.R;
+import moe.shizuku.manager.ui.component.ComposeContextDialogKt;
+import moe.shizuku.manager.ui.component.DialogAction;
 import rikka.core.util.ClipboardUtils;
-import rikka.html.text.HtmlCompat;
 
 /**
  * Created by fytho on 2017/12/15.
@@ -76,11 +77,20 @@ public class CustomTabsHelper {
                 try {
                     ClipboardUtils.put(context, url);
 
-                    new MaterialAlertDialogBuilder(context)
-                        .setTitle(R.string.dialog_cannot_open_browser_title)
-                        .setMessage(HtmlCompat.fromHtml(context.getString(R.string.toast_copied_to_clipboard)))
-                        .setPositiveButton(android.R.string.ok, null)
-                        .show();
+                    // The same Compose dialog the rest of the app shows, not a view-based
+                    // Material Components one, so the fallback wears the expressive theme too.
+                    boolean shown = ComposeContextDialogKt.showComposeDialog(
+                        context,
+                        context.getString(R.string.dialog_cannot_open_browser_title),
+                        context.getString(R.string.toast_copied_to_clipboard),
+                        new DialogAction(context.getString(android.R.string.ok), () -> Unit.INSTANCE),
+                        null,
+                        null,
+                        null
+                    );
+                    if (!shown) {
+                        Toast.makeText(context, R.string.toast_copied_to_clipboard, Toast.LENGTH_SHORT).show();
+                    }
                 } catch (Throwable ignored) {
                 }
             }

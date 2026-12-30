@@ -47,6 +47,16 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
 
     companion object {
 
+        /**
+         * The name Android shows in Wireless debugging's paired devices list for a new pairing.
+         *
+         * Carried in the user@host tail of the ADB public key, so changing it does not change
+         * the key itself: existing pairings keep working, and a new pairing is listed under
+         * this name. Entries already saved in Android's list keep their old name until removed
+         * there.
+         */
+        const val KEY_NAME = "shizuku-next"
+
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val ENCRYPTION_KEY_ALIAS = "_adbkey_encryption_key_"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"

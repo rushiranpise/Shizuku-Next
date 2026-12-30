@@ -31,8 +31,8 @@ import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import moe.shizuku.manager.ui.component.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -40,7 +40,6 @@ import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.ExpressiveSwitch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -88,6 +87,7 @@ import moe.shizuku.manager.ui.component.SegmentedListItem
 import moe.shizuku.manager.ui.component.StatusChip
 import moe.shizuku.manager.ui.component.WatchDialogPanel
 import moe.shizuku.manager.ui.component.statusChipMinWidth
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
 import moe.shizuku.manager.ui.theme.LocalWatch
 import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.utils.ShizukuStateMachine
@@ -286,8 +286,12 @@ fun AppDetailScreen(
     // rather than from the non-null copy below.
     val label = loaded?.label ?: packageName
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        ExpressiveTopAppBar(
+            flexible = false,
             title = { Text(label, maxLines = 1) },
             windowInsets = watchTopAppBarInsets(),
             navigationIcon = {
@@ -942,7 +946,7 @@ fun AppDetailScreen(
                     if (fraction == null) {
                         LoadingIndicator()
                     } else {
-                        LinearProgressIndicator(
+                        LinearWavyProgressIndicator(
                             progress = { fraction },
                             modifier = Modifier
                                 .fillMaxWidth()

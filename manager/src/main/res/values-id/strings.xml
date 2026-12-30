@@ -241,7 +241,11 @@
     <string name="hiding_restart_on_open_summary">Aplikasi yang ada dalam daftar akan ditutup lalu dibuka kembali saat Anda menjalankannya, sehingga aplikasi tersebut dapat membaca pengaturan yang tersembunyi. Jika aplikasi sedang dalam proses penyuntingan, data yang belum disimpan akan hilang.</string>
     <string name="hiding_restore_delay">Indonesia</string>
     <string name="hiding_restore_delay_summary">P</string>
-    <string name="hiding_restore_delay_value">%1$d</string>
+    <string name="hiding_restore_delay_current">Saat ini: %1$s</string>
+    <plurals name="hiding_restore_delay_value">
+        <item quantity="one">%1$d</item>
+        <item quantity="other">%1$d</item>
+    </plurals>
     <string name="hiding_restore_delay_range">Detik (0-3600)</string>
     <string name="hiding_gate_kept">%1$d disimpan</string>
     <string name="hiding_filter_hidden">Tersembunyi</string>
@@ -724,7 +728,6 @@
     <string name="home_choose_start_method">Pilih metode startup</string>
     <string name="home_next_start_method">Mulai berikutnya: %1$s</string>
     <string name="home_root_not_detected">Akses root tidak terdeteksi</string>
-    <string name="home_set_default_start_method">Atur sebagai default</string>
     <string name="home_start_via_adb_command">Mulai dengan perintah ADB</string>
     <string name="intents_adb_command">Mulai melalui Komputer</string>
     <string name="intents_status_broadcast">Status siaran</string>

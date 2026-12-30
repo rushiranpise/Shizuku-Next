@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.ui.screen
 
 import android.widget.Toast
@@ -15,13 +17,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import moe.shizuku.manager.ui.component.AppAlertDialog
+import moe.shizuku.manager.ui.component.PillButton
+import moe.shizuku.manager.ui.component.PillButtonQuiet
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import moe.shizuku.manager.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +49,7 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.component.ExpressiveTopAppBar
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.runShellCommand
@@ -224,7 +227,7 @@ fun PowerScreen(bottomPadding: Dp, onBack: () -> Unit) {
             title = { Text(stringResource(R.string.power_confirm_title)) },
             text = { Text(stringResource(message)) },
             confirmButton = {
-                TextButton(
+                PillButton(
                     onClick = {
                         confirming = null
                         send(action)
@@ -234,15 +237,19 @@ fun PowerScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirming = null }) {
+                PillButtonQuiet(onClick = { confirming = null }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        ExpressiveTopAppBar(
+            flexible = false,
             title = { Text(stringResource(R.string.tab_power)) },
             windowInsets = watchTopAppBarInsets(),
             navigationIcon = {
