@@ -354,8 +354,9 @@ public class ShizukuSettings {
     }
 
     /**
-     * Wireless debugging is left on by default that is what lets Shizuku restart with
-     * no Wi-Fi and USB debugging off so turning it off when stopping is opt-in.
+     * A start that used wireless debugging turns it off again (see AdbStartRun) so turning
+     * Wi-Fi off cannot take the server down with adbd. Turning it off when Shizuku stops is
+     * still opt-in.
      */
     public static boolean getAutoDisableWirelessDebugging() {
         return getPreferences().getBoolean(Keys.KEY_AUTO_DISABLE_WIRELESS_DEBUGGING, false);

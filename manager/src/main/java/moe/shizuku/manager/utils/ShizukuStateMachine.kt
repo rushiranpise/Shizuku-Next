@@ -252,14 +252,9 @@ object ShizukuStateMachine {
             if (ShizukuSettings.getAutoDisableUsbDebugging()) {
                 Settings.Global.putInt(appContext.contentResolver, Settings.Global.ADB_ENABLED, 0)
             }
-            // Wireless debugging is kept on by default that is what lets Shizuku restart
-            // with no Wi-Fi so turning it off with Shizuku is opt-in. The opt-in is
-            // ignored while the experiment that keeps it on without a network is in use:
-            // stopping Shizuku would otherwise undo the state the whole trick exists to
-            // hold, and the next start would have to win it all over again.
-            if (ShizukuSettings.getAutoDisableWirelessDebugging() &&
-                !ShizukuSettings.getForceWirelessDebugging()
-            ) {
+            // AdbStartRun already turns wireless debugging off after a start that used it
+            // (issue #438), so turning it off when stopping is still opt-in.
+            if (ShizukuSettings.getAutoDisableWirelessDebugging()) {
                 Settings.Global.putInt(appContext.contentResolver, "adb_wifi_enabled", 0)
             }
         } catch (e: Exception) {
@@ -292,8 +287,9 @@ object ShizukuStateMachine {
                         "Could not hide Developer options after the start"
                     )
                 }
-                // Start without Wi-Fi needs both toggles to raise adbd and keep its classic
-                // port, so the after-start state leaves them alone there.
+                // Start without Wi-Fi needs USB debugging to raise adbd and keep its classic
+                // port, so the after-start USB toggle is left alone there. Wireless debugging
+                // is turned off by AdbStartRun after every start that uses it.
                 val startWithoutWifi = ShizukuSettings.getForceWirelessDebugging()
                 if (usb && !startWithoutWifi &&
                     !appContext.writeGlobalSetting(Settings.Global.ADB_ENABLED, 0)
@@ -303,7 +299,7 @@ object ShizukuStateMachine {
                         "Could not disable USB debugging after the start"
                     )
                 }
-                if (wireless && !startWithoutWifi &&
+                if (wireless &&
                     !appContext.writeGlobalSetting("adb_wifi_enabled", 0)
                 ) {
                     Diag.warn(

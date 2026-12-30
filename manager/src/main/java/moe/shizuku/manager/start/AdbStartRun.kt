@@ -324,6 +324,8 @@ class AdbStartRun(
                 Diag.info(AppConstants.TAG, "closing the port: ${AdbStarter.stopTcp(tcpPort)}")
             }
 
+            // Whether this start enabled wireless debugging to open the classic port.
+            var openedTcpPortFromWireless = false
             if ((usbMethod || noNetworkClassicPort) && tcpPort <= 0) {
                 // A reboot clears the classic ADB port (it isn't persistent) and the
                 // port can only be created by a `tcpip` request over a live connection.
@@ -332,6 +334,7 @@ class AdbStartRun(
                 // no-network start has no other transport: the platform refuses the wireless
                 // server without a connected Wi-Fi network.
                 notify(WorkerState.CONNECTING)
+                openedTcpPortFromWireless = true
                 if (AdbStarter.openTcpPort(applicationContext, ShizukuSettings.getTcpPort())) {
                     tcpPort = EnvironmentUtils.getAdbTcpPort()
                 }
@@ -585,6 +588,7 @@ class AdbStartRun(
                 // restart. The watchdog would have been held off anyway ([inFlight] is true for
                 // all of doWork), but the notification and the broadcast would still have gone out.
                 ShizukuStateMachine.set(ShizukuStateMachine.State.STARTING)
+                openedTcpPortFromWireless = true
 
                 val opened = try {
                     AdbStarter.openTcpPort(
@@ -665,6 +669,23 @@ class AdbStartRun(
             // After the binder, not before: asked for sooner, the server is not there yet and the
             // line always read zero.
             AdbStarter.logStartedPids(ShizukuSettings.getLastAdbPort())
+            // Turning Wi-Fi off while wireless debugging is on makes some devices, Samsung
+            // Android 13 included, disable wireless debugging and restart adbd. The server is
+            // adbd's child and dies with it, and with the watchdog off nothing restarts it
+            // (issue #438). The thedjchi fork avoids this by turning wireless debugging off
+            // after a start. Do the same for every start that used wireless debugging or
+            // enabled it to open the classic port, including Start without Wi-Fi; the next
+            // such start turns wireless debugging on again.
+            if (!usbMethod || openedTcpPortFromWireless) {
+                if (applicationContext.writeGlobalSetting("adb_wifi_enabled", 0)) {
+                    Diag.info(AppConstants.TAG, "Disabled wireless debugging after the start")
+                } else {
+                    Diag.warn(
+                        AppConstants.TAG,
+                        "Could not disable wireless debugging after the start"
+                    )
+                }
+            }
 
             val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.cancel(ShizukuReceiverStarter.NOTIFICATION_ID)
@@ -713,11 +734,28 @@ class AdbStartRun(
                     "The server went away again within ${START_SETTLE_MS / 1000}s; connecting once more"
                 )
                 runCatching {
-                    AdbStarter.startAdb(
-                        applicationContext, startedPort, openTcpPort = usbMethod, generation = generation
-                    )
-                    Starter.waitForBinder()
-                    AdbStarter.logStartedPids(ShizukuSettings.getLastAdbPort())
+                    val classicTransport = usbMethod ||
+                        ShizukuSettings.getLastAdbTransport() == ShizukuSettings.ADB_TRANSPORT_TCP
+                    if (classicTransport) {
+                        AdbStarter.startAdb(
+                            applicationContext, startedPort, openTcpPort = usbMethod, generation = generation
+                        )
+                        Starter.waitForBinder()
+                        AdbStarter.logStartedPids(ShizukuSettings.getLastAdbPort())
+                    } else {
+                        // Wireless debugging was turned off after the start, so the old TLS
+                        // port may be gone. A full start turns it on and finds a new port.
+                        Diag.info(
+                            AppConstants.TAG,
+                            "The server went away again; starting again through the normal flow"
+                        )
+                        ShizukuReceiverStarter.start(
+                            applicationContext,
+                            forceStart = true,
+                            startMethod = requestedMethod,
+                            reason = "settle-retry"
+                        )
+                    }
                 }.onFailure {
                     // The attempt set STARTING before it connected; without this the state sat
                     // there for the whole grace period and the watchdog skipped restarts.

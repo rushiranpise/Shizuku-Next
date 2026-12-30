@@ -678,16 +678,11 @@ fun SettingsScreen(
                                                 !writeSecureSettings ->
                                                     R.string.settings_needs_write_secure_settings
 
-                                                forceWirelessActive ->
-                                                    R.string.settings_forced_off_override
-
                                                 else -> R.string.settings_auto_disable_wireless_debugging_summary
                                             }
                                         )
                                     )
                                 },
-                                // Start without Wi-Fi turns this off once, but it stays the
-                                // user's setting: overriding it may stop that start working.
                                 switchState = autoDisableWireless,
                                 switchEnabled = autoDisableWireless || writeSecureSettings,
                                 onSwitchChange =
@@ -2138,10 +2133,8 @@ internal fun setNoWifiStart(checked: Boolean, classicPortFallback: Boolean) {
     val editor = ShizukuSettings.getPreferences().edit()
         .putBoolean(ShizukuSettings.Keys.KEY_FORCE_WIRELESS_DEBUGGING, checked)
     if (checked) {
-        // Waiting for a network is the thing the attempt is trying to start without,
-        // and turning wireless debugging off when Shizuku stops would undo it on the way out.
+        // Waiting for a network is the thing the attempt is trying to start without.
         editor.putBoolean(ShizukuSettings.Keys.KEY_WAIT_FOR_WIFI, false)
-        editor.putBoolean(ShizukuSettings.Keys.KEY_AUTO_DISABLE_WIRELESS_DEBUGGING, false)
         // Android 17 refuses to run adbd's wireless server without a wireless network,
         // so the classic port is this mode's only transport. The same on a head unit
         // whose radio drops Wi-Fi for a hotspot, or with SELinux not enforced.
