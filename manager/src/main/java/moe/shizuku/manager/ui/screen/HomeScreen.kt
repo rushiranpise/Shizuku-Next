@@ -106,7 +106,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -1446,7 +1445,6 @@ private fun DebuggingActionButtons(
         SwitchButton(
             icon = Icons.Rounded.Usb,
             label = stringResource(R.string.home_switch_usb),
-            compactOnWatch = true,
             on = usbDebugging,
             onClick = onUsbDebugging
         )
@@ -1608,7 +1606,6 @@ private fun RowScope.SwitchButton(
     icon: ImageVector,
     label: String,
     on: Boolean,
-    compactOnWatch: Boolean = false,
     onClick: () -> Unit
 ) {
     Button(
@@ -1647,13 +1644,8 @@ private fun RowScope.SwitchButton(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // On a watch the USB icon can leave less than one word of usable width. The
-            // label still keeps its full text on two lines and shrinks to fit.
-            val compact = compactOnWatch && LocalConfiguration.current.screenWidthDp < 300
-            if (!compact) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-            }
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
             AutoSizeText(
                 // The break goes after the first word rather than into the string: a
                 // translation keeps its own words, and the font shrinks only if one of
