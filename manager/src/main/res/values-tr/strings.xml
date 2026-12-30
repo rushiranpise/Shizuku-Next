@@ -100,7 +100,7 @@
     <string name="auto_pair_instructions_watch">Shizuku geliştirici seçeneklerini sonrada kablosuz hata ayıklama\'yı açar, ve başlar. Lütfen sistem diyaloğunu işlem başarılı olana kadar açık tutun.</string>
     <string name="auto_pair_manual">Manuel</string>
     <string name="adb_pairing_developer_options">Geliştirici seçenekleri</string>
-    <string name="development_settings">Geliştirici seçenekleri</string>
+    <string name="development_settings">Otomatik</string>
     <string name="notification_settings">Bildirim seçenekleri</string>
     <string name="adb_pairing_tutorial_content_notification">Shizuku’dan bir bildirim eşleştirmeyi
         tamamlamanıza yardım edecek.</string>
@@ -1427,7 +1427,7 @@
     <string name="private_dns_mode_title">Özel DNS modu</string>
     <string name="private_dns_off">Kapalı</string>
     <string name="private_dns_off_summary">Özel DNS kullanılmıyor.</string>
-    <string name="private_dns_auto">Geliştirici seçenekleri</string>
+    <string name="private_dns_auto">Otomatik</string>
     <string name="private_dns_auto_summary">Ağın DNS sunucusunu kullanır; ağ destekliyorsa şifreleme de kullanır.</string>
     <string name="private_dns_profiles">Kaydedilmiş DNS profilleri</string>
     <string name="private_dns_profiles_summary">Kullanmak için bir profile dokun ya da hızlı ayarlar kutucuğundan birini seç.</string>

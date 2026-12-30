@@ -52,6 +52,7 @@
     <string name="diagnostics_available">tersedia</string>
     <string name="diagnostics_unavailable">tidak tersedia</string>
     <string name="diagnostics_closed">tertutup</string>
+    <string name="diagnostics_dhizuku">Dhizuku</string>
     <string name="diagnostics_dhizuku_device_owner">on (Device Owner)</string>
     <string name="diagnostics_dhizuku_profile_owner">on (Profile Owner)</string>
     <!-- Adb -->
@@ -81,8 +82,7 @@
     <string name="dialog_adb_pairing_open_app_info">Info aplikasi</string>
     <string name="dialog_adb_pairing_accessibility_enable">Pemasangan otomatis membaca kode dari dialog sistem lewat layanan aksesibilitas Shizuku, jadi ini perlu diaktifkan, dan hanya saat: layanan mati sendiri saat kode ditemukan, atau setelah semenit untuk menghemat daya. Normalnya Shizuku menyalakannya dengan sendirinya, dan diperlukan izin WRITE_SECURE_SETTINGS, yang dimana aplikasi yang baru diinstal tidak mendapatkannya.\n\nAktifkan di layar berikutnya, ketik kodenya sendiri di bawah Petunjuk, atau dapatkan sekali izin:\n\nadb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS</string>
     <string name="dialog_adb_pairing_accessibility_navigate">Silakan mulai pemasangan dengan melakukan langkah-langkah berikut:\n- Buka \"Opsi Pengembang\"\n- Aktifkan \"Debugging USB\" dan \"Debugging Nirkabel\"\n- Ketuk sisi kiri \"Debugging Nirkabel\"\n- Ketuk \"Pasangkan perangkat dengan kode pemasangan.\" Shizuku akan secara otomatis mendeteksi kode pemasangan.</string>
-    <string name="adb_pairing_requires_multi_window">Harap pindah ke mode layar pisah (split-screen)
-        terlebih dahulu.</string>
+    <string name="adb_pairing_requires_multi_window">Harap pindah ke mode layar pisah layar-belah terlebih dahulu.</string>
     <string name="adb_pairing_requires_multi_window_reason">Sistem mengharuskan dialog pemasangan
         selalu terlihat. Menggunakan mode layar terpisah adalah satu-satunya cara agar aplikasi ini
         dan dialog sistem terlihat secara bersamaan.</string>
@@ -1171,6 +1171,7 @@ Pengaturan baru · %1$s</string>
     <!-- Network mode: the Labs screen and its quick settings tile. -->
     <string name="network_mode_target_auto">Otomatis</string>
     <!-- Dhizuku -->
+    <string name="tools_dhizuku">Dhizuku</string>
     <string name="dhizuku_uninstall">Uninstal</string>
     <string name="dhizuku_allowed_apps_revoke">Cabut</string>
     <string name="dhizuku_request_allow">Izinkan</string>

@@ -250,13 +250,13 @@
     <string name="hiding_signal_private_dns">Soukromá DNS</string>
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">Skrytí klienta VPN</string>
-    <string name="tab_sound_lock">Zvukový zámek</string>
+    <string name="tab_sound_lock">Zámek zvuku</string>
     <string name="ringer_lock_summary">Udržuje režim vyzvánění na hodnotě, která byla nastavena před uzamčením zařízení.</string>
     <string name="ringer_lock_switch">Uzamknout hlasitost vyzvánění během uzamčení zařízení</string>
     <string name="ringer_lock_on_summary">Změna provedená na zamykací obrazovce je vrácena.</string>
     <string name="ringer_lock_off_summary">Režim vyzvánění lze změnit na zamykací obrazovce.</string>
     <string name="ringer_lock_requirements">Využívá prostředí Shizuku, proto musí být Shizuku spuštěno. Změna se neblokuje, ale je vrácena zpět krátce po jejím provedení. Vyžaduje Android 15 nebo novější.</string>
-    <string name="ringer_lock_notification_channel">Zvukový zámek</string>
+    <string name="ringer_lock_notification_channel">Zámek zvuku</string>
     <string name="ringer_lock_notification_title">Režim zvuku uzamčen</string>
     <string name="ringer_lock_notification_text">Zůstává na %1$s, když je zařízení uzamčeno.</string>
     <string name="ringer_lock_notification_watching">Čekání na zamknutí zařízení.</string>
@@ -749,7 +749,7 @@
     <string name="terminal_tutorial_2_description">Tip: Pokud se domovský adresář (~) vaší terminálové aplikace nachází v adresáři soukromých souborů, umístění souborů tam vám umožní spustit %1$s bez zápisu cesty.\n\nV opačném případě můžete vytvořit alias pro %2$s v konfiguračním souboru %3$s vaší terminálové aplikace.</string>
     <string name="terminal_tutorial_3">Otevřete shell pomocí následujícího příkazu:</string>
     <!-- Stealth -->
-    <string name="stealth_description">Skrýt Shizuku v aplikacích, které odmítají spustit, když je nainstalován. Pro instalaci se exportuje klon s jiným názvem balíčku.</string>
+    <string name="stealth_description">Skrýt Shizuku před aplikacemi, které po jeho instalaci odmítají fungovat. K instalaci je pro vás připraven klon s jiným názvem balíčku.</string>
     <string name="stealth_warning_compatibility">Některé aplikace, které používají Shizuku, nemusí fungovat, když je Shizuku skrytý, protože se snaží zjistit, zda je Shizuku nainstalován.</string>
     <string name="stealth_warning_compatibility_2">Jako řešení můžete dočasně odkrýt Shizuku, který nainstaluje stub s původním názvem balíčku. Po dokončení můžete Shizuku znovu skrýt.</string>
     <string name="stealth_warning_compatibility_3">Klepnutím na tuto kartu zkopírujete snippet, který můžete odeslat vývojáři, aby jejich kontrola \"Shizuku nainstalována\" fungovala, když je Shizuku skrytý.</string>
