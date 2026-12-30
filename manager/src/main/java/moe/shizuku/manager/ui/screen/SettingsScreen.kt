@@ -250,6 +250,9 @@ fun SettingsScreen(
     var autoDisableWirelessAfterStart by remember {
         mutableStateOf(ShizukuSettings.getAutoDisableWirelessDebuggingAfterStart())
     }
+    var keepWirelessAfterStart by remember {
+        mutableStateOf(ShizukuSettings.getKeepWirelessDebuggingAfterStart())
+    }
     var startMethod by remember { mutableStateOf(ShizukuSettings.getStartMethod()) }
     var adbFallback by remember { mutableStateOf(ShizukuSettings.getAdbFallback()) }
     // Wireless debugging starts at Android 11. On older devices the wireless method and the
@@ -483,6 +486,8 @@ fun SettingsScreen(
                 ShizukuSettings.Keys.KEY_WAIT_FOR_WIFI -> waitForWifi = ShizukuSettings.getWaitForWifi()
                 ShizukuSettings.Keys.KEY_AUTO_DISABLE_WIRELESS_DEBUGGING ->
                     autoDisableWireless = ShizukuSettings.getAutoDisableWirelessDebugging()
+                ShizukuSettings.Keys.KEY_KEEP_WIRELESS_DEBUGGING_AFTER_START ->
+                    keepWirelessAfterStart = ShizukuSettings.getKeepWirelessDebuggingAfterStart()
                 ShizukuSettings.Keys.KEY_TCP_MODE -> tcpMode = ShizukuSettings.getTcpMode()
             }
         }
@@ -693,7 +698,7 @@ fun SettingsScreen(
                                     }
                             )
                         }
-                        if (autoDisableWireless) {
+                        if (autoDisableWireless && !keepWirelessAfterStart) {
                             item {
                                 SegmentedListItem(
                                     centerSlots = true,
@@ -714,6 +719,26 @@ fun SettingsScreen(
                                         }
                                 )
                             }
+                        }
+                        item {
+                            SegmentedListItem(
+                                centerSlots = true,
+                                leadingContent = { SettingsIcon(Icons.Outlined.Wifi) },
+                                headlineContent = { Text(stringResource(R.string.settings_keep_wireless_debugging_after_start)) },
+                                supportingContent = {
+                                    Text(stringResource(R.string.settings_keep_wireless_debugging_after_start_summary))
+                                },
+                                switchState = keepWirelessAfterStart,
+                                onSwitchChange =
+                                    {
+                                        ShizukuSettings.getPreferences().edit()
+                                            .putBoolean(
+                                                ShizukuSettings.Keys.KEY_KEEP_WIRELESS_DEBUGGING_AFTER_START,
+                                                it
+                                            ).apply()
+                                        keepWirelessAfterStart = it
+                                    }
+                            )
                         }
                     }
                     item {

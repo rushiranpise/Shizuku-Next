@@ -831,6 +831,8 @@
     <string name="settings_auto_disable_wireless_debugging">Disable wireless debugging</string>
     <string name="settings_auto_disable_wireless_debugging_summary">Turn off wireless debugging when Shizuku stops.</string>
     <string name="settings_auto_disable_wireless_after_start_summary">Also turn off wireless debugging after a USB start that uses an already open port. Other starts turn it off on their own.</string>
+    <string name="settings_keep_wireless_debugging_after_start">Keep wireless debugging on after a start</string>
+    <string name="settings_keep_wireless_debugging_after_start_summary">Turning Wi-Fi off can stop Shizuku on some devices while this is on.</string>
     <string name="settings_start_method">Default start method</string>
     <string name="settings_adb_fallback">Allow ADB fallback</string>
     <string name="settings_adb_fallback_summary">When Root is unavailable, start over wireless or USB debugging instead. Off fails the start and leaves the ADB settings alone.</string>

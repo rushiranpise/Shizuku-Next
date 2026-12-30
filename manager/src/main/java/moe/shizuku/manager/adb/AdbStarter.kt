@@ -115,7 +115,7 @@ object AdbStarter {
 
         // adb_wifi_enabled is not reset here: AdbStartRun turns wireless debugging off
         // after a successful start (issue #438), so turning Wi-Fi off later cannot make the
-        // framework restart adbd and kill the server. This includes Start without Wi-Fi.
+        // framework restart adbd and kill the server, unless the user turns on the keep option.
         ShizukuStateMachine.set(ShizukuStateMachine.State.STARTING)
         log?.invoke("Starting with wireless adb...\n")
 

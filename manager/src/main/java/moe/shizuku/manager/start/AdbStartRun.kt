@@ -675,9 +675,15 @@ class AdbStartRun(
             // (issue #438). The thedjchi fork avoids this by turning wireless debugging off
             // after a start. Do the same for every start that used wireless debugging or
             // enabled it to open the classic port, including Start without Wi-Fi; the next
-            // such start turns wireless debugging on again.
+            // such start turns wireless debugging on again. Users who accept the risk can
+            // keep wireless debugging on with the settings option.
             if (!usbMethod || openedTcpPortFromWireless) {
-                if (applicationContext.writeGlobalSetting("adb_wifi_enabled", 0)) {
+                if (ShizukuSettings.getKeepWirelessDebuggingAfterStart()) {
+                    Diag.info(
+                        AppConstants.TAG,
+                        "Keeping wireless debugging on after the start"
+                    )
+                } else if (applicationContext.writeGlobalSetting("adb_wifi_enabled", 0)) {
                     Diag.info(AppConstants.TAG, "Disabled wireless debugging after the start")
                 } else {
                     Diag.warn(
