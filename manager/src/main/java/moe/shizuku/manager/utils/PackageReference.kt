@@ -1,5 +1,6 @@
 package moe.shizuku.manager.utils
 
+import com.reandroid.arsc.chunk.TableBlock
 import com.reandroid.arsc.chunk.xml.AndroidManifestBlock
 import com.reandroid.arsc.chunk.xml.ResXmlElement
 import java.util.function.Predicate
@@ -91,6 +92,31 @@ internal fun AndroidManifestBlock.renamePackage(
     packageName = newPackageName
     addCanonicalStartStopActions()
     return rewritten
+}
+
+/**
+ * [this] resource table's package named [oldPackageName] renamed to [newPackageName], and how many
+ * packages were renamed.
+ *
+ * The package name is in the resource table header as well as in the manifest, and a rename that
+ * writes only the manifest leaves the two disagreeing. HONOR's launcher on MagicOS 11 skips
+ * adaptive icon masking for an app whose two names differ, which is issue #444: the hidden copy's
+ * launcher icon came out as a cropped, unmasked square. Only a package named [oldPackageName] is
+ * touched: anything else in the table was not called that and is not ours to rename.
+ */
+internal fun TableBlock.renameResourcePackage(
+    oldPackageName: String,
+    newPackageName: String,
+): Int {
+    var renamed = 0
+    val packages = getPackages()
+    while (packages.hasNext()) {
+        val packageBlock = packages.next()
+        if (packageBlock.name != oldPackageName) continue
+        packageBlock.setName(newPackageName)
+        renamed++
+    }
+    return renamed
 }
 
 /**

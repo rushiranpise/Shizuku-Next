@@ -20,6 +20,7 @@ import moe.shizuku.manager.ktx.registerNotExportedReceiver
 import moe.shizuku.manager.utils.STUB_DEX_ASSET
 import moe.shizuku.manager.utils.renameHiddenCopy
 import moe.shizuku.manager.utils.renamePackage
+import moe.shizuku.manager.utils.renameResourcePackage
 import moe.shizuku.manager.utils.stubApkModule
 import moe.shizuku.manager.utils.ApkSigner
 import java.io.File
@@ -80,6 +81,11 @@ fun File.changePackageName(
     Log.i(TAG, "Rewriting what the package name is written into")
     val rewritten = manifest.renamePackage(oldPkgName, newPkgName)
     Log.i(TAG, "Rewrote $rewritten manifest values that carried $oldPkgName")
+
+    // The resource table header carries the package name too. A copy whose two names disagree is
+    // left with an unmasked launcher icon by launchers that compare them (issue #444).
+    val renamedPackages = module.tableBlock?.renameResourcePackage(oldPkgName, newPkgName) ?: 0
+    Log.i(TAG, "Renamed $renamedPackages resource table packages that carried $oldPkgName")
 
     // The name the copy is listed under, when the user asked for one - and after the rewrite, not
     // before it: whatever they typed is theirs, and a name that happens to begin with the old

@@ -104,6 +104,18 @@ class StubApkTest {
     }
 
     @Test
+    fun `its resource table names the package it installs as`() {
+        val out = File.createTempFile("stub", ".apk")
+        try {
+            build().writeApk(out)
+            val packages = ApkModule.loadApkFile(out).tableBlock.listPackages().map { it.name }
+            assertEquals(listOf(stubPackage), packages)
+        } finally {
+            out.delete()
+        }
+    }
+
+    @Test
     fun `it names the copy it passes requests on to`() {
         val metaData = components(reloaded()).singleOrNull { it.getName() == "meta-data" }
         assertNotNull("the stub has nothing to forward to", metaData)

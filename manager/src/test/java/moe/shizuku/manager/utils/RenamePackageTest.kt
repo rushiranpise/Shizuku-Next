@@ -78,21 +78,26 @@ class RenamePackageTest {
         return module
     }
 
-    /** [module] written out, renamed, written again and read back: the manifest that gets installed. */
-    private fun renamedTo(newName: String): AndroidManifestBlock {
+    /** [module] written out, renamed, written again and read back as a device reads it. */
+    private fun renamedTo(newName: String): ApkModule {
         val built = File.createTempFile("rename", ".apk")
         val renamed = File.createTempFile("renamed", ".apk")
         try {
             module().writeApk(built)
             val loaded = ApkModule.loadApkFile(built)
             loaded.androidManifest.renamePackage(original, newName)
+            loaded.tableBlock?.renameResourcePackage(original, newName)
             loaded.writeApk(renamed)
-            return ApkModule.loadApkFile(renamed).androidManifest
+            return ApkModule.loadApkFile(renamed)
         } finally {
             built.delete()
             renamed.delete()
         }
     }
+
+    /** The package names its resource table holds: the name launchers read besides the manifest's. */
+    private fun resourcePackages(module: ApkModule): List<String> =
+        module.tableBlock.listPackages().map { it.name }
 
     private fun authorities(manifest: AndroidManifestBlock): List<String> =
         manifest.recursiveElements()
@@ -115,7 +120,8 @@ class RenamePackageTest {
 
     @Test
     fun `a name made by appending a suffix keeps the suffix once`() {
-        val manifest = renamedTo(suffixed)
+        val module = renamedTo(suffixed)
+        val manifest = module.androidManifest
 
         assertEquals(suffixed, manifest.packageName)
         assertEquals(listOf("$suffixed.fileprovider"), authorities(manifest))
@@ -125,11 +131,34 @@ class RenamePackageTest {
 
     @Test
     fun `a name with a different front is rewritten all the same`() {
-        val manifest = renamedTo(reprefixed)
+        val module = renamedTo(reprefixed)
+        val manifest = module.androidManifest
 
         assertEquals(reprefixed, manifest.packageName)
         assertEquals(listOf("$reprefixed.fileprovider"), authorities(manifest))
         assertEquals(listOf("$reprefixed.START", "$original.START"), actions(manifest, ".START"))
         assertEquals(listOf("$reprefixed.STOP", "$original.STOP"), actions(manifest, ".STOP"))
+    }
+
+    @Test
+    fun `the resource table names the same package as the manifest`() {
+        // Launchers such as HONOR's read the resource table's name too, and skip adaptive icon
+        // masking when it still holds the old one (issue #444).
+        assertEquals(listOf(suffixed), resourcePackages(renamedTo(suffixed)))
+        assertEquals(listOf(reprefixed), resourcePackages(renamedTo(reprefixed)))
+    }
+
+    @Test
+    fun `a table package that is not the app is left alone`() {
+        val shared = "com.example.shared"
+        val table = TableBlock()
+        table.newPackage(0x7f, original)
+        table.newPackage(0x80, shared)
+
+        assertEquals(1, table.renameResourcePackage(original, suffixed))
+        assertEquals(listOf(suffixed, shared), table.listPackages().map { it.name })
+
+        assertEquals(0, table.renameResourcePackage(original, reprefixed))
+        assertEquals(listOf(suffixed, shared), table.listPackages().map { it.name })
     }
 }
