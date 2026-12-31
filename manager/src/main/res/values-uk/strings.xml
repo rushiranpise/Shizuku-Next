@@ -232,10 +232,6 @@
     <string name="hiding_restore_delay">Відновити затримку</string>
     <string name="hiding_restore_delay_summary">Зачекайте, перш ніж відновлювати налаштування, коли ви залишаєте застосунок. Поверніться під час очікування, щоб зберегти свій прогрес. Встановіть значення 0 для негайного відновлення.</string>
     <string name="hiding_restore_delay_current">Поточна: %1$s</string>
-    <plurals name="hiding_restore_delay_value">
-        <item quantity="one">%1$d сек</item>
-        <item quantity="other">%1$d сек</item>
-    </plurals>
     <string name="hiding_restore_delay_range">Секунди (0–3600)</string>
     <string name="hiding_gate_kept">Збережено: %1$d</string>
     <string name="hiding_filter_hidden">Приховано</string>

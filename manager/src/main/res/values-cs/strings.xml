@@ -236,10 +236,6 @@
     <string name="hiding_restore_delay">Zpoždění obnovení</string>
     <string name="hiding_restore_delay_summary">Při opuštění aplikace počkejte, než dojde k obnovení nastavení. Vraťte se během čekání, abyste si zachovali svůj pokrok. Chcete-li nastavení obnovit okamžitě, nastavte hodnotu na 0.</string>
     <string name="hiding_restore_delay_current">Aktuální: %1$s</string>
-    <plurals name="hiding_restore_delay_value">
-        <item quantity="one">%1$d s</item>
-        <item quantity="other">%1$d s</item>
-    </plurals>
     <string name="hiding_restore_delay_range">Sekundy (0–3600)</string>
     <string name="hiding_gate_kept">%1$d uloženo</string>
     <string name="hiding_filter_hidden">Skryto</string>

@@ -202,6 +202,7 @@
     <string name="rotation_gate_off">オフ、%1$d件設定済み</string>
     <string name="rotation_gate_disabled">画面の回転はオフです</string>
     <string name="rotation_note">「自動」はシステムの回転設定に従います。「縦向き」と「横向き」はアプリを開いている間は画面の向きを固定し、アプリを離れると元に戻します。</string>
+    <string name="rotation_filter_not_configured">未設定</string>
     <string name="rotation_filter_configured">設定済み</string>
     <string name="rotation_empty">画面の向きが設定されているアプリはありません。</string>
     <string name="rotation_needs_shizuku">画面の向きを変更するにはShizukuを起動してください。</string>
@@ -231,7 +232,6 @@
     <string name="hiding_restore_delay_summary">アプリから離れたときに、設定を復元するまで待機します。待機時間内にアプリに戻ると、途中から続けることができます。0に設定すると、すぐに復元します。</string>
     <string name="hiding_restore_delay_current">現在：%1$s</string>
     <plurals name="hiding_restore_delay_value">
-        <item quantity="one">%1$d秒</item>
         <item quantity="other">%1$d秒</item>
     </plurals>
     <string name="hiding_restore_delay_range">秒 (0–3600)</string>
@@ -790,6 +790,8 @@
     <string name="settings_auto_disable_wireless_debugging">ワイヤレスデバッグを無効にする</string>
     <string name="settings_auto_disable_wireless_debugging_summary">TCP経由での起動後、またはShizukuの停止時にワイヤレスデバッグを無効にします。</string>
     <string name="settings_auto_disable_wireless_after_start_summary">TCP経由での起動時だけでなく、起動するたびにワイヤレスデバッグを無効にします。「Wi-Fiなしで起動」がオンの場合は適用されません。</string>
+    <string name="settings_keep_wireless_debugging_after_start">起動後もワイヤレスデバッグをオンにしたままにする</string>
+    <string name="settings_keep_wireless_debugging_after_start_summary">この設定がオンの場合、一部のデバイスではWi-FiをオフにするとShizukuが停止することがあります。</string>
     <string name="settings_start_method">デフォルトの開始方法</string>
     <string name="settings_adb_fallback">ADBへのフォールバックを許可</string>
     <string name="settings_adb_fallback_summary">root権限を利用できない場合は、代わりにワイヤレスデバッグまたはUSBデバッグ経由で起動します。オフの場合は起動に失敗し、ADBの設定は変更されません。</string>
@@ -1527,6 +1529,8 @@
     <string name="files_root_tmp">Tmp</string>
     <string name="files_root_root">Root</string>
     <string name="files_empty">このフォルダには何もありません。</string>
+    <string name="files_search">ファイルを検索</string>
+    <string name="files_no_match">検索条件に一致するファイルがありません</string>
     <string name="files_all_hidden">このフォルダー内のすべてのファイルが非表示になっています。</string>
     <string name="files_sort">並べ替え</string>
     <string name="files_sort_name">名前で並べ替え</string>
@@ -1735,6 +1739,16 @@
     <string name="dhizuku_clear_owner_success">デバイスオーナーの設定を解除しました</string>
     <string name="dhizuku_clear_profile_owner_success">プロファイルオーナーの設定を解除しました</string>
     <string name="dhizuku_clear_owner_failure">オーナーの設定を解除できませんでした</string>
+    <string name="dhizuku_transfer_owner">オーナー権限を移譲</string>
+    <string name="dhizuku_transfer_pick_message">オーナー権限を引き継ぐアプリを選択してください。アプリはオーナー権限の移譲に対応しており、このデバイスにインストールされている必要があります。</string>
+    <string name="dhizuku_transfer_none_title">オーナー権限を引き継げるアプリがありません</string>
+    <string name="dhizuku_transfer_none_message">オーナー権限の移譲に対応するアプリがインストールされていません。OwnDroidやDhizukuなどのアプリをインストールするか、開いてから再試行してください。</string>
+    <string name="dhizuku_transfer_confirm_title">%1$sにオーナー権限を移譲しますか？</string>
+    <string name="dhizuku_transfer_confirm_message">Shizuku-Nextはデバイスオーナーまたはプロファイルオーナーではなくなります。選択したアプリがデバイスポリシーを引き継ぎ、新しいオーナーが権限を共有するまで、Dhizuku対応アプリはその権限を使用できなくなります。</string>
+    <string name="dhizuku_transfer_action">移譲</string>
+    <string name="dhizuku_transfer_success">%1$sにオーナー権限を移譲しました</string>
+    <string name="dhizuku_transfer_failed_title">オーナー権限を移譲できませんでした</string>
+    <string name="dhizuku_transfer_failed_message">Androidからの応答:\n\n%1$s</string>
     <string name="dhizuku_leftovers_check_failed">制限が残っているか確認できませんでした。Shizukuを起動してから再試行してください。</string>
     <string name="dhizuku_clear_owner_leftovers_title">一部の制限が残っています</string>
     <string name="dhizuku_clear_owner_leftovers_message">Shizuku-Nextはすでにオーナーではありませんが、以下の設定が残っています:\n\n%1$s\n\n端末を再起動してから再度確認してください。Samsung（Knox）のフラグが残っている場合は、端末を初期化しないと解除できないことがあります。</string>

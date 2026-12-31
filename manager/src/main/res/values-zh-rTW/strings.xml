@@ -230,10 +230,6 @@
     <string name="hiding_restore_delay">還原延遲</string>
     <string name="hiding_restore_delay_summary">離開應用程式後，等待一段時間再還原設定。若在等待期間返回該應用程式，則會保留目前狀態。設為 0 可立即還原。</string>
     <string name="hiding_restore_delay_current">目前：%1$s</string>
-    <plurals name="hiding_restore_delay_value">
-        <item quantity="one">%1$d 秒</item>
-        <item quantity="other">%1$d 秒</item>
-    </plurals>
     <string name="hiding_restore_delay_range">秒數（0–3600）</string>
     <string name="hiding_gate_kept">保留 %1$d 項</string>
     <string name="hiding_filter_hidden">已隱藏</string>

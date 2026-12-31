@@ -246,10 +246,6 @@
     <string name="hiding_restore_delay">Întârziere restaurare</string>
     <string name="hiding_restore_delay_summary">Așteaptă înainte de a restabili setările atunci când ieși dintr-o aplicație. Revino în timpul perioadei de așteptare pentru a-ți păstra progresul. Setează valoarea la 0 pentru a restabili imediat.</string>
     <string name="hiding_restore_delay_current">Actual: %1$s</string>
-    <plurals name="hiding_restore_delay_value">
-        <item quantity="one">%1$d s</item>
-        <item quantity="other">%1$d s</item>
-    </plurals>
     <string name="hiding_restore_delay_range">Secunde (0–3600)</string>
     <string name="hiding_gate_kept">%1$d păstrat</string>
     <string name="hiding_filter_hidden">Ascuns</string>

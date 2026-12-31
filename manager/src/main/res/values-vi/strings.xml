@@ -220,6 +220,7 @@
     <string name="hiding_gate_disabled">Đã tắt</string>
     <string name="hiding_restart_on_open">Đóng và mở lại khi khởi chạy</string>
     <string name="hiding_restart_on_open_summary">Các ứng dụng trong danh sách sẽ được đóng và mở lại khi bạn khởi chạy, để chúng đọc được các cài đặt đã ẩn. Ứng dụng đang chỉnh sửa dở sẽ mất những gì chưa lưu.</string>
+    <string name="hiding_restore_delay_current">Hiện tại: %1$s</string>
     <string name="hiding_gate_kept">%1$d được giữ nguyên</string>
     <string name="hiding_filter_hidden">Ẩn</string>
     <string name="hiding_open_with_hiding">Mở với cài đặt ẩn</string>

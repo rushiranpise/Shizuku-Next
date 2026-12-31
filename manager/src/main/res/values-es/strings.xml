@@ -204,6 +204,7 @@
     <string name="rotation_gate_off">Desactivado, %1$d configuradas</string>
     <string name="rotation_gate_disabled">La rotación está desactivada</string>
     <string name="rotation_note">Automático sigue la rotación del sistema. Vertical y Horizontal mantienen la pantalla mientras la aplicación está abierta y la restauran al salir.</string>
+    <string name="rotation_filter_not_configured">No configurado</string>
     <string name="rotation_filter_configured">Configurado</string>
     <string name="rotation_empty">Ninguna aplicación tiene modo de rotación.</string>
     <string name="rotation_needs_shizuku">Inicie Shizuku para cambiar la rotación.</string>
@@ -233,8 +234,8 @@
     <string name="hiding_restore_delay_summary">Espere antes de restaurar la configuración cuando salga de una aplicación. Regrese durante la espera para mantener su progreso. Establezca en 0 para restaurar inmediatamente.</string>
     <string name="hiding_restore_delay_current">Actual: %1$s</string>
     <plurals name="hiding_restore_delay_value">
-        <item quantity="one">%1$d s</item>
-        <item quantity="other">%1$d s</item>
+        <item quantity="one">%1$d segundo</item>
+        <item quantity="other">%1$d segundos</item>
     </plurals>
     <string name="hiding_restore_delay_range">Segundos (0–3600)</string>
     <string name="hiding_gate_kept">%1$d mantenidas</string>
@@ -792,6 +793,8 @@
     <string name="settings_auto_disable_wireless_debugging">Desactivar la depuración inalámbrica</string>
     <string name="settings_auto_disable_wireless_debugging_summary">Desactiva la depuración inalámbrica después de un inicio por TCP o cuando Shizuku se detenga.</string>
     <string name="settings_auto_disable_wireless_after_start_summary">Desactivar también la depuración inalámbrica después de cada inicio, no solo al iniciar por TCP. No se aplica mientras Iniciar sin Wi-Fi esté activado.</string>
+    <string name="settings_keep_wireless_debugging_after_start">Mantener la depuración inalámbrica activada tras reiniciar</string>
+    <string name="settings_keep_wireless_debugging_after_start_summary">Desactivar el Wi-Fi puede detener Shizuku en algunos dispositivos mientras esta opción esté activada.</string>
     <string name="settings_start_method">Método de inicio predeterminado</string>
     <string name="settings_adb_fallback">Permitir respaldo por ADB</string>
     <string name="settings_adb_fallback_summary">Cuando el acceso root no esté disponible, iniciar mediante depuración inalámbrica o por USB en su lugar. Si está desactivado, el inicio fallará y la configuración de ADB permanecerá sin cambios.</string>
@@ -1530,6 +1533,8 @@
     <string name="files_root_tmp">Temporal</string>
     <string name="files_root_root">Root</string>
     <string name="files_empty">Esta carpeta está vacía.</string>
+    <string name="files_search">Buscar archivos</string>
+    <string name="files_no_match">No hay archivos que coincidan con su búsqueda</string>
     <string name="files_all_hidden">Todo lo que hay en esta carpeta está oculto.</string>
     <string name="files_sort">Ordenar</string>
     <string name="files_sort_name">Ordenar por nombre</string>
@@ -1738,6 +1743,16 @@
     <string name="dhizuku_clear_owner_success">Propietario del dispositivo eliminado</string>
     <string name="dhizuku_clear_profile_owner_success">Propietario del perfil eliminado</string>
     <string name="dhizuku_clear_owner_failure">No se pudo eliminar el propietario</string>
+    <string name="dhizuku_transfer_owner">Transferir la propiedad</string>
+    <string name="dhizuku_transfer_pick_message">Elija la aplicación que asumirá el control. La aplicación debe admitir la transferencia de propiedad y estar instalada en este teléfono.</string>
+    <string name="dhizuku_transfer_none_title">Ninguna aplicación puede asumir la propiedad</string>
+    <string name="dhizuku_transfer_none_message">Ninguna aplicación instalada admite la transferencia de propiedad. Instale o abra una aplicación como OwnDroid o Dhizuku y vuelva a intentarlo.</string>
+    <string name="dhizuku_transfer_confirm_title">¿Transferir la propiedad a %1$s?</string>
+    <string name="dhizuku_transfer_confirm_message">Shizuku-Next dejará de ser el Propietario del dispositivo o del perfil. La aplicación elegida asumirá sus políticas y las aplicaciones de Dhizuku perderán el acceso hasta que el nuevo propietario lo comparta.</string>
+    <string name="dhizuku_transfer_action">Transferir</string>
+    <string name="dhizuku_transfer_success">Propiedad transferida a %1$s</string>
+    <string name="dhizuku_transfer_failed_title">No se pudo transferir la propiedad</string>
+    <string name="dhizuku_transfer_failed_message">Android dijo:\n\n%1$s</string>
     <string name="dhizuku_leftovers_check_failed">No se pudieron comprobar los límites restantes. Inicie Shizuku e inténtelo de nuevo.</string>
     <string name="dhizuku_clear_owner_leftovers_title">Algunos límites siguen establecidos</string>
     <string name="dhizuku_clear_owner_leftovers_message">Shizuku-Next ya no es el propietario, pero estos ajustes siguen establecidos:\n\n%1$s\n\nReinicie el teléfono y vuelva a comprobarlo. Es posible que un indicador de Samsung (Knox) que permanezca activo solo se borre restableciendo los datos de fábrica.</string>
