@@ -4,6 +4,8 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import androidx.work.*
 import java.util.concurrent.TimeUnit
@@ -13,6 +15,7 @@ import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter.WorkerState
 import moe.shizuku.manager.ktx.ensureWorkManager
 import moe.shizuku.manager.start.AdbStartRun
+import moe.shizuku.manager.start.ClientWifi
 import moe.shizuku.manager.start.StartRetryRule
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.EnvironmentUtils
@@ -184,6 +187,17 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
         const val UNIQUE_WORK_NAME = "adb_start_worker"
 
         /**
+         * Any Wi-Fi network. Metered and without internet are both fine: mDNS and the wireless port
+         * only need the local link. NOT_VPN is a default of every request and is taken out: with a
+         * VPN on, the default network is the VPN, which has the Wi-Fi transport but not that
+         * capability.
+         */
+        private fun wifiRequest(): NetworkRequest = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
+
+        /**
          * Queues one start, and says whether it was queued.
          *
          * False when this process has no WorkManager to queue it in, which is the case for a
@@ -213,11 +227,18 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
             )
             // A classic port may come up after enqueue. A network constraint would keep
             // doWork from seeing it offline, so let the fallback recheck on backoff.
-            if (needsNetwork && !immediate && !(forceNormal && ShizukuSettings.getTcpMode()))
-                // Local network is enough here: mDNS and the wireless port do not need an
-                // unmetered one, and requiring it skipped every start on a metered Wi-Fi or
-                // a hotspot.
-                cb.setRequiredNetworkType(NetworkType.CONNECTED)
+            if (needsNetwork && !immediate && !(forceNormal && ShizukuSettings.getTcpMode())) {
+                // A TV can use Ethernet, so any network will do there. Everything else waits for
+                // Wi-Fi itself: mobile data satisfies CONNECTED too, so the work ran at once, failed
+                // for want of Wi-Fi and went into backoff, and Wi-Fi arriving later did not start it.
+                // On Wi-Fi already there is nothing to wait for. That matters because the constraint
+                // looks at the default network, which stays mobile data over a Wi-Fi without internet.
+                if (EnvironmentUtils.isTelevision()) {
+                    cb.setRequiredNetworkType(NetworkType.CONNECTED)
+                } else if (!ClientWifi.isConnected(context)) {
+                    cb.setRequiredNetworkRequest(wifiRequest(), NetworkType.CONNECTED)
+                }
+            }
             val constraints = cb.build()
 
             val inputData = workDataOf(
