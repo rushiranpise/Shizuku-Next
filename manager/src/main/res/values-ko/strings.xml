@@ -202,6 +202,7 @@
     <string name="rotation_gate_off">꺼짐, %1$d개 설정됨</string>
     <string name="rotation_gate_disabled">화면 회전이 꺼져 있음</string>
     <string name="rotation_note">자동은 시스템 회전 설정을 따릅니다. 세로와 가로는 앱이 열려 있는 동안 화면 방향을 고정하고, 앱에서 나가면 원래대로 되돌립니다.</string>
+    <string name="rotation_filter_not_configured">설정되지 않음</string>
     <string name="rotation_filter_configured">설정됨</string>
     <string name="rotation_empty">회전 모드를 설정한 앱이 없습니다.</string>
     <string name="rotation_needs_shizuku">화면 회전을 변경하려면 Shizuku를 시작하세요.</string>
@@ -231,7 +232,6 @@
     <string name="hiding_restore_delay_summary">앱을 나갈 때 설정을 복원하기 전에 기다립니다. 대기 중에 돌아오면 진행 상태가 유지됩니다. 0으로 설정하면 즉시 복원합니다.</string>
     <string name="hiding_restore_delay_current">현재: %1$s</string>
     <plurals name="hiding_restore_delay_value">
-        <item quantity="one">%1$d초</item>
         <item quantity="other">%1$d초</item>
     </plurals>
     <string name="hiding_restore_delay_range">초 (0–3600)</string>
@@ -716,7 +716,6 @@
     <string name="home_choose_start_method">시작 방법 선택</string>
     <string name="home_next_start_method">다음 시작 방법: %1$s</string>
     <string name="home_root_not_detected">루트 권한이 감지되지 않았습니다</string>
-    <string name="home_set_default_start_method">기본값으로 설정</string>
     <string name="home_start_via_adb_command">ADB 명령으로 시작</string>
     <string name="intents_adb_command">컴퓨터로 시작</string>
     <string name="intents_status_broadcast">상태 브로드캐스트</string>
@@ -791,6 +790,8 @@
     <string name="settings_auto_disable_wireless_debugging">무선 디버깅 끄기</string>
     <string name="settings_auto_disable_wireless_debugging_summary">TCP 시작 후 또는 Shizuku가 중지될 때 무선 디버깅을 끕니다.</string>
     <string name="settings_auto_disable_wireless_after_start_summary">TCP 시작뿐 아니라 모든 시작 후에 무선 디버깅을 끕니다. \'Wi-Fi 없이 시작\'이 켜져 있으면 적용되지 않습니다.</string>
+    <string name="settings_keep_wireless_debugging_after_start">부팅 후 무선 디버깅 켜기</string>
+    <string name="settings_keep_wireless_debugging_after_start_summary">이 옵션이 켜져 있을 때 Wi-Fi를 끄면 일부 기기에서 Shizuku가 중지될 수 있습니다.</string>
     <string name="settings_start_method">기본 시작 방법</string>
     <string name="settings_adb_fallback">ADB 대체 허용</string>
     <string name="settings_adb_fallback_summary">루트를 사용할 수 없으면 대신 무선 또는 USB 디버깅으로 시작합니다. 끄면 시작에 실패하며 ADB 설정은 건드리지 않습니다.</string>
@@ -1528,6 +1529,8 @@
     <string name="files_root_tmp">임시(tmp)</string>
     <string name="files_root_root">루트</string>
     <string name="files_empty">이 폴더는 비어 있습니다.</string>
+    <string name="files_search">파일 검색</string>
+    <string name="files_no_match">검색과 일치하는 파일이 없습니다</string>
     <string name="files_all_hidden">이 폴더의 모든 항목이 숨김 파일입니다.</string>
     <string name="files_sort">정렬</string>
     <string name="files_sort_name">이름순 정렬</string>
@@ -1736,6 +1739,16 @@
     <string name="dhizuku_clear_owner_success">기기 소유자 제거 완료</string>
     <string name="dhizuku_clear_profile_owner_success">프로필 소유자 제거 완료</string>
     <string name="dhizuku_clear_owner_failure">소유자를 제거하지 못했습니다</string>
+    <string name="dhizuku_transfer_owner">소유권 이전</string>
+    <string name="dhizuku_transfer_pick_message">소유권을 넘겨받을 앱을 선택하세요. 이 휴대전화에 설치되어 있고 소유권 이전을 지원하는 앱이어야 합니다.</string>
+    <string name="dhizuku_transfer_none_title">소유권을 넘겨받을 수 있는 앱이 없습니다</string>
+    <string name="dhizuku_transfer_none_message">설치된 앱 중 소유권 이전을 지원하는 앱이 없습니다. OwnDroid나 Dhizuku 같은 앱을 설치하거나 실행한 후 다시 시도해 주세요.</string>
+    <string name="dhizuku_transfer_confirm_title">%1$s에 소유권을 이전하시겠습니까?</string>
+    <string name="dhizuku_transfer_confirm_message">Shizuku-Next는 더 이상 기기 소유자 또는 프로필 소유자가 아닙니다. 선택한 앱이 기존 정책을 이어받으며, 새 소유자가 접근 권한을 공유할 때까지 Dhizuku 앱은 접근 권한을 잃게 됩니다.</string>
+    <string name="dhizuku_transfer_action">이전</string>
+    <string name="dhizuku_transfer_success">%1$s에 소유권을 이전했습니다</string>
+    <string name="dhizuku_transfer_failed_title">소유권을 이전하지 못했습니다</string>
+    <string name="dhizuku_transfer_failed_message">Android 응답:\n\n%1$s</string>
     <string name="dhizuku_leftovers_check_failed">남은 제한을 확인하지 못했습니다. Shizuku를 시작하고 다시 시도하세요.</string>
     <string name="dhizuku_clear_owner_leftovers_title">일부 제한이 남아 있음</string>
     <string name="dhizuku_clear_owner_leftovers_message">Shizuku-Next는 더 이상 소유자가 아니지만, 일부 설정된 제한이 유지됩니다:\n\n%1$s\n\n폰을 다시 시작한 뒤 확인하세요. 삼성(Knox) 플래그는 설정을 유지하며 공장 초기화로만 해제할 수 있습니다.</string>

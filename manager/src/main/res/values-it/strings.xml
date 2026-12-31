@@ -232,10 +232,6 @@
     <string name="hiding_restore_delay">Ritardo ripristino</string>
     <string name="hiding_restore_delay_summary">Attendi prima di ripristinare le impostazioni quando lasci un\'app. Ritorna durante l\'attesa per mantenere i tuoi progressi. Imposta a 0 per ripristinare immediatamente.</string>
     <string name="hiding_restore_delay_current">Attuale: %1$s</string>
-    <plurals name="hiding_restore_delay_value">
-        <item quantity="one">%1$d s</item>
-        <item quantity="other">%1$d s</item>
-    </plurals>
     <string name="hiding_restore_delay_range">Secondi (0–3600)</string>
     <string name="hiding_gate_kept">%1$d mantenuti</string>
     <string name="hiding_filter_hidden">Nascosto</string>

@@ -233,10 +233,6 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="hiding_restore_delay">Visszaállítás késleltetése</string>
     <string name="hiding_restore_delay_summary">Várakozási időt állít be, mielőtt visszaállítaná a beállításokat, amikor kilép egy alkalmazásból. Ha a várakozási időn belül visszatér az alkalmazásba, megmarad az aktuális állapot/folyamat. Állítsa 0-ra az azonnali visszaállításhoz.</string>
     <string name="hiding_restore_delay_current">Jelenlegi: %1$s</string>
-    <plurals name="hiding_restore_delay_value">
-        <item quantity="one">%1$d mp</item>
-        <item quantity="other">%1$d mp</item>
-    </plurals>
     <string name="hiding_restore_delay_range">Másodperc (0–3600)</string>
     <string name="hiding_gate_kept">%1$d maradt</string>
     <string name="hiding_filter_hidden">Rejtett</string>

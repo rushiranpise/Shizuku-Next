@@ -236,10 +236,6 @@
     <string name="hiding_restore_delay">Восстановить задержку</string>
     <string name="hiding_restore_delay_summary">Подождите, прежде чем восстанавливать настройки после выхода из приложения. Чтобы сохранить достигнутый прогресс, вернитесь во время ожидания. Установите значение 0 для немедленного восстановления.</string>
     <string name="hiding_restore_delay_current">Текущее: %1$s</string>
-    <plurals name="hiding_restore_delay_value">
-        <item quantity="one">%1$d сек</item>
-        <item quantity="other">%1$d сек</item>
-    </plurals>
     <string name="hiding_restore_delay_range">Секунды (0–3600)</string>
     <string name="hiding_gate_kept">Удерживается: %1$d</string>
     <string name="hiding_filter_hidden">hide</string>
@@ -1547,6 +1543,7 @@
     <string name="install_choose">Выбрать</string>
     <string name="install_choose_hint">Файл APK, APKS или XAPK</string>
     <string name="install_action">Установить</string>
+    <string name="install_action_shizuku">Установить через Shizuku</string>
     <string name="install_running">Установка\u2026</string>
     <string name="install_done">Установлено.</string>
     <string name="install_open">Открыть приложение</string>
@@ -1575,6 +1572,7 @@
     <string name="install_details_installed">Установлено</string>
     <string name="install_details_not_installed">Не установлено</string>
     <string name="install_details_not_installed_note">Нет установленного приложения для замены.</string>
+    <string name="install_details_unknown">Неизвестный</string>
     <string name="install_details_update">Новее установленной версии.</string>
     <string name="install_details_downgrade">Старее установленной версии %1$s \u2014 разрешите понижение.</string>
     <string name="install_details_same">Совпадает с версией установленного приложения.</string>
@@ -1619,6 +1617,7 @@
     <string name="network_mode_preferred_3g">Предпочтительный 3G</string>
     <string name="network_mode_two_g_only">Только 2G</string>
     <string name="network_mode_preferred_4g_summary">Использует 4G и отключает 5G.</string>
+    <string name="network_mode_two_g_only_summary">Использует только 2G.</string>
     <string name="network_mode_target_auto">Авто</string>
     <!-- Dhizuku -->
     <string name="tools_dhizuku">Dhizuku</string>

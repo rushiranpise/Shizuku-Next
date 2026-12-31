@@ -52,6 +52,10 @@
     <string name="diagnostics_available">可用</string>
     <string name="diagnostics_unavailable">不可用</string>
     <string name="diagnostics_closed">已关闭</string>
+    <string name="diagnostics_dhizuku">Dhizuku</string>
+    <string name="diagnostics_dhizuku_device_owner">开（设备所有者）</string>
+    <string name="diagnostics_dhizuku_profile_owner">开（个人资料所有者）</string>
+    <string name="diagnostics_dhizuku_no_owner">已开启，但该应用并非设备所有者</string>
     <!-- Adb -->
     <string name="dialog_adb_port">端口号</string>
     <string name="dialog_adb_invalid_port">请输入 1～65535 之间的整数端口号。</string>
@@ -227,10 +231,6 @@
     <string name="hiding_restore_delay">恢复延迟</string>
     <string name="hiding_restore_delay_summary">​离开应用后等待一段时间再恢复设置。在等待期间返回可保留进度。设为 0 则立即恢复。</string>
     <string name="hiding_restore_delay_current">当前：%1$s</string>
-    <plurals name="hiding_restore_delay_value">
-        <item quantity="one">​%1$d 秒</item>
-        <item quantity="other">​%1$d 秒</item>
-    </plurals>
     <string name="hiding_restore_delay_range">秒（0–3600）</string>
     <string name="hiding_gate_kept">保留 %1$d 项</string>
     <string name="hiding_filter_hidden">已隐藏</string>
@@ -710,6 +710,9 @@
     <string name="intents_watchdog_on">看门狗开启</string>
     <string name="intents_watchdog_off">看门狗关闭</string>
     <string name="intents_watchdog_toggle">切换看门狗</string>
+    <string name="home_choose_start_method">选择启动方式</string>
+    <string name="home_root_not_detected">未检测到root权限</string>
+    <string name="home_start_via_adb_command">使用ADB命令启动</string>
     <string name="intents_adb_command">通过电脑启动</string>
     <string name="intents_status_broadcast">状态广播</string>
     <string name="intents_status_broadcast_extra">status extra：1 = 运行中，0 = 未运行</string>
@@ -1003,6 +1006,9 @@
     <string name="update_download_failed">无法下载更新</string>
     <string name="update_success">更新完成</string>
     <string name="update_failed">更新失败</string>
+    <string name="update_release_page">发布页</string>
+    <string name="update_open_release_page">打开发布页</string>
+    <string name="update_failure_hint">您可以从 GitHub 下载最新版本。</string>
     <!-- Toast -->
     <string name="toast_pairing_timeout">Shizuku 配对服务超时</string>
     <!-- Dark Mode Setting Override -->
@@ -1376,12 +1382,17 @@
     <string name="lab_switch_locked">解锁手机以更改该磁贴。</string>
     <!-- Private DNS: the Labs screen, its saved profiles and the quick settings tile. -->
     <string name="tab_private_dns">私人 DNS</string>
+    <string name="private_dns_tile_picker_title">选择私人DNS</string>
     <string name="private_dns_state_on">开启</string>
+    <string name="private_dns_mode_title">私人DNS模式</string>
     <string name="private_dns_off">关闭</string>
+    <string name="private_dns_off_summary">未使用私有DNS。</string>
     <string name="private_dns_auto">开发者选项</string>
     <string name="private_dns_current_custom">当前：%1$s</string>
     <string name="private_dns_name">名称</string>
     <string name="private_dns_save">保存</string>
+    <string name="private_dns_unsupported">私有DNS需要Android 9及以上版本。</string>
+    <string name="private_dns_actions">私有 DNS 操作</string>
     <string name="private_dns_unwritable">无法写入文件。详情见日志。</string>
     <!-- The Labs screen that decides which of this app's quick settings tiles the system's tile
          picker offers. -->
@@ -1562,8 +1573,24 @@
     <string name="install_source_google_package_installer">Google 包安装器</string>
     <string name="install_source_aosp_package_installer">AOSP 包安装器</string>
     <!-- Network mode: the Labs screen and its quick settings tile. -->
+    <string name="tab_network_mode">网络模式</string>
+    <string name="network_mode_four_g_only">仅4G</string>
+    <string name="network_mode_five_g_only">仅5G</string>
+    <string name="network_mode_preferred_5g">5G优先</string>
+    <string name="network_mode_preferred_4g">4G优先</string>
+    <string name="network_mode_preferred_3g">3G优先</string>
+    <string name="network_mode_two_g_only">仅2G</string>
+    <string name="network_mode_four_g_only_summary">仅支持LTE网络。在某些网络环境下，通话可能会中断。</string>
+    <string name="network_mode_five_g_only_summary">仅使用5G。在某些网络环境下，通话可能会中断。</string>
+    <string name="network_mode_preferred_5g_summary">在可用的情况下使用5G。若不可用，则自动切换到4G及更低版本的网络。</string>
+    <string name="network_mode_preferred_4g_summary">使用4G网络，并禁用5G网络。</string>
+    <string name="network_mode_preferred_3g_summary">使用3G及更早的网络。</string>
+    <string name="network_mode_two_g_only_summary">仅使用2G。</string>
     <string name="network_mode_target_auto">自动</string>
     <!-- Dhizuku -->
+    <string name="tools_dhizuku">Dhizuku</string>
+    <string name="dhizuku_mode_on_summary">获许可的应用可以通过Dhizuku获得设备所有者权限。每个应用都需要单独申请授权。</string>
+    <string name="dhizuku_mode_off_summary">允许的应用程序无法使用设备所有者权限。设备所有者的以下控制功能仍然有效。</string>
     <string name="dhizuku_uninstall">卸载</string>
     <string name="dhizuku_allowed_apps_revoke">撤销</string>
     <string name="dhizuku_suspend_filter_suspended">暂停</string>

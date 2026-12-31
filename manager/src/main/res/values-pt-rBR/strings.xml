@@ -226,10 +226,6 @@
     <string name="hiding_restart_on_open_summary">Os aplicativos em uma lista são fechados e abertos novamente quando você os inicia, portanto, eles leem as configurações ocultas. Um aplicativo que estava em processo de edição perde o que não havia sido salvo.</string>
     <string name="hiding_restore_delay">Restaurar atraso</string>
     <string name="hiding_restore_delay_current">Atual: %1$s</string>
-    <plurals name="hiding_restore_delay_value">
-        <item quantity="one">%1$d s</item>
-        <item quantity="other">%1$d s</item>
-    </plurals>
     <string name="hiding_restore_delay_range">Segundos (0-3600)</string>
     <string name="hiding_gate_kept">%1$d mantido</string>
     <string name="hiding_filter_hidden">Ocultos</string>

@@ -252,10 +252,6 @@
     <string name="hiding_restore_delay">Geri yükleme gecikmesi</string>
     <string name="hiding_restore_delay_summary">Bir uygulamadan çıktığınızda ayarları geri yüklemeden önce bekle. İlerlemenizi korumak için bekleme süresinde geri dönün. Anında geri yüklemek için 0\'a ayarlayın.</string>
     <string name="hiding_restore_delay_current">Mevcut: %1$s</string>
-    <plurals name="hiding_restore_delay_value">
-        <item quantity="one">%1$d sn</item>
-        <item quantity="other">%1$d sn</item>
-    </plurals>
     <string name="hiding_restore_delay_range">Saniye (0-3600)</string>
     <string name="hiding_gate_kept">%1$d korundu</string>
     <string name="hiding_filter_hidden">Gizli</string>

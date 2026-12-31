@@ -271,11 +271,7 @@
     <string name="hiding_restart_on_open_summary">التطبيقات الموجودة في القائمة تُغلق وتُفتح من جديد عند تشغيلها، وذلك لكي تتمكن من قراءة الإعدادات الخفية. ولذلك، فإن أي تطبيق كان قيد التعديل سيفقد البيانات التي لم يتم حفظها.</string>
     <string name="hiding_restore_delay">تأخير الاستعادة</string>
     <string name="hiding_restore_delay_summary">انتظر قبل استعادة الإعدادات عند مغادرة التطبيق. العودة أثناء الانتظار للحفاظ على تقدمك. تعيين إلى 0 للاستعادة على الفور.</string>
-    <string name="hiding_restore_delay_current">الحالي: %1$s</string>
-    <plurals name="hiding_restore_delay_value">
-        <item quantity="one">%1$d ث</item>
-        <item quantity="other">%1$d ث</item>
-    </plurals>
+    <string name="hiding_restore_delay_current">المعدل الحالي: %1$s</string>
     <string name="hiding_restore_delay_range">ثوان (0-3600)</string>
     <string name="hiding_gate_kept">تم الإبقاء على %1$d</string>
     <string name="hiding_filter_hidden">مخفي</string>

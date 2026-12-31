@@ -247,10 +247,6 @@
     <string name="hiding_restore_delay">ความล่าช้าในการคืนค่า</string>
     <string name="hiding_restore_delay_summary">รอสักครู่ก่อนคืนค่าการตั้งค่าเมื่อคุณออกจากแอป หากกลับเข้ามาระหว่างที่รอ ข้อมูลที่ทำค้างไว้จะยังอยู่ ตั้งค่าเป็น 0 เพื่อคืนค่าทันที</string>
     <string name="hiding_restore_delay_current">ปัจจุบัน: %1$s</string>
-    <plurals name="hiding_restore_delay_value">
-        <item quantity="one">%1$d วินาที</item>
-        <item quantity="other">%1$d วินาที</item>
-    </plurals>
     <string name="hiding_restore_delay_range">วินาที (0–3600)</string>
     <string name="hiding_gate_kept">คงไว้ %1$d</string>
     <string name="hiding_filter_hidden">ซ่อนอยู่</string>
