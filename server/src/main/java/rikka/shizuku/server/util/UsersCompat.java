@@ -130,21 +130,7 @@ public final class UsersCompat {
             return null;
         }
         try {
-            // The object `IUserManager$Stub.asInterface` returns is a package-private proxy, and
-            // a public method declared on one is not callable from here: reflection refuses it
-            // with an access error, which the catch below would report as "cannot tell". The
-            // interface the proxy implements is public, so the method is looked up there when
-            // the platform has it, and the proxy class remains the fallback.
-            Class<?> owner = um.getClass();
-            try {
-                Class<?> iface = Class.forName("android.os.IUserManager");
-                if (iface.isInstance(um)) {
-                    owner = iface;
-                }
-            } catch (Throwable ignored) {
-                // No such interface on this platform: nothing to prefer over the proxy class.
-            }
-            Method method = owner.getMethod("isUserUnlocked", int.class);
+            Method method = userManagerInterface(um).getMethod("isUserUnlocked", int.class);
             Object result = method.invoke(um, userId);
             return result instanceof Boolean ? (Boolean) result : null;
         } catch (Throwable tr) {
@@ -153,10 +139,19 @@ public final class UsersCompat {
         }
     }
 
-    /** Every overload of [name], whatever its parameters: the shapes are tried, not guessed. */
+    /** The binder proxy may be package-private even though its interface is public. */
+    private static Class<?> userManagerInterface(Object target) {
+        try {
+            Class<?> iface = Class.forName("android.os.IUserManager");
+            if (iface.isInstance(target)) return iface;
+        } catch (ClassNotFoundException ignored) {
+        }
+        return target.getClass();
+    }
+
     private static List<Method> overloads(Object target, String name) {
         List<Method> found = new ArrayList<>();
-        for (Method method : target.getClass().getMethods()) {
+        for (Method method : userManagerInterface(target).getMethods()) {
             if (name.equals(method.getName())) {
                 found.add(method);
             }

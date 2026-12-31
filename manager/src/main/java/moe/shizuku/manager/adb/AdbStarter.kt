@@ -92,6 +92,7 @@ object AdbStarter {
         connectAttempts: Int = CONNECT_ATTEMPTS,
         generation: Long = 0L
     ) {
+        BootTimeline.phase("adb start")
         val track = progress ?: StartProgress(generation)
         suspend fun AdbClient.runCommand(cmd: String) {
             if (log != null) {
@@ -185,12 +186,15 @@ object AdbStarter {
 
             AdbClient("127.0.0.1", activePort, key).use { client ->
                 // connectWithRetry reports a rejected handshake as pairing-required.
+                BootTimeline.phase("adb connect")
                 connectWithRetry(client, connectAttempts)
                 log?.invoke("Successfully connected on port $activePort...\n")
                 // A start replaced while it connected must not go on to run its starter: the
                 // replacement runs one of its own, and the second one kills the first's server.
                 currentCoroutineContext().ensureActive()
+                BootTimeline.phase("adb transport ready")
                 track.markStarterSent()
+                BootTimeline.phase("adb starter dispatch")
                 client.runCommand("shell:${Starter.internalCommand}")
             }
 

@@ -17,6 +17,7 @@ import rikka.hidden.compat.ActivityManagerApis;
 import rikka.shizuku.ShizukuApiConstants;
 import rikka.shizuku.starter.BuildConfig;
 import rikka.shizuku.server.UserService;
+import rikka.shizuku.server.StartupTrace;
 
 public class ServiceStarter {
 
@@ -59,6 +60,7 @@ public class ServiceStarter {
     private static String managerPackageName = BuildConfig.MANAGER_APPLICATION_ID;
 
     public static void main(String[] args) {
+        StartupTrace.mark("starter main");
         if (Looper.getMainLooper() == null) {
             Looper.prepareMainLooper();
         }
@@ -73,8 +75,10 @@ public class ServiceStarter {
         String token;
 
         UserService.setTag(TAG);
+        StartupTrace.mark("starter create begin");
         Pair<IBinder, String> result = UserService.create(args);
 
+        StartupTrace.mark("starter create end");
         if (result == null) {
             System.exit(1);
             return;
@@ -83,7 +87,10 @@ public class ServiceStarter {
         service = result.first;
         token = result.second;
 
-        if (!sendBinder(service, token)) {
+        StartupTrace.mark("starter sendBinder begin");
+        boolean sent = sendBinder(service, token);
+        StartupTrace.mark("starter sendBinder end success=" + sent);
+        if (!sent) {
             System.exit(1);
         }
 

@@ -124,7 +124,7 @@ public final class ServerWatchdog {
 
                     String dead = deadSystemService();
                     if (dead != null) {
-                        ServerLog.mark("system service " + dead + " is gone; this process cannot go on");
+                        ServerLog.fatal("system service " + dead + " is gone; this process cannot go on");
                         LOGGER.e("system service %s is gone, exiting", dead);
                         die();
                         return;
@@ -188,10 +188,10 @@ public final class ServerWatchdog {
         serverLog(trace.toString());
     }
 
-    /** [ServerLog.mark] over several lines, because it writes one, and this has many. */
+    /** [ServerLog.fatal] over several lines, because it writes one, and this has many. */
     private static void serverLog(String message) {
         for (String line : message.split("\n")) {
-            ServerLog.mark(line);
+            ServerLog.fatal(line);
         }
     }
 

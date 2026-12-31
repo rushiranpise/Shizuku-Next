@@ -182,7 +182,12 @@ v_current = (uintptr_t) v + v_size - sizeof(char *); \
     ARG_PUSH_DEBUG_ONLY(argv, "--debug")
     ARG_END(argv)
 
-    LOGD("exec app_process");
+    struct timespec uptime{}, cpu{};
+    clock_gettime(CLOCK_MONOTONIC, &uptime);
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &cpu);
+    LOGI("exec app_process uptime=%lld cpu=%lld pid=%d",
+         uptime.tv_sec * 1000LL + uptime.tv_nsec / 1000000,
+         cpu.tv_sec * 1000LL + cpu.tv_nsec / 1000000, getpid());
 
     if (execvp((const char *) argv[0], argv)) {
         // Returns instead of exiting, so the caller can try again: the first exec in the

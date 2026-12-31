@@ -9,6 +9,9 @@ import java.io.FileWriter;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Appends this server's own account of starting up to the file the manager reads.
@@ -43,6 +46,11 @@ public class ServerLog {
             "/storage/emulated/0/Android/data/%s/files",
     };
 
+    // External storage can be slow or locked at boot. Never block a binder thread on
+    // file creation or date formatting. Logcat still receives every event immediately.
+    private static final ThreadPoolExecutor WRITER = new ThreadPoolExecutor(0, 1, 10,
+            TimeUnit.SECONDS, new ArrayBlockingQueue<>(256),
+            task -> new Thread(task, "ShizukuLog"), new ThreadPoolExecutor.DiscardPolicy());
     private static File file;
 
     /** Whether the last attempt to write the file failed, so that a failure is said once and not at every line. */
@@ -59,7 +67,7 @@ public class ServerLog {
      * short line per phase is the measurement.
      */
     public static void phase(String what) {
-        mark("+" + (SystemClock.uptimeMillis() - STARTED_AT) + " ms " + what);
+        mark("+" + (SystemClock.uptimeMillis() - STARTED_AT) + " ms " + what + StartupTrace.stamp());
     }
 
     /**
@@ -73,7 +81,20 @@ public class ServerLog {
      */
     public static void mark(String message) {
         Log.i(TAG, message);
+        long now = System.currentTimeMillis();
+        try {
+            WRITER.execute(() -> append(now, message));
+        } catch (Throwable ignored) {
+            // Diagnostics must not prevent startup.
+        }
+    }
 
+    static void fatal(String message) {
+        Log.e(TAG, message);
+        append(System.currentTimeMillis(), message);
+    }
+
+    private static synchronized void append(long now, String message) {
         try {
             File target = target();
             if (target == null) {
@@ -82,7 +103,7 @@ public class ServerLog {
 
             try (FileWriter writer = new FileWriter(target, true)) {
                 writer.write(new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
-                        .format(new Date()) + " server(" + Process.myPid() + "): " + message + "\n");
+                        .format(new Date(now)) + " server(" + Process.myPid() + "): " + message + "\n");
             }
             writeFailed = false;
         } catch (Throwable tr) {

@@ -15,6 +15,7 @@ import moe.shizuku.manager.utils.EnvironmentUtils
 
 class BootCompleteReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        BootTimeline.phase("boot receiver")
         when (intent.action) {
             Intent.ACTION_LOCKED_BOOT_COMPLETED -> onLockedBoot(context)
             Intent.ACTION_BOOT_COMPLETED -> onBootCompleted(context)
@@ -22,14 +23,9 @@ class BootCompleteReceiver : BroadcastReceiver() {
     }
 
     /**
-     * The first signal of a boot, delivered before the user has unlocked.
-     *
-     * A wireless start is begun here, in [LockedBootStartService]: it needs the saved settings and
-     * key (device-protected storage), the system settings and the network, none of which wait for
-     * the unlock, and it goes through no WorkManager, whose database does. Every other method keeps
-     * waiting for the unlock, which [UserUnlockedStarter] is registered for. The start is asked for
-     * through [ShizukuReceiverStarter] like any other, so that it is one start at a time and shows
-     * up in the log as a request with a reason.
+     * The first boot signal can arrive on either side of the unlock. Before unlock only
+     * direct-boot capable methods may run. Afterwards the usual dispatcher can already
+     * start work, even if BOOT_COMPLETED has not been delivered yet.
      *
      * The watchdog is not started here: it is not direct-boot aware, so the platform cannot find it
      * before the unlock. [UserUnlockedStarter] starts it then, and the alarm backstop below is the
@@ -43,17 +39,20 @@ class BootCompleteReceiver : BroadcastReceiver() {
         reapplyAdbWithoutDeveloperOptionsIfEnabled(context)
 
         val startOnBoot = ShizukuSettings.getStartOnBoot(context)
+        val method = ShizukuSettings.getStartMethod()
         when (decideStartNow(
             userUnlocked = context.isUserUnlockedCompat(),
             startWanted = startOnBoot,
             manuallyStopped = ShizukuSettings.getManuallyStopped(),
             canStartLocked = canStartBeforeUnlock(
-                ShizukuSettings.getStartMethod(),
+                method,
                 // A classic port left open across the reboot is all a USB start needs.
-                classicPortOpen = EnvironmentUtils.getAdbTcpPort() > 0
+                classicPortOpen = method == ShizukuSettings.StartMethod.USB && EnvironmentUtils.getAdbTcpPort() > 0
             )
         )) {
-            StartNowDecision.START_LOCKED ->
+            // The locked broadcast can be delivered after unlock. Use the normal
+            // dispatcher immediately in that case. Later requests join the same run.
+            StartNowDecision.START_LOCKED, StartNowDecision.START ->
                 ShizukuReceiverStarter.start(context, reason = "locked-boot")
 
             StartNowDecision.SKIP_STOPPED ->
@@ -62,9 +61,7 @@ class BootCompleteReceiver : BroadcastReceiver() {
             StartNowDecision.SKIP_NOT_WANTED ->
                 Diag.info(TAG, "Start before the unlock skipped: start on boot is off")
 
-            // The method needs the unlock (or the user unlocked already, and BOOT_COMPLETED is
-            // about to ask): nothing to do here.
-            StartNowDecision.DEFER_UNTIL_UNLOCK, StartNowDecision.START -> Unit
+            StartNowDecision.DEFER_UNTIL_UNLOCK -> Unit
         }
 
         WatchdogAlarmReceiver.schedule(context)

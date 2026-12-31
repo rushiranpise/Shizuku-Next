@@ -19,7 +19,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -28,26 +28,20 @@ import java.util.Set;
 import kotlin.collections.ArraysKt;
 import rikka.hidden.compat.PackageManagerApis;
 import rikka.shizuku.server.util.Android17Compat;
-import rikka.shizuku.server.util.InstalledPackagesCompat;
 import rikka.shizuku.server.util.UserHandleCompat;
-import rikka.shizuku.server.util.UsersCompat;
 import rikka.shizuku.server.ktx.HandlerKt;
 
 public class ShizukuConfigManager extends ConfigManager {
 
-    private static final Gson GSON_IN = new GsonBuilder()
-            .create();
-    private static final Gson GSON_OUT = new GsonBuilder()
-            .setVersion(ShizukuConfig.LATEST_VERSION)
-            .create();
+    private static class Reader {
+        static final Gson GSON = new GsonBuilder().create();
+    }
+
+    private static class Writer {
+        static final Gson GSON = new GsonBuilder().setVersion(ShizukuConfig.LATEST_VERSION).create();
+    }
 
     private static final long WRITE_DELAY = 10 * 1000;
-
-    /**
-     * How android.os.UserHandle divides a UID into a user and an app id. Written out because the
-     * server runs in a process where the class is not there to ask.
-     */
-    private static final int PER_USER_RANGE = 100000;
 
     private static final File FILE = new File("/data/user_de/0/com.android.shell/shizuku.json");
     private static final AtomicFile ATOMIC_FILE = new AtomicFile(FILE);
@@ -63,7 +57,7 @@ public class ShizukuConfigManager extends ConfigManager {
 
         ShizukuConfig config = null;
         try {
-            config = GSON_IN.fromJson(new InputStreamReader(stream), ShizukuConfig.class);
+            config = Reader.GSON.fromJson(new InputStreamReader(stream), ShizukuConfig.class);
         } catch (Throwable tr) {
             LOGGER.w(tr, "load config");
         } finally {
@@ -88,7 +82,7 @@ public class ShizukuConfigManager extends ConfigManager {
             }
 
             try {
-                String json = GSON_OUT.toJson(config);
+                String json = Writer.GSON.toJson(config);
                 stream.write(json.getBytes());
 
                 ATOMIC_FILE.finishWrite(stream);
@@ -104,236 +98,114 @@ public class ShizukuConfigManager extends ConfigManager {
 
         @Override
         public void run() {
-            write(config);
+            write(snapshot());
         }
     };
 
     private final ShizukuConfig config;
 
-    /**
-     * What this device had installed when the config was read, handed on once to whoever lists the
-     * same packages next ([takeInstalledSnapshot]): the server listed them twice in a row at
-     * start-up, the second time to find the apps to give the binder to.
-     */
-    private Map<Integer, List<PackageInfo>> installedSnapshot;
-
-    /** Whether user 0 had not unlocked when the packages were listed, so the list is the partial one. */
-    private boolean listedWhileLocked;
-
     public ShizukuConfigManager() {
-        ServerLog.phase("ShizukuConfigManager: start");
-        this.config = load();
-
-        boolean changed = false;
-
-        if (config.packages == null) {
-            config.packages = new ArrayList<>();
-            changed = true;
+        ServerLog.phase("config load begin");
+        config = load();
+        if (config.packages == null) config.packages = new ArrayList<>();
+        config.packages.removeAll(Collections.singleton(null));
+        for (ShizukuConfig.PackageEntry entry : config.packages) {
+            Set<String> names = new LinkedHashSet<>();
+            if (entry.packages != null) names.addAll(entry.packages);
+            names.remove(null);
+            entry.packages = new ArrayList<>(names);
         }
+        ServerLog.phase("config load end");
+    }
 
-        // What this device has installed, read once, before a single record is removed: the loop
-        // below is the only place that takes grants away, and this is the evidence it needs. A user
-        // whose list cannot be read answers with an empty list, the same as a user with nothing
-        // installed, so only a non-empty one counts as having read anything.
-        Map<Integer, List<PackageInfo>> installed = new LinkedHashMap<>();
-        // Each user's unlock state is sampled immediately before its own listing, and what was
-        // seen then is what the cleanup below uses. Asked again later, a user that unlocked in
-        // between would read as unlocked while the list it gave was the direct-boot-only one, and
-        // the cleanup would take the grant away from every app that is not direct-boot aware.
-        Boolean user0Unlocked = UsersCompat.isUserUnlocked(0);
-        listedWhileLocked = Boolean.FALSE.equals(user0Unlocked);
-        Map<Integer, Boolean> unlockedAtListing = new LinkedHashMap<>();
-        unlockedAtListing.put(0, user0Unlocked);
-        for (int userId : UsersCompat.getUserIdsNoThrow()) {
-            if (userId != 0) {
-                unlockedAtListing.put(userId, UsersCompat.isUserUnlocked(userId));
-            }
-            ServerLog.phase("listing packages of user " + userId);
-            List<PackageInfo> forUser = InstalledPackagesCompat.getInstalledPackagesNoThrow(PackageManager.GET_PERMISSIONS, userId);
-            ServerLog.phase("listed " + forUser.size() + " packages of user " + userId);
-            installed.put(userId, forUser);
+    private static ShizukuConfig.PackageEntry copy(ShizukuConfig.PackageEntry entry) {
+        ShizukuConfig.PackageEntry result = new ShizukuConfig.PackageEntry(entry.uid, entry.flags);
+        result.packages.addAll(entry.packages);
+        return result;
+    }
+
+    // Neither disk I/O nor binder calls should hold the list lock. The worker serializes
+    // writes, and a decision made during a write schedules another snapshot.
+    private synchronized ShizukuConfig snapshot() {
+        ShizukuConfig result = new ShizukuConfig();
+        result.version = config.version;
+        for (ShizukuConfig.PackageEntry entry : config.packages) result.packages.add(copy(entry));
+        return result;
+    }
+
+    synchronized List<ShizukuConfig.PackageEntry> entriesForUser(int userId) {
+        List<ShizukuConfig.PackageEntry> result = new ArrayList<>();
+        for (ShizukuConfig.PackageEntry entry : config.packages) {
+            if (UserHandleCompat.getUserId(entry.uid) == userId) result.add(copy(entry));
         }
-        installedSnapshot = installed;
+        return result;
+    }
 
-        // Which users can be believed about what they have installed. Before a user's first unlock
-        // the package manager lists only the apps that are direct-boot aware, and every other app
-        // reads as not installed - which is exactly what the loop below acts on by removing the
-        // record, and the record is the grant. A server started before the unlock (the manager
-        // starts it there, to have it up when the PIN is typed) would have taken the permission away
-        // from every app that is not direct-boot aware. So no record of a user that is not known to
-        // be unlocked is removed; the next start, after the unlock, does the clean-up.
-        Map<Integer, Boolean> believable = new LinkedHashMap<>();
+    /** Serialize platform permission writes with a manager decision for the same UID. */
+    private final Object[] permissionLocks = new Object[32];
 
-        for (ShizukuConfig.PackageEntry entry : new ArrayList<>(config.packages)) {
-            if (entry.packages == null) {
-                entry.packages = new ArrayList<>();
-            }
+    synchronized Object permissionLock(int uid) {
+        int index = uid & (permissionLocks.length - 1);
+        if (permissionLocks[index] == null) permissionLocks[index] = new Object();
+        return permissionLocks[index];
+    }
 
-            int entryUser = entry.uid / PER_USER_RANGE;
-            Boolean believed = believable.get(entryUser);
-            if (believed == null) {
-                // The state that was true when this user's packages were listed, not the state
-                // now: an unlock in between makes the partial list look complete.
-                Boolean unlocked = unlockedAtListing.get(entryUser);
-                believed = Boolean.TRUE.equals(unlocked);
-                believable.put(entryUser, believed);
-                if (!believed) {
-                    ServerLog.mark("user " + entryUser + " is "
-                            + (unlocked == null ? "not known to be unlocked" : "locked")
-                            + ": its permission records are kept as they are, and the clean-up is put off to a later start");
-                }
-            }
-            if (!believed) {
-                continue;
-            }
+    static boolean isClient(PackageInfo pi, int userId) {
+        return pi != null && pi.applicationInfo != null && pi.packageName != null
+                && pi.applicationInfo.uid >= 0 && UserHandleCompat.getUserId(pi.applicationInfo.uid) == userId
+                && pi.requestedPermissions != null && ArraysKt.contains(pi.requestedPermissions, PERMISSION);
+    }
 
-            Set<String> packages = packagesStillThere(entry.uid, installed);
-            if (packages == null) {
-                // Nothing could be read for this UID, which is not the same as reading that it is
-                // gone: dropping the record here would revoke its apps over a question that was
-                // never answered.
-                LOGGER.w("cannot tell whether uid %d still has packages; keeping its config", entry.uid);
-                continue;
-            }
+    static boolean matches(PackageInfo pi, int uid, String name) {
+        return isClient(pi, UserHandleCompat.getUserId(uid)) && pi.applicationInfo.uid == uid
+                && name.equals(pi.packageName);
+    }
 
-            if (packages.isEmpty()) {
-                LOGGER.i("remove config for uid %d since it has gone", entry.uid);
-                config.packages.remove(entry);
-                changed = true;
-                continue;
-            }
-
-            boolean packagesChanged = true;
-
-            for (String packageName : entry.packages) {
-                if (packages.contains(packageName)) {
-                    packagesChanged = false;
-                    break;
-                }
-            }
-
-            final int rawSize = entry.packages.size();
-            Set<String> s = new LinkedHashSet<>(entry.packages);
-            entry.packages.clear();
-            entry.packages.addAll(s);
-            final int shrunkSize = entry.packages.size();
-            if (shrunkSize < rawSize) {
-                LOGGER.w("entry.packages has duplicate! Shrunk. (%d -> %d)", rawSize, shrunkSize);
-            }
-
-            if (packagesChanged) {
-                LOGGER.i("remove config for uid %d since the packages for it changed", entry.uid);
-                config.packages.remove(entry);
-                changed = true;
+    /** A snapshot alone cannot authorize a permission change. Recheck the live owner first. */
+    void reconcile(int uid, String name) {
+        int userId = UserHandleCompat.getUserId(uid);
+        synchronized (permissionLock(uid)) {
+            ShizukuConfig.PackageEntry entry = find(uid);
+            boolean recorded = entry != null && entry.packages.contains(name);
+            if (recorded && entry.isDenied()) return;
+            boolean granted = Android17Compat.checkPermission(PERMISSION, uid) == PackageManager.PERMISSION_GRANTED;
+            if (granted && recorded && entry.isAllowed()) return;
+            if (!granted && (!recorded || !entry.isAllowed())) return;
+            PackageInfo current = Android17Compat.getPackageInfo(name, PackageManager.GET_PERMISSIONS, userId);
+            if (!matches(current, uid, name)) return;
+            if (granted) {
+                // A stale decision must never be extended to a different owner of this UID.
+                if (entry != null && !recorded && entry.isDenied()) return;
+                update(uid, Collections.singletonList(name), MASK_PERMISSION, FLAG_ALLOWED);
+            } else if (!Android17Compat.grantRuntimePermission(name, PERMISSION, userId)) {
+                LOGGER.w("could not restore %s for %s", PERMISSION, name);
             }
         }
+    }
 
-        for (List<PackageInfo> forUser : installed.values()) {
-            for (PackageInfo pi : forUser) {
-                if (pi == null
-                        || pi.applicationInfo == null
-                        || pi.requestedPermissions == null
-                        || !ArraysKt.contains(pi.requestedPermissions, PERMISSION)) {
-                    continue;
-                }
-
-                int uid = pi.applicationInfo.uid;
-                boolean allowed;
+    /**
+     * A short or filtered list is not evidence of an uninstall. Only retire a decision
+     * on positive evidence of reassignment. Unconfirmed records stay dormant since
+     * attachment also checks the actual package name.
+     */
+    void pruneReassigned(int userId, Map<Integer, List<String>> installed) {
+        for (ShizukuConfig.PackageEntry entry : entriesForUser(userId)) {
+            List<String> names = installed.get(entry.uid);
+            if (names == null || !Collections.disjoint(names, entry.packages)) continue;
+            synchronized (permissionLock(entry.uid)) {
+                String[] current;
                 try {
-                    allowed = Android17Compat.checkPermission(PERMISSION, uid) == PackageManager.PERMISSION_GRANTED;
-                } catch (Throwable e) {
-                    LOGGER.w("checkPermission");
+                    current = PackageManagerApis.getPackagesForUid(entry.uid);
+                } catch (Throwable tr) {
+                    LOGGER.w(tr, "getPackagesForUid for uid %d", entry.uid);
                     continue;
                 }
-
-                List<String> packages = new ArrayList<>();
-                packages.add(pi.packageName);
-
-                if (!allowed) {
-                    // The platform not holding the permission is not the user having taken it
-                    // away. This file is the copy that decides whether a client is allowed, and
-                    // it is what the manager writes when somebody allows an app; overwriting it
-                    // with the platform's answer here is how an app that the user had granted
-                    // came back without permission after every restart, because the platform's
-                    // grant was missing for it while the record still said allowed (issue #145).
-                    // A record that is there - allowed or denied - is a decision somebody made,
-                    // so it is kept. A grant that the platform lost is put back below, and a
-                    // record that has nothing to say about the app stays out of the way.
-                    ShizukuConfig.PackageEntry recorded = find(uid);
-                    if (recorded == null || !recorded.isAllowed()) {
-                        continue;
-                    }
-
-                    if (!Android17Compat.grantRuntimePermission(pi.packageName, PERMISSION,
-                            UserHandleCompat.getUserId(uid))) {
-                        LOGGER.w("could not restore %s for %s", PERMISSION, pi.packageName);
-                    }
-                    continue;
-                }
-
-                updateLocked(uid, packages, ConfigManager.MASK_PERMISSION, ConfigManager.FLAG_ALLOWED);
-                changed = true;
-            }
-        }
-
-        if (changed) {
-            scheduleWriteLocked();
-        }
-        ServerLog.phase("ShizukuConfigManager: done");
-    }
-
-    /** Whether the packages were listed before user 0 had unlocked, which makes the list a partial one. */
-    public boolean wasListedWhileLocked() {
-        return listedWhileLocked;
-    }
-
-    /**
-     * The installed packages read when the config was loaded, once; null if there are none or they
-     * were already taken. Per user, and an empty list for a user means it could not be read.
-     */
-    @Nullable
-    public synchronized Map<Integer, List<PackageInfo>> takeInstalledSnapshot() {
-        Map<Integer, List<PackageInfo>> snapshot = installedSnapshot;
-        installedSnapshot = null;
-        return snapshot;
-    }
-
-    /**
-     * The packages a UID still has, or null when nothing could be read about it.
-     *
-     * The server used to call the compat library's no-throw packages-for-UID here and treat an
-     * empty list as an answer, which is how a lookup that never got through managed to remove a
-     * record - and the record is the grant. The platform is asked in its throwing spelling
-     * instead, so a call that throws is an answer about the reading rather than about the UID, and
-     * the installed list of the UID's own user is read alongside it: the two together are what
-     * [UidPackages] is handed to decide, and it hands back null when neither of them spoke.
-     */
-    @Nullable
-    private static Set<String> packagesStillThere(int uid, Map<Integer, List<PackageInfo>> installed) {
-        String[] lookup = null;
-        try {
-            lookup = PackageManagerApis.getPackagesForUid(uid);
-        } catch (Throwable tr) {
-            LOGGER.w(tr, "getPackagesForUid for uid %d", uid);
-        }
-
-        List<PackageInfo> forUser = installed.get(uid / PER_USER_RANGE);
-
-        // Null rather than an empty list when the user's list could not be read: an empty
-        // enumeration and a user with nothing installed look the same, and the difference is what
-        // decides whether a record may be removed.
-        List<String> named = null;
-        if (forUser != null && !forUser.isEmpty()) {
-            named = new ArrayList<>();
-            for (PackageInfo pi : forUser) {
-                if (pi != null && pi.applicationInfo != null && pi.packageName != null
-                        && pi.applicationInfo.uid == uid) {
-                    named.add(pi.packageName);
+                ShizukuConfig.PackageEntry latest = find(entry.uid);
+                if (latest != null && UidPackages.reassigned(latest.packages, current, names)) {
+                    remove(entry.uid);
                 }
             }
         }
-
-        return UidPackages.of(lookup, named);
     }
 
     private void scheduleWriteLocked() {
@@ -359,8 +231,15 @@ public class ShizukuConfigManager extends ConfigManager {
     @Nullable
     public ShizukuConfig.PackageEntry find(int uid) {
         synchronized (this) {
-            return findLocked(uid);
+            ShizukuConfig.PackageEntry entry = findLocked(uid);
+            return entry == null ? null : copy(entry);
         }
+    }
+
+    @Nullable
+    ShizukuConfig.PackageEntry findOwned(int uid, List<String> current) {
+        ShizukuConfig.PackageEntry entry = find(uid);
+        return entry != null && UidPackages.sameOwner(entry.packages, current) ? entry : null;
     }
 
     private void updateLocked(int uid, List<String> packages, int mask, int values) {

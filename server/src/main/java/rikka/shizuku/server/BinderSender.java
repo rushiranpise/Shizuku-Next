@@ -24,6 +24,7 @@ import rikka.shizuku.server.util.Android17Compat;
 import rikka.hidden.compat.adapter.ProcessObserverAdapter;
 import rikka.hidden.compat.adapter.UidObserverAdapter;
 import rikka.shizuku.server.util.Logger;
+import rikka.shizuku.server.util.UserHandleCompat;
 
 public class BinderSender {
 
@@ -139,6 +140,8 @@ public class BinderSender {
     }
 
     private static void sendBinder(int uid, int pid) throws RemoteException {
+        int userId = UserHandleCompat.getUserId(uid);
+        if (!sShizukuService.observeUser(userId)) return;
         List<String> packages = PackageManagerApis.getPackagesForUidNoThrow(uid);
         if (packages.isEmpty())
             return;
@@ -146,10 +149,10 @@ public class BinderSender {
         LOGGER.d("sendBinder to uid %d: packages=%s", uid, TextUtils.join(", ", packages));
         ServerLog.mark("sendBinder to uid " + uid + ", pid " + pid);
 
-        int userId = uid / 100000;
         for (String packageName : packages) {
             PackageInfo pi = Android17Compat.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS, userId);
-            if (pi == null || pi.requestedPermissions == null)
+            if (pi == null || pi.applicationInfo == null || pi.applicationInfo.uid != uid
+                    || !packageName.equals(pi.packageName) || pi.requestedPermissions == null)
                 continue;
 
             if (ArraysKt.contains(pi.requestedPermissions, PERMISSION_MANAGER)) {
@@ -164,6 +167,7 @@ public class BinderSender {
                     return;
                 }
             } else if (ArraysKt.contains(pi.requestedPermissions, PERMISSION)) {
+                sShizukuService.verifyObservedClient(uid, packageName);
                 ShizukuService.sendBinderToUserApp(sShizukuService, packageName, userId);
                 return;
             }

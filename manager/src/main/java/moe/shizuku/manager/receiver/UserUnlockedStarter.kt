@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.SystemClock
+import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ktx.ensureWorkManager
 import moe.shizuku.manager.manage.RingerLock
@@ -114,6 +115,7 @@ object UserUnlockedStarter {
         // A start the foreground service began before the unlock is the better start while it is
         // making progress, and the request above has joined it. When it is not, it is replaced.
         watchLockedRun(context, SystemClock.elapsedRealtime())
+        ShizukuApplication.application.prepareLogDirectories()
 
         // The watchdog put a restart off until now ("Restart deferred until the user is unlocked").
         // Starting it again re-runs its probe, which joins the start above if there is one.
