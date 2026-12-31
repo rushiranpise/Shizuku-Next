@@ -133,6 +133,13 @@ public class ShizukuConfigManager extends ConfigManager {
         return result;
     }
 
+    synchronized boolean hasSavedGrant() {
+        for (ShizukuConfig.PackageEntry entry : config.packages) {
+            if (entry.isAllowed()) return true;
+        }
+        return false;
+    }
+
     synchronized List<ShizukuConfig.PackageEntry> entriesForUser(int userId) {
         List<ShizukuConfig.PackageEntry> result = new ArrayList<>();
         for (ShizukuConfig.PackageEntry entry : config.packages) {

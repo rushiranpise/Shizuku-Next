@@ -42,6 +42,7 @@ int is_shizuku_server(int pid, const char *target_name) {
 
     char buf[4096];
 
+    bool comm_read = false;
     // 1. /proc/<pid>/comm (kernel thread name, truncated to 15 chars)
     snprintf(buf, sizeof(buf), "/proc/%d/comm", pid);
     int fd = open(buf, O_RDONLY);
@@ -50,6 +51,7 @@ int is_shizuku_server(int pid, const char *target_name) {
         close(fd);
         if (n > 0) {
             trim(buf);
+            comm_read = buf[0] != 0;
             if (strcmp(buf, "shizuku_server") == 0 ||
                 strcmp(buf, "shizuku_serve") == 0 ||
                 (target_name && strcmp(buf, target_name) == 0)) {
@@ -77,6 +79,10 @@ int is_shizuku_server(int pid, const char *target_name) {
             }
         }
     }
+
+    // stat exposes the same task name as comm. Only pay for a third
+    // open/read/close on kernels where comm could not be read.
+    if (comm_read) return 0;
 
     // 3. /proc/<pid>/stat (comm inside parentheses)
     snprintf(buf, sizeof(buf), "/proc/%d/stat", pid);

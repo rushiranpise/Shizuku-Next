@@ -116,13 +116,34 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     }
 
     private static void waitSystemService(String name) {
+        int delayMs = 50;
         while (ServiceManager.getService(name) == null) {
             try {
-                LOGGER.i("service " + name + " is not started, wait 1s.");
-                Thread.sleep(1000);
+                LOGGER.i("service " + name + " is not started, wait " + delayMs + "ms.");
+                Thread.sleep(delayMs);
+                delayMs = Math.min(1000, delayMs * 2);
             } catch (InterruptedException e) {
                 LOGGER.w(e.getMessage(), e);
             }
+        }
+    }
+
+    // UserServiceRecord creates a fresh UUID on its first binder call. Overlap
+    // provider initialization with the system-service lookups and hand-off.
+    // Never cache or reuse the warm-up value, or wait for this worker.
+    private static void warmUserServiceIds() {
+        try {
+            new Thread(() -> {
+                try {
+                    StartupTrace.mark("UUID warmup begin");
+                    java.util.UUID.randomUUID();
+                    StartupTrace.mark("UUID warmup end");
+                } catch (RuntimeException | LinkageError e) {
+                    LOGGER.w(e, "user service warmup");
+                }
+            }, "ShizukuWarmup").start();
+        } catch (RuntimeException | OutOfMemoryError e) {
+            LOGGER.w(e, "cannot start user service warmup");
         }
     }
 
@@ -162,6 +183,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         super();
 
         HandlerUtil.setMainHandler(mainHandler);
+        if (getConfigManager().hasSavedGrant()) warmUserServiceIds();
 
         LOGGER.i("starting server...");
         ServerLog.phase("starting server");

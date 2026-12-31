@@ -19,9 +19,8 @@ import java.util.concurrent.TimeUnit;
  * The manager cannot see this process. A start whose server never got going and one whose
  * server ran and then failed to hand the binder over are the same 60 second timeout from the
  * manager's side, and the logcat this process writes to needs a reader an app does not have.
- * The starter writes the same file just before it forks this process, so anything written
- * here lands after the line that says the server was started, and the two lines together say
- * which happened.
+ * The starter also writes this file. During adb boot its transcript may arrive after
+ * the first server lines, so use the pid and uptime to correlate the two.
  *
  * Best effort throughout: this cannot be allowed to affect a start. The server runs as root,
  * the system uid or the adb shell, depending on how it was started, and which of the two
