@@ -141,6 +141,15 @@ object OwnerActivation {
         return restrictions + listOfNotNull(KNOX_FLAG.takeIf { knox })
     }
 
+    /**
+     * ColorOS, OxygenOS and Realme UI (Oplus) restrict Device Owner to system and test-key
+     * signed apps. When `oplus.deviceowner.support` is absent and the app's signing
+     * certificate is not in OplusDevicePolicyUtils' whitelist, set-device-owner fails with
+     * precondition 99, which the framework reports as an unexpected value.
+     */
+    fun isOemOwnerRestricted(output: String): Boolean =
+        output.contains("Unexpected @ProvisioningPreCondition: 99")
+
     fun isOwner(context: Context): Boolean =
         runCatching {
             val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
