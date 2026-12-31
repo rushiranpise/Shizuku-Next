@@ -47,7 +47,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import kotlin.collections.ArraysKt;
 import moe.shizuku.api.BinderContainer;
-import moe.shizuku.common.util.BuildUtils;
 import moe.shizuku.common.util.OsUtils;
 import moe.shizuku.server.IShizukuApplication;
 import rikka.hidden.compat.ActivityManagerApis;
@@ -195,11 +194,12 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         startup.start();
     }
 
-    boolean observeUser(int user) {
+    boolean observeUid(int uid) {
+        int user = UserHandleCompat.getUserId(uid);
         if (startup.users.ready(user) || startup.users.individualChecks(user)) return true;
         // A newly created profile or one missing from getUsers needs its own pass.
         startup.schedule(user);
-        return false;
+        return startup.observeDuringScan(uid, user);
     }
 
     void verifyObservedClient(int uid, String name) {
@@ -491,9 +491,9 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
         PackageInfo pi = Android17Compat.getPackageInfo(MANAGER_APPLICATION_ID, 0, userId);
         UserInfo userInfo = UserManagerApis.getUserInfo(userId);
-        boolean isWorkProfileUser = BuildUtils.atLeast30() ?
-                "android.os.usertype.profile.MANAGED".equals(userInfo.userType) :
-                (userInfo.flags & UserInfo.FLAG_MANAGED_PROFILE) != 0;
+        boolean isWorkProfileUser = userInfo != null && (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                ? "android.os.usertype.profile.MANAGED".equals(userInfo.userType)
+                : (userInfo.flags & UserInfo.FLAG_MANAGED_PROFILE) != 0);
         if (pi == null && !isWorkProfileUser) {
             LOGGER.w("Manager not found in non work profile user %d. Revoke permission", userId);
             clientRecord.dispatchRequestPermissionResult(requestCode, false);
@@ -852,12 +852,12 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         }
     }
 
-    static void sendBinderToManager(Binder binder, int userId) {
+    static boolean sendBinderToManager(Binder binder, int userId) {
         ServerLog.mark("handing the binder to " + MANAGER_APPLICATION_ID + " in user " + userId);
         boolean success = sendBinderToUserApp(binder, MANAGER_APPLICATION_ID, userId);
         ServerLog.mark(success
                 ? "the manager took the binder"
-                : "the manager did not take the binder: retrying, which force stops it first");
+                : "the manager did not take the binder in user " + userId);
         if (!success) {
             // Nothing to retry in a user the manager is not installed in, and the retry force
             // stops it: on a device with a work profile that is a force stop, on every start,
@@ -873,7 +873,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             }
             if (!installed) {
                 ServerLog.mark("not retrying in user " + userId + ": the manager is not installed there");
-                return;
+                return false;
             }
 
             // For unknown reason, sometimes this could happens
@@ -894,6 +894,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 LOGGER.e(tr, "retry failed");
             }
         }
+        return success;
     }
 
     static boolean sendBinderToUserApp(Binder binder, String packageName, int userId) {

@@ -1,8 +1,6 @@
 package rikka.shizuku.server.util;
 
 import android.content.pm.UserInfo;
-import android.os.IBinder;
-import android.os.ServiceManager;
 import android.util.Log;
 
 import java.lang.reflect.InvocationTargetException;
@@ -48,29 +46,7 @@ public final class UsersCompat {
     private static final Object[] THREE_BOOLEANS = {true, true, true};
     private static final Object[] ONE_BOOLEAN = {true};
 
-    private static volatile Object sUserManager;
-    private static volatile boolean sUserManagerFailed;
-
     private UsersCompat() {
-    }
-
-    private static Object userManager() {
-        if (sUserManager == null && !sUserManagerFailed) {
-            synchronized (UsersCompat.class) {
-                if (sUserManager == null && !sUserManagerFailed) {
-                    try {
-                        IBinder binder = ServiceManager.getService("user");
-                        Class<?> stub = Class.forName("android.os.IUserManager$Stub");
-                        sUserManager = stub.getDeclaredMethod("asInterface", IBinder.class)
-                                .invoke(null, binder);
-                    } catch (Throwable tr) {
-                        sUserManagerFailed = true;
-                        Log.w(TAG, "no user manager to ask", tr);
-                    }
-                }
-            }
-        }
-        return sUserManager;
     }
 
     /**
@@ -81,7 +57,7 @@ public final class UsersCompat {
      * iterating users would then list nothing at all.
      */
     public static Collection<Integer> getUserIdsNoThrow() {
-        Object um = userManager();
+        Object um = CompatServices.USERS.get();
         if (um == null) {
             return Collections.singletonList(0);
         }
@@ -125,7 +101,7 @@ public final class UsersCompat {
      * know which of the two it is looking at.
      */
     public static Boolean isUserUnlocked(int userId) {
-        Object um = userManager();
+        Object um = CompatServices.USERS.get();
         if (um == null) {
             return null;
         }

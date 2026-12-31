@@ -15,6 +15,49 @@ public class StartupUsersTest {
     private final int owner = 10123;
     private final int other = 1710123;
 
+    @Test public void observingALateStartDoesNotAuthorizeIt() {
+        users.watch(owner, "app");
+        users.watch(owner, "shared");
+        assertNull(users.takeWaiting(other));
+        assertFalse(users.canAttach(owner, "app"));
+        assertEquals(new java.util.HashSet<>(Arrays.asList("app", "shared")), users.takeWaiting(owner));
+        assertNull(users.takeWaiting(owner));
+        assertFalse(users.canAttach(owner, "app"));
+        users.verified(owner, "app");
+        assertFalse(users.canAttach(owner, "shared"));
+        assertFalse(users.canAttach(other, "app"));
+    }
+
+    @Test public void normalObservationReplacesTemporaryWatchesPerUser() {
+        users.watch(owner, "app");
+        users.watch(other, "app");
+        users.complete(0);
+        assertNull(users.takeWaiting(owner));
+        assertEquals(Collections.singleton("app"), users.takeWaiting(other));
+        users.watch(other, "other");
+        users.enableIndividualChecks(17);
+        assertNull(users.takeWaiting(other));
+        assertFalse(users.canAttach(other, "other"));
+    }
+
+    @Test public void simultaneousProcessAndUidEventsConsumeOneHint() throws InterruptedException {
+        users.watch(owner, "app");
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicInteger claims = new AtomicInteger();
+        Runnable event = () -> {
+            try { start.await(); } catch (InterruptedException e) { throw new AssertionError(e); }
+            if (users.takeWaiting(owner) != null) claims.incrementAndGet();
+        };
+        Thread process = new Thread(event);
+        Thread uid = new Thread(event);
+        process.start();
+        uid.start();
+        start.countDown();
+        process.join();
+        uid.join();
+        assertEquals(1, claims.get());
+    }
+
     @Test public void onlyExactEarlyIdentityCanAttach() {
         users.schedule(0);
         users.schedule(17);

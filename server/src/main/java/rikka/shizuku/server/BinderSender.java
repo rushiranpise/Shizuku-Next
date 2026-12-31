@@ -12,8 +12,6 @@ import android.os.Build;
 import android.os.RemoteException;
 import android.text.TextUtils;
 
-import androidx.annotation.RequiresApi;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -80,7 +78,6 @@ public class BinderSender {
         }
     }
 
-    @RequiresApi(api = Build.VERSION_CODES.N)
     private static class UidObserver extends UidObserverAdapter {
 
         private static final List<Integer> UID_LIST = new ArrayList<>();
@@ -141,7 +138,7 @@ public class BinderSender {
 
     private static void sendBinder(int uid, int pid) throws RemoteException {
         int userId = UserHandleCompat.getUserId(uid);
-        if (!sShizukuService.observeUser(userId)) return;
+        if (!sShizukuService.observeUid(uid)) return;
         List<String> packages = PackageManagerApis.getPackagesForUidNoThrow(uid);
         if (packages.isEmpty())
             return;

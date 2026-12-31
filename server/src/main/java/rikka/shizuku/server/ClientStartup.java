@@ -9,10 +9,14 @@ import android.util.Log;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import rikka.shizuku.server.ktx.HandlerKt;
 import rikka.shizuku.server.util.Android17Compat;
@@ -24,12 +28,14 @@ import rikka.shizuku.server.util.UserHandleCompat;
 final class ClientStartup {
     private static final String TAG = "ShizukuStartup";
     private static final int MAX_RETRIES = 3;
+    private static final int EARLY_DELIVERY_BUDGET_MS = 250;
     private final ShizukuService service;
     private final ShizukuConfigManager config;
     private final Handler worker = HandlerKt.getWorkerHandler();
     private volatile boolean started;
     private Handler profiles;
     final StartupUsers users = new StartupUsers();
+    private final StartupDeliveries deliveries = StartupDeliveries.create();
 
     // A slow profile must not delay the system user's unlock sweep. Profiles share
     // one queue. The package manager's context fallback needs a prepared Looper.
@@ -72,16 +78,47 @@ final class ClientStartup {
     private void enqueue(int user) {
         queue(user).post(() -> {
             ServerLog.phase("handing the binder to the manager user=" + user);
-            ShizukuService.sendBinderToManager(service, user);
-            ServerLog.phase("handed the binder to the manager user=" + user);
+            boolean accepted = ShizukuService.sendBinderToManager(service, user);
+            ServerLog.phase("manager delivery user=" + user + " accepted=" + accepted);
             scan(user, true, 0);
         });
     }
 
-    private Set<String> sendKnown(int user) {
-        Set<String> delivered = new HashSet<>();
+    boolean observeDuringScan(int uid, int user) {
+        Set<String> names = users.takeWaiting(uid);
+        if (names == null) {
+            // Publication can race a callback. In that case use the normal observer.
+            return users.ready(user) || users.individualChecks(user);
+        }
+        deliveries.submit(uid, () -> {
+            for (String name : names) {
+                try {
+                    if (attached(uid, name)) continue;
+                    if (!ShizukuService.isAppRunning(name, user, true)) continue;
+                    if (sendVerified(user, uid, name)) StartupTrace.mark("late start user=" + user);
+                } catch (Throwable tr) {
+                    Log.w(TAG, "early delivery failed for uid " + uid, tr);
+                }
+            }
+        });
+        return false;
+    }
+
+    private boolean sendVerified(int user, int uid, String name) {
+        ShizukuConfig.PackageEntry current = config.find(uid);
+        if (current == null || !current.isAllowed() || current.isDenied()
+                || !current.packages.contains(name)) return false;
+        PackageInfo pi = Android17Compat.getPackageInfo(name, PackageManager.GET_PERMISSIONS, user);
+        if (!ShizukuConfigManager.matches(pi, uid, name)) return false;
+        config.reconcile(uid, name);
+        users.verified(uid, name);
+        return ShizukuService.sendBinderToUserApp(service, name, user);
+    }
+
+    private void sendKnown(int user) {
+        AtomicInteger sent = new AtomicInteger();
+        List<CompletableFuture<Void>> pending = new ArrayList<>();
         int probes = 0;
-        int lookups = 0;
         // Only a short list of saved grants is worth probing. A large config still has
         // a single bulk query, just like a new installation with no saved grants.
         outer: for (ShizukuConfig.PackageEntry entry : config.entriesForUser(user)) {
@@ -89,18 +126,36 @@ final class ClientStartup {
             for (String name : entry.packages) {
                 if (probes == StartupUsers.MAX_EARLY_PACKAGES) break outer;
                 probes++;
-                if (!ShizukuService.isAppRunning(name, user, true)) continue;
-                lookups++;
-                PackageInfo pi = Android17Compat.getPackageInfo(name, PackageManager.GET_PERMISSIONS, user);
-                if (!ShizukuConfigManager.matches(pi, entry.uid, name)) continue;
-                config.reconcile(entry.uid, name);
-                users.verified(entry.uid, name);
-                if (ShizukuService.sendBinderToUserApp(service, name, user)) delivered.add(name);
+                if (!ShizukuService.isAppRunning(name, user, true)) {
+                    users.watch(entry.uid, name);
+                    continue;
+                }
+                long probed = SystemClock.uptimeMillis();
+                pending.add(deliveries.submit(entry.uid, () -> {
+                    // A saturated queue can outlive the process we just saw.
+                    if (SystemClock.uptimeMillis() - probed >= EARLY_DELIVERY_BUDGET_MS
+                            && !ShizukuService.isAppRunning(name, user, true)) return;
+                    if (sendVerified(user, entry.uid, name)) sent.incrementAndGet();
+                }));
             }
         }
-        StartupTrace.mark("early user=" + user + " probes=" + probes + " lookups=" + lookups
-                + " sent=" + delivered.size());
-        return delivered;
+        // Give responsive providers first use of the package service. Finish as
+        // soon as they reply. A cold provider must not hold up the whole scan for
+        // Android's provider timeout. Timed-out work stays in its UID queue.
+        if (!pending.isEmpty()) {
+            try {
+                CompletableFuture.allOf(pending.toArray(new CompletableFuture<?>[0]))
+                        .get(EARLY_DELIVERY_BUDGET_MS, TimeUnit.MILLISECONDS);
+            } catch (TimeoutException ignored) {
+                StartupTrace.mark("early deliveries pending user=" + user);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            } catch (ExecutionException failed) {
+                Log.w(TAG, "early delivery failed for user " + user, failed.getCause());
+            }
+        }
+        StartupTrace.mark("early user=" + user + " probes=" + probes + " queued=" + pending.size()
+                + " sent=" + sent.get());
     }
 
     private void scan(int user, boolean initial, int failures) {
@@ -108,7 +163,7 @@ final class ClientStartup {
         boolean success = false;
         try {
             StartupTrace.mark("scan begin user=" + user);
-            Set<String> delivered = initial ? sendKnown(user) : new HashSet<>();
+            if (initial) sendKnown(user);
             unlocked = UsersCompat.isUserUnlocked(user);
             ServerLog.phase("listing packages of user " + user + " unlocked=" + unlocked);
             List<PackageInfo> packages = InstalledPackagesCompat.getInstalledPackagesNoThrow(
@@ -117,7 +172,7 @@ final class ClientStartup {
             if (packages.stream().anyMatch(pi -> pi != null && pi.applicationInfo != null
                     && pi.packageName != null && pi.applicationInfo.uid >= 0
                     && UserHandleCompat.getUserId(pi.applicationInfo.uid) == user)) {
-                distribute(user, packages, delivered, Boolean.TRUE.equals(unlocked));
+                distribute(user, packages, Boolean.TRUE.equals(unlocked));
                 success = true;
             }
         } catch (Throwable tr) {
@@ -131,9 +186,15 @@ final class ClientStartup {
         }
     }
 
-    private void distribute(int user, List<PackageInfo> packages, Set<String> delivered, boolean unlocked) {
+    private boolean attached(int uid, String name) {
+        return service.getClientManager().findClients(uid).stream()
+                .anyMatch(client -> name.equals(client.packageName));
+    }
+
+    private void distribute(int user, List<PackageInfo> packages, boolean unlocked) {
         StartupTrace.mark("processing user=" + user);
-        List<PackageInfo> clients = new ArrayList<>();
+        Map<String, Integer> clients = new HashMap<>();
+        boolean firstList = !users.ready(user);
         Map<Integer, List<String>> installed = new HashMap<>();
         for (PackageInfo pi : packages) {
             if (pi == null || pi.applicationInfo == null || pi.packageName == null) continue;
@@ -141,20 +202,38 @@ final class ClientStartup {
             if (uid < 0 || UserHandleCompat.getUserId(uid) != user) continue;
             if (unlocked) installed.computeIfAbsent(uid, ignored -> new ArrayList<>()).add(pi.packageName);
             if (!ShizukuConfigManager.isClient(pi, user)) continue;
-            if (delivered.contains(pi.packageName) && service.getClientManager().findClients(uid).stream()
-                    .anyMatch(client -> pi.packageName.equals(client.packageName))) continue;
-            clients.add(pi);
+            if (firstList && users.canAttach(uid, pi.packageName) && attached(uid, pi.packageName)) continue;
+            clients.put(pi.packageName, uid);
         }
         if (unlocked) config.pruneReassigned(user, installed);
-        for (PackageInfo pi : clients) config.reconcile(pi.applicationInfo.uid, pi.packageName);
+        clients.forEach((name, uid) -> config.reconcile(uid, name));
         StartupTrace.mark("processed user=" + user + " clients=" + clients.size());
         users.complete(user);
-        // From publication onwards observers handle new processes. A process seen earlier
-        // is caught by the live state check here, even if it started during enumeration.
-        clients.parallelStream()
-                .filter(pi -> ShizukuService.isAppRunning(pi.packageName, user, false))
-                .forEach(pi -> ShizukuService.sendBinderToUserApp(service, pi.packageName, user));
-        ServerLog.phase("handed the binder to the clients user=" + user);
+        // A provider can block for the full system timeout. Let discovery move on
+        // to other users and unlock checks as soon as the verified list is ready.
+        // Keep only identities while waiting, never the full PackageInfo snapshot.
+        ServerLog.phase("client list ready user=" + user + " count=" + clients.size());
+        if (clients.isEmpty()) {
+            ServerLog.phase("handed the binder to the clients user=" + user);
+            return;
+        }
+        AtomicInteger remaining = new AtomicInteger(clients.size());
+        clients.forEach((name, uid) -> deliveries.submit(uid, () -> {
+            try {
+                // Observers handle new processes from publication onwards. Check
+                // live state here to catch clients which started during the read.
+                if (firstList && attached(uid, name)) return;
+                if (ShizukuService.isAppRunning(name, user, false)) {
+                    ShizukuService.sendBinderToUserApp(service, name, user);
+                }
+            } catch (Throwable tr) {
+                Log.w(TAG, "client delivery failed for uid " + uid, tr);
+            } finally {
+                if (remaining.decrementAndGet() == 0) {
+                    ServerLog.phase("handed the binder to the clients user=" + user);
+                }
+            }
+        }));
     }
 
     private void watchUnlock(int user, Boolean atListing, long since) {
