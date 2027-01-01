@@ -41,6 +41,7 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.dhizuku.OwnerActivation
 import moe.shizuku.manager.start.PhantomProcessKiller
+import moe.shizuku.manager.start.UsbDefaultMode
 import moe.shizuku.manager.start.hasPermission
 import moe.shizuku.manager.start.hasWriteSecureSettings
 import moe.shizuku.manager.start.localNetworkPermission
@@ -174,6 +175,13 @@ internal fun buildDiagnostics(
         appendLine(
             "${context.getString(R.string.diagnostics_phantom)}: " +
                 onOff(!PhantomProcessKiller.isMonitorDisabled(context))
+        )
+        // The default USB mode decides whether lock and unlock restart adbd on some phones,
+        // which takes an ADB-started server with it.
+        appendLine(
+            "${context.getString(R.string.diagnostics_usb_mode)}: " +
+                (UsbDefaultMode.cachedMode(context)?.let { UsbDefaultMode.label(context, it) }
+                    ?: context.getString(R.string.diagnostics_unknown))
         )
         appendLine(
             "${context.getString(R.string.diagnostics_root)}: " +

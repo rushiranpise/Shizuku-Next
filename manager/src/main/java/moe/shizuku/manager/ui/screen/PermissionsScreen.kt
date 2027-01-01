@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,6 +65,7 @@ import moe.shizuku.manager.manage.HidingGrants
 import moe.shizuku.manager.start.hasPermission
 import moe.shizuku.manager.start.isPermissionPermanentlyDenied
 import moe.shizuku.manager.start.PhantomProcessKiller
+import moe.shizuku.manager.start.UsbDefaultMode
 import moe.shizuku.manager.start.StartMethodGuard
 import moe.shizuku.manager.start.openAppSettings
 import moe.shizuku.manager.ui.component.SegmentedCard
@@ -108,11 +110,14 @@ fun PermissionsScreen(onBack: () -> Unit) {
     }
     var usageAccess by remember { mutableStateOf(HidingGrants.usageAccess()) }
     var dump by remember { mutableStateOf(HidingGrants.dump()) }
-    // The one row on this page that is this app's own change to the device rather than a
-    // permission the platform holds: the process monitor is on until somebody turns it off.
+    // The rows on this page that are this app's own change to the device rather than a
+    // permission the platform holds: the process monitor is on until somebody turns it off,
+    // and the default USB mode ends in a data mode that restarts adbd on lock and unlock.
     var processesSurvive by remember {
         mutableStateOf(PhantomProcessKiller.isMonitorDisabled(context))
     }
+    var usbMode by remember { mutableStateOf(UsbDefaultMode.cachedMode(context)) }
+    var usbPrevious by remember { mutableStateOf(UsbDefaultMode.previousMode(context)) }
 
     fun refresh() {
         notifications = context.hasPermission(POST_NOTIFICATIONS)
@@ -133,6 +138,13 @@ fun PermissionsScreen(onBack: () -> Unit) {
     // The two grants below are shell commands rather than dialogs, so they are run from a
     // coroutine rather than through the permission launcher.
     val scope = rememberCoroutineScope()
+
+    fun refreshUsbMode() {
+        scope.launch {
+            usbMode = withContext(Dispatchers.IO) { UsbDefaultMode.readMode(context) }
+            usbPrevious = UsbDefaultMode.previousMode(context)
+        }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -164,9 +176,15 @@ fun PermissionsScreen(onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(Unit) { refresh() }
+    LaunchedEffect(Unit) {
+        refresh()
+        refreshUsbMode()
+    }
     // Coming back from the system's own screens (accessibility, battery) changes these.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        refresh()
+        refreshUsbMode()
+    }
 
     val writeSecureSettingsCommand =
         "adb shell pm grant ${context.packageName} android.permission.WRITE_SECURE_SETTINGS"
@@ -355,10 +373,51 @@ fun PermissionsScreen(onBack: () -> Unit) {
                 )
             }
 
-            // Last, and the only row here that changes the *device* rather than asking for
-            // something on this app - see [PhantomProcessKiller]. Both directions are offered:
+            // The last rows change the *device* rather than asking for something on this app -
+            // see [UsbDefaultMode] and [PhantomProcessKiller]. Both directions are offered:
             // a global setting nobody can put back is one somebody will regret, and the way back
             // is what makes saying yes a decision rather than a trap.
+            item {
+                PermissionRow(
+                    icon = Icons.Rounded.Usb,
+                    headline = stringResource(R.string.permissions_usb_mode),
+                    reason = stringResource(R.string.permissions_usb_mode_summary),
+                    granted = usbMode == UsbDefaultMode.NONE,
+                    actionLabel = stringResource(R.string.snackbar_action_fix),
+                    onAction = {
+                        scope.launch {
+                            val changed = UsbDefaultMode.disable(context)
+                            refreshUsbMode()
+                            if (!changed) {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.permissions_usb_mode_failed),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    },
+                    revertLabel = if (usbPrevious != null) {
+                        stringResource(R.string.permissions_action_restore)
+                    } else {
+                        null
+                    },
+                    onRevert = {
+                        scope.launch {
+                            val changed = UsbDefaultMode.restore(context)
+                            refreshUsbMode()
+                            if (!changed) {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.permissions_usb_mode_failed),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+                )
+            }
+
             item {
                 PermissionRow(
                     icon = Icons.Rounded.Memory,
@@ -426,7 +485,7 @@ internal fun PermissionRow(
     granted: Boolean,
     actionLabel: String,
     onAction: () -> Unit,
-    // The way back, for the one row whose "granted" is a change to the device rather than a
+    // The way back, for the rows whose "granted" is a change to the device rather than a
     // permission the platform holds. Null everywhere else: a permission that has been given is
     // given, and a button offering to take it back would be an offer that cannot be kept.
     revertLabel: String? = null,

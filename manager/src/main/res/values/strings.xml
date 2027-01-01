@@ -41,10 +41,12 @@
     <string name="diagnostics_default">Default method</string>
     <string name="diagnostics_hiding">Hiding</string>
     <string name="diagnostics_phantom">Process killer</string>
+    <string name="diagnostics_usb_mode">USB default mode</string>
     <string name="diagnostics_root">Root</string>
     <string name="diagnostics_granted">granted</string>
     <string name="diagnostics_missing">missing</string>
     <string name="diagnostics_not_required">not required</string>
+    <string name="diagnostics_unknown">unknown</string>
     <string name="diagnostics_connected">connected</string>
     <string name="diagnostics_not_connected">not connected</string>
     <!-- The platform says "not optimized" and Samsung says "unrestricted" for the same state,
@@ -1249,7 +1251,16 @@
     <string name="permissions_phantom">Background processes</string>
     <string name="permissions_phantom_summary">Android 12 and later may stop processes started by an app after the app closes. This can stop the server after a boot start. This setting affects the whole device and may need a restart.</string>
     <string name="permissions_action_deny">Deny</string>
+    <string name="permissions_action_restore">Restore</string>
     <string name="permissions_phantom_failed">Could not change it. Shizuku or the WRITE_SECURE_SETTINGS permission is required.</string>
+    <string name="permissions_usb_mode">USB mode on lock</string>
+    <string name="permissions_usb_mode_summary">On some phones, a USB data mode changes at every screen lock and unlock. Each change restarts ADB and stops the Shizuku server. Setting the default USB mode to No data transfer stops the restarts. File transfer is still available from the USB notification when a computer is connected.</string>
+    <string name="permissions_usb_mode_failed">Could not change the USB mode. Shizuku must be running.</string>
+    <string name="usb_mode_none">No data transfer</string>
+    <string name="usb_mode_mtp">File transfer (MTP)</string>
+    <string name="usb_mode_ptp">Photo transfer (PTP)</string>
+    <string name="usb_mode_tethering">USB tethering</string>
+    <string name="usb_mode_midi">MIDI</string>
     <string name="manage_status_removed">Removed, data kept</string>
     <string name="manage_status_disabled">Disabled</string>
     <string name="manage_status_suspended">Suspended</string>
