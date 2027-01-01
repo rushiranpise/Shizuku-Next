@@ -36,6 +36,12 @@ public final class UidPackages {
         return !Collections.disjoint(saved, current);
     }
 
+    @Nullable
+    static ShizukuConfig.PackageEntry ownedEntry(@Nullable ShizukuConfig.PackageEntry entry,
+                                                 List<String> current) {
+        return entry != null && sameOwner(entry.packages, current) ? entry : null;
+    }
+
     /** Both sources must name a new owner and neither may still name a saved package. */
     public static boolean reassigned(List<String> saved, @Nullable String[] lookup,
                                      @Nullable List<String> installed) {

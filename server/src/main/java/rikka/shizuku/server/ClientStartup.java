@@ -84,12 +84,9 @@ final class ClientStartup {
         });
     }
 
-    boolean observeDuringScan(int uid, int user) {
+    void observeDuringScan(int uid, int user) {
         Set<String> names = users.takeWaiting(uid);
-        if (names == null) {
-            // Publication can race a callback. In that case use the normal observer.
-            return users.ready(user) || users.individualChecks(user);
-        }
+        if (names == null) return;
         deliveries.submit(uid, () -> {
             for (String name : names) {
                 try {
@@ -101,11 +98,10 @@ final class ClientStartup {
                 }
             }
         });
-        return false;
     }
 
     private boolean sendVerified(int user, int uid, String name) {
-        ShizukuConfig.PackageEntry current = config.find(uid);
+        ShizukuConfig.PackageEntry current = config.savedEntry(uid);
         if (current == null || !current.isAllowed() || current.isDenied()
                 || !current.packages.contains(name)) return false;
         PackageInfo pi = Android17Compat.getPackageInfo(name, PackageManager.GET_PERMISSIONS, user);
@@ -178,7 +174,17 @@ final class ClientStartup {
         } catch (Throwable tr) {
             Log.w(TAG, "scan failed for user " + user, tr);
         }
-        if (!success && failures == MAX_RETRIES) users.enableIndividualChecks(user);
+        if (!success && failures == MAX_RETRIES) {
+            for (int uid : users.enableIndividualChecks(user)) {
+                deliveries.submit(uid, () -> {
+                    try {
+                        if (users.individualChecks(user)) BinderSender.replay(uid);
+                    } catch (Throwable tr) {
+                        Log.w(TAG, "observer replay failed for uid " + uid, tr);
+                    }
+                });
+            }
+        }
         if (!success && failures < MAX_RETRIES) {
             queue(user).postDelayed(() -> scan(user, false, failures + 1), 1000L << failures);
         } else if (!Boolean.TRUE.equals(unlocked)) {

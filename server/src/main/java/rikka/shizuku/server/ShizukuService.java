@@ -218,10 +218,11 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
     boolean observeUid(int uid) {
         int user = UserHandleCompat.getUserId(uid);
-        if (startup.users.ready(user) || startup.users.individualChecks(user)) return true;
+        if (!startup.users.deferIfScanning(uid)) return true;
         // A newly created profile or one missing from getUsers needs its own pass.
         startup.schedule(user);
-        return startup.observeDuringScan(uid, user);
+        startup.observeDuringScan(uid, user);
+        return false;
     }
 
     void verifyObservedClient(int uid, String name) {
@@ -435,16 +436,16 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
         boolean isManager = MANAGER_APPLICATION_ID.equals(requestPackageName) && isManagerAppId(callingUid);
         if (!isManager) {
-            if (!startup.users.canAttach(callingUid, requestPackageName)) {
-                throw new SecurityException("Client not verified yet for uid " + callingUid);
-            }
             // rish clients need not declare API_V23. Their package ownership was checked
             // above, and they still need a user decision naming a current package.
+            int user = UserHandleCompat.getUserId(callingUid);
             PackageInfo current = Android17Compat.getPackageInfo(requestPackageName,
-                    PackageManager.GET_PERMISSIONS, UserHandleCompat.getUserId(callingUid));
-            if (current == null || current.applicationInfo == null || current.applicationInfo.uid != callingUid
-                    || !requestPackageName.equals(current.packageName)) {
-                throw new SecurityException("Package changed for uid " + callingUid);
+                    PackageManager.GET_PERMISSIONS, user);
+            if (current == null || current.applicationInfo == null
+                    || !startup.users.canAttachCurrentPackage(callingUid, requestPackageName,
+                            current.applicationInfo.uid, current.packageName,
+                            ShizukuConfigManager.isClient(current, user))) {
+                throw new SecurityException("Client not verified for uid " + callingUid);
             }
         }
 
@@ -718,7 +719,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
                 int uid = pi.applicationInfo.uid;
                 int flags = 0;
-                ShizukuConfig.PackageEntry entry = configManager.find(uid);
+                ShizukuConfig.PackageEntry entry = configManager.savedEntry(uid);
                 if (entry != null && (entry.packages == null
                         || entry.packages.contains(pi.packageName))) {
                     flags = entry.flags & ConfigManager.MASK_PERMISSION;

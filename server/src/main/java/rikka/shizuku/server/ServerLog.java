@@ -5,7 +5,6 @@ import android.os.SystemClock;
 import android.util.Log;
 
 import java.io.File;
-import java.io.FileWriter;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -20,7 +19,7 @@ import java.util.concurrent.TimeUnit;
  * server ran and then failed to hand the binder over are the same 60 second timeout from the
  * manager's side, and the logcat this process writes to needs a reader an app does not have.
  * The starter also writes this file. During adb boot its transcript may arrive after
- * the first server lines, so use the pid and uptime to correlate the two.
+ * the first server lines, so both writers tag every line with the same attempt ID.
  *
  * Best effort throughout: this cannot be allowed to affect a start. The server runs as root,
  * the system uid or the adb shell, depending on how it was started, and which of the two
@@ -30,27 +29,12 @@ public class ServerLog {
 
     private static final String TAG = "ShizukuServerLog";
 
-    /**
-     * Where `starter.log` lives, media first: it exists to be reachable from outside the app, so
-     * it is the one another process is allowed to write.
-     *
-     * Templates rather than bare directories, because the two are not the same shape: the data
-     * one keeps the file in `files`, which is the directory the starter writes to. Without that
-     * segment this looked for a `starter.log` beside the package directory, where nothing ever
-     * is, decided there was none and made one under media instead - one start's account split
-     * across two files, which is exactly what the lookup below exists to prevent.
-     */
-    private static final String[] DIRECTORIES = {
-            "/storage/emulated/0/Android/media/%s",
-            "/storage/emulated/0/Android/data/%s/files",
-    };
-
     // External storage can be slow or locked at boot. Never block a binder thread on
     // file creation or date formatting. Logcat still receives every event immediately.
     private static final ThreadPoolExecutor WRITER = new ThreadPoolExecutor(0, 1, 10,
             TimeUnit.SECONDS, new ArrayBlockingQueue<>(256),
             task -> new Thread(task, "ShizukuLog"), new ThreadPoolExecutor.DiscardPolicy());
-    private static File file;
+    private static ServerLogFile file;
 
     /** Whether the last attempt to write the file failed, so that a failure is said once and not at every line. */
     private static boolean writeFailed;
@@ -95,15 +79,14 @@ public class ServerLog {
 
     private static synchronized void append(long now, String message) {
         try {
-            File target = target();
-            if (target == null) {
-                return;
+            if (file == null) {
+                String pkg = ShizukuService.MANAGER_APPLICATION_ID;
+                if (pkg == null || pkg.isEmpty()) return;
+                file = new ServerLogFile(new File("/storage/emulated/0/Android"), pkg);
             }
-
-            try (FileWriter writer = new FileWriter(target, true)) {
-                writer.write(new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
-                        .format(new Date(now)) + " server(" + Process.myPid() + "): " + message + "\n");
-            }
+            String line = new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
+                    .format(new Date(now)) + " server(" + Process.myPid() + "): " + message;
+            file.append(ServerLogFile.format(System.getProperty("shizuku.log.attempt", ""), line));
             writeFailed = false;
         } catch (Throwable tr) {
             if (!writeFailed) {
@@ -111,47 +94,5 @@ public class ServerLog {
                 Log.w(TAG, "Couldn't append to the manager's log; will try again", tr);
             }
         }
-    }
-
-    /**
-     * The manager's log file, whichever of the two it was the starter managed to write, or null
-     * when neither can be reached yet.
-     *
-     * Only a file that was reached is remembered. A directory that cannot be made now (the storage
-     * is locked until the first unlock) is not a decision, and remembering it as one left a server
-     * started in that window without a file for the rest of its life.
-     */
-    private static synchronized File target() {
-        if (file != null) {
-            return file;
-        }
-
-        String pkg = ShizukuService.MANAGER_APPLICATION_ID;
-        if (pkg == null || pkg.isEmpty()) {
-            return null;
-        }
-
-        // Whichever exists is the one the starter wrote, and appending to it keeps one
-        // account of the start in one place.
-        for (String directory : DIRECTORIES) {
-            File existing = new File(String.format(Locale.US, directory, pkg), "starter.log");
-            if (existing.isFile()) {
-                file = existing;
-                return file;
-            }
-        }
-
-        File media = new File(String.format(Locale.US, DIRECTORIES[0], pkg), "starter.log");
-        File parent = media.getParentFile();
-        if (parent == null) {
-            return null;
-        }
-        //noinspection ResultOfMethodCallIgnored
-        parent.mkdirs();
-        if (!parent.isDirectory()) {
-            return null;
-        }
-        file = media;
-        return file;
     }
 }

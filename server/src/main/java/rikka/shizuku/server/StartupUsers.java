@@ -1,5 +1,6 @@
 package rikka.shizuku.server;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -13,6 +14,7 @@ public final class StartupUsers {
     private final Set<Integer> scheduled = new HashSet<>();
     private final Set<Integer> ready = new HashSet<>();
     private final Set<Integer> individual = new HashSet<>();
+    private final Map<Integer, Set<Integer>> deferred = new HashMap<>();
     private final Map<Integer, Set<String>> early = new HashMap<>();
     private final Map<Integer, Set<String>> waiting = new HashMap<>();
 
@@ -35,16 +37,29 @@ public final class StartupUsers {
         return waiting.remove(uid);
     }
 
+    // BinderSender already deduplicates process and UID events. Record the obligation
+    // to recheck before suppressing either event, even if an early probe has a hint.
+    synchronized boolean deferIfScanning(int uid) {
+        int user = UserHandleCompat.getUserId(uid);
+        if (ready.contains(user) || individual.contains(user)) return false;
+        deferred.computeIfAbsent(user, ignored -> new HashSet<>()).add(uid);
+        return true;
+    }
+
     public synchronized void complete(int userId) {
+        deferred.remove(userId);
         individual.remove(userId);
         ready.add(userId);
         early.keySet().removeIf(uid -> UserHandleCompat.getUserId(uid) == userId);
         waiting.keySet().removeIf(uid -> UserHandleCompat.getUserId(uid) == userId);
     }
 
-    public synchronized void enableIndividualChecks(int userId) {
+    synchronized Set<Integer> enableIndividualChecks(int userId) {
+        if (ready.contains(userId)) return Collections.emptySet();
         individual.add(userId);
         waiting.keySet().removeIf(uid -> UserHandleCompat.getUserId(uid) == userId);
+        Set<Integer> pending = deferred.remove(userId);
+        return pending == null ? Collections.emptySet() : pending;
     }
 
     public synchronized boolean individualChecks(int userId) {
@@ -58,6 +73,14 @@ public final class StartupUsers {
     public synchronized boolean canAttach(int uid, String name) {
         Set<String> names = early.get(uid);
         return ready(UserHandleCompat.getUserId(uid)) || (names != null && names.contains(name));
+    }
+
+    // Only for attachApplication, after the caller's package list has been checked.
+    // A terminal using rish may have no API_V23 receiver for the observer to verify.
+    synchronized boolean canAttachCurrentPackage(int uid, String name, int packageUid,
+                                                  String packageName, boolean declaresApi) {
+        return uid == packageUid && name.equals(packageName)
+                && (canAttach(uid, name) || (!declaresApi && individual.contains(UserHandleCompat.getUserId(uid))));
     }
 
     public static boolean needsUnlockSweep(Boolean atListing, Boolean now) {

@@ -33,6 +33,9 @@
  * nothing says whether this process even ran.
  */
 static FILE *s_manager_log = nullptr;
+// Inherited by app_process. Correlate both writers even if the ADB parent is
+// still waiting for storage when the server reports its first phase.
+static char s_attempt[64];
 static void open_manager_log(const char *manager_path);
 
 // Emulated storage can still be mounting during an adb boot. Keep the small
@@ -71,7 +74,7 @@ static void log_to_manager(const char *fmt, ...) {
         vsnprintf(line, sizeof(line), fmt, args);
         va_end(args);
         if (s_pending.size() + strlen(line) <= 16384) {
-            s_pending.append(line);
+            s_pending.append(s_attempt).append(" ").append(line);
             return;
         }
         flush_deferred_log();
@@ -80,6 +83,7 @@ static void log_to_manager(const char *fmt, ...) {
 
     va_list args;
     va_start(args, fmt);
+    fprintf(s_manager_log, "%s ", s_attempt);
     vfprintf(s_manager_log, fmt, args);
     va_end(args);
     fflush(s_manager_log);
@@ -179,11 +183,13 @@ static void run_server(const char *dex_path, const char *main_class, const char 
     const std::string library_path = std::string("-Dshizuku.library.path=") +
                                      dirname(dex_path) + "/lib/" ABI;
     const std::string nice_name = std::string("--nice-name=") + process_name;
-    const char *args[14];
+    const std::string log_attempt = std::string("-Dshizuku.log.attempt=") + s_attempt;
+    const char *args[15];
     size_t n = 0;
     args[n++] = "/system/bin/app_process";
     args[n++] = class_path.c_str();
     args[n++] = library_path.c_str();
+    args[n++] = log_attempt.c_str();
     args[n++] = "-Xcompiler-option";
     args[n++] = "--debuggable";
     args[n++] = "-Xcompiler-option";
@@ -443,13 +449,15 @@ static std::string package_from_path(const char *path) {
  * told everything.
  */
 /** Opens one candidate log for appending, starting it over when it has grown too large. */
-static bool open_log(const char *path, bool append) {
+static bool open_log(const char *path) {
     struct stat st;
-    if (stat(path, &st) == 0 && st.st_size > MANAGER_LOG_MAX_SIZE) {
-        append = false;
+    if (stat(path, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > MANAGER_LOG_MAX_SIZE) {
+        // The asynchronous server writer may already have appended this attempt.
+        // Keep one generation so the manager can recover those lines.
+        rename(path, (std::string(path) + ".1").c_str());
     }
 
-    s_manager_log = fopen(path, append ? "a" : "w");
+    s_manager_log = fopen(path, "a");
     return s_manager_log != nullptr;
 }
 
@@ -485,7 +493,8 @@ static void open_manager_log(const char *manager_path) {
     // thrown away by the second. Started over when it grows past a sane size instead.
     const char *chosen = nullptr;
     for (int i = 0; i < 2 && chosen == nullptr; i++) {
-        chosen = open_log(candidates[i], true) ? candidates[i] : nullptr;
+        // Keep this order in sync with ServerLogFile, including on first use.
+        chosen = open_log(candidates[i]) ? candidates[i] : nullptr;
     }
     if (s_manager_log == nullptr) {
         perrorf("warn: no writable place for the starter's log in %s\n", dir);
@@ -499,6 +508,10 @@ static void open_manager_log(const char *manager_path) {
 
 int main(int argc, char *argv[]) {
     const long long entered = uptime_ms();
+    struct timespec wall{};
+    clock_gettime(CLOCK_REALTIME, &wall);
+    snprintf(s_attempt, sizeof(s_attempt), "[%lld-%d]",
+             wall.tv_sec * 1000LL + wall.tv_nsec / 1000000, getpid());
     const uid_t uid = getuid();
     std::string apk_path;
     for (int i = 0; i < argc; ++i) {

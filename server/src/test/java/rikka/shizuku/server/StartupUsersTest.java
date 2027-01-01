@@ -15,6 +15,56 @@ public class StartupUsersTest {
     private final int owner = 10123;
     private final int other = 1710123;
 
+    @Test public void failedScanReplaysEachSuppressedUidOncePerUser() {
+        users.watch(owner, "hint");
+        assertTrue(users.deferIfScanning(owner));
+        assertEquals(Collections.singleton("hint"), users.takeWaiting(owner));
+        assertTrue(users.deferIfScanning(owner));
+        assertTrue(users.deferIfScanning(owner + 1));
+        assertTrue(users.deferIfScanning(other));
+        assertEquals(new java.util.HashSet<>(Arrays.asList(owner, owner + 1)),
+                users.enableIndividualChecks(0));
+        assertFalse(users.deferIfScanning(owner));
+        assertTrue(users.enableIndividualChecks(0).isEmpty());
+        assertEquals(Collections.singleton(other), users.enableIndividualChecks(17));
+    }
+
+    @Test public void successfulScanConsumesPendingEventsWithoutReplay() {
+        assertTrue(users.deferIfScanning(owner));
+        users.complete(0);
+        assertFalse(users.deferIfScanning(owner));
+        assertTrue(users.enableIndividualChecks(0).isEmpty());
+        assertFalse(users.individualChecks(0));
+    }
+
+    @Test public void callbackRacingFallbackIsEitherReplayedOrHandledLive() throws InterruptedException {
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicInteger checks = new AtomicInteger();
+        Thread observer = new Thread(() -> {
+            try { start.await(); } catch (InterruptedException e) { throw new AssertionError(e); }
+            if (!users.deferIfScanning(owner)) checks.incrementAndGet();
+        });
+        observer.start();
+        start.countDown();
+        if (users.enableIndividualChecks(0).contains(owner)) checks.incrementAndGet();
+        observer.join();
+        assertEquals(1, checks.get());
+    }
+
+    @Test public void rishFallbackRequiresLivePackageAndUidWithoutPublishingAGrant() {
+        assertFalse(users.canAttachCurrentPackage(other, "term", other, "term", false));
+        users.enableIndividualChecks(17);
+        assertTrue(users.canAttachCurrentPackage(other, "term", other, "term", false));
+        assertFalse(users.canAttachCurrentPackage(other, "term", other, "term", true));
+        assertFalse(users.canAttachCurrentPackage(other, "term", owner, "term", false));
+        assertFalse(users.canAttachCurrentPackage(other, "term", other, "other", false));
+        assertFalse(users.canAttachCurrentPackage(owner, "term", owner, "term", false));
+        assertFalse(users.canAttach(other, "term"));
+        assertFalse(users.ready(17));
+        users.complete(17);
+        assertFalse(users.canAttachCurrentPackage(other, "term", owner, "term", false));
+    }
+
     @Test public void observingALateStartDoesNotAuthorizeIt() {
         users.watch(owner, "app");
         users.watch(owner, "shared");
@@ -158,6 +208,17 @@ public class StartupUsersTest {
         assertFalse(UidPackages.sameOwner(saved, Collections.emptyList()));
         assertFalse(UidPackages.sameOwner(saved, Collections.singletonList("replacement")));
         assertTrue(UidPackages.sameOwner(saved, Arrays.asList("shared", "old")));
+    }
+
+    @Test public void retainedDenialOnlyAffectsCurrentOwners() {
+        ShizukuConfig.PackageEntry denied = new ShizukuConfig.PackageEntry(owner, ConfigManager.FLAG_DENIED);
+        denied.packages.add("old");
+        List<String> replacement = Collections.singletonList("new");
+        assertFalse(UidPackages.reassigned(denied.packages, null, replacement));
+        assertNull(UidPackages.ownedEntry(denied, replacement));
+        assertNull(UidPackages.ownedEntry(denied, Collections.emptyList()));
+        assertNull(UidPackages.ownedEntry(null, replacement));
+        assertTrue(UidPackages.ownedEntry(denied, Arrays.asList("old", "shared")).isDenied());
     }
 
     @Test public void uninstalledUidReusedByNewPackage() {

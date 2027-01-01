@@ -137,8 +137,17 @@ public class BinderSender {
     }
 
     private static void sendBinder(int uid, int pid) throws RemoteException {
-        int userId = UserHandleCompat.getUserId(uid);
         if (!sShizukuService.observeUid(uid)) return;
+        checkPackages(uid, pid, false);
+    }
+
+    static void replay(int uid) throws RemoteException {
+        // A PID from the original callback may have been recycled during the retries.
+        checkPackages(uid, -1, true);
+    }
+
+    private static void checkPackages(int uid, int pid, boolean replay) throws RemoteException {
+        int userId = UserHandleCompat.getUserId(uid);
         List<String> packages = PackageManagerApis.getPackagesForUidNoThrow(uid);
         if (packages.isEmpty())
             return;
@@ -152,7 +161,13 @@ public class BinderSender {
                     || !packageName.equals(pi.packageName) || pi.requestedPermissions == null)
                 continue;
 
-            if (ArraysKt.contains(pi.requestedPermissions, PERMISSION_MANAGER)) {
+            boolean manager = ArraysKt.contains(pi.requestedPermissions, PERMISSION_MANAGER);
+            if (!manager && !ArraysKt.contains(pi.requestedPermissions, PERMISSION)) continue;
+            if (replay && (!ShizukuService.isAppRunning(packageName, userId, false)
+                    || sShizukuService.getClientManager().findClients(uid).stream()
+                    .anyMatch(client -> packageName.equals(client.packageName)))) continue;
+
+            if (manager) {
                 boolean granted;
                 if (pid == -1)
                     granted = Android17Compat.checkPermission(PERMISSION_MANAGER, uid) == PackageManager.PERMISSION_GRANTED;
@@ -163,10 +178,10 @@ public class BinderSender {
                     ShizukuService.sendBinderToManager(sShizukuService, userId);
                     return;
                 }
-            } else if (ArraysKt.contains(pi.requestedPermissions, PERMISSION)) {
+            } else {
                 sShizukuService.verifyObservedClient(uid, packageName);
                 ShizukuService.sendBinderToUserApp(sShizukuService, packageName, userId);
-                return;
+                if (!replay) return;
             }
         }
     }

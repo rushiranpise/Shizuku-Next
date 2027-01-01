@@ -172,7 +172,7 @@ public class ShizukuConfigManager extends ConfigManager {
     void reconcile(int uid, String name) {
         int userId = UserHandleCompat.getUserId(uid);
         synchronized (permissionLock(uid)) {
-            ShizukuConfig.PackageEntry entry = find(uid);
+            ShizukuConfig.PackageEntry entry = savedEntry(uid);
             boolean recorded = entry != null && entry.packages.contains(name);
             if (recorded && entry.isDenied()) return;
             boolean granted = Android17Compat.checkPermission(PERMISSION, uid) == PackageManager.PERMISSION_GRANTED;
@@ -207,7 +207,7 @@ public class ShizukuConfigManager extends ConfigManager {
                     LOGGER.w(tr, "getPackagesForUid for uid %d", entry.uid);
                     continue;
                 }
-                ShizukuConfig.PackageEntry latest = find(entry.uid);
+                ShizukuConfig.PackageEntry latest = savedEntry(entry.uid);
                 if (latest != null && UidPackages.reassigned(latest.packages, current, names)) {
                     remove(entry.uid);
                 }
@@ -235,18 +235,26 @@ public class ShizukuConfigManager extends ConfigManager {
         return null;
     }
 
+    /** Unverified snapshot for callers that check the package themselves. */
     @Nullable
-    public ShizukuConfig.PackageEntry find(int uid) {
+    ShizukuConfig.PackageEntry savedEntry(int uid) {
         synchronized (this) {
             ShizukuConfig.PackageEntry entry = findLocked(uid);
             return entry == null ? null : copy(entry);
         }
     }
 
+    // Service.requestPermission and shouldShowRequestPermissionRationale only pass a UID.
+    // A saved denial is just as dependent on current ownership as a saved grant.
+    @Override
+    @Nullable
+    public ShizukuConfig.PackageEntry find(int uid) {
+        return findOwned(uid, PackageManagerApis.getPackagesForUidNoThrow(uid));
+    }
+
     @Nullable
     ShizukuConfig.PackageEntry findOwned(int uid, List<String> current) {
-        ShizukuConfig.PackageEntry entry = find(uid);
-        return entry != null && UidPackages.sameOwner(entry.packages, current) ? entry : null;
+        return UidPackages.ownedEntry(savedEntry(uid), current);
     }
 
     private void updateLocked(int uid, List<String> packages, int mask, int values) {

@@ -17,7 +17,10 @@ when all early calls succeed. Secondary users share a separate queue so a
 slow profile scan does not block the system user's unlock refresh.
 
 If a listing fails, the worker retries after 1, 2 and 4 seconds before
-falling back to individual checks. An unlock during a locked or uncertain
+falling back to individual checks. At that point the worker rechecks each
+UID observed during discovery for that user. A terminal using `rish` can
+also verify its package and UID when attaching without declaring `API_V23`.
+Attachment alone grants no permission. An unlock during a locked or uncertain
 listing requires a fresh scan. Package ownership must still be checked when
 using saved decisions. The same package in two users has distinct UIDs and
 must have distinct user service records.
@@ -27,6 +30,13 @@ must have distinct user service records.
 Use the manager's starter log and compare uptime values from the same
 boot. Match the server PID and user ID before comparing phases. Repeated
 boots can reuse a PID. Some detailed markers are build dependent.
+
+The starter and server try the manager's external files directory first
+and fall back to its media directory. Each line in `starter.log` carries
+the same `[start-time-in-ms-starter-pid]` prefix for one attempt. On ADB
+starts the parent writes its buffered transcript after the fork. Include
+matching server lines before the divider and in `starter.log.1` if the
+log rotated. Use uptime within a boot for timing, since wall time can change.
 
 | Marker | What it establishes |
 | --- | --- |
@@ -44,8 +54,9 @@ Neither event proves that the client has drawn its UI.
 ## Regression checks
 
 Initialize the pinned API submodule before building. Run
-`./gradlew :server:testDebugUnitTest` for the startup gates and delivery
-ordering tests. Check a minified manager build as well, including a cold
+`./gradlew :server:testDebugUnitTest :manager:testDebugUnitTest` for the
+startup gates, delivery ordering and log selection tests. Check a minified
+manager build as well, including a cold
 start after unlock that exercises Room and WorkManager.
 
 On a test device, record the Android version, startup method, user layout,
