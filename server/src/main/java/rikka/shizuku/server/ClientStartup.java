@@ -91,7 +91,6 @@ final class ClientStartup {
         deliveries.submit(uid, () -> {
             for (String name : names) {
                 try {
-                    if (attached(uid, name)) continue;
                     if (!ShizukuService.isAppRunning(name, user, true)) continue;
                     if (sendVerified(user, uid, name)) StartupTrace.mark("late start user=" + user);
                 } catch (Throwable tr) {
@@ -195,16 +194,10 @@ final class ClientStartup {
         }
     }
 
-    private boolean attached(int uid, String name) {
-        return service.getClientManager().findClients(uid).stream()
-                .anyMatch(client -> name.equals(client.packageName));
-    }
-
     /** Returns the UIDs whose start was deferred during discovery and still needs a recheck. */
     private Set<Integer> distribute(int user, List<PackageInfo> packages, boolean unlocked) {
         StartupTrace.mark("processing user=" + user);
         Map<String, Integer> clients = new HashMap<>();
-        boolean firstList = !users.ready(user);
         Map<Integer, List<String>> installed = new HashMap<>();
         for (PackageInfo pi : packages) {
             if (pi == null || pi.applicationInfo == null || pi.packageName == null) continue;
@@ -212,7 +205,6 @@ final class ClientStartup {
             if (uid < 0 || UserHandleCompat.getUserId(uid) != user) continue;
             if (unlocked) installed.computeIfAbsent(uid, ignored -> new ArrayList<>()).add(pi.packageName);
             if (!ShizukuConfigManager.isClient(pi, user)) continue;
-            if (firstList && users.canAttach(uid, pi.packageName) && attached(uid, pi.packageName)) continue;
             clients.put(pi.packageName, uid);
         }
         if (unlocked) config.pruneReassigned(user, installed);
@@ -232,7 +224,9 @@ final class ClientStartup {
             try {
                 // Observers handle new processes from publication onwards. Check
                 // live state here to catch clients which started during the read.
-                if (firstList && attached(uid, name)) return;
+                // Another process of the package may stay attached while the provider
+                // process restarts, so delivery is not skipped by attachment: the
+                // provider ignores a binder it already has.
                 if (ShizukuService.isAppRunning(name, user, false)) {
                     ShizukuService.sendBinderToUserApp(service, name, user);
                 }

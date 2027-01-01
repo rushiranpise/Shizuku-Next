@@ -163,9 +163,10 @@ public class BinderSender {
 
             boolean manager = ArraysKt.contains(pi.requestedPermissions, PERMISSION_MANAGER);
             if (!manager && !ArraysKt.contains(pi.requestedPermissions, PERMISSION)) continue;
-            if (replay && (!ShizukuService.isAppRunning(packageName, userId, false)
-                    || sShizukuService.getClientManager().findClients(uid).stream()
-                    .anyMatch(client -> packageName.equals(client.packageName)))) continue;
+            // A secondary process may stay attached while the provider process restarts.
+            // The provider ignores a binder it already has, so do not let another
+            // process's attachment suppress delivery to the restarted provider.
+            if (replay && !ShizukuService.isAppRunning(packageName, userId, false)) continue;
 
             if (manager) {
                 boolean granted;
