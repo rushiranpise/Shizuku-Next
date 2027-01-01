@@ -180,7 +180,7 @@ internal fun buildDiagnostics(
         // which takes an ADB-started server with it.
         appendLine(
             "${context.getString(R.string.diagnostics_usb_mode)}: " +
-                (UsbDefaultMode.cachedMode(context)?.let { UsbDefaultMode.label(context, it) }
+                (UsbDefaultMode.readMode(context)?.let { UsbDefaultMode.label(context, it) }
                     ?: context.getString(R.string.diagnostics_unknown))
         )
         appendLine(

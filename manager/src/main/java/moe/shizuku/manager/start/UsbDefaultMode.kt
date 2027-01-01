@@ -1,8 +1,13 @@
 package moe.shizuku.manager.start
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
@@ -36,7 +41,6 @@ object UsbDefaultMode {
 
     private const val READ = "dumpsys usb"
     private const val SET = "svc usb setScreenUnlockedFunctions"
-    private const val MARK = "usb-mode-done"
     private const val DUMP_MARKER = "device_manager="
     private const val NCM_BIT = "0X400"
 
@@ -47,11 +51,19 @@ object UsbDefaultMode {
     private const val KEY_PREVIOUS = "usb_default_mode_previous"
 
     private const val SETTLE_MS = 1_500L
-    private const val RETURN_MS = 15_000L
+    private const val RETURN_MS = 60_000L
 
     // The dump lists the functions only when there are any, as KEY=MIDI or, for several,
     // KEY=[ MTP ... . One it has no name for is a number: One UI 9 prints NCM as 0x400.
     private val FUNCTIONS = Regex("""screen_unlocked_functions=\s*(?:\[\s*)?([A-Za-z0-9_]+)""")
+
+    // The switch and the restart belong to the app, not to a screen. A screen that goes away
+    // mid-switch must not cancel the restart after the death was marked expected, and two taps
+    // must not race two starts. The lock also makes a second tap wait for the first to finish.
+    private val operationScope by lazy {
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    }
+    private val operationLock = Mutex()
 
     /**
      * The default USB function in a `dumpsys usb` report, [NONE] when unset, null when the text is
@@ -115,31 +127,38 @@ object UsbDefaultMode {
     /**
      * Sets the default USB mode to No data transfer, which stops the lock and unlock USB switches
      * from restarting adbd. Remembers the old mode for [restore].
+     *
+     * Runs in the app's own scope, so leaving the screen does not cancel the restart.
      */
-    suspend fun disable(context: Context): Boolean {
-        if (!binderAlive()) return false
-        val current = withContext(Dispatchers.IO) { readMode(context) } ?: return false
-        if (current == NONE) return true
+    suspend fun disable(context: Context): Boolean = runOperation {
+        if (!binderAlive()) return@runOperation false
+        val current = withContext(Dispatchers.IO) { readMode(context) } ?: return@runOperation false
+        if (current == NONE) return@runOperation true
         if (functionName(current) != null) {
             ShizukuSettings.getPreferences()
                 ?.edit()
                 ?.putString(KEY_PREVIOUS, current)
                 ?.apply()
         }
-        return switch(context, SET, NONE)
+        switch(context, SET, NONE)
     }
 
     /** Puts the default USB mode back the way it was found. */
-    suspend fun restore(context: Context): Boolean {
-        if (!binderAlive()) return false
-        val previous = previousMode(context) ?: return false
-        val function = functionName(previous) ?: return false
+    suspend fun restore(context: Context): Boolean = runOperation {
+        if (!binderAlive()) return@runOperation false
+        val previous = previousMode(context) ?: return@runOperation false
+        val function = functionName(previous) ?: return@runOperation false
         val changed = switch(context, "$SET $function", previous.uppercase())
         if (changed) {
             ShizukuSettings.getPreferences()?.edit()?.remove(KEY_PREVIOUS)?.apply()
         }
-        return changed
+        changed
     }
+
+    private suspend fun runOperation(block: suspend () -> Boolean): Boolean =
+        operationScope.async {
+            operationLock.withLock { block() }
+        }.await()
 
     private suspend fun switch(context: Context, command: String, wanted: String): Boolean {
         // The command kills the shell that runs it when the platform switches USB and restarts
@@ -147,14 +166,18 @@ object UsbDefaultMode {
         // settle, and start the server again here if it did not survive.
         WatchdogGuard.expectDeath()
         withContext(Dispatchers.IO) {
-            runShellCommand("$command; echo $MARK")
+            runShellCommand(command)
         }
         delay(SETTLE_MS)
         if (binderAlive()) {
             WatchdogGuard.clear()
         } else {
             Diag.info(TAG, "The USB mode switch stopped the server; starting it again")
-            ShizukuReceiverStarter.start(context, forceStart = true, reason = "usb-mode-fix")
+            ShizukuReceiverStarter.start(
+                context.applicationContext,
+                forceStart = true,
+                reason = "usb-mode-fix"
+            )
             val back = awaitBinder()
             WatchdogGuard.clear()
             if (!back) {

@@ -1255,7 +1255,7 @@
     <string name="permissions_phantom_failed">Could not change it. Shizuku or the WRITE_SECURE_SETTINGS permission is required.</string>
     <string name="permissions_usb_mode">USB mode on lock</string>
     <string name="permissions_usb_mode_summary">On some phones, a USB data mode changes at every screen lock and unlock. Each change restarts ADB and stops the Shizuku server. Setting the default USB mode to No data transfer stops the restarts. File transfer is still available from the USB notification when a computer is connected.</string>
-    <string name="permissions_usb_mode_failed">Could not change the USB mode. Shizuku must be running.</string>
+    <string name="permissions_usb_mode_failed">Could not change the USB mode. Make sure Shizuku is running, then try again.</string>
     <string name="usb_mode_none">No data transfer</string>
     <string name="usb_mode_mtp">File transfer (MTP)</string>
     <string name="usb_mode_ptp">Photo transfer (PTP)</string>
