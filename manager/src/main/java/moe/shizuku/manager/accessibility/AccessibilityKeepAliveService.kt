@@ -30,6 +30,7 @@ import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ktx.registerNotExportedReceiver
 import moe.shizuku.manager.utils.createChannelCompat
+import rikka.shizuku.Shizuku
 
 /**
  * Keeps pinned accessibility services switched on.
@@ -48,7 +49,8 @@ class AccessibilityKeepAliveService : Service() {
     companion object {
         private const val TAG = "AccessibilityKeepAlive"
         private const val CHANNEL_ID = "accessibility"
-        private const val NOTIFICATION_ID = 1453
+        /** 1453 belongs to RingerLockService, which is also started at boot. */
+        private const val NOTIFICATION_ID = 1457
         private const val CHECK_MS = 60_000L
         private const val MIN_GAP_MS = 3_000L
 
@@ -75,6 +77,20 @@ class AccessibilityKeepAliveService : Service() {
     private var observer: ContentObserver? = null
     private var lastCheck = 0L
 
+    /** Whether the ongoing notification is currently the waiting-for-Shizuku one. */
+    private var waitingShown = false
+
+    private val binderReceived = Shizuku.OnBinderReceivedListener {
+        updateNotification()
+        // Past the minimum gap between checks, so a check just before the server returned
+        // cannot make this one skip and leave the restore waiting for the minute heartbeat.
+        schedule(MIN_GAP_MS + 500L)
+    }
+
+    private val binderDead = Shizuku.OnBinderDeadListener {
+        updateNotification()
+    }
+
     private val screenOn = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Intent.ACTION_SCREEN_ON ||
@@ -89,6 +105,8 @@ class AccessibilityKeepAliveService : Service() {
         super.onCreate()
         channel()
         startAsForeground()
+        Shizuku.addBinderReceivedListenerSticky(binderReceived)
+        Shizuku.addBinderDeadListener(binderDead)
 
         observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
@@ -131,6 +149,8 @@ class AccessibilityKeepAliveService : Service() {
     }
 
     override fun onDestroy() {
+        runCatching { Shizuku.removeBinderReceivedListener(binderReceived) }
+        runCatching { Shizuku.removeBinderDeadListener(binderDead) }
         observer?.let { contentResolver.unregisterContentObserver(it) }
         observer = null
         runCatching { unregisterReceiver(screenOn) }
@@ -162,6 +182,7 @@ class AccessibilityKeepAliveService : Service() {
             return
         }
 
+        updateNotification()
         val restored = runCatching { AccessibilitySettings.restoreMissing(this) }
             .onFailure { Log.w(TAG, "Accessibility check failed", it) }
             .getOrDefault(false)
@@ -177,23 +198,30 @@ class AccessibilityKeepAliveService : Service() {
         )
     }
 
+    /**
+     * Whether the write can happen at all right now.
+     *
+     * With WRITE_SECURE_SETTINGS the app writes the list itself and the feature works with
+     * Shizuku stopped. Without it the shell fallback needs a running server; while that is gone
+     * the watch cannot put a locked service back and must not say the services are kept on.
+     */
+    private fun needsShizuku(): Boolean = !AccessibilitySettings.canWrite(this)
+
+    @Synchronized
+    private fun updateNotification() {
+        val waiting = needsShizuku()
+        if (waiting == waitingShown) return
+        waitingShown = waiting
+        runCatching {
+            getSystemService(NotificationManager::class.java)
+                ?.notify(NOTIFICATION_ID, buildNotification(waiting))
+        }.onFailure { Log.w(TAG, "Could not update the accessibility notification", it) }
+    }
+
+    @Synchronized
     private fun startAsForeground() {
-        val open = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_system_icon)
-            .setContentTitle(getString(R.string.accessibility_notification_title))
-            .setContentText(getString(R.string.accessibility_notification_text))
-            .setContentIntent(open)
-            .setOngoing(true)
-            .setShowWhen(false)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .build()
+        val waiting = needsShizuku()
+        val notification = buildNotification(waiting)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
@@ -204,5 +232,30 @@ class AccessibilityKeepAliveService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        waitingShown = waiting
     }
+
+    private fun buildNotification(waitingForShizuku: Boolean) = NotificationCompat.Builder(this, CHANNEL_ID)
+        .setSmallIcon(R.drawable.ic_system_icon)
+        .setContentTitle(getString(
+            if (waitingForShizuku) R.string.accessibility_notification_waiting_title
+            else R.string.accessibility_notification_title
+        ))
+        .setContentText(getString(
+            if (waitingForShizuku) R.string.accessibility_notification_waiting_text
+            else R.string.accessibility_notification_text
+        ))
+        .setContentIntent(
+            PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        )
+        .setOngoing(true)
+        .setShowWhen(false)
+        .setCategory(NotificationCompat.CATEGORY_SERVICE)
+        .setPriority(NotificationCompat.PRIORITY_LOW)
+        .build()
 }

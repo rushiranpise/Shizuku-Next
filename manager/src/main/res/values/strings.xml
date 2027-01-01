@@ -1208,9 +1208,10 @@
 
     <!-- Watchdog -->
     <string name="watchdog_running">Watchdog is active</string>
+    <string name="watchdog_server_stopped">Shizuku is not running</string>
     <string name="watchdog_turn_off">Turn Off</string>
     <string name="watchdog_shizuku_crashed_title">Shizuku crashed recently</string>
-    <string name="watchdog_shizuku_crashed_text">Watchdog restarted Shizuku. Tap to see ways to prevent crashes.</string>
+    <string name="watchdog_shizuku_crashed_text">Watchdog is restarting Shizuku. Tap to see ways to prevent crashes.</string>
     <string name="watchdog_shizuku_crashed_action_turn_off_alerts">Turn Off Alerts</string>
     <string name="watchdog_shizuku_recovered_title">Shizuku is running again</string>
     <string name="watchdog_shizuku_recovered_text">Watchdog started it again after it stopped by itself.</string>
@@ -1577,6 +1578,8 @@
     <string name="accessibility_notification_channel">Accessibility services</string>
     <string name="accessibility_notification_title">Accessibility services kept on</string>
     <string name="accessibility_notification_text">Shizuku-Next turns locked services back on when Android switches them off.</string>
+    <string name="accessibility_notification_waiting_title">Accessibility lock needs Shizuku</string>
+    <string name="accessibility_notification_waiting_text">Start Shizuku to keep locked services on.</string>
     <string name="wifi_passwords_show">Show password</string>
     <string name="wifi_passwords_hide">Hide password</string>
     <string name="wifi_passwords_copy">Copy password</string>

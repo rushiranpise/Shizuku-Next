@@ -59,6 +59,10 @@ class WatchdogService : Service() {
     @Volatile
     private var awaitingRecovery = false
 
+    /** Whether this service has posted its ongoing notification to the foreground. */
+    @Volatile
+    private var ongoingNotificationShown = false
+
     /** Only one restart at a time, and not one every few seconds for the same outage. */
     private val restartClaim = RestartClaim(STALE_RESTART_MS)
 
@@ -129,6 +133,7 @@ class WatchdogService : Service() {
 
             else -> Unit
         }
+        refreshOngoingNotification()
     }
 
     /**
@@ -527,6 +532,7 @@ class WatchdogService : Service() {
             } else {
                 startForeground(NOTIFICATION_ID_WATCHDOG, buildNotification())
             }
+            ongoingNotificationShown = true
             return START_STICKY
         }
         if (intent?.action == "ACTION_STOP_SERVICE") {
@@ -555,11 +561,13 @@ class WatchdogService : Service() {
                 buildNotification()
             )
         }
+        ongoingNotificationShown = true
         checkServerAndRestartIfDead()
         return START_STICKY
     }
 
     override fun onDestroy() {
+        ongoingNotificationShown = false
         serviceScope.cancel()
         pendingRestart = false
         ShizukuStateMachine.removeListener(stateListener)
@@ -610,12 +618,17 @@ class WatchdogService : Service() {
             this, 1, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Say how Shizuku is running, like every other status notification does.
-        val runningMethod = runningMethodLabel()
+        // Say how Shizuku is running only while it is actually running. The recorded method
+        // stays after a stop, so showing it then would claim a server that is not there.
+        val detail = if (ShizukuStateMachine.isRunning()) {
+            runningMethodLabel()
+        } else {
+            getString(R.string.watchdog_server_stopped)
+        }
 
         return NotificationCompat.Builder(this, channelId)
             .setContentTitle(getString(R.string.watchdog_running))
-            .apply { if (runningMethod != null) setContentText(runningMethod) }
+            .apply { if (detail != null) setContentText(detail) }
             .setSmallIcon(R.drawable.ic_system_icon)
             .setContentIntent(launchPendingIntent)
             .addAction(
@@ -625,6 +638,15 @@ class WatchdogService : Service() {
             )
             .setOngoing(true)
             .build()
+    }
+
+    /** Re-posts the ongoing notification when the server state changed. */
+    private fun refreshOngoingNotification() {
+        if (!ongoingNotificationShown) return
+        runCatching {
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.notify(NOTIFICATION_ID_WATCHDOG, buildNotification())
+        }.onFailure { Diag.warn(TAG, "Could not update the watchdog notification", it) }
     }
 
     private fun showCrashNotification() {

@@ -14,7 +14,9 @@ import moe.shizuku.manager.manage.FirewallKey
 import moe.shizuku.manager.manage.Hiding
 import moe.shizuku.manager.manage.Signal
 import moe.shizuku.manager.service.HidingWatchService
+import moe.shizuku.manager.start.hasWriteSecureSettings
 import moe.shizuku.manager.utils.newShellProcess
+import rikka.shizuku.Shizuku
 
 /**
  * The long form of an accessibility service's component name.
@@ -160,6 +162,16 @@ object AccessibilitySettings {
 
         return write(context, current + missing)
     }
+
+    /**
+     * Whether the list can be written at all right now.
+     *
+     * The direct write needs WRITE_SECURE_SETTINGS and works with Shizuku stopped; the shell
+     * fallback needs a running server. Callers that show whether the keep-alive is acting ask
+     * this instead of repeating the condition.
+     */
+    fun canWrite(context: Context): Boolean =
+        context.hasWriteSecureSettings() || Shizuku.pingBinder()
 
     /**
      * Writes the whole list, and the master switch with it.
