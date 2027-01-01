@@ -9,8 +9,12 @@ internal object StarterLog {
     private class Log(val file: File, val text: String) {
         val modified = file.lastModified()
         val lastLine = text.substringAfterLast('\n')
-        val tag = attempt.find(lastLine)
-        val started = tag?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+        // A superseded parent can report its child's exit after the next
+        // divider. Conversely a server may fail before its parent logs at all.
+        private val divider = text.lineSequence().lastOrNull { it.endsWith("info: $DIVIDER") }
+        val tag = listOfNotNull(divider?.let { attempt.find(it) }, attempt.find(lastLine))
+            .maxByOrNull { it.groupValues[1].toLongOrNull() ?: 0L }
+        val started = tag?.groupValues?.get(1)?.toLongOrNull() ?: modified
     }
 
     private fun read(file: File) = runCatching {
@@ -18,10 +22,10 @@ internal object StarterLog {
     }.getOrNull()
 
     fun latest(files: List<File>): Pair<File, String>? {
-        // A previous start may have used the other directory. Prefer the last
-        // write, breaking coarse filesystem timestamp ties with the start time.
+        // An older parent can also finish last in the other directory.
+        // Legacy logs have only their modification time to go by.
         val logs = files.mapNotNull { file -> read(file)?.let { Log(file, it) } }
-            .sortedWith(compareBy(Log::modified, Log::started))
+            .sortedWith(compareBy(Log::started, Log::modified))
         val latest = logs.lastOrNull() ?: return null
         val prefix = latest.tag?.value
             ?: return latest.file to latest.text.substringAfterLast(DIVIDER).trim().ifEmpty { latest.text }
@@ -39,6 +43,6 @@ internal object StarterLog {
             .map { it.removePrefix(prefix) }
             .filterNot { it == "info: $DIVIDER" }
             .joinToString("\n").trim()
-        return latest.file to transcript.ifEmpty { latest.lastLine.removePrefix(prefix) }
+        return latest.file to transcript.ifEmpty { "info: $DIVIDER" }
     }
 }

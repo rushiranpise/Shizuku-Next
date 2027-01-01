@@ -45,6 +45,21 @@ class StarterLogTest {
         assertEquals(data to "current", StarterLog.latest(listOf(data, media)))
     }
 
+    @Test fun replacedParentExitingLastDoesNotHideNewAttempt() {
+        val data = log("data", """
+            [100-1] info: ---- start ----
+            [200-2] server(7): startup failed
+            [200-2] info: ---- start ----
+            [200-2] info: shizuku_server pid is 7
+            [100-1] warn: the server was killed by signal 9
+            [100-1] info: shizuku_starter exit with 0
+        """.trimIndent())
+        val media = log("media", "[100-1] older server")
+        assertTrue(media.setLastModified(data.lastModified() + 5000))
+        assertEquals(data to "server(7): startup failed\ninfo: shizuku_server pid is 7",
+            StarterLog.latest(listOf(data, media)))
+    }
+
     @Test fun noDividerOrLegacyLog() {
         val data = log("data", "   ")
         assertNull(StarterLog.latest(listOf(data)))
