@@ -1819,7 +1819,7 @@
     <string name="dhizuku_activate_failed_title">Could not activate</string>
     <string name="dhizuku_activate_failed_message">Android said:\n\n%1$s\n\nIf it mentions accounts or other users, remove them first in Settings, Accounts, and add them back later. If another app is already Device Owner, remove it from that app first.</string>
     <string name="dhizuku_activate_restricted_title">Device Owner is restricted on this phone</string>
-    <string name="dhizuku_activate_restricted_message">ColorOS, OxygenOS and Realme UI only allow Device Owner for apps signed with a whitelisted key, and this build does not use one. Install a build signed with the AOSP test key, or turn on Dhizuku limited mode in Dhizuku Labs to use Profile Owner instead.</string>
+    <string name="dhizuku_activate_restricted_message">ColorOS, OxygenOS and Realme UI only allow Device Owner for apps signed with a whitelisted key, and this build does not use one. Install a build signed with an allowed key, or turn on Dhizuku limited mode in Dhizuku Labs to use Profile Owner instead.</string>
     <string name="dhizuku_activate_success">Shizuku-Next is now the Device Owner</string>
     <string name="dhizuku_activate_backup_off">Android\'s backup service is still off. Turn it back on in Settings, Google, Backup.</string>
     <string name="dhizuku_limited_mode_success">Shizuku-Next is now the Profile Owner (limited mode)</string>
