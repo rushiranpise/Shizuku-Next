@@ -8,6 +8,7 @@ import android.os.SystemClock;
 import android.util.Log;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -157,6 +158,7 @@ final class ClientStartup {
     private void scan(int user, boolean initial, int failures) {
         Boolean unlocked = null;
         boolean success = false;
+        Set<Integer> deferred = Collections.emptySet();
         try {
             StartupTrace.mark("scan begin user=" + user);
             if (initial) sendKnown(user);
@@ -168,22 +170,23 @@ final class ClientStartup {
             if (packages.stream().anyMatch(pi -> pi != null && pi.applicationInfo != null
                     && pi.packageName != null && pi.applicationInfo.uid >= 0
                     && UserHandleCompat.getUserId(pi.applicationInfo.uid) == user)) {
-                distribute(user, packages, Boolean.TRUE.equals(unlocked));
+                deferred = distribute(user, packages, Boolean.TRUE.equals(unlocked));
                 success = true;
             }
         } catch (Throwable tr) {
             Log.w(TAG, "scan failed for user " + user, tr);
         }
-        if (!success && failures == MAX_RETRIES) {
-            for (int uid : users.enableIndividualChecks(user)) {
-                deliveries.submit(uid, () -> {
-                    try {
-                        if (users.individualChecks(user)) BinderSender.replay(uid);
-                    } catch (Throwable tr) {
-                        Log.w(TAG, "observer replay failed for uid " + uid, tr);
-                    }
-                });
-            }
+        if (!success && failures == MAX_RETRIES) deferred = users.enableIndividualChecks(user);
+        // These follow any delivery from the listing in the same UID queue. Replay skips
+        // clients which attached in the meantime and processes which are gone.
+        for (int uid : deferred) {
+            deliveries.submit(uid, () -> {
+                try {
+                    BinderSender.replay(uid);
+                } catch (Throwable tr) {
+                    Log.w(TAG, "observer replay failed for uid " + uid, tr);
+                }
+            });
         }
         if (!success && failures < MAX_RETRIES) {
             queue(user).postDelayed(() -> scan(user, false, failures + 1), 1000L << failures);
@@ -197,7 +200,8 @@ final class ClientStartup {
                 .anyMatch(client -> name.equals(client.packageName));
     }
 
-    private void distribute(int user, List<PackageInfo> packages, boolean unlocked) {
+    /** Returns the UIDs whose start was deferred during discovery and still needs a recheck. */
+    private Set<Integer> distribute(int user, List<PackageInfo> packages, boolean unlocked) {
         StartupTrace.mark("processing user=" + user);
         Map<String, Integer> clients = new HashMap<>();
         boolean firstList = !users.ready(user);
@@ -214,14 +218,14 @@ final class ClientStartup {
         if (unlocked) config.pruneReassigned(user, installed);
         clients.forEach((name, uid) -> config.reconcile(uid, name));
         StartupTrace.mark("processed user=" + user + " clients=" + clients.size());
-        users.complete(user);
+        Set<Integer> deferred = users.complete(user);
         // A provider can block for the full system timeout. Let discovery move on
         // to other users and unlock checks as soon as the verified list is ready.
         // Keep only identities while waiting, never the full PackageInfo snapshot.
         ServerLog.phase("client list ready user=" + user + " count=" + clients.size());
         if (clients.isEmpty()) {
             ServerLog.phase("handed the binder to the clients user=" + user);
-            return;
+            return deferred;
         }
         AtomicInteger remaining = new AtomicInteger(clients.size());
         clients.forEach((name, uid) -> deliveries.submit(uid, () -> {
@@ -240,6 +244,7 @@ final class ClientStartup {
                 }
             }
         }));
+        return deferred;
     }
 
     private void watchUnlock(int user, Boolean atListing, long since) {

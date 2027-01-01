@@ -16,9 +16,13 @@ each UID and can overlap across UIDs. The first bulk scan still runs, even
 when all early calls succeed. Secondary users share a separate queue so a
 slow profile scan does not block the system user's unlock refresh.
 
+A process can start after the listing was read but before it is published.
+Once the list is ready, the worker rechecks each UID observed during
+discovery against live process state, after any delivery from that list.
+
 If a listing fails, the worker retries after 1, 2 and 4 seconds before
-falling back to individual checks. At that point the worker rechecks each
-UID observed during discovery for that user. A terminal using `rish` can
+falling back to individual checks. At that point the worker does the same
+recheck for that user. A terminal using `rish` can
 also verify its package and UID when attaching without declaring `API_V23`.
 Attachment alone grants no permission. An unlock during a locked or uncertain
 listing requires a fresh scan. Package ownership must still be checked when

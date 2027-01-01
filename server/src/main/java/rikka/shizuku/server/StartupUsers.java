@@ -46,20 +46,26 @@ public final class StartupUsers {
         return true;
     }
 
-    public synchronized void complete(int userId) {
-        deferred.remove(userId);
+    // The listing may predate a deferred start, and BinderSender will not report that
+    // process again. The caller must recheck every returned UID against live state.
+    synchronized Set<Integer> complete(int userId) {
         individual.remove(userId);
         ready.add(userId);
         early.keySet().removeIf(uid -> UserHandleCompat.getUserId(uid) == userId);
         waiting.keySet().removeIf(uid -> UserHandleCompat.getUserId(uid) == userId);
+        return takeDeferred(userId);
+    }
+
+    private Set<Integer> takeDeferred(int userId) {
+        Set<Integer> pending = deferred.remove(userId);
+        return pending == null ? Collections.emptySet() : pending;
     }
 
     synchronized Set<Integer> enableIndividualChecks(int userId) {
         if (ready.contains(userId)) return Collections.emptySet();
         individual.add(userId);
         waiting.keySet().removeIf(uid -> UserHandleCompat.getUserId(uid) == userId);
-        Set<Integer> pending = deferred.remove(userId);
-        return pending == null ? Collections.emptySet() : pending;
+        return takeDeferred(userId);
     }
 
     public synchronized boolean individualChecks(int userId) {

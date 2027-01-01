@@ -29,12 +29,31 @@ public class StartupUsersTest {
         assertEquals(Collections.singleton(other), users.enableIndividualChecks(17));
     }
 
-    @Test public void successfulScanConsumesPendingEventsWithoutReplay() {
+    @Test public void successfulScanReturnsEachSuppressedUidOncePerUser() {
         assertTrue(users.deferIfScanning(owner));
-        users.complete(0);
+        assertTrue(users.deferIfScanning(owner));
+        assertTrue(users.deferIfScanning(owner + 1));
+        assertTrue(users.deferIfScanning(other));
+        assertEquals(new java.util.HashSet<>(Arrays.asList(owner, owner + 1)), users.complete(0));
         assertFalse(users.deferIfScanning(owner));
+        assertTrue(users.complete(0).isEmpty());
         assertTrue(users.enableIndividualChecks(0).isEmpty());
         assertFalse(users.individualChecks(0));
+        assertEquals(Collections.singleton(other), users.complete(17));
+    }
+
+    @Test public void callbackRacingCompletionIsEitherReplayedOrHandledLive() throws InterruptedException {
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicInteger checks = new AtomicInteger();
+        Thread observer = new Thread(() -> {
+            try { start.await(); } catch (InterruptedException e) { throw new AssertionError(e); }
+            if (!users.deferIfScanning(owner)) checks.incrementAndGet();
+        });
+        observer.start();
+        start.countDown();
+        if (users.complete(0).contains(owner)) checks.incrementAndGet();
+        observer.join();
+        assertEquals(1, checks.get());
     }
 
     @Test public void callbackRacingFallbackIsEitherReplayedOrHandledLive() throws InterruptedException {
