@@ -27,34 +27,46 @@ on:
           project does not have yet, whose folder this app already carries.
         type: boolean
         default: false
+      language:
+        description: >-
+          Upload translations for one Crowdin language code, for example ar-EG, and skip
+          the download. Use it to restore a reviewed translation file from this repository
+          without uploading every language.
+        type: string
+        default: ''
 
 jobs:
   upload:
-    if: github.event_name == 'push' || inputs.seed_translations
+    if: github.event_name == 'push' || inputs.seed_translations || inputs.language
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v6
-      - name: Send the source strings
+      - name: Send sources or translations
         uses: crowdin/github-action@v3
         with:
           config: crowdin.yml
           project_id: 935085
           token: ${{ secrets.CROWDIN_PERSONAL_TOKEN }}
-          upload_sources: true
+          # A single-language upload only puts this repository's file back into Crowdin;
+          # there is no need to send the source list at the same time.
+          upload_sources: ${{ !inputs.language }}
           # The repository is not where translations are written, so this is off for an
           # ordinary run. It is turned on by hand for a language the project does not have
-          # yet, where the app's own folder is the only copy of that language anywhere: the
-          # files named by the translation pattern are read back in as its translations.
-          upload_translations: ${{ inputs.seed_translations }}
+          # yet, or with language set to restore one language's reviewed file.
+          upload_translations: ${{ inputs.seed_translations || inputs.language != '' }}
+          # Empty on an ordinary or all-language seed run; the action only passes
+          # --language to the CLI when this is non-empty.
+          upload_language: ${{ inputs.language }}
           download_translations: false
           create_pull_request: false
 
   download:
-    # Not on a seeding run: that run exists to push a language up, and pulling straight back
-    # down in the same breath would only race the import it just asked for.
-    if: github.event_name != 'push' && !inputs.seed_translations
+    # Not on a seeding or single-language upload run: those runs exist to push a language up,
+    # and pulling straight back down in the same breath would only race the import it just
+    # asked for.
+    if: github.event_name != 'push' && !inputs.seed_translations && !inputs.language
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -94,7 +106,7 @@ jobs:
     # GITHUB_TOKEN, so a pull request opened by the step above can never trigger one. It sat
     # open forever while a separate workflow waited for an event that was never coming.
     needs: download
-    if: github.event_name != 'push' && !inputs.seed_translations
+    if: github.event_name != 'push' && !inputs.seed_translations && !inputs.language
     runs-on: ubuntu-latest
     permissions:
       contents: write

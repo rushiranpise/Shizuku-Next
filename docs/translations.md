@@ -13,8 +13,14 @@ translations come from Crowdin.
 | --- | --- |
 | A push to `master` that changes `values/strings.xml` | `upload sources` — Crowdin learns what there is to translate |
 | Nightly at 03:17, or *Run workflow* | `download translations` into a pull request on the `l10n` branch |
-| *Run workflow* with **seed translations** ticked | uploads the repository's own files as translations, for a language Crowdin does not have yet |
+| *Run workflow* with **language** set (for example `ar-EG`) | uploads only that language from the repository to Crowdin and skips the download; use it to restore a reviewed translation file |
+| *Run workflow* with **seed translations** ticked | uploads every repository translation file to Crowdin, for languages the project does not have yet |
 | That pull request | merged automatically, squashed, if it only touches `values-*/strings.xml` and they pass the checks below |
+
+To restore a reviewed translation that a sync overwrote, put the reviewed file back in the
+repository and run the workflow with **language** set to its Crowdin code (for example
+`ar-EG`). That uploads only that language and skips the download, so it does not reseed other
+languages or race the import.
 
 The check and the merge happen **in the same run** as the download, not in a workflow of their
 own reacting to the pull request: GitHub starts no runs for events caused by `GITHUB_TOKEN`, and
@@ -250,8 +256,10 @@ That took three steps, in this order:
 
 The order matters, and so does the timing: adding a language and leaving it empty does not work,
 because an untranslated language exports a file with no strings in it and the check refuses that -
-for a folder that already exists, an empty file would be a wipe. And a seeding run uploads the
-repository's copy of *every* language, not just the new one, so it belongs right after a sync:
+for a folder that already exists, an empty file would be a wipe. To seed one language without
+touching the others, set the **language** input to its Crowdin code (for example `ar-EG`); the
+run uploads only that language and stops before the download. Ticking **seed translations** with
+no language uploads the repository's copy of *every* language, so it belongs right after a sync:
 run it when Crowdin has moved on and it would push this repository's older text back over a
 translator's work.
 
