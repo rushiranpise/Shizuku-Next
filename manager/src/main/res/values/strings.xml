@@ -284,6 +284,8 @@
     <string name="ringer_lock_notification_title">Sound mode locked</string>
     <string name="ringer_lock_notification_text">Stays on %1$s while the device is locked.</string>
     <string name="ringer_lock_notification_watching">Waiting for the device to lock.</string>
+    <string name="ringer_lock_notification_unavailable_title">Sound lock needs Shizuku</string>
+    <string name="ringer_lock_notification_unavailable_text">Start Shizuku to lock the sound mode.</string>
     <string name="ringer_lock_mode_normal">Ring</string>
     <string name="ringer_lock_mode_vibrate">Vibrate</string>
     <string name="ringer_lock_mode_silent">Silent</string>
@@ -549,6 +551,8 @@
 
     <string name="hiding_notification_stopped_title">Hiding stopped</string>
     <string name="hiding_notification_stopped_text">Shizuku is not running, so hiding cannot detect which app is open. All hidden settings have been restored.</string>
+    <string name="hiding_notification_waiting_title">Waiting for Shizuku</string>
+    <string name="hiding_notification_waiting_text">Start Shizuku to continue.</string>
 
     <string name="hiding_carries_session_wireless">Not applied: Shizuku uses wireless debugging, so hiding it would stop Shizuku.</string>
 

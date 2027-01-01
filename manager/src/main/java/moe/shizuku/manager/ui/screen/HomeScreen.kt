@@ -427,8 +427,11 @@ fun HomeScreen(bottomPadding: Dp) {
         developerOptionsOn = context.isDeveloperOptionsEnabled()
         // Not the watch being up, which is a different question with two other answers: it is up
         // for force dark as well, and up for a list that a mode has been switched off around.
-        // Only hiding that is armed and live makes the warning under it true.
-        hidingActive = HidingWatchService.isRunning() && Hiding.isActive()
+        // Only hiding that is armed and live makes the warning under it true. A stopped server
+        // can still be the hide itself at work, so a current hold keeps the warning up; without
+        // one, the boot start before Shizuku runs has nothing live to warn about.
+        hidingActive = HidingWatchService.isRunning() && Hiding.isActive() &&
+            (running || HidingWatchService.holding())
         // A start that is already running has nothing left to report; without this a
         // "starting" state from a path that finishes elsewhere would stick.
         if (running) {

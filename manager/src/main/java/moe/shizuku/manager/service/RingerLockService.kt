@@ -27,6 +27,7 @@ import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.manage.RingerLock
 import moe.shizuku.manager.utils.Diag
+import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.createChannelCompat
 
 /**
@@ -87,8 +88,9 @@ class RingerLockService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var watching: Job? = null
 
-    /** The mode the notification currently describes, so it is not posted on every pass. */
+    /** The mode and server state the notification describes, so it is not posted every pass. */
     private var shownMode = RingerLock.NO_MODE
+    private var shownServerRunning = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -99,7 +101,8 @@ class RingerLockService : Service() {
 
         // Posted before the first pass: a foreground service without its notification is one the
         // platform is free to kill.
-        val notification = notification(RingerLock.NO_MODE)
+        val serverRunning = ShizukuStateMachine.isRunning()
+        val notification = notification(RingerLock.NO_MODE, serverRunning)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID,
@@ -109,6 +112,8 @@ class RingerLockService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        shownMode = RingerLock.NO_MODE
+        shownServerRunning = serverRunning
 
         watching = scope.launch { watch() }
     }
@@ -138,6 +143,7 @@ class RingerLockService : Service() {
 
             val locked = RingerLock.locked(this)
             val current = RingerLock.currentMode(this)
+            val serverRunning = ShizukuStateMachine.isRunning()
 
             if (!locked) {
                 lastUnlocked = current
@@ -145,7 +151,7 @@ class RingerLockService : Service() {
                     ShizukuSettings.setRingerLockMode(RingerLock.NO_MODE)
                     held = RingerLock.NO_MODE
                 }
-                notify(RingerLock.NO_MODE)
+                notify(RingerLock.NO_MODE, serverRunning)
                 delay(UNLOCKED_POLL_MS)
                 continue
             }
@@ -159,7 +165,7 @@ class RingerLockService : Service() {
                 ShizukuSettings.setRingerLockMode(held)
             }
 
-            if (current != RingerLock.NO_MODE && current != held) {
+            if (serverRunning && current != RingerLock.NO_MODE && current != held) {
                 Diag.info(
                     TAG,
                     "ringer mode changed to ${RingerLock.modeName(current)} while locked; " +
@@ -170,7 +176,7 @@ class RingerLockService : Service() {
                 }
             }
 
-            notify(held)
+            notify(held, serverRunning)
             delay(LOCKED_POLL_MS)
         }
     }
@@ -184,16 +190,17 @@ class RingerLockService : Service() {
         )
     }
 
-    private fun notify(mode: Int) {
-        if (mode == shownMode) return
+    private fun notify(mode: Int, serverRunning: Boolean) {
+        if (mode == shownMode && serverRunning == shownServerRunning) return
         shownMode = mode
+        shownServerRunning = serverRunning
         runCatching {
             getSystemService(NotificationManager::class.java)
-                ?.notify(NOTIFICATION_ID, notification(mode))
+                ?.notify(NOTIFICATION_ID, notification(mode, serverRunning))
         }
     }
 
-    private fun notification(mode: Int): Notification {
+    private fun notification(mode: Int, serverRunning: Boolean): Notification {
         val open = PendingIntent.getActivity(
             this,
             0,
@@ -201,15 +208,20 @@ class RingerLockService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val text = if (mode == RingerLock.NO_MODE) {
-            getString(R.string.ringer_lock_notification_watching)
+        val title = if (serverRunning) {
+            R.string.ringer_lock_notification_title
         } else {
-            getString(R.string.ringer_lock_notification_text, modeLabel(mode))
+            R.string.ringer_lock_notification_unavailable_title
+        }
+        val text = when {
+            !serverRunning -> getString(R.string.ringer_lock_notification_unavailable_text)
+            mode == RingerLock.NO_MODE -> getString(R.string.ringer_lock_notification_watching)
+            else -> getString(R.string.ringer_lock_notification_text, modeLabel(mode))
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_system_icon)
-            .setContentTitle(getString(R.string.ringer_lock_notification_title))
+            .setContentTitle(getString(title))
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)

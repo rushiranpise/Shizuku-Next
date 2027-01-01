@@ -41,6 +41,7 @@ import moe.shizuku.manager.receiver.HidingRestoreReceiver
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.service.HidingNotification.Change
 import moe.shizuku.manager.utils.Diag
+import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.createChannelCompat
 
 /**
@@ -501,7 +502,8 @@ class HidingWatchService : Service() {
         rotatingFor = RotationOverride.applied()?.packageName,
         rotationWaiting = RotationOverride.hasForceWork(),
         forcingDark = forcingDark,
-        darkWaiting = ForceDark.hasWorkToDo()
+        darkWaiting = ForceDark.hasWorkToDo(),
+        serverRunning = ShizukuStateMachine.isRunning()
     )
 
     private fun buildNotification(state: HidingNotification): Notification {
@@ -541,6 +543,13 @@ class HidingWatchService : Service() {
                     getString(R.string.hiding_resume),
                     broadcast(Hiding.ACTION_RESUME_HIDING, 1)
                 )
+            return builder.build()
+        }
+
+        if (state.waitingForShizuku) {
+            builder
+                .setContentTitle(getString(R.string.hiding_notification_waiting_title))
+                .setContentText(getString(R.string.hiding_notification_waiting_text))
             return builder.build()
         }
 

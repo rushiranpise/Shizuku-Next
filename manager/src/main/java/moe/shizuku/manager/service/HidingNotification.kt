@@ -17,19 +17,28 @@ internal class HidingNotification(
     val rotatingFor: String?,
     rotationWaiting: Boolean,
     val forcingDark: Boolean,
-    darkWaiting: Boolean
+    darkWaiting: Boolean,
+    serverRunning: Boolean = true
 ) {
     private val channels = sdk >= Build.VERSION_CODES.O
     private val applied = rotatingFor != null || forcingDark
 
+    /**
+     * Shizuku is not running, so no armed rule can act. After a boot this watch starts before
+     * Shizuku does, and "Hiding is on" over a stopped server is not true.
+     */
+    val waitingForShizuku = !serverRunning && !unavailable && !paused &&
+        hidingFor == null && rotatingFor == null && !forcingDark &&
+        (hiding || rotationWaiting || darkWaiting)
+
     // On Android 7 keep the original order of the three messages. With separate channels,
     // a waiting list must never mask a rotation lock or force dark already in effect.
-    val showHidingWatch = hiding && (!channels || !applied)
-    val showRotationWatch = rotationWaiting && (!channels || !forcingDark)
+    val showHidingWatch = !waitingForShizuku && hiding && (!channels || !applied)
+    val showRotationWatch = !waitingForShizuku && rotationWaiting && (!channels || !forcingDark)
 
     val channel = when {
         !channels || unavailable || paused || hidingFor != null || applied -> HidingChannel.HIDING
-        hiding || rotationWaiting || darkWaiting -> HidingChannel.IDLE
+        waitingForShizuku || hiding || rotationWaiting || darkWaiting -> HidingChannel.IDLE
         else -> HidingChannel.HIDING
     }
 

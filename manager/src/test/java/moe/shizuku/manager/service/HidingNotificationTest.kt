@@ -19,9 +19,10 @@ class HidingNotificationTest {
         rotatingFor: String? = null,
         rotationWaiting: Boolean = false,
         forcingDark: Boolean = false,
-        darkWaiting: Boolean = false
+        darkWaiting: Boolean = false,
+        serverRunning: Boolean = true
     ) = HidingNotification(
-        sdk, hidingFor, paused, unavailable, hiding, rotatingFor, rotationWaiting, forcingDark, darkWaiting
+        sdk, hidingFor, paused, unavailable, hiding, rotatingFor, rotationWaiting, forcingDark, darkWaiting, serverRunning
     )
 
     @Test
@@ -59,6 +60,24 @@ class HidingNotificationTest {
         assertEquals(HIDING, stopped.channel)
         assertEquals(Change.REMOVE, stopped.changeFrom(IDLE))
         assertEquals(Change.DETACH, stopped.changeFrom(HIDING))
+    }
+
+    @Test
+    fun `a stopped server shows waiting until a rule is really in effect`() {
+        val waiting = notice(serverRunning = false)
+        assertTrue(waiting.waitingForShizuku)
+        assertEquals(IDLE, waiting.channel)
+
+        val hiding = notice(serverRunning = false, hidingFor = "app")
+        assertFalse(hiding.waitingForShizuku)
+        assertEquals(HIDING, hiding.channel)
+        assertFalse(notice(serverRunning = false, paused = true).waitingForShizuku)
+        assertFalse(notice(serverRunning = false, unavailable = true).waitingForShizuku)
+        assertTrue(notice(serverRunning = false, hiding = false, rotationWaiting = true).waitingForShizuku)
+        assertFalse(notice(serverRunning = false, rotatingFor = "app").waitingForShizuku)
+        assertFalse(notice(serverRunning = false, forcingDark = true).waitingForShizuku)
+        assertFalse(notice(serverRunning = false, hiding = false).waitingForShizuku)
+        assertFalse(notice().waitingForShizuku)
     }
 
     @Test
