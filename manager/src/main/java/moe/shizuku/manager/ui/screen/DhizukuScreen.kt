@@ -95,6 +95,7 @@ private sealed interface DhizukuDialog {
     object Help : DhizukuDialog
     data class Leftovers(val items: List<String>) : DhizukuDialog
     data class Failure(val output: String) : DhizukuDialog
+    object OemRestricted : DhizukuDialog
 }
 
 /**
@@ -163,6 +164,8 @@ fun DhizukuScreen(
                     )
                 )
                 if (result.backupOn == false) toast(context.getString(R.string.dhizuku_activate_backup_off), long = true)
+            } else if (OwnerActivation.isOemOwnerRestricted(result.output)) {
+                dialog = DhizukuDialog.OemRestricted
             } else {
                 dialog = DhizukuDialog.Failure(result.output)
             }
@@ -733,6 +736,38 @@ fun DhizukuScreen(
                 confirmButton = {
                     PillButton(onClick = { dialog = null }) {
                         Text(stringResource(android.R.string.ok))
+                    }
+                },
+                dismissButton = {
+                    if (state.limitedMode) {
+                        PillButtonQuiet(onClick = { dialog = DhizukuDialog.ConfirmLimited }) {
+                            Text(stringResource(R.string.dhizuku_limited_mode_use))
+                        }
+                    }
+                }
+            )
+        }
+        DhizukuDialog.OemRestricted -> {
+            AppAlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(stringResource(R.string.dhizuku_activate_restricted_title)) },
+                text = { Text(stringResource(R.string.dhizuku_activate_restricted_message)) },
+                confirmButton = {
+                    if (state.limitedMode) {
+                        PillButton(onClick = { dialog = DhizukuDialog.ConfirmLimited }) {
+                            Text(stringResource(R.string.dhizuku_limited_mode_use))
+                        }
+                    } else {
+                        PillButton(onClick = { dialog = null }) {
+                            Text(stringResource(android.R.string.ok))
+                        }
+                    }
+                },
+                dismissButton = {
+                    if (state.limitedMode) {
+                        PillButtonQuiet(onClick = { dialog = null }) {
+                            Text(stringResource(android.R.string.cancel))
+                        }
                     }
                 }
             )
