@@ -218,6 +218,7 @@
     <string name="rotation_gate_off">Oprit, %1$d configurat</string>
     <string name="rotation_gate_disabled">Rotirea este oprită</string>
     <string name="rotation_note">Funcția „Auto” se adaptează la orientarea sistemului. Modurile „Portret” și „Peisaj” mențin orientarea ecranului cât timp aplicația este deschisă și o readuc la starea inițială când ieși din aplicație.</string>
+    <string name="rotation_filter_not_configured">Neconfigurat</string>
     <string name="rotation_filter_configured">Configurat</string>
     <string name="rotation_empty">Nicio aplicație nu are un mod de rotație.</string>
     <string name="rotation_needs_shizuku">Pornește Shizuku pentru a schimba rotația.</string>
@@ -246,6 +247,11 @@
     <string name="hiding_restore_delay">Întârziere restaurare</string>
     <string name="hiding_restore_delay_summary">Așteaptă înainte de a restabili setările atunci când ieși dintr-o aplicație. Revino în timpul perioadei de așteptare pentru a-ți păstra progresul. Setează valoarea la 0 pentru a restabili imediat.</string>
     <string name="hiding_restore_delay_current">Actual: %1$s</string>
+    <plurals name="hiding_restore_delay_value">
+        <item quantity="one">%1$d secundă</item>
+        <item quantity="few">%1$d secunde</item>
+        <item quantity="other">%1$d de secunde</item>
+    </plurals>
     <string name="hiding_restore_delay_range">Secunde (0–3600)</string>
     <string name="hiding_gate_kept">%1$d păstrat</string>
     <string name="hiding_filter_hidden">Ascuns</string>
@@ -802,6 +808,8 @@
     <string name="settings_auto_disable_wireless_debugging">Dezactivează depanarea fără fir</string>
     <string name="settings_auto_disable_wireless_debugging_summary">Dezactivează depanarea wireless atunci când Shizuku se oprește.</string>
     <string name="settings_auto_disable_wireless_after_start_summary">De asemenea, dezactivează depanarea wireless după fiecare pornire, nu doar la pornirea TCP. Această setare nu se aplică atunci când opțiunea „Pornire fără Wi-Fi” este activată.</string>
+    <string name="settings_keep_wireless_debugging_after_start">Păstrează depanarea fără fir după pornire</string>
+    <string name="settings_keep_wireless_debugging_after_start_summary">Dezactivarea Wi-Fi poate opri Shizuku pe unele dispozitive în timp ce acesta este pornit.</string>
     <string name="settings_start_method">Metoda de pornire implicită</string>
     <string name="settings_adb_fallback">Permite redirecționarea către ADB</string>
     <string name="settings_adb_fallback_summary">Când accesul la Root nu este disponibil, pornește procesul prin depanare wireless sau prin USB. Opțiunea „Oprit” anulează pornirea și nu modifică setările ADB.</string>
@@ -1542,6 +1550,8 @@
     <string name="files_root_tmp">Tmp</string>
     <string name="files_root_root">Root</string>
     <string name="files_empty">Nimic din acest dosar.</string>
+    <string name="files_search">Caută fișiere</string>
+    <string name="files_no_match">Niciun fișier nu corespunde căutării</string>
     <string name="files_all_hidden">Tot ce se află în acest dosar este ascuns.</string>
     <string name="files_sort">Sortează</string>
     <string name="files_sort_name">Sortează după nume</string>
@@ -1750,6 +1760,16 @@
     <string name="dhizuku_clear_owner_success">Proprietarul dispozitivului a fost eliminat</string>
     <string name="dhizuku_clear_profile_owner_success">Proprietarul profilului a fost eliminat</string>
     <string name="dhizuku_clear_owner_failure">Nu s-a putut elimina proprietarul</string>
+    <string name="dhizuku_transfer_owner">Transfer proprietate</string>
+    <string name="dhizuku_transfer_pick_message">Alege aplicația care va prelua controlul. Aplicația trebuie să permită transferul dreptului de proprietate și să fie instalată pe acest telefon.</string>
+    <string name="dhizuku_transfer_none_title">Nicio aplicație nu poate prelua proprietatea</string>
+    <string name="dhizuku_transfer_none_message">Nicio aplicație instalată nu acceptă transferul dreptului de proprietate. Instalează sau deschide o aplicație precum OwnDroid sau Dhizuku, apoi încearcă din nou.</string>
+    <string name="dhizuku_transfer_confirm_title">Transferi dreptul de proprietate către %1$s?</string>
+    <string name="dhizuku_transfer_confirm_message">Shizuku-Next nu va mai fi proprietarul dispozitivului sau al profilului. Aplicația aleasă preia politicile sale, iar aplicațiile Dhizuku își pierd accesul până când noul proprietar le acordă accesul.</string>
+    <string name="dhizuku_transfer_action">Transfer</string>
+    <string name="dhizuku_transfer_success">Dreptul de proprietate a fost transferat către %1$s</string>
+    <string name="dhizuku_transfer_failed_title">Nu s-a putut efectua transferul dreptului de proprietate</string>
+    <string name="dhizuku_transfer_failed_message">Android a spus:\n\n%1$s</string>
     <string name="dhizuku_leftovers_check_failed">Nu s-a putut verifica dacă mai există limite rămase. Pornește Shizuku și încearcă din nou.</string>
     <string name="dhizuku_clear_owner_leftovers_title">Unele limite sunt încă stabilite</string>
     <string name="dhizuku_clear_owner_leftovers_message">Shizuku-Next nu mai este proprietarul, dar aceste setări sunt încă active:\n\n%1$s\n\nRepornește telefonul și verifică din nou. Un indicator Samsung (Knox) care rămâne activ poate fi șters doar printr-o resetare la setările din fabrică.</string>

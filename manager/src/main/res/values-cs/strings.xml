@@ -208,6 +208,7 @@
     <string name="rotation_gate_off">Vypnuto, %1$d nastaveno</string>
     <string name="rotation_gate_disabled">Otáčení je vypnuto</string>
     <string name="rotation_note">Automaticky sledovat otáčení systému. Na výšku a na šířku podržte displej, když je aplikace otevřena a vraťte ji zpět, když odejdete.</string>
+    <string name="rotation_filter_not_configured">Nenastaveno</string>
     <string name="rotation_filter_configured">Nastaveno</string>
     <string name="rotation_empty">Žádná aplikace nemá režim otáčení.</string>
     <string name="rotation_needs_shizuku">Spustit Shizuku pro změnu otáčení.</string>
@@ -236,6 +237,12 @@
     <string name="hiding_restore_delay">Zpoždění obnovení</string>
     <string name="hiding_restore_delay_summary">Při opuštění aplikace počkejte, než dojde k obnovení nastavení. Vraťte se během čekání, abyste si zachovali svůj pokrok. Chcete-li nastavení obnovit okamžitě, nastavte hodnotu na 0.</string>
     <string name="hiding_restore_delay_current">Aktuální: %1$s</string>
+    <plurals name="hiding_restore_delay_value">
+        <item quantity="one">%1$d sekunda</item>
+        <item quantity="few">%1$d sekundy</item>
+        <item quantity="many">%1$d sekund</item>
+        <item quantity="other">%1$d sekund</item>
+    </plurals>
     <string name="hiding_restore_delay_range">Sekundy (0–3600)</string>
     <string name="hiding_gate_kept">%1$d uloženo</string>
     <string name="hiding_filter_hidden">Skryto</string>
@@ -792,6 +799,8 @@
     <string name="settings_auto_disable_wireless_debugging">Zakázat bezdrátové ladění</string>
     <string name="settings_auto_disable_wireless_debugging_summary">Vypnout bezdrátové ladění při zastavení Shizuku.</string>
     <string name="settings_auto_disable_wireless_after_start_summary">Bezdrátové ladění také vypínejte po každém spuštění, nejen po spuštění TCP. Tato funkce se neuplatní, pokud je zapnuta volba „Spustit bez Wi-Fi“.</string>
+    <string name="settings_keep_wireless_debugging_after_start">Po spuštění ponechat bezdrátové ladění zapnuté</string>
+    <string name="settings_keep_wireless_debugging_after_start_summary">Vypnutí Wi-Fi může na některých zařízeních zastavit Shizuku, i když je toto zapnuté.</string>
     <string name="settings_start_method">Výchozí metoda startu</string>
     <string name="settings_adb_fallback">Povolit záložní ADB</string>
     <string name="settings_adb_fallback_summary">Pokud není k dispozici oprávnění Root, spusťte místo toho ladění přes bezdrátové připojení nebo USB. Volba „Off“ spouštění zruší a nastavení ADB ponechá beze změny.</string>
@@ -1532,6 +1541,8 @@
     <string name="files_root_tmp">Tmp</string>
     <string name="files_root_root">Root</string>
     <string name="files_empty">V této složce nic není.</string>
+    <string name="files_search">Hledat soubory</string>
+    <string name="files_no_match">Vašemu hledání neodpovídají žádné soubory</string>
     <string name="files_all_hidden">Vše v této složce je skryté.</string>
     <string name="files_sort">Seřadit</string>
     <string name="files_sort_name">Seřadit podle názvu</string>
@@ -1740,6 +1751,16 @@
     <string name="dhizuku_clear_owner_success">Vlastník zařízení byl odstraněn</string>
     <string name="dhizuku_clear_profile_owner_success">Vlastník profilu byl odstraněn</string>
     <string name="dhizuku_clear_owner_failure">Vlastníka nelze odstranit</string>
+    <string name="dhizuku_transfer_owner">Převést vlastnictví</string>
+    <string name="dhizuku_transfer_pick_message">Vyberte aplikaci, která převezme vlastnictví. Aplikace musí podporovat převod vlastnictví a musí být nainstalována v tomto telefonu.</string>
+    <string name="dhizuku_transfer_none_title">Žádná aplikace nemůže převzít vlastnictví</string>
+    <string name="dhizuku_transfer_none_message">Žádná nainstalovaná aplikace nepodporuje převod vlastnictví. Nainstalujte nebo otevřete aplikaci jako OwnDroid nebo Dhizuku a zkuste to znovu.</string>
+    <string name="dhizuku_transfer_confirm_title">Převést vlastnictví aplikaci %1$s?</string>
+    <string name="dhizuku_transfer_confirm_message">Shizuku-Next již nebude vlastníkem zařízení nebo majitelem profilu. Vybraná aplikace přebírá zásady a aplikace Dhizuku ztratí přístup, dokud nový vlastník nebude sdílet přístup.</string>
+    <string name="dhizuku_transfer_action">Převod</string>
+    <string name="dhizuku_transfer_success">Vlastnictví převedeno aplikaci %1$s</string>
+    <string name="dhizuku_transfer_failed_title">Vlastnictví nelze převést</string>
+    <string name="dhizuku_transfer_failed_message">Android řekl:\n\n%1$s</string>
     <string name="dhizuku_leftovers_check_failed">Nelze zkontrolovat omezení pro zbývající část. Spusťte Shizuku a zkuste to znovu.</string>
     <string name="dhizuku_clear_owner_leftovers_title">Některé limity jsou stále nastaveny</string>
     <string name="dhizuku_clear_owner_leftovers_message">Shizuku-Next již není vlastníkem, ale tato nastavení stále platí:\n\n%1$s\n\nRestartujte telefon a zkuste to znovu. Příznak Samsung (Knox), který zůstává nastavený, lze odstranit pouze obnovením továrního nastavení.</string>
