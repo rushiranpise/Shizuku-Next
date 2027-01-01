@@ -8,6 +8,19 @@ import org.junit.Test
 class StarterOutputFilterTest {
 
     @Test
+    fun `only an exact native busy response allows joining`() {
+        val seen = mutableListOf<String>()
+        val buffer = StarterLineBuffer { seen += it }
+        buffer.append("warn: $STARTER_BUSY\n")
+        assertFalse(buffer.busy)
+        buffer.append("info: another ADB star")
+        assertFalse(buffer.busy)
+        buffer.append("ter is in progress\r\n")
+        assertTrue(buffer.busy)
+        assertEquals(STARTER_BUSY, seen.last())
+    }
+
+    @Test
     fun `the lines that say what the starter did are kept`() {
         listOf(
             "info: found active server process 1234",

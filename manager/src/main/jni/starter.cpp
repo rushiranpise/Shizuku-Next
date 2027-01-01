@@ -6,6 +6,7 @@
 #include <ctime>
 #include <cstring>
 #include <libgen.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <sys/system_properties.h>
 #include <sys/wait.h>
@@ -33,15 +34,57 @@
  * nothing says whether this process even ran.
  */
 static FILE *s_manager_log = nullptr;
+// Inherited by app_process. Correlate both writers even if the ADB parent is
+// still waiting for storage when the server reports its first phase.
+static char s_attempt[64];
+static void open_manager_log(const char *manager_path);
+
+// Emulated storage can still be mounting during an adb boot. Keep the small
+// pre-fork transcript in memory. The parent writes it once the child is free
+// to exec. An early exit still leaves a diagnostic in the manager's file.
+static char s_deferred_path[PATH_MAX];
+static std::string s_pending;
+
+static void flush_deferred_log() {
+    if (!s_deferred_path[0]) return;
+    char path[PATH_MAX];
+    strcpy(path, s_deferred_path);
+    s_deferred_path[0] = 0;
+    open_manager_log(path);
+    if (s_manager_log && !s_pending.empty()) {
+        fwrite(s_pending.data(), 1, s_pending.size(), s_manager_log);
+        fflush(s_manager_log);
+    }
+    s_pending.clear();
+}
+
+static long long uptime_ms() {
+    struct timespec now{};
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return now.tv_sec * 1000LL + now.tv_nsec / 1000000;
+}
 
 /** Writes one already formatted message to the manager's copy of this log, if it has one. */
 static void log_to_manager(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 static void log_to_manager(const char *fmt, ...) {
+    if (s_deferred_path[0]) {
+        char line[PATH_MAX + 256];
+        va_list args;
+        va_start(args, fmt);
+        vsnprintf(line, sizeof(line), fmt, args);
+        va_end(args);
+        if (s_pending.size() + strlen(line) <= 16384) {
+            s_pending.append(s_attempt).append(" ").append(line);
+            return;
+        }
+        flush_deferred_log();
+    }
     if (s_manager_log == nullptr) return;
 
     va_list args;
     va_start(args, fmt);
+    fprintf(s_manager_log, "%s ", s_attempt);
     vfprintf(s_manager_log, fmt, args);
     va_end(args);
     fflush(s_manager_log);
@@ -111,24 +154,6 @@ static void run_server(const char *dex_path, const char *main_class, const char 
         exit(EXIT_FATAL_SET_CLASSPATH);
     }
 
-#define ARG(v) char **v = nullptr; \
-    char buf_##v[PATH_MAX]; \
-    size_t v_size = 0; \
-    uintptr_t v_current = 0;
-#define ARG_PUSH(v, arg) v_size += sizeof(char *); \
-if (v == nullptr) { \
-    v = (char **) malloc(v_size); \
-} else { \
-    v = (char **) realloc(v, v_size);\
-} \
-v_current = (uintptr_t) v + v_size - sizeof(char *); \
-*((char **) v_current) = arg ? strdup(arg) : nullptr;
-
-#define ARG_END(v) ARG_PUSH(v, nullptr)
-
-#define ARG_PUSH_FMT(v, fmt, ...) snprintf(buf_##v, PATH_MAX, fmt, __VA_ARGS__); \
-    ARG_PUSH(v, buf_##v)
-
 /*
  * The hidden APIs, in every build rather than only a debugging one.
  *
@@ -142,12 +167,6 @@ v_current = (uintptr_t) v + v_size - sizeof(char *); \
  * The compiler filter is set back to speed with it, because a debuggable process otherwise
  * runs its own code through the interpreter instead of the version compiled at install time.
  */
-#define ARG_PUSH_DEBUGGABLE_PARAMS(v) \
-    ARG_PUSH(v, "-Xcompiler-option"); \
-    ARG_PUSH(v, "--debuggable"); \
-    ARG_PUSH(v, "-Xcompiler-option"); \
-    ARG_PUSH(v, "--compiler-filter=speed")
-
 /*
  * No JDWP provider. A debugger port was a debug-build nicety, but on Android 17 the art
  * APEX's libadbconnection.so cannot find libadbconnection_client.so for this process, and
@@ -158,38 +177,46 @@ v_current = (uintptr_t) v + v_size - sizeof(char *); \
  * The option arrived with Android 9. An older runtime may not know it, so those devices get
  * the debuggable marking without it.
  */
-#ifdef JAVA_DEBUGGABLE
-#define ARG_PUSH_DEBUG_ONLY(v, arg) ARG_PUSH(v, arg)
-#else
-#define ARG_PUSH_DEBUG_ONLY(v, arg)
-#endif
-
-    char lib_path[PATH_MAX]{0};
-    snprintf(lib_path, PATH_MAX, "%s/lib/%s", dirname(dex_path), ABI);
     clear_preload();
+    // execv uses the strings only until it returns or replaces the process.
+    // Keep ownership local even when a failed exec is retried.
+    const std::string class_path = std::string("-Djava.class.path=") + dex_path;
+    const std::string library_path = std::string("-Dshizuku.library.path=") +
+                                     dirname(dex_path) + "/lib/" ABI;
+    const std::string nice_name = std::string("--nice-name=") + process_name;
+    const std::string log_attempt = std::string("-Dshizuku.log.attempt=") + s_attempt;
+    const char *args[15];
+    size_t n = 0;
+    args[n++] = "/system/bin/app_process";
+    args[n++] = class_path.c_str();
+    args[n++] = library_path.c_str();
+    args[n++] = log_attempt.c_str();
+    args[n++] = "-Xcompiler-option";
+    args[n++] = "--debuggable";
+    args[n++] = "-Xcompiler-option";
+    args[n++] = "--compiler-filter=speed";
+    if (android_get_device_api_level() >= 28) args[n++] = "-XjdwpProvider:none";
+    args[n++] = "/system/bin";
+    args[n++] = nice_name.c_str();
+    args[n++] = main_class;
+#ifdef JAVA_DEBUGGABLE
+    args[n++] = "--debug";
+#endif
+    args[n] = nullptr;
 
-    ARG(argv)
-    ARG_PUSH(argv, "/system/bin/app_process")
-    ARG_PUSH_FMT(argv, "-Djava.class.path=%s", dex_path)
-    ARG_PUSH_FMT(argv, "-Dshizuku.library.path=%s", lib_path)
-    ARG_PUSH_DEBUGGABLE_PARAMS(argv)
-    if (android_get_device_api_level() >= 28) {
-        ARG_PUSH(argv, "-XjdwpProvider:none")
-    }
-    ARG_PUSH(argv, "/system/bin")
-    ARG_PUSH_FMT(argv, "--nice-name=%s", process_name)
-    ARG_PUSH(argv, main_class)
-    ARG_PUSH_DEBUG_ONLY(argv, "--debug")
-    ARG_END(argv)
+    struct timespec uptime{}, cpu{};
+    clock_gettime(CLOCK_MONOTONIC, &uptime);
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &cpu);
+    LOGI("exec app_process uptime=%lld cpu=%lld pid=%d",
+         uptime.tv_sec * 1000LL + uptime.tv_nsec / 1000000,
+         cpu.tv_sec * 1000LL + cpu.tv_nsec / 1000000, getpid());
 
-    LOGD("exec app_process");
-
-    if (execvp((const char *) argv[0], argv)) {
+    if (execv(args[0], const_cast<char *const *>(args))) {
         // Returns instead of exiting, so the caller can try again: the first exec in the
         // context a device exploit gives this process can fail where the next succeeds, and
         // both forks that are known to start reliably from an exploit (pascua28, wr3cckl3ss)
         // retry here while every other fork exits silently and leaves nothing to go on.
-        perrorf("warn: can't exec %s (%d: %s)\n", (const char *) argv[0], errno,
+        perrorf("warn: can't exec %s (%d: %s)\n", args[0], errno,
                 strerror(errno));
     }
 }
@@ -209,6 +236,8 @@ static void start_server(const char *path, const char *main_class, const char *p
         }
         case 0: {
             LOGD("child");
+            // On exec failure only the new diagnostics belong to the child.
+            s_pending.clear();
             close(fds[0]);
             setsid();
             chdir("/");
@@ -240,6 +269,7 @@ static void start_server(const char *path, const char *main_class, const char *p
             close(fds[0]);
 
             info("info: shizuku_server pid is %d\n", pid);
+            flush_deferred_log();
 
             // Watch the child for a few seconds instead of assuming it survived. The manager
             // waits a minute for a binder, and "the server was forked" is not "the server is
@@ -420,13 +450,15 @@ static std::string package_from_path(const char *path) {
  * told everything.
  */
 /** Opens one candidate log for appending, starting it over when it has grown too large. */
-static bool open_log(const char *path, bool append) {
+static bool open_log(const char *path) {
     struct stat st;
-    if (stat(path, &st) == 0 && st.st_size > MANAGER_LOG_MAX_SIZE) {
-        append = false;
+    if (stat(path, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > MANAGER_LOG_MAX_SIZE) {
+        // The asynchronous server writer may already have appended this attempt.
+        // Keep one generation so the manager can recover those lines.
+        rename(path, (std::string(path) + ".1").c_str());
     }
 
-    s_manager_log = fopen(path, append ? "a" : "w");
+    s_manager_log = fopen(path, "a");
     return s_manager_log != nullptr;
 }
 
@@ -462,7 +494,8 @@ static void open_manager_log(const char *manager_path) {
     // thrown away by the second. Started over when it grows past a sane size instead.
     const char *chosen = nullptr;
     for (int i = 0; i < 2 && chosen == nullptr; i++) {
-        chosen = open_log(candidates[i], true) ? candidates[i] : nullptr;
+        // Keep this order in sync with ServerLogFile, including on first use.
+        chosen = open_log(candidates[i]) ? candidates[i] : nullptr;
     }
     if (s_manager_log == nullptr) {
         perrorf("warn: no writable place for the starter's log in %s\n", dir);
@@ -474,12 +507,45 @@ static void open_manager_log(const char *manager_path) {
     }
 }
 
+// A host ADB command runs outside the manager's generation and watchdog guards.
+// Advertise its launch until the parent finishes watching the child. The lock
+// is scoped to this installed binary, needs no writable storage and is dropped
+// by exec in the child and by exit (including a crash) in the parent.
+static bool another_adb_starter() {
+    int fd = open("/proc/self/exe", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return false;
+    if (flock(fd, LOCK_EX | LOCK_NB) == 0) {
+        // Intentionally keep the descriptor until exit.
+        return false;
+    }
+    // Permission errors and filesystems without flock retain the original path.
+    bool busy = errno == EWOULDBLOCK;
+    close(fd);
+    return busy;
+}
+
 int main(int argc, char *argv[]) {
+    const long long entered = uptime_ms();
+    struct timespec wall{};
+    clock_gettime(CLOCK_REALTIME, &wall);
+    snprintf(s_attempt, sizeof(s_attempt), "[%lld-%d]",
+             wall.tv_sec * 1000LL + wall.tv_nsec / 1000000, getpid());
+    const uid_t uid = getuid();
     std::string apk_path;
+    bool join_if_busy = false;
     for (int i = 0; i < argc; ++i) {
         if (strncmp(argv[i], "--apk=", 6) == 0) {
             apk_path = argv[i] + 6;
+        } else if (strcmp(argv[i], "--join-if-busy") == 0) {
+            join_if_busy = true;
         }
+    }
+
+    // Only the manager's automatic ADB launches opt into joining. A manual
+    // restart still replaces the server. Do not write a second log divider.
+    if (uid == 2000 && another_adb_starter() && join_if_busy) {
+        info("info: another ADB starter is in progress\n");
+        return EXIT_SUCCESS;
     }
 
     // Before anything can fail, so that the uid guard below and the apk path above are both
@@ -489,11 +555,16 @@ int main(int argc, char *argv[]) {
         ssize_t length = readlink("/proc/self/exe", self, sizeof(self) - 1);
         if (length > 0) {
             self[length] = '\0';
-            open_manager_log(self);
+            // Keep the original mount namespace for root and system logging.
+            if (uid == 2000 && atexit(flush_deferred_log) == 0) {
+                strcpy(s_deferred_path, self);
+            } else {
+                open_manager_log(self);
+            }
         }
     }
 
-    uid_t uid = getuid();
+
     // 1000 as well: the system uid is what the device exploits that start this server
     // without root or adb give it, and refusing it here is what made "Start (system)"
     // report success while the server quietly exited with EXIT_FATAL_UID.
@@ -541,6 +612,7 @@ int main(int argc, char *argv[]) {
     printf("info: checking for existing server processes...\n");
     fflush(stdout);
 
+    const long long scanning = uptime_ms();
     s_killed_count = 0;
     foreach_proc([](pid_t pid) {
         if (pid == getpid()) return;
@@ -565,6 +637,7 @@ int main(int argc, char *argv[]) {
         }
     });
 
+    const long long scanned = uptime_ms();
     if (s_killed_count == 0) {
         printf("info: no existing server process running\n");
     } else {
@@ -608,6 +681,6 @@ int main(int argc, char *argv[]) {
     }
 
     info("info: starting server...\n");
-    LOGD("start_server");
+    LOGI("native starter uptime=%lld entered=%lld scanMs=%lld", uptime_ms(), entered, scanned - scanning);
     start_server(apk_path.c_str(), SERVER_CLASS_PATH, SERVER_NAME);
 }

@@ -29,6 +29,7 @@ class ShizukuApplication : Application() {
     companion object {
 
         init {
+            BootTimeline.phase("manager init")
             logd("ShizukuApplication", "init")
 
             Shell.setDefaultBuilder(Shell.Builder.create().setFlags(Shell.FLAG_REDIRECT_STDERR))
@@ -46,6 +47,11 @@ class ShizukuApplication : Application() {
         lateinit var appContext: Context
             private set
 
+    }
+
+    internal fun prepareLogDirectories() {
+        runCatching { getExternalFilesDir(null)?.mkdirs() }
+        runCatching { getExternalMediaDirs()?.firstOrNull()?.mkdirs() }
     }
 
     private fun init(context: Context) {
@@ -66,8 +72,9 @@ class ShizukuApplication : Application() {
         // paths exist before anything tries to write to them. Without this a start that
         // failed had nowhere to leave its account of itself. The media directory matters
         // most, since that is the one another app's process is allowed to write.
-        runCatching { getExternalFilesDir(null)?.mkdirs() }
-        runCatching { getExternalMediaDirs()?.firstOrNull()?.mkdirs() }
+        // Emulated external storage is not available during Direct Boot. Avoid
+        // synchronously asking vold to prepare both paths on the receiver's thread.
+        if (context.isUserUnlockedCompat()) prepareLogDirectories()
         // The preference is the source of truth, so re-apply it to the boot receiver here:
         // installs from before this read the component back and can be stuck disabled with
         // start on boot switched on.
@@ -173,6 +180,7 @@ class ShizukuApplication : Application() {
         appContext = applicationContext
         if (isDhizukuUserServiceProcess()) return
         recordCrashes()
+        BootTimeline.phase("manager onCreate")
         init(this)
     }
 

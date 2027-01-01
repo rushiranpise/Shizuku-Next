@@ -60,6 +60,7 @@ object ShizukuReceiverStarter {
     /** Root starts probe a shell and may wait for adbd to come back; never on the caller's thread. */
     private val rootScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val probeGeneration = AtomicLong()
+    @Volatile private var automaticAdbGeneration = -1L
     @Volatile private var rootProbeSince: Long? = null
     @Volatile private var joinedAfterUnlock = false
     internal val probingRoot get() = rootProbeSince != null
@@ -75,8 +76,9 @@ object ShizukuReceiverStarter {
 
     // Opening a port and checking Root can both finish after Stop or a replacement.
     @Synchronized
-    internal fun beginRequest(root: Boolean = false): Long {
+    internal fun beginRequest(root: Boolean = false, automaticAdb: Boolean = false): Long {
         val generation = probeGeneration.incrementAndGet()
+        automaticAdbGeneration = if (automaticAdb && !root) generation else -1L
         rootProbeSince = if (root) SystemClock.elapsedRealtime() else null
         joinedAfterUnlock = false
         // A new permitted request supersedes a stop kept for a root server not up yet.
@@ -94,8 +96,11 @@ object ShizukuReceiverStarter {
     @Synchronized
     internal fun beginWatchdogStart(): Long? {
         if (AdbStartRun.startInProgress() || ShizukuSettings.getManuallyStopped()) return null
-        return beginRequest()
+        return beginRequest(automaticAdb = true)
     }
+
+    internal fun mayJoinAdbStarter(generation: Long): Boolean =
+        generation > 0 && generation == automaticAdbGeneration && isCurrentRequest(generation)
 
     @Synchronized
     internal fun cancelRequest() {
@@ -203,6 +208,7 @@ object ShizukuReceiverStarter {
         reason: String = "unspecified",
         replaceInFlight: Boolean = false
     ) {
+        BootTimeline.phase("start request method=$startMethod")
         // Who asked, written down for every request: a server replaced out of the blue has no
         // other trace of what replaced it.
         Diag.info(
@@ -234,7 +240,10 @@ object ShizukuReceiverStarter {
         val userUnlocked = context.isUserUnlockedCompat()
         // A USB start has the classic port to reach or it has nothing: the port that is
         // already there is what makes it a locked start rather than one waiting for a cable.
-        val canStartLocked = canStartBeforeUnlock(startMethod, EnvironmentUtils.getAdbTcpPort() > 0)
+        val canStartLocked = !userUnlocked && canStartBeforeUnlock(
+            startMethod,
+            classicPortOpen = startMethod == ShizukuSettings.StartMethod.USB && EnvironmentUtils.getAdbTcpPort() > 0
+        )
         val decision: StartDecision
         // Reserve the probe before returning to the caller. The Binder grace starts at dispatch.
         val generation = synchronized(this) {
@@ -271,9 +280,13 @@ object ShizukuReceiverStarter {
                     return
                 }
                 StartDecision.START, StartDecision.START_LOCKED ->
-                    beginRequest(root = startMethod == ShizukuSettings.StartMethod.ROOT)
+                    beginRequest(
+                        root = startMethod == ShizukuSettings.StartMethod.ROOT,
+                        automaticAdb = !userInitiated && !replaceInFlight
+                    )
             }
         }
+        BootTimeline.phase("start accepted method=$startMethod")
         val lockedStart = decision == StartDecision.START_LOCKED
 
         // A start somebody tapped, or one following a completed pairing, gets past a start in
@@ -429,9 +442,6 @@ object ShizukuReceiverStarter {
             return
         }
 
-        val hasWifi = EnvironmentUtils.isWifiConnected()
-        val television = EnvironmentUtils.isTelevision()
-
         // A wireless start needs a network the system turns wireless debugging back off
         // without one, so discovery can never find a port. Only fail the start the user
         // asked for, though: an unattended one (boot, watchdog) must keep trying instead,
@@ -449,7 +459,11 @@ object ShizukuReceiverStarter {
         val withoutNetwork = startMethod == ShizukuSettings.StartMethod.WIRELESS_NO_NETWORK
         val wirelessStart = startMethod == ShizukuSettings.StartMethod.WIRELESS || withoutNetwork
         val needsNetwork = wirelessStart && EnvironmentUtils.isWifiRequired(forceWireless = withoutNetwork)
-        if (userInitiated && needsNetwork && !hasWifi && !television) {
+        // The worker owns the network constraint for unattended, unlocked starts.
+        val immediate = userInitiated || !ShizukuSettings.getWaitForWifi()
+        val missingWifi = needsNetwork && (userInitiated || (lockedStart && !immediate)) &&
+            !EnvironmentUtils.isWifiConnected() && !EnvironmentUtils.isTelevision()
+        if (userInitiated && missingWifi) {
             StartStatusReporter.failed(
                 context.getString(R.string.start_failed_wifi_required),
                 StartFailureKind.WIFI
@@ -457,16 +471,12 @@ object ShizukuReceiverStarter {
             return
         }
 
-        // User-initiated starts never wait for Wi-Fi; unattended background restarts
-        // honour the "wait for Wi-Fi" setting.
-        val immediate = userInitiated || !ShizukuSettings.getWaitForWifi()
-
         if (lockedStart) {
             // The service does not wait for a network the way the queued work does: it makes one
             // attempt. So a start that needs Wi-Fi, has none yet and is meant to wait for it is
             // left for the unlock, where the queued work's own constraint takes over. Wi-Fi
             // routinely associates a few seconds after the boot that started this.
-            if (needsNetwork && !immediate && !hasWifi && !television) {
+            if (missingWifi) {
                 StartStatusReporter.clear()
                 Diag.info(
                     AppConstants.TAG,
@@ -722,6 +732,7 @@ object ShizukuReceiverStarter {
                     ShizukuStateMachine.set(ShizukuStateMachine.State.STARTING)
                     endRootProbe(generation)
                     val deadline = SystemClock.elapsedRealtime() + ShizukuStateMachine.STARTING_GRACE_MS
+                    BootTimeline.phase("root starter dispatch")
                     val result = Shell.cmd(Starter.internalCommand).exec()
                     check(result.isSuccess) { "Root starter failed" }
                     pid = result.out.firstNotNullOfOrNull {

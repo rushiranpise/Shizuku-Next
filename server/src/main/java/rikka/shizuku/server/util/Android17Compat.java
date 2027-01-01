@@ -2,8 +2,6 @@ package rikka.shizuku.server.util;
 
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
-import android.os.IBinder;
-import android.os.ServiceManager;
 import android.util.Log;
 
 import java.lang.reflect.InvocationTargetException;
@@ -42,55 +40,11 @@ public class Android17Compat {
     /** What the platform records as the caller of a permission change made from here. */
     private static final String CALLER = "shizuku";
 
-    private static volatile Object sPackageManager;
-    private static volatile boolean sPackageManagerFailed;
-
-    private static volatile Object sPermissionManager;
-    private static volatile boolean sPermissionManagerFailed;
-
-    private static Object packageManager() {
-        if (sPackageManager == null && !sPackageManagerFailed) {
-            synchronized (Android17Compat.class) {
-                if (sPackageManager == null && !sPackageManagerFailed) {
-                    try {
-                        IBinder binder = ServiceManager.getService("package");
-                        Class<?> stub = Class.forName("android.content.pm.IPackageManager$Stub");
-                        sPackageManager = stub.getDeclaredMethod("asInterface", IBinder.class)
-                                .invoke(null, binder);
-                    } catch (Throwable tr) {
-                        sPackageManagerFailed = true;
-                        Log.w(TAG, "no package manager to fall back on", tr);
-                    }
-                }
-            }
-        }
-        return sPackageManager;
-    }
-
-    private static Object permissionManager() {
-        if (sPermissionManager == null && !sPermissionManagerFailed) {
-            synchronized (Android17Compat.class) {
-                if (sPermissionManager == null && !sPermissionManagerFailed) {
-                    try {
-                        IBinder binder = ServiceManager.getService("permissionmgr");
-                        Class<?> stub = Class.forName("android.permission.IPermissionManager$Stub");
-                        sPermissionManager = stub.getDeclaredMethod("asInterface", IBinder.class)
-                                .invoke(null, binder);
-                    } catch (Throwable tr) {
-                        sPermissionManagerFailed = true;
-                        Log.w(TAG, "no permission manager to fall back on", tr);
-                    }
-                }
-            }
-        }
-        return sPermissionManager;
-    }
-
     public static PackageInfo getPackageInfo(String packageName, long flags, int userId) {
         try {
             return PackageManagerApis.getPackageInfoNoThrow(packageName, flags, userId);
         } catch (NoSuchMethodError e) {
-            Object pm = packageManager();
+            Object pm = CompatServices.PACKAGES.get();
             if (pm != null) {
                 for (Method method : overloads(pm, "getPackageInfo")) {
                     Invocation outcome = invokeFirst(method, pm,
@@ -111,7 +65,7 @@ public class Android17Compat {
         try {
             return PackageManagerApis.getApplicationInfoNoThrow(packageName, flags, userId);
         } catch (NoSuchMethodError e) {
-            Object pm = packageManager();
+            Object pm = CompatServices.PACKAGES.get();
             if (pm != null) {
                 for (Method method : overloads(pm, "getApplicationInfo")) {
                     Invocation outcome = invokeFirst(method, pm,
@@ -139,7 +93,7 @@ public class Android17Compat {
         try {
             return PermissionManagerApis.checkPermission(permissionName, packageName, userId);
         } catch (NoSuchMethodError e) {
-            Object pm = permissionManager();
+            Object pm = CompatServices.PERMISSIONS.get();
             if (pm == null) return android.content.pm.PackageManager.PERMISSION_DENIED;
 
             for (Method method : overloads(pm, "checkPermission")) {
@@ -162,7 +116,7 @@ public class Android17Compat {
         try {
             return PermissionManagerApis.checkPermission(permissionName, uid);
         } catch (NoSuchMethodError e) {
-            Object pm = permissionManager();
+            Object pm = CompatServices.PERMISSIONS.get();
             if (pm == null) return android.content.pm.PackageManager.PERMISSION_DENIED;
 
             // The permission manager spells this one checkPermission(permission, deviceId, uid)
@@ -177,7 +131,7 @@ public class Android17Compat {
                 }
             }
 
-            Object npm = packageManager();
+            Object npm = CompatServices.PACKAGES.get();
             if (npm != null) {
                 for (Method method : overloads(npm, "checkUidPermission")) {
                     Invocation outcome = invokeFirst(method, npm,
@@ -202,7 +156,7 @@ public class Android17Compat {
             PermissionManagerApis.grantRuntimePermission(packageName, permissionName, userId);
             return true;
         } catch (NoSuchMethodError e) {
-            Object pm = permissionManager();
+            Object pm = CompatServices.PERMISSIONS.get();
             if (pm == null) return false;
 
             for (Method method : overloads(pm, "grantRuntimePermission")) {
@@ -232,7 +186,7 @@ public class Android17Compat {
             PermissionManagerApis.revokeRuntimePermission(packageName, permissionName, userId);
             return true;
         } catch (NoSuchMethodError e) {
-            Object pm = permissionManager();
+            Object pm = CompatServices.PERMISSIONS.get();
             if (pm == null) return false;
 
             for (Method method : overloads(pm, "revokeRuntimePermission")) {

@@ -17,6 +17,17 @@
 
 -keepnames class moe.shizuku.api.BinderContainer
 
+# Room creates this database by name during WorkManager initialization.
+# A cold start after unlock runs this provider before Application.onCreate.
+-keep class androidx.work.impl.WorkDatabase_Impl {
+    public <init>();
+}
+
+# WorkerFactory also constructs persisted workers by name after a reboot.
+-keep class moe.shizuku.manager.worker.** extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+
 # The manager reads hidden-compat's binders by name on Android 17, so the class and its
 # fields must keep their names. SystemServiceBinder.get() is called by name as well.
 -keep class rikka.hidden.compat.Services { *; }

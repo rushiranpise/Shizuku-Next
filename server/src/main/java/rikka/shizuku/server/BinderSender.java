@@ -12,8 +12,6 @@ import android.os.Build;
 import android.os.RemoteException;
 import android.text.TextUtils;
 
-import androidx.annotation.RequiresApi;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,6 +22,7 @@ import rikka.shizuku.server.util.Android17Compat;
 import rikka.hidden.compat.adapter.ProcessObserverAdapter;
 import rikka.hidden.compat.adapter.UidObserverAdapter;
 import rikka.shizuku.server.util.Logger;
+import rikka.shizuku.server.util.UserHandleCompat;
 
 public class BinderSender {
 
@@ -79,7 +78,6 @@ public class BinderSender {
         }
     }
 
-    @RequiresApi(api = Build.VERSION_CODES.N)
     private static class UidObserver extends UidObserverAdapter {
 
         private static final List<Integer> UID_LIST = new ArrayList<>();
@@ -139,6 +137,17 @@ public class BinderSender {
     }
 
     private static void sendBinder(int uid, int pid) throws RemoteException {
+        if (!sShizukuService.observeUid(uid)) return;
+        checkPackages(uid, pid, false);
+    }
+
+    static void replay(int uid) throws RemoteException {
+        // A PID from the original callback may have been recycled during the retries.
+        checkPackages(uid, -1, true);
+    }
+
+    private static void checkPackages(int uid, int pid, boolean replay) throws RemoteException {
+        int userId = UserHandleCompat.getUserId(uid);
         List<String> packages = PackageManagerApis.getPackagesForUidNoThrow(uid);
         if (packages.isEmpty())
             return;
@@ -146,13 +155,19 @@ public class BinderSender {
         LOGGER.d("sendBinder to uid %d: packages=%s", uid, TextUtils.join(", ", packages));
         ServerLog.mark("sendBinder to uid " + uid + ", pid " + pid);
 
-        int userId = uid / 100000;
         for (String packageName : packages) {
             PackageInfo pi = Android17Compat.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS, userId);
-            if (pi == null || pi.requestedPermissions == null)
+            if (pi == null || pi.applicationInfo == null || pi.applicationInfo.uid != uid
+                    || !packageName.equals(pi.packageName) || pi.requestedPermissions == null)
                 continue;
 
-            if (ArraysKt.contains(pi.requestedPermissions, PERMISSION_MANAGER)) {
+            boolean manager = ArraysKt.contains(pi.requestedPermissions, PERMISSION_MANAGER);
+            if (!manager && !ArraysKt.contains(pi.requestedPermissions, PERMISSION)) continue;
+            if (replay && (!ShizukuService.isAppRunning(packageName, userId, false)
+                    || sShizukuService.getClientManager().findClients(uid).stream()
+                    .anyMatch(client -> packageName.equals(client.packageName)))) continue;
+
+            if (manager) {
                 boolean granted;
                 if (pid == -1)
                     granted = Android17Compat.checkPermission(PERMISSION_MANAGER, uid) == PackageManager.PERMISSION_GRANTED;
@@ -163,9 +178,10 @@ public class BinderSender {
                     ShizukuService.sendBinderToManager(sShizukuService, userId);
                     return;
                 }
-            } else if (ArraysKt.contains(pi.requestedPermissions, PERMISSION)) {
+            } else {
+                sShizukuService.verifyObservedClient(uid, packageName);
                 ShizukuService.sendBinderToUserApp(sShizukuService, packageName, userId);
-                return;
+                if (!replay) return;
             }
         }
     }

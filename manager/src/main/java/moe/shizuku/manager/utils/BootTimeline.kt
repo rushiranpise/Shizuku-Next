@@ -17,6 +17,14 @@ import java.util.Locale
  */
 object BootTimeline {
 
+    fun phase(name: String) {
+        android.util.Log.i(
+            "ShizukuStartup",
+            "$name uptime=${SystemClock.uptimeMillis()} cpu=${SystemClock.currentThreadTimeMillis()}" +
+                " pid=${android.os.Process.myPid()} tid=${android.os.Process.myTid()}"
+        )
+    }
+
     /** Past this the phone is no longer "just booted", whatever this process has or has not seen. */
     private const val WINDOW_MS = 10 * 60 * 1000L
 

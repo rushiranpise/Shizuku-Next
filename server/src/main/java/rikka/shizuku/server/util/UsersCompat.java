@@ -1,8 +1,6 @@
 package rikka.shizuku.server.util;
 
 import android.content.pm.UserInfo;
-import android.os.IBinder;
-import android.os.ServiceManager;
 import android.util.Log;
 
 import java.lang.reflect.InvocationTargetException;
@@ -48,29 +46,7 @@ public final class UsersCompat {
     private static final Object[] THREE_BOOLEANS = {true, true, true};
     private static final Object[] ONE_BOOLEAN = {true};
 
-    private static volatile Object sUserManager;
-    private static volatile boolean sUserManagerFailed;
-
     private UsersCompat() {
-    }
-
-    private static Object userManager() {
-        if (sUserManager == null && !sUserManagerFailed) {
-            synchronized (UsersCompat.class) {
-                if (sUserManager == null && !sUserManagerFailed) {
-                    try {
-                        IBinder binder = ServiceManager.getService("user");
-                        Class<?> stub = Class.forName("android.os.IUserManager$Stub");
-                        sUserManager = stub.getDeclaredMethod("asInterface", IBinder.class)
-                                .invoke(null, binder);
-                    } catch (Throwable tr) {
-                        sUserManagerFailed = true;
-                        Log.w(TAG, "no user manager to ask", tr);
-                    }
-                }
-            }
-        }
-        return sUserManager;
     }
 
     /**
@@ -81,7 +57,7 @@ public final class UsersCompat {
      * iterating users would then list nothing at all.
      */
     public static Collection<Integer> getUserIdsNoThrow() {
-        Object um = userManager();
+        Object um = CompatServices.USERS.get();
         if (um == null) {
             return Collections.singletonList(0);
         }
@@ -125,26 +101,12 @@ public final class UsersCompat {
      * know which of the two it is looking at.
      */
     public static Boolean isUserUnlocked(int userId) {
-        Object um = userManager();
+        Object um = CompatServices.USERS.get();
         if (um == null) {
             return null;
         }
         try {
-            // The object `IUserManager$Stub.asInterface` returns is a package-private proxy, and
-            // a public method declared on one is not callable from here: reflection refuses it
-            // with an access error, which the catch below would report as "cannot tell". The
-            // interface the proxy implements is public, so the method is looked up there when
-            // the platform has it, and the proxy class remains the fallback.
-            Class<?> owner = um.getClass();
-            try {
-                Class<?> iface = Class.forName("android.os.IUserManager");
-                if (iface.isInstance(um)) {
-                    owner = iface;
-                }
-            } catch (Throwable ignored) {
-                // No such interface on this platform: nothing to prefer over the proxy class.
-            }
-            Method method = owner.getMethod("isUserUnlocked", int.class);
+            Method method = userManagerInterface(um).getMethod("isUserUnlocked", int.class);
             Object result = method.invoke(um, userId);
             return result instanceof Boolean ? (Boolean) result : null;
         } catch (Throwable tr) {
@@ -153,10 +115,19 @@ public final class UsersCompat {
         }
     }
 
-    /** Every overload of [name], whatever its parameters: the shapes are tried, not guessed. */
+    /** The binder proxy may be package-private even though its interface is public. */
+    private static Class<?> userManagerInterface(Object target) {
+        try {
+            Class<?> iface = Class.forName("android.os.IUserManager");
+            if (iface.isInstance(target)) return iface;
+        } catch (ClassNotFoundException ignored) {
+        }
+        return target.getClass();
+    }
+
     private static List<Method> overloads(Object target, String name) {
         List<Method> found = new ArrayList<>();
-        for (Method method : target.getClass().getMethods()) {
+        for (Method method : userManagerInterface(target).getMethods()) {
             if (name.equals(method.getName())) {
                 found.add(method);
             }

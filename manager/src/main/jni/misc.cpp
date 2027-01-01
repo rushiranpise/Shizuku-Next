@@ -6,6 +6,7 @@
 #include <fcntl.h>
 #include <cstdio>
 #include <cstring>
+#include <string_view>
 #include <cstdlib>
 #include <sched.h>
 #include <cctype>
@@ -35,6 +36,36 @@ int get_proc_name(int pid, char *name, size_t size) {
     return 0;
 }
 
+namespace {
+// Android rewrites argv[0] after app_process starts. Before that happens,
+// match an actual VM argument, never a shell command mentioning the daemon.
+constexpr bool server_command(std::string_view args, std::string_view target = "shizuku_server") {
+    auto end = args.find('\0');
+    auto program = args.substr(0, end);
+    auto slash = program.rfind('/');
+    if (slash != std::string_view::npos) program.remove_prefix(slash + 1);
+    if (program == target || program == "shizuku_server") return true;
+    constexpr std::string_view runtime = "app_process";
+    if (program.substr(0, runtime.size()) != runtime) return false;
+    while (end != std::string_view::npos) {
+        args.remove_prefix(end + 1);
+        end = args.find('\0');
+        auto arg = args.substr(0, end);
+        if (arg == "--nice-name=shizuku_server" ||
+            arg == "rikka.shizuku.server.ShizukuService") return true;
+    }
+    return false;
+}
+
+using namespace std::string_view_literals;
+static_assert(server_command("shizuku_server\0\0"sv));
+static_assert(server_command("/system/bin/app_process64\0/system/bin\0--nice-name=shizuku_server\0"sv));
+static_assert(server_command("app_process\0/system/bin\0rikka.shizuku.server.ShizukuService\0"sv));
+static_assert(!server_command("sh\0-c\0pidof shizuku_server\0"sv));
+static_assert(!server_command("pidof\0shizuku_server\0"sv));
+static_assert(!server_command("app_process32\0--nice-name=shizuku_server_helper\0"sv));
+} // namespace
+
 // Identify a running Shizuku server process using several /proc vectors, so a
 // stale server started by any path (starter, root, adb) can be cleaned up.
 int is_shizuku_server(int pid, const char *target_name) {
@@ -42,6 +73,7 @@ int is_shizuku_server(int pid, const char *target_name) {
 
     char buf[4096];
 
+    bool comm_read = false;
     // 1. /proc/<pid>/comm (kernel thread name, truncated to 15 chars)
     snprintf(buf, sizeof(buf), "/proc/%d/comm", pid);
     int fd = open(buf, O_RDONLY);
@@ -50,6 +82,7 @@ int is_shizuku_server(int pid, const char *target_name) {
         close(fd);
         if (n > 0) {
             trim(buf);
+            comm_read = buf[0] != 0;
             if (strcmp(buf, "shizuku_server") == 0 ||
                 strcmp(buf, "shizuku_serve") == 0 ||
                 (target_name && strcmp(buf, target_name) == 0)) {
@@ -64,19 +97,13 @@ int is_shizuku_server(int pid, const char *target_name) {
     if (fd != -1) {
         ssize_t n = read(fd, buf, sizeof(buf) - 1);
         close(fd);
-        if (n > 0) {
-            buf[n] = '\0';
-            for (ssize_t i = 0; i < n; ++i) {
-                if (buf[i] == '\0') buf[i] = ' ';
-            }
-            if (strstr(buf, "rikka.shizuku.server.ShizukuService") != nullptr ||
-                strstr(buf, "--nice-name=shizuku_server") != nullptr ||
-                strstr(buf, "shizuku_server") != nullptr ||
-                (target_name && strstr(buf, target_name) != nullptr)) {
-                return 1;
-            }
-        }
+        if (n > 0 && server_command({buf, static_cast<size_t>(n)},
+                                    target_name ? target_name : "shizuku_server")) return 1;
     }
+
+    // stat exposes the same task name as comm. Only pay for a third
+    // open/read/close on kernels where comm could not be read.
+    if (comm_read) return 0;
 
     // 3. /proc/<pid>/stat (comm inside parentheses)
     snprintf(buf, sizeof(buf), "/proc/%d/stat", pid);

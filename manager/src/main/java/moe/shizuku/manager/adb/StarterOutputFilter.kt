@@ -8,7 +8,10 @@ package moe.shizuku.manager.adb
  * running, and whether it killed one. Only the lines that say so are kept, because the rest is
  * progress chatter and the log is read by people.
  */
+internal const val STARTER_BUSY = "info: another ADB starter is in progress"
+
 private val KEPT_MARKERS = listOf(
+    STARTER_BUSY,
     "found active server process",
     "killed process",
     "shizuku_server pid is",
@@ -33,6 +36,8 @@ internal class StarterLineBuffer(
     private val onLine: (String) -> Unit
 ) {
     private val pending = StringBuilder()
+    var busy = false
+        private set
 
     fun append(chunk: String) {
         pending.append(chunk)
@@ -54,6 +59,7 @@ internal class StarterLineBuffer(
 
     private fun accept(line: String) {
         val text = line.trim()
+        if (text == STARTER_BUSY) busy = true
         text.substringAfter("shizuku_server pid is ", "")
             .trim()
             .toIntOrNull()

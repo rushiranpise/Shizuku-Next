@@ -86,7 +86,8 @@ public final class InstalledPackagesCompat {
 
     @SuppressWarnings("unchecked")
     private static List<PackageInfo> viaHiddenService(long flags, int userId) throws ReflectiveOperationException {
-        Object packageManager = getPackageManager();
+        Object packageManager = CompatServices.PACKAGES.get();
+        if (packageManager == null) throw new IllegalStateException("Package manager unavailable");
         Class<?> owner = packageManagerInterface(packageManager);
         Method method;
         Object result;
@@ -126,14 +127,6 @@ public final class InstalledPackagesCompat {
         } catch (ClassNotFoundException ignored) {
         }
         return packageManager.getClass();
-    }
-
-    private static Object getPackageManager() throws ReflectiveOperationException {
-        Class<?> servicesClass = Class.forName("rikka.hidden.compat.Services");
-        var field = servicesClass.getDeclaredField("packageManager");
-        field.setAccessible(true);
-        Object service = field.get(null);
-        return service.getClass().getMethod("get").invoke(service);
     }
 
     /** The package manager of the Application this process has, or null when it has none. */

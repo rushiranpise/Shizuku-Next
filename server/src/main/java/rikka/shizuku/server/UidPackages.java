@@ -31,6 +31,29 @@ import java.util.Set;
  */
 public final class UidPackages {
 
+    /** Only a live packages-for-UID result may activate a saved UID-scoped decision. */
+    static boolean sameOwner(List<String> saved, List<String> current) {
+        return !Collections.disjoint(saved, current);
+    }
+
+    @Nullable
+    static ShizukuConfig.PackageEntry ownedEntry(@Nullable ShizukuConfig.PackageEntry entry,
+                                                 List<String> current) {
+        return entry != null && sameOwner(entry.packages, current) ? entry : null;
+    }
+
+    /** Both sources must name a new owner and neither may still name a saved package. */
+    public static boolean reassigned(List<String> saved, @Nullable String[] lookup,
+                                     @Nullable List<String> installed) {
+        if (lookup == null || installed == null || installed.isEmpty()) return false;
+        for (String name : lookup) {
+            if (name != null && installed.contains(name)) {
+                return Collections.disjoint(saved, of(lookup, installed));
+            }
+        }
+        return false;
+    }
+
     private UidPackages() {
     }
 
