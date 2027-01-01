@@ -16,7 +16,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.AdbClient
@@ -72,6 +74,21 @@ class StartProgress(val generation: Long = 0L) {
     }
 }
 
+// A busy response is not a successful start. Only a live Binder confirms
+// the peer's handoff. Retry once without the advisory lock if it never came.
+internal suspend fun dispatchAdbStarter(
+    allowJoin: Boolean,
+    send: suspend (joinIfBusy: Boolean) -> Boolean,
+    awaitPeer: suspend () -> Boolean,
+    stillRequested: () -> Boolean
+) {
+    val busy = send(allowJoin)
+    if (!allowJoin || !busy || awaitPeer()) return
+    currentCoroutineContext().ensureActive()
+    if (!stillRequested()) throw CancellationException("ADB start cancelled or replaced")
+    send(false)
+}
+
 object AdbStarter {
     /**
      * @param progress told when the starter is about to be sent, so that a failure before that
@@ -94,7 +111,7 @@ object AdbStarter {
     ) {
         BootTimeline.phase("adb start")
         val track = progress ?: StartProgress(generation)
-        suspend fun AdbClient.runCommand(cmd: String) {
+        fun AdbClient.runCommand(cmd: String): Boolean {
             if (log != null) {
                 val lines = StarterLineBuffer(onPid = track::markServerPid) {}
                 command(cmd) {
@@ -103,7 +120,7 @@ object AdbStarter {
                     lines.append(text)
                 }
                 lines.flush()
-                return
+                return lines.busy
             }
             // A start with no screen has nowhere to show the starter's output, which used to
             // discard the only account of what it found and whether it killed a server. The
@@ -112,6 +129,7 @@ object AdbStarter {
             val lines = StarterLineBuffer(onPid = track::markServerPid) { Diag.info(TAG, "Starter: $it") }
             command(cmd) { lines.append(String(it)) }
             lines.flush()
+            return lines.busy
         }
 
         // adb_wifi_enabled is not reset here: AdbStartRun turns wireless debugging off
@@ -193,9 +211,29 @@ object AdbStarter {
                 // replacement runs one of its own, and the second one kills the first's server.
                 currentCoroutineContext().ensureActive()
                 BootTimeline.phase("adb transport ready")
-                track.markStarterSent()
-                BootTimeline.phase("adb starter dispatch")
-                client.runCommand("shell:${Starter.internalCommand}")
+                dispatchAdbStarter(
+                    allowJoin = ShizukuReceiverStarter.mayJoinAdbStarter(track.generation),
+                    send = { join ->
+                        track.markStarterSent()
+                        BootTimeline.phase("adb starter dispatch")
+                        val option = if (join) " --join-if-busy" else ""
+                        client.runCommand("shell:${Starter.internalCommand}$option")
+                    },
+                    awaitPeer = {
+                        // Only a collision waits. A dead starter, a stalled boot or an
+                        // unrelated lock must not suppress recovery indefinitely.
+                        withTimeoutOrNull(10_000L) {
+                            ShizukuStateMachine.asFlow().first { it == ShizukuStateMachine.State.RUNNING }
+                        }
+                        val alive = ShizukuStateMachine.update() == ShizukuStateMachine.State.RUNNING
+                        Diag.info(TAG, if (alive) "Joined existing ADB start" else "No Binder from peer, retrying ADB start")
+                        alive
+                    },
+                    stillRequested = {
+                        ShizukuReceiverStarter.mayJoinAdbStarter(track.generation) &&
+                            !ShizukuSettings.getManuallyStopped()
+                    }
+                )
             }
 
             // Remember which transport launched the server so the home status

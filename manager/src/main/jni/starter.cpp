@@ -6,6 +6,7 @@
 #include <ctime>
 #include <cstring>
 #include <libgen.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <sys/system_properties.h>
 #include <sys/wait.h>
@@ -506,6 +507,23 @@ static void open_manager_log(const char *manager_path) {
     }
 }
 
+// A host ADB command runs outside the manager's generation and watchdog guards.
+// Advertise its launch until the parent finishes watching the child. The lock
+// is scoped to this installed binary, needs no writable storage and is dropped
+// by exec in the child and by exit (including a crash) in the parent.
+static bool another_adb_starter() {
+    int fd = open("/proc/self/exe", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return false;
+    if (flock(fd, LOCK_EX | LOCK_NB) == 0) {
+        // Intentionally keep the descriptor until exit.
+        return false;
+    }
+    // Permission errors and filesystems without flock retain the original path.
+    bool busy = errno == EWOULDBLOCK;
+    close(fd);
+    return busy;
+}
+
 int main(int argc, char *argv[]) {
     const long long entered = uptime_ms();
     struct timespec wall{};
@@ -514,10 +532,20 @@ int main(int argc, char *argv[]) {
              wall.tv_sec * 1000LL + wall.tv_nsec / 1000000, getpid());
     const uid_t uid = getuid();
     std::string apk_path;
+    bool join_if_busy = false;
     for (int i = 0; i < argc; ++i) {
         if (strncmp(argv[i], "--apk=", 6) == 0) {
             apk_path = argv[i] + 6;
+        } else if (strcmp(argv[i], "--join-if-busy") == 0) {
+            join_if_busy = true;
         }
+    }
+
+    // Only the manager's automatic ADB launches opt into joining. A manual
+    // restart still replaces the server. Do not write a second log divider.
+    if (uid == 2000 && another_adb_starter() && join_if_busy) {
+        info("info: another ADB starter is in progress\n");
+        return EXIT_SUCCESS;
     }
 
     // Before anything can fail, so that the uid guard below and the apk path above are both

@@ -27,6 +27,14 @@ must have distinct user service records.
 
 ## Reading the timeline
 
+An automatic ADB request can race a host command outside the manager's
+process. The shell starter takes a nonblocking advisory lock on its own
+executable during launch. Only automatic requests use `--join-if-busy` and
+wait for the other starter's Binder on contention. After 10 seconds without
+a live Binder the manager can retry once if the request is still current.
+Explicit restarts and devices without lock support keep the usual behavior.
+Root and system starts do not participate.
+
 Use the manager's starter log and compare uptime values from the same
 boot. Match the server PID and user ID before comparing phases. Repeated
 boots can reuse a PID. Some detailed markers are build dependent.

@@ -59,6 +59,7 @@ object ShizukuReceiverStarter {
     /** Root starts probe a shell and may wait for adbd to come back; never on the caller's thread. */
     private val rootScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val probeGeneration = AtomicLong()
+    @Volatile private var automaticAdbGeneration = -1L
     @Volatile private var rootProbeSince: Long? = null
     @Volatile private var joinedAfterUnlock = false
     internal val probingRoot get() = rootProbeSince != null
@@ -74,8 +75,9 @@ object ShizukuReceiverStarter {
 
     // Opening a port and checking Root can both finish after Stop or a replacement.
     @Synchronized
-    internal fun beginRequest(root: Boolean = false): Long {
+    internal fun beginRequest(root: Boolean = false, automaticAdb: Boolean = false): Long {
         val generation = probeGeneration.incrementAndGet()
+        automaticAdbGeneration = if (automaticAdb && !root) generation else -1L
         rootProbeSince = if (root) SystemClock.elapsedRealtime() else null
         joinedAfterUnlock = false
         // A new permitted request supersedes a stop kept for a root server not up yet.
@@ -93,8 +95,11 @@ object ShizukuReceiverStarter {
     @Synchronized
     internal fun beginWatchdogStart(): Long? {
         if (AdbStartRun.startInProgress() || ShizukuSettings.getManuallyStopped()) return null
-        return beginRequest()
+        return beginRequest(automaticAdb = true)
     }
+
+    internal fun mayJoinAdbStarter(generation: Long): Boolean =
+        generation > 0 && generation == automaticAdbGeneration && isCurrentRequest(generation)
 
     @Synchronized
     internal fun cancelRequest() {
@@ -274,7 +279,10 @@ object ShizukuReceiverStarter {
                     return
                 }
                 StartDecision.START, StartDecision.START_LOCKED ->
-                    beginRequest(root = startMethod == ShizukuSettings.StartMethod.ROOT)
+                    beginRequest(
+                        root = startMethod == ShizukuSettings.StartMethod.ROOT,
+                        automaticAdb = !userInitiated && !replaceInFlight
+                    )
             }
         }
         BootTimeline.phase("start accepted method=$startMethod")
