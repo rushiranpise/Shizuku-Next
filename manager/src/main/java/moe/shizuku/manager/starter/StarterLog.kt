@@ -8,11 +8,11 @@ internal object StarterLog {
 
     private class Log(val file: File, val text: String) {
         val modified = file.lastModified()
-        val lastLine = text.substringAfterLast('\n')
-        // A superseded parent can report its child's exit after the next
-        // divider. Conversely a server may fail before its parent logs at all.
-        private val divider = text.lineSequence().lastOrNull { it.endsWith("info: $DIVIDER") }
-        val tag = listOfNotNull(divider?.let { attempt.find(it) }, attempt.find(lastLine))
+        // A superseded parent can report its child's exit after the next divider, and an
+        // older parent can flush its deferred divider after a newer attempt started. The
+        // newest attempt is the highest attempt tag on any line, not the last line.
+        val tag = text.lineSequence()
+            .mapNotNull { attempt.find(it) }
             .maxByOrNull { it.groupValues[1].toLongOrNull() ?: 0L }
         val started = tag?.groupValues?.get(1)?.toLongOrNull() ?: modified
     }

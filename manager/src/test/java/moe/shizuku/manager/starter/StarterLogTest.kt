@@ -60,6 +60,20 @@ class StarterLogTest {
             StarterLog.latest(listOf(data, media)))
     }
 
+    @Test fun lateDeferredDividerFromOlderParentDoesNotHideNewerAttempt() {
+        val data = log("data", """
+            [100-1] info: starter begin
+            [200-2] info: ---- start ----
+            [200-2] server(7): startup failed
+            [100-1] info: ---- start ----
+            [100-1] info: shizuku_server pid is 9
+            [100-1] info: shizuku_starter exit with 0
+        """.trimIndent())
+        val latest = StarterLog.latest(listOf(data))
+        assertEquals(data, latest?.first)
+        assertEquals("server(7): startup failed", latest?.second)
+    }
+
     @Test fun noDividerOrLegacyLog() {
         val data = log("data", "   ")
         assertNull(StarterLog.latest(listOf(data)))
