@@ -583,12 +583,13 @@ object ShizukuReceiverStarter {
         // Nothing can be queued before the unlock, and asking WorkManager for its instance then is
         // an exception (a process that woke without credential storage has none). The notification
         // is still ours to take down.
+        // Clear the wait before the cancel, so the stopping worker cannot put it back.
+        StartWifiWait.disarm(context)
         if (context.isUserUnlockedCompat() && context.ensureWorkManager()) {
             runCatching {
                 WorkManager.getInstance(context).cancelUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
             }.onFailure { Diag.warn(AppConstants.TAG, "Could not drop the queued start", it) }
         }
-        StartWifiWait.disarm(context)
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.cancel(NOTIFICATION_ID)
     }

@@ -7,6 +7,8 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.work.*
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CancellationException
 import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
@@ -49,26 +51,48 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
         if (forceNormal) requestedMethod = ShizukuSettings.StartMethod.WIRELESS
     }
 
+    /** The id this request's wait is saved under in [StartWifiWait]. */
+    private val requestId: Long
+        get() = inputData.getLong(KEY_REQUEST_ID, 0L)
+
     override suspend fun doWork(): Result {
         readRequest()
-        var outcome = attempt()
-        if (outcome == AdbStartRun.Outcome.RETRY && shouldFallBack()) {
-            // Keep the same WorkRequest. Enqueueing a replacement here could cancel a newer start.
-            // The next attempt updates the notification in place so its Retry uses normal Wireless.
-            Diag.info(AppConstants.TAG, "Start without Wi-Fi failed; falling back to normal Wireless debugging")
-            forceNormal = true
-            requestedMethod = ShizukuSettings.StartMethod.WIRELESS
+        var outcome = AdbStartRun.Outcome.RETRY
+        try {
             outcome = attempt()
+            if (outcome == AdbStartRun.Outcome.RETRY && shouldFallBack()) {
+                // Keep the same WorkRequest. Enqueueing a replacement here could cancel a newer start.
+                // The next attempt updates the notification in place so its Retry uses normal Wireless.
+                Diag.info(AppConstants.TAG, "Start without Wi-Fi failed; falling back to normal Wireless debugging")
+                forceNormal = true
+                requestedMethod = ShizukuSettings.StartMethod.WIRELESS
+                outcome = attempt()
+            }
+        } catch (e: CancellationException) {
+            // WorkManager stops a running attempt when its Wi-Fi constraint goes away and
+            // reschedules it. If this request still owns the wait and what is connected now
+            // does not satisfy the constraint (no Wi-Fi, or a local-only Wi-Fi WorkManager
+            // cannot see), put the start back so the next attempt runs now or keeps waiting.
+            // A cancel or replace has already cleared or taken over the wait, so the ownership
+            // check keeps those stopped.
+            if (StartWifiWait.owns(applicationContext, requestId) &&
+                !StartWifiWait.defaultNetworkSatisfiesWifiWait(applicationContext)
+            ) {
+                StartWifiWait.pending(applicationContext)?.let {
+                    StartWifiWait.requeue(applicationContext, it)
+                }
+            }
+            throw e
         }
         if (isStopped || ShizukuSettings.getManuallyStopped()) {
-            StartWifiWait.disarm(applicationContext)
+            StartWifiWait.disarm(applicationContext, requestId)
             return Result.failure()
         }
         if (outcome == AdbStartRun.Outcome.RETRY) {
             rearmWifiWaitIfNeeded()
             return Result.retry()
         }
-        StartWifiWait.disarm(applicationContext)
+        StartWifiWait.disarm(applicationContext, requestId)
         ShizukuSettings.setForcedStartAttempts(0)
         if (outcome == AdbStartRun.Outcome.SUCCESS) return Result.success()
         cancelStartNotification()
@@ -78,22 +102,19 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
     /**
      * Keeps the Wi-Fi wait alive after a retry when Wi-Fi is gone again.
      *
-     * The any-Wi-Fi callback that woke the attempt is spent by the time the attempt ends. If it
-     * failed without Wi-Fi, registering it again makes the next Wi-Fi network wake the waiting
+     * The availability callback that woke the attempt is spent by the time the attempt ends. If
+     * it failed without Wi-Fi, registering it again makes the next Wi-Fi network wake the waiting
      * start at once and reset the backoff, instead of leaving the start to the next retry timer.
      * It is only registered while no Wi-Fi is connected: with Wi-Fi present the callback would
-     * fire at once and release a wait that is not waiting for anything.
+     * fire at once and release a wait that is not waiting for anything. A newer request's wait is
+     * left alone.
      */
     private fun rearmWifiWaitIfNeeded() {
         if (!inputData.getBoolean(KEY_WAITS_FOR_WIFI, false)) return
         if (ClientWifi.isConnected(applicationContext)) return
-        val request = StartWifiWait.pending(applicationContext) ?: StartWifiWait.PendingStart(
-            startMethod = inputData.getInt(KEY_START_METHOD, requestedMethod),
-            adbRoot = inputData.getBoolean(KEY_ADB_ROOT, false),
-            forceNormal = inputData.getBoolean(KEY_FORCE_NORMAL, false),
-            generation = generation
-        )
-        StartWifiWait.rearm(applicationContext, request)
+        val request = StartWifiWait.pending(applicationContext) ?: return
+        if (request.requestId != requestId) return
+        StartWifiWait.arm(applicationContext, request)
     }
 
     private suspend fun attempt(): AdbStartRun.Outcome {
@@ -206,6 +227,11 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
         const val KEY_FORCE_NORMAL = "force_normal"
         const val KEY_GENERATION = "start_generation"
         const val KEY_WAITS_FOR_WIFI = "waits_for_wifi"
+        const val KEY_REQUEST_ID = "request_id"
+
+        private val requestIds = AtomicLong(System.currentTimeMillis() * 1000L)
+
+        private fun nextRequestId(): Long = requestIds.incrementAndGet()
 
         /**
          * The unique name the queued start goes under. Named once because three places cancel it:
@@ -269,12 +295,14 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
             }
             val constraints = cb.build()
 
+            val requestId = nextRequestId()
             val inputData = workDataOf(
                 KEY_START_METHOD to startMethod,
                 KEY_ADB_ROOT to adbRoot,
                 KEY_FORCE_NORMAL to forceNormal,
                 KEY_GENERATION to generation,
-                KEY_WAITS_FOR_WIFI to watchesWifi
+                KEY_WAITS_FOR_WIFI to watchesWifi,
+                KEY_REQUEST_ID to requestId
             )
 
             val requestBuilder = OneTimeWorkRequestBuilder<AdbStartWorker>()
@@ -303,22 +331,25 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
                 return false
             }
             return runCatching {
+                // Save this request's wait before queueing, so a worker replaced by this enqueue
+                // sees a different owner and cannot bring the old wait back.
+                val pending = StartWifiWait.PendingStart(requestId, startMethod, adbRoot, forceNormal, generation)
+                when {
+                    !watchesWifi -> StartWifiWait.disarm(context)
+                    // No Wi-Fi yet: the callback waits for any Wi-Fi and wakes the app even if
+                    // its process is gone. With Wi-Fi already connected it is not registered,
+                    // because it would fire at once; the watcher handles that case.
+                    !wifiConnected -> StartWifiWait.arm(context, pending)
+                    else -> StartWifiWait.track(context, pending)
+                }
                 WorkManager.getInstance(context).enqueueUniqueWork(
                     UNIQUE_WORK_NAME,
                     ExistingWorkPolicy.REPLACE,
                     request
                 )
-                val pending = StartWifiWait.PendingStart(startMethod, adbRoot, forceNormal, generation)
-                when {
-                    !watchesWifi -> StartWifiWait.disarm(context)
-                    // No Wi-Fi yet: the callback waits for any Wi-Fi and wakes the app even if
-                    // its process is gone. With Wi-Fi already connected it is not registered,
-                    // because it would fire at once; the loss watcher handles that case.
-                    !wifiConnected -> StartWifiWait.arm(context, pending)
-                    else -> StartWifiWait.keep(context, pending)
-                }
                 true
             }.getOrElse {
+                StartWifiWait.disarm(context, requestId)
                 Diag.error("AdbStartWorker", "Could not queue the start", it)
                 false
             }

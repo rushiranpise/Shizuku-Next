@@ -29,20 +29,25 @@ import moe.shizuku.manager.utils.Diag
  * hotspot, a car head unit) is Wi-Fi but never becomes the default while mobile data is on, so
  * the constraint alone would wait for it forever. This watches every Wi-Fi network for that case:
  * the PendingIntent callback wakes the app even when its process is dead and sends the queued
- * start back without the constraint, and a network callback catches Wi-Fi going away again so
+ * start back without the constraint, and a network callback catches Wi-Fi coming and going so
  * the start waits again instead of spending retries and backoff on mobile data.
+ *
+ * Each queued start carries a request id. Only the worker that owns the saved wait may clear or
+ * arm it, so a replaced or cancelled attempt cannot undo a newer start's wait.
  */
 object StartWifiWait {
     private const val PREFS = "start_wifi_wait"
     private const val KEY_ARMED = "armed"
+    private const val KEY_REQUEST_ID = "request_id"
     private const val KEY_START_METHOD = "start_method"
     private const val KEY_ADB_ROOT = "adb_root"
     private const val KEY_FORCE_NORMAL = "force_normal"
     private const val KEY_GENERATION = "generation"
     private const val ACTION_WIFI_AVAILABLE = "moe.shizuku.manager.action.START_WIFI_AVAILABLE"
 
-    /** The parameters of the queued start, so the wait can put the same request back. */
+    /** The queued start and its identity, so the wait can put the same request back. */
     data class PendingStart(
+        val requestId: Long,
         val startMethod: Int,
         val adbRoot: Boolean,
         val forceNormal: Boolean,
@@ -88,33 +93,31 @@ object StartWifiWait {
     /**
      * Saves [request], asks the system to wake [StartWifiReceiver] when any Wi-Fi network is
      * available, and watches for Wi-Fi going away. Called while no Wi-Fi is connected, so the
-     * PendingIntent does not fire at once.
+     * availability callback does not fire at once.
      */
     fun arm(context: Context, request: PendingStart) {
         val appContext = context.applicationContext
         save(appContext, request)
         registerPendingIntent(appContext)
-        watch(appContext)
+        ensureWatching(appContext)
     }
 
     /**
      * Saves [request] and watches for Wi-Fi going away, without registering the availability
      * callback again: with Wi-Fi already connected that callback would fire at once, re-queue
-     * the start and release the wait that is not waiting for anything.
+     * the start and release a wait that is not waiting for anything.
      */
-    fun keep(context: Context, request: PendingStart) {
+    fun track(context: Context, request: PendingStart) {
         val appContext = context.applicationContext
         save(appContext, request)
-        watch(appContext)
+        ensureWatching(appContext)
     }
-
-    /** Puts the availability callback back for a start that is waiting with no Wi-Fi. */
-    fun rearm(context: Context, request: PendingStart) = arm(context, request)
 
     fun pending(context: Context): PendingStart? {
         val p = prefs(context)
         if (!p.getBoolean(KEY_ARMED, false)) return null
         return PendingStart(
+            requestId = p.getLong(KEY_REQUEST_ID, 0L),
             startMethod = p.getInt(KEY_START_METHOD, ShizukuSettings.StartMethod.WIRELESS),
             adbRoot = p.getBoolean(KEY_ADB_ROOT, false),
             forceNormal = p.getBoolean(KEY_FORCE_NORMAL, false),
@@ -122,18 +125,45 @@ object StartWifiWait {
         )
     }
 
-    /** Stops watching and forgets the waiting start: it finished, was stopped or was replaced. */
-    fun disarm(context: Context) {
+    /** Whether the saved wait belongs to the worker with [requestId]. */
+    fun owns(context: Context, requestId: Long): Boolean {
+        val appContext = context.applicationContext
+        if (!appContext.isUserUnlockedCompat()) return false
+        return pending(appContext)?.requestId == requestId
+    }
+
+    /**
+     * Stops watching and forgets the waiting start. With [requestId] it only acts while the
+     * saved wait is that request's, so a stale worker cannot clear a newer start's wait.
+     */
+    fun disarm(context: Context, requestId: Long? = null) {
         val appContext = context.applicationContext
         if (!appContext.isUserUnlockedCompat()) return
+        if (requestId != null) {
+            val current = pending(appContext) ?: return
+            if (current.requestId != requestId) return
+        }
         unwatch(appContext)
         unregisterPendingIntent(appContext)
         prefs(appContext).edit().clear().apply()
     }
 
+    /** Re-queues the saved start with the constraints that fit what is connected now. */
+    fun requeue(context: Context, request: PendingStart) {
+        AdbStartWorker.enqueue(
+            context,
+            startMethod = request.startMethod,
+            immediate = false,
+            adbRoot = request.adbRoot,
+            forceNormal = request.forceNormal,
+            generation = request.generation
+        )
+    }
+
     private fun save(context: Context, request: PendingStart) {
         prefs(context).edit()
             .putBoolean(KEY_ARMED, true)
+            .putLong(KEY_REQUEST_ID, request.requestId)
             .putInt(KEY_START_METHOD, request.startMethod)
             .putBoolean(KEY_ADB_ROOT, request.adbRoot)
             .putBoolean(KEY_FORCE_NORMAL, request.forceNormal)
@@ -157,13 +187,18 @@ object StartWifiWait {
     }
 
     @Synchronized
-    private fun watch(context: Context) {
+    private fun ensureWatching(context: Context) {
         if (watching != null) return
         val appContext = context.applicationContext
         val cm = appContext.getSystemService(ConnectivityManager::class.java) ?: return
+        val handler = Handler(Looper.getMainLooper())
         val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                handler.post { onWifiArrived(appContext) }
+            }
+
             override fun onLost(network: Network) {
-                Handler(Looper.getMainLooper()).post { onWifiLost(appContext) }
+                handler.post { onWifiLost(appContext) }
             }
         }
         runCatching { cm.registerNetworkCallback(wifiRequest(), callback) }
@@ -179,6 +214,38 @@ object StartWifiWait {
         runCatching { cm.unregisterNetworkCallback(callback) }
     }
 
+    private fun queryWork(context: Context, onResult: (List<WorkInfo>?) -> Unit) {
+        if (!context.ensureWorkManager()) {
+            onResult(null)
+            return
+        }
+        val future = WorkManager.getInstance(context)
+            .getWorkInfosForUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
+        future.addListener({
+            val infos = try {
+                future.get()
+            } catch (e: Exception) {
+                Diag.warn(AppConstants.TAG, "Could not read the waiting start", e)
+                null
+            }
+            onResult(infos)
+        }, ContextCompat.getMainExecutor(context))
+    }
+
+    /**
+     * A Wi-Fi network became available while the app process is alive. The availability callback
+     * for a dead process is the one [StartWifiReceiver] gets.
+     */
+    private fun onWifiArrived(context: Context) {
+        val appContext = context.applicationContext
+        if (!appContext.isUserUnlockedCompat()) return
+        if (pending(appContext) == null) return
+        if (!ClientWifi.isConnected(appContext)) return
+        queryWork(appContext) { infos ->
+            if (infos != null) handleArrival(appContext, infos)
+        }
+    }
+
     /**
      * A Wi-Fi network went away. If that was the last one and a start is still queued, put the
      * wait back: the work must not run on mobile data and spend its retries there, and arming
@@ -187,38 +254,29 @@ object StartWifiWait {
     private fun onWifiLost(context: Context) {
         val appContext = context.applicationContext
         if (!appContext.isUserUnlockedCompat()) return
-        if (pending(appContext) == null) return
+        val request = pending(appContext) ?: return
         if (ClientWifi.isConnected(appContext)) return
-        if (!appContext.ensureWorkManager()) return
-        val future = WorkManager.getInstance(appContext)
-            .getWorkInfosForUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
-        future.addListener({
-            val infos = try {
-                future.get()
-            } catch (e: Exception) {
-                Diag.warn(AppConstants.TAG, "Could not read the waiting start", e)
-                return@addListener
+        queryWork(appContext) { infos ->
+            if (infos == null) return@queryWork
+            val current = pending(appContext) ?: return@queryWork
+            if (current.requestId != request.requestId) return@queryWork
+            if (infos.any { it.state == WorkInfo.State.RUNNING }) {
+                // A running attempt can be stopped by WorkManager's own Wi-Fi constraint and
+                // rescheduled. Arm the availability callback while no Wi-Fi is connected, so
+                // the next Wi-Fi wakes the app even if the process dies in between; the worker
+                // clears it when it finishes for good.
+                arm(appContext, current)
+                return@queryWork
             }
-            val request = pending(appContext) ?: return@addListener
-            // A running attempt is left to finish: the worker arms the wait again itself when
-            // it fails for want of Wi-Fi.
-            if (infos.any { it.state == WorkInfo.State.RUNNING }) return@addListener
             val waiting = infos.any {
                 it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED
             }
             if (!waiting) {
-                disarm(appContext)
-                return@addListener
+                disarm(appContext, current.requestId)
+                return@queryWork
             }
-            AdbStartWorker.enqueue(
-                appContext,
-                startMethod = request.startMethod,
-                immediate = false,
-                adbRoot = request.adbRoot,
-                forceNormal = request.forceNormal,
-                generation = request.generation
-            )
-        }, ContextCompat.getMainExecutor(appContext))
+            requeue(appContext, current)
+        }
     }
 
     /**
@@ -236,22 +294,13 @@ object StartWifiWait {
                 return
             }
             if (!ClientWifi.isConnected(appContext)) return
-            if (!appContext.ensureWorkManager()) return
-            val future = WorkManager.getInstance(appContext)
-                .getWorkInfosForUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
-            future.addListener({
+            queryWork(appContext) { infos ->
                 try {
-                    val infos = try {
-                        future.get()
-                    } catch (e: Exception) {
-                        Diag.warn(AppConstants.TAG, "Could not read the waiting start", e)
-                        return@addListener
-                    }
-                    handleArrival(appContext, infos)
+                    if (infos != null) handleArrival(appContext, infos)
                 } finally {
-                    result.finish()
+                    runCatching { result.finish() }
                 }
-            }, ContextCompat.getMainExecutor(appContext))
+            }
             handedOff = true
         } catch (e: Exception) {
             Diag.warn(AppConstants.TAG, "Could not handle the Wi-Fi start wake", e)
@@ -278,18 +327,11 @@ object StartWifiWait {
             defaultSatisfiesWait = defaultNetworkSatisfiesWifiWait(context)
         )
         when (action) {
-            // If Wi-Fi vanished between the broadcast and this query, arm the callback again so
-            // the next network wakes the start; otherwise keep watching for Wi-Fi going away.
+            // If Wi-Fi vanished between the wake and this query, arm the callback again so the
+            // next network wakes the start; otherwise keep watching for Wi-Fi going away.
             WifiArrivalAction.IGNORE ->
-                if (wifiConnected) watch(context) else arm(context, request)
-            WifiArrivalAction.REQUEUE -> AdbStartWorker.enqueue(
-                context,
-                startMethod = request.startMethod,
-                immediate = false,
-                adbRoot = request.adbRoot,
-                forceNormal = request.forceNormal,
-                generation = request.generation
-            )
+                if (wifiConnected) ensureWatching(context) else arm(context, request)
+            WifiArrivalAction.REQUEUE -> requeue(context, request)
             WifiArrivalAction.DISARM -> disarm(context)
         }
     }

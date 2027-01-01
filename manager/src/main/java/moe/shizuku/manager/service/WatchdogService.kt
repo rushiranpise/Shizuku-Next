@@ -361,6 +361,8 @@ class WatchdogService : Service() {
         // own finally, so anything that failed in between left it held forever. Asking for
         // WorkManager in a process that started before the first unlock is exactly such a
         // failure, and it was the one that did it.
+        // Clear any Wi-Fi wait before the cancel, so the stopping worker cannot put it back.
+        StartWifiWait.disarm(applicationContext)
         if (applicationContext.ensureWorkManager()) {
             runCatching {
                 WorkManager.getInstance(applicationContext)
@@ -369,7 +371,6 @@ class WatchdogService : Service() {
         } else {
             Diag.warn(TAG, "No WorkManager to cancel a queued start with; restarting anyway")
         }
-        StartWifiWait.disarm(applicationContext)
 
         serviceScope.launch {
             try {
