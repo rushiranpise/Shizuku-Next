@@ -202,6 +202,7 @@
     <string name="rotation_gate_off">關閉，已設定 %1$d 個</string>
     <string name="rotation_gate_disabled">旋轉已關閉</string>
     <string name="rotation_note">「自動」會跟隨系統旋轉。「直向」與「橫向」會在應用程式開啟期間固定顯示方向，並在你離開時恢復。</string>
+    <string name="rotation_filter_not_configured">尚未設定</string>
     <string name="rotation_filter_configured">已設定</string>
     <string name="rotation_empty">沒有應用程式設定旋轉模式。</string>
     <string name="rotation_needs_shizuku">啟動 Shizuku 才能變更旋轉。</string>
@@ -230,6 +231,9 @@
     <string name="hiding_restore_delay">還原延遲</string>
     <string name="hiding_restore_delay_summary">離開應用程式後，等待一段時間再還原設定。若在等待期間返回該應用程式，則會保留目前狀態。設為 0 可立即還原。</string>
     <string name="hiding_restore_delay_current">目前：%1$s</string>
+    <plurals name="hiding_restore_delay_value">
+        <item quantity="other">%1$d 秒鐘</item>
+    </plurals>
     <string name="hiding_restore_delay_range">秒數（0–3600）</string>
     <string name="hiding_gate_kept">保留 %1$d 項</string>
     <string name="hiding_filter_hidden">已隱藏</string>
@@ -786,6 +790,8 @@
     <string name="settings_auto_disable_wireless_debugging">關閉無線偵錯</string>
     <string name="settings_auto_disable_wireless_debugging_summary">Shizuku 停止時關閉無線偵錯。</string>
     <string name="settings_auto_disable_wireless_after_start_summary">Shizuku 啟動後關閉無線偵錯。開啟「無 Wi-Fi 啟動」時不適用。</string>
+    <string name="settings_keep_wireless_debugging_after_start">啟動後維持開啟無線偵錯</string>
+    <string name="settings_keep_wireless_debugging_after_start_summary">開啟此選項時，在部分裝置上關閉 Wi-Fi 可能會導致 Shizuku 停止運作。</string>
     <string name="settings_start_method">預設啟動方式</string>
     <string name="settings_adb_fallback">允許 ADB 備援</string>
     <string name="settings_adb_fallback_summary">當無法使用 Root 權限時，改透過無線或 USB 偵錯啟動。若關閉，啟動將會失敗且不更動 ADB 設定。</string>
@@ -1523,6 +1529,8 @@
     <string name="files_root_tmp">暫存</string>
     <string name="files_root_root">根目錄</string>
     <string name="files_empty">這個資料夾是空的。</string>
+    <string name="files_search">搜尋檔案</string>
+    <string name="files_no_match">找不到符合搜尋條件的檔案</string>
     <string name="files_all_hidden">這個資料夾中的內容已全部隱藏。</string>
     <string name="files_sort">排序</string>
     <string name="files_sort_name">依名稱排序</string>
@@ -1731,6 +1739,16 @@
     <string name="dhizuku_clear_owner_success">裝置擁有者已移除</string>
     <string name="dhizuku_clear_profile_owner_success">設定檔擁有者已移除</string>
     <string name="dhizuku_clear_owner_failure">無法移除擁有者</string>
+    <string name="dhizuku_transfer_owner">轉移擁有權</string>
+    <string name="dhizuku_transfer_pick_message">請選擇要接管的應用程式。該應用程式必須支援擁有權轉移，且已安裝於此手機上。</string>
+    <string name="dhizuku_transfer_none_title">沒有可接管擁有權的應用程式</string>
+    <string name="dhizuku_transfer_none_message">目前未安裝任何支援擁有權轉移的應用程式。請安裝或開啟 OwnDroid、Dhizuku 等應用程式後再試一次。</string>
+    <string name="dhizuku_transfer_confirm_title">要將擁有權轉移給「%1$s」嗎？</string>
+    <string name="dhizuku_transfer_confirm_message">Shizuku-Next 將不再擔任裝置擁有者或設定檔擁有者。所選的應用程式將會接管相關原則，而 Dhizuku 應用程式在新的擁有者共用權限前，將暫時失去存取權限。</string>
+    <string name="dhizuku_transfer_action">轉移</string>
+    <string name="dhizuku_transfer_success">已將擁有權轉移給「%1$s」</string>
+    <string name="dhizuku_transfer_failed_title">無法轉移擁有權</string>
+    <string name="dhizuku_transfer_failed_message">Android 回傳訊息：\n\n%1$s</string>
     <string name="dhizuku_leftovers_check_failed">無法檢查殘留的限制。請啟動 Shizuku 再試一次。</string>
     <string name="dhizuku_clear_owner_leftovers_title">部分限制仍在</string>
     <string name="dhizuku_clear_owner_leftovers_message">Shizuku-Next 已不再是擁有者，但下列項目仍在：\n\n%1$s\n\n請重新啟動手機後再檢查。若 Samsung（Knox）的旗標持續維持設定，可能只有原廠重設才能清除。</string>
