@@ -4,8 +4,6 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
-import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import android.os.Build
 import androidx.work.*
 import java.util.concurrent.TimeUnit
@@ -62,12 +60,40 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
             requestedMethod = ShizukuSettings.StartMethod.WIRELESS
             outcome = attempt()
         }
-        if (isStopped || ShizukuSettings.getManuallyStopped()) return Result.failure()
-        if (outcome == AdbStartRun.Outcome.RETRY) return Result.retry()
+        if (isStopped || ShizukuSettings.getManuallyStopped()) {
+            StartWifiWait.disarm(applicationContext)
+            return Result.failure()
+        }
+        if (outcome == AdbStartRun.Outcome.RETRY) {
+            rearmWifiWaitIfNeeded()
+            return Result.retry()
+        }
+        StartWifiWait.disarm(applicationContext)
         ShizukuSettings.setForcedStartAttempts(0)
         if (outcome == AdbStartRun.Outcome.SUCCESS) return Result.success()
         cancelStartNotification()
         return Result.failure()
+    }
+
+    /**
+     * Keeps the Wi-Fi wait alive after a retry when Wi-Fi is gone again.
+     *
+     * The any-Wi-Fi callback that woke the attempt is spent by the time the attempt ends. If it
+     * failed without Wi-Fi, registering it again makes the next Wi-Fi network wake the waiting
+     * start at once and reset the backoff, instead of leaving the start to the next retry timer.
+     * It is only registered while no Wi-Fi is connected: with Wi-Fi present the callback would
+     * fire at once and release a wait that is not waiting for anything.
+     */
+    private fun rearmWifiWaitIfNeeded() {
+        if (!inputData.getBoolean(KEY_WAITS_FOR_WIFI, false)) return
+        if (ClientWifi.isConnected(applicationContext)) return
+        val request = StartWifiWait.pending(applicationContext) ?: StartWifiWait.PendingStart(
+            startMethod = inputData.getInt(KEY_START_METHOD, requestedMethod),
+            adbRoot = inputData.getBoolean(KEY_ADB_ROOT, false),
+            forceNormal = inputData.getBoolean(KEY_FORCE_NORMAL, false),
+            generation = generation
+        )
+        StartWifiWait.rearm(applicationContext, request)
     }
 
     private suspend fun attempt(): AdbStartRun.Outcome {
@@ -179,23 +205,13 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
         const val KEY_ADB_ROOT = "adb_root"
         const val KEY_FORCE_NORMAL = "force_normal"
         const val KEY_GENERATION = "start_generation"
+        const val KEY_WAITS_FOR_WIFI = "waits_for_wifi"
 
         /**
          * The unique name the queued start goes under. Named once because three places cancel it:
          * a stop, the notification's own Cancel, and a server that came up some other way.
          */
         const val UNIQUE_WORK_NAME = "adb_start_worker"
-
-        /**
-         * Any Wi-Fi network. Metered and without internet are both fine: mDNS and the wireless port
-         * only need the local link. NOT_VPN is a default of every request and is taken out: with a
-         * VPN on, the default network is the VPN, which has the Wi-Fi transport but not that
-         * capability.
-         */
-        private fun wifiRequest(): NetworkRequest = NetworkRequest.Builder()
-            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-            .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-            .build()
 
         /**
          * Queues one start, and says whether it was queued.
@@ -227,16 +243,28 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
             )
             // A classic port may come up after enqueue. A network constraint would keep
             // doWork from seeing it offline, so let the fallback recheck on backoff.
-            if (needsNetwork && !immediate && !(forceNormal && ShizukuSettings.getTcpMode())) {
-                // A TV can use Ethernet, so any network will do there. Everything else waits for
-                // Wi-Fi itself: mobile data satisfies CONNECTED too, so the work ran at once, failed
-                // for want of Wi-Fi and went into backoff, and Wi-Fi arriving later did not start it.
-                // On Wi-Fi already there is nothing to wait for. That matters because the constraint
-                // looks at the default network, which stays mobile data over a Wi-Fi without internet.
-                if (EnvironmentUtils.isTelevision()) {
+            val waitsForWifi = needsNetwork && !immediate &&
+                !(forceNormal && ShizukuSettings.getTcpMode())
+            val television = EnvironmentUtils.isTelevision()
+            val watchesWifi = waitsForWifi && !television
+            // Any Wi-Fi satisfies the start, but WorkManager checks a network request against
+            // the default network only. A local-only Wi-Fi (a hotspot, a car head unit) never
+            // becomes the default while mobile data is on, so a request constrained to Wi-Fi
+            // would never run there. That case runs without the constraint and the any-Wi-Fi
+            // watcher puts the wait back if the Wi-Fi goes away.
+            val wifiConnected = watchesWifi && ClientWifi.isConnected(context)
+            val wifiIsDefault = wifiConnected && StartWifiWait.defaultNetworkSatisfiesWifiWait(context)
+            if (waitsForWifi) {
+                if (television) {
+                    // A TV can use Ethernet, so any network will do there.
                     cb.setRequiredNetworkType(NetworkType.CONNECTED)
-                } else if (!ClientWifi.isConnected(context)) {
-                    cb.setRequiredNetworkRequest(wifiRequest(), NetworkType.CONNECTED)
+                } else if (!wifiConnected || wifiIsDefault) {
+                    // Wait for Wi-Fi itself: mobile data satisfies CONNECTED too, so the work ran
+                    // at once, failed for want of Wi-Fi and went into backoff, and Wi-Fi arriving
+                    // later did not start it. The constraint stays on the request for its whole
+                    // life, so a Wi-Fi that goes away before the worker runs holds it instead of
+                    // spending retries on mobile data.
+                    cb.setRequiredNetworkRequest(StartWifiWait.wifiRequest(), NetworkType.CONNECTED)
                 }
             }
             val constraints = cb.build()
@@ -245,7 +273,8 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
                 KEY_START_METHOD to startMethod,
                 KEY_ADB_ROOT to adbRoot,
                 KEY_FORCE_NORMAL to forceNormal,
-                KEY_GENERATION to generation
+                KEY_GENERATION to generation,
+                KEY_WAITS_FOR_WIFI to watchesWifi
             )
 
             val requestBuilder = OneTimeWorkRequestBuilder<AdbStartWorker>()
@@ -279,6 +308,15 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
                     ExistingWorkPolicy.REPLACE,
                     request
                 )
+                val pending = StartWifiWait.PendingStart(startMethod, adbRoot, forceNormal, generation)
+                when {
+                    !watchesWifi -> StartWifiWait.disarm(context)
+                    // No Wi-Fi yet: the callback waits for any Wi-Fi and wakes the app even if
+                    // its process is gone. With Wi-Fi already connected it is not registered,
+                    // because it would fire at once; the loss watcher handles that case.
+                    !wifiConnected -> StartWifiWait.arm(context, pending)
+                    else -> StartWifiWait.keep(context, pending)
+                }
                 true
             }.getOrElse {
                 Diag.error("AdbStartWorker", "Could not queue the start", it)

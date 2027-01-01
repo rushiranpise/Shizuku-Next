@@ -1013,6 +1013,12 @@
             android:enabled="true"
             android:exported="false" />
 
+        <!-- Wakes the app when any Wi-Fi network is available for an automatic start that is
+             waiting for Wi-Fi. Not exported: only this app's own network callback fires it. -->
+        <receiver
+            android:name=".receiver.StartWifiReceiver"
+            android:exported="false" />
+
         <receiver android:name=".receiver.NotifAttemptReceiver" />
         <receiver android:name=".receiver.NotifCancelReceiver" />
         <receiver android:name=".receiver.NotifRestoreReceiver" />

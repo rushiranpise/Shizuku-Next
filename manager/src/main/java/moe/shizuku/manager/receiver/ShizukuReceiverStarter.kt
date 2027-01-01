@@ -47,6 +47,7 @@ import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.service.LockedBootStartService
 import moe.shizuku.manager.start.AdbStartRun
 import moe.shizuku.manager.worker.AdbStartWorker
+import moe.shizuku.manager.worker.StartWifiWait
 import moe.shizuku.manager.utils.BootTimeline
 import moe.shizuku.manager.utils.Diag
 import rikka.shizuku.Shizuku
@@ -587,6 +588,7 @@ object ShizukuReceiverStarter {
                 WorkManager.getInstance(context).cancelUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
             }.onFailure { Diag.warn(AppConstants.TAG, "Could not drop the queued start", it) }
         }
+        StartWifiWait.disarm(context)
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.cancel(NOTIFICATION_ID)
     }

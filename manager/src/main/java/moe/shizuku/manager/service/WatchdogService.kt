@@ -41,6 +41,7 @@ import moe.shizuku.manager.start.runningMethodSuffix
 import moe.shizuku.manager.starter.Starter
 import moe.shizuku.manager.start.AdbStartRun
 import moe.shizuku.manager.worker.AdbStartWorker
+import moe.shizuku.manager.worker.StartWifiWait
 import moe.shizuku.manager.utils.BootTimeline
 import moe.shizuku.manager.utils.EnvironmentUtils
 import moe.shizuku.manager.utils.SettingsPage
@@ -368,6 +369,7 @@ class WatchdogService : Service() {
         } else {
             Diag.warn(TAG, "No WorkManager to cancel a queued start with; restarting anyway")
         }
+        StartWifiWait.disarm(applicationContext)
 
         serviceScope.launch {
             try {
