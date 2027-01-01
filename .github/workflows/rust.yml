@@ -1,0 +1,111 @@
+name: Rust checks
+
+on:
+  push:
+    branches: [rust-migration]
+    paths:
+      - "rust/**"
+      - "rust-toolchain.toml"
+      - "manager/src/main/jni/**"
+      - ".github/workflows/rust.yml"
+  pull_request:
+    paths:
+      - "rust/**"
+      - "rust-toolchain.toml"
+      - "manager/src/main/jni/**"
+      - ".github/workflows/rust.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Format, lint, and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Check formatting
+        run: cargo fmt --manifest-path rust/native/Cargo.toml --all -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --manifest-path rust/native/Cargo.toml --all-targets -- -D warnings
+
+      - name: Run unit tests
+        run: cargo test --manifest-path rust/native/Cargo.toml --all-targets
+
+  android-targets:
+    name: Check Android targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Install Rust Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Check Android compilation
+        run: |
+          cargo check --manifest-path rust/native/Cargo.toml --target aarch64-linux-android
+          cargo check --manifest-path rust/native/Cargo.toml --target armv7-linux-androideabi
+          cargo check --manifest-path rust/native/Cargo.toml --target i686-linux-android
+          cargo check --manifest-path rust/native/Cargo.toml --target x86_64-linux-android
+
+  android-native-build:
+    name: Link Android native libraries
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Create placeholder API projects for native-only build
+        run: |
+          for module in aidl rish shared api provider server-shared; do
+            mkdir -p "api/$module"
+            cat > "api/$module/build.gradle" <<EOF
+          plugins { id "com.android.library" }
+          android {
+              namespace = "ci.placeholder.${module//-/_}"
+              compileSdk = 36
+              defaultConfig { minSdk = 24 }
+          }
+          EOF
+          done
+
+      - name: Install Rust Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Accept Android licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Build native targets
+        run: ./gradlew --no-daemon --console=plain :manager:externalNativeBuildDebug
