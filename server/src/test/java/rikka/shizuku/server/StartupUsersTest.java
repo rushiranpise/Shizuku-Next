@@ -94,6 +94,28 @@ public class StartupUsersTest {
         assertFalse(users.individualChecks(17));
     }
 
+    @Test public void fallbackPreservesVerifiedSharedUidPackagesUntilUnlockSweep() {
+        users.verified(other, "first");
+        users.watch(other, "pending");
+        users.watch(owner, "pending");
+        users.enableIndividualChecks(17);
+        users.verified(other, "second");
+
+        assertTrue(users.canAttach(other, "first"));
+        assertTrue(users.canAttach(other, "second"));
+        assertFalse(users.canAttach(other, "pending"));
+        assertFalse(users.canAttach(owner, "first"));
+        assertNull(users.takeWaiting(other));
+        assertFalse(users.individualChecks(0));
+        assertFalse(users.ready(17));
+
+        users.complete(17);
+        assertFalse(users.individualChecks(17));
+        assertTrue(users.ready(17));
+        assertFalse(users.ready(0));
+        assertEquals(Collections.singleton("pending"), users.takeWaiting(owner));
+    }
+
     @Test public void observerAndStartupShareOnePass() throws InterruptedException {
         CountDownLatch start = new CountDownLatch(1);
         AtomicInteger queued = new AtomicInteger();
