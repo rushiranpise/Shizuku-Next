@@ -144,6 +144,7 @@ class RequestPermissionActivity : AppActivity() {
                 when (val current = screen) {
                     is Screen.Request -> PermissionDialog(
                         title = current.title,
+                        message = stringResource(R.string.grant_dialog_deny_remembered),
                         showIcon = true
                     ) {
                         PillButton(
@@ -179,10 +180,14 @@ class RequestPermissionActivity : AppActivity() {
                         ) {
                             Text(stringResource(R.string.grant_dialog_button_allow_once))
                         }
+                        // A denial is remembered: the server stores it for the app, answers
+                        // later requests with a refusal, and stops opening this dialog, which
+                        // an app that keeps asking would otherwise throw over the screen again
+                        // and again. Granting the app access in the Apps screen clears it.
                         PillButtonQuiet(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
-                                setResult(requestUid, requestPid, requestCode, allowed = false, onetime = true)
+                                setResult(requestUid, requestPid, requestCode, allowed = false, onetime = false)
                                 PermissionHistoryLog.record(requestUid, requestPackage.orEmpty(), PermissionAction.DENIED)
                                 finish()
                             }

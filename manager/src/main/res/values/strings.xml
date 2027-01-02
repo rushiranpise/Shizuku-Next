@@ -1112,6 +1112,7 @@
     <string name="grant_auth_subtitle">Authenticate to grant access to Shizuku.</string>
     <string name="grant_auth_unavailable">Set up a screen lock or biometrics to confirm grants.</string>
     <string name="grant_dialog_button_deny">"Deny"</string>
+    <string name="grant_dialog_deny_remembered">If you deny, the app will not ask again. You can allow it later in the Apps tab.</string>
 
     <!-- Starter -->
     <string name="starter">Starter</string>

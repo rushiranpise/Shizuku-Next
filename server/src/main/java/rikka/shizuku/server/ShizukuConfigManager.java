@@ -94,11 +94,16 @@ public class ShizukuConfigManager extends ConfigManager {
         }
     }
 
+    /** Orders every snapshot-and-write pair, so an older snapshot cannot land after a newer one. */
+    private final Object writeLock = new Object();
+
     private final Runnable mWriteRunner = new Runnable() {
 
         @Override
         public void run() {
-            write(snapshot());
+            synchronized (writeLock) {
+                write(snapshot());
+            }
         }
     };
 
@@ -224,6 +229,21 @@ public class ShizukuConfigManager extends ConfigManager {
             HandlerKt.getWorkerHandler().removeCallbacks(mWriteRunner);
         }
         HandlerKt.getWorkerHandler().postDelayed(mWriteRunner, WRITE_DELAY);
+    }
+
+    /**
+     * Writes every change made so far now instead of waiting for the delayed write.
+     *
+     * A denial exists only in this file: unlike a grant or a revoke, nothing in the platform
+     * holds it, so losing the last ten seconds of writes loses the decision itself. Dropping
+     * the scheduled write and taking [writeLock] also waits out a write already running, so
+     * an older snapshot can never land after this one.
+     */
+    public void flush() {
+        HandlerKt.getWorkerHandler().removeCallbacks(mWriteRunner);
+        synchronized (writeLock) {
+            write(snapshot());
+        }
     }
 
     private ShizukuConfig.PackageEntry findLocked(int uid) {

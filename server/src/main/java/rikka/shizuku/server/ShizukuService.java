@@ -397,6 +397,10 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     public void exit() {
         enforceManagerPermission("exit");
         LOGGER.i("exit");
+        // Pending config changes, a denial above all, must not go down with the process.
+        if (configManager != null) {
+            configManager.flush();
+        }
         // An exit somebody asked for is not a hang, and the monitor would otherwise be free to
         // report one in the moment between this call and the process going away.
         ServerWatchdog.stop();
@@ -555,9 +559,16 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         synchronized (configManager.permissionLock(requestUid)) {
             applyDecision(requestUid, requestPid, requestCode, allowed, onetime);
         }
+        if (!onetime) {
+            // The answer has to outlive the server: a saved denial is the only place it is
+            // kept, and a grant or a revoke must not sit in the ten second write delay while
+            // the server is stopped or killed.
+            configManager.flush();
+        }
     }
 
     private void applyDecision(int requestUid, int requestPid, int requestCode, boolean allowed, boolean onetime) {
+        int userId = UserHandleCompat.getUserId(requestUid);
         List<ClientRecord> records = clientManager.findClients(requestUid);
         List<String> packages = new ArrayList<>();
         if (records.isEmpty()) {
@@ -578,32 +589,40 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         }
 
         if (!onetime) {
+            // The packages come from the package manager, the same source applyFlags uses,
+            // not only from the attached client records: the process that asked can be gone
+            // by the time the answer is tapped, and a saved decision whose package list is
+            // empty is ignored by findOwned, so the app would be asked all over again.
+            for (String packageName : getShizukuPackagesForUid(requestUid, userId)) {
+                if (!packages.contains(packageName)) {
+                    packages.add(packageName);
+                }
+            }
             configManager.update(requestUid, packages, ConfigManager.MASK_PERMISSION, allowed ? ConfigManager.FLAG_ALLOWED : ConfigManager.FLAG_DENIED);
         }
 
         if (!onetime && allowed) {
-            int userId = UserHandleCompat.getUserId(requestUid);
-
-            for (String packageName : PackageManagerApis.getPackagesForUidNoThrow(requestUid)) {
-                PackageInfo pi = Android17Compat.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS, userId);
-                if (pi == null || pi.requestedPermissions == null || !ArraysKt.contains(pi.requestedPermissions, PERMISSION)) {
-                    continue;
-                }
-
-                int deviceId = 0;//Context.DEVICE_ID_DEFAULT
+            for (String packageName : getShizukuPackagesForUid(requestUid, userId)) {
                 // The answer is reported rather than assumed: a permission that was asked for
                 // and never changed has to say so, or the app that asked is told it worked.
-                if (allowed) {
-                    if (!Android17Compat.grantRuntimePermission(packageName, PERMISSION, userId)) {
-                        LOGGER.w("could not grant %s to %s", PERMISSION, packageName);
-                    }
-                } else {
-                    if (!Android17Compat.revokeRuntimePermission(packageName, PERMISSION, userId)) {
-                        LOGGER.w("could not revoke %s from %s", PERMISSION, packageName);
-                    }
+                if (!Android17Compat.grantRuntimePermission(packageName, PERMISSION, userId)) {
+                    LOGGER.w("could not grant %s to %s", PERMISSION, packageName);
                 }
             }
         }
+    }
+
+    /** The packages of [uid] that ask for the Shizuku permission, in their own user. */
+    private List<String> getShizukuPackagesForUid(int uid, int userId) {
+        List<String> packages = new ArrayList<>();
+        for (String packageName : PackageManagerApis.getPackagesForUidNoThrow(uid)) {
+            PackageInfo pi = Android17Compat.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS, userId);
+            if (pi == null || pi.requestedPermissions == null || !ArraysKt.contains(pi.requestedPermissions, PERMISSION)) {
+                continue;
+            }
+            packages.add(packageName);
+        }
+        return packages;
     }
 
     private int getFlagsForUidInternal(int uid, int mask, boolean allowRuntimePermission) {
@@ -672,12 +691,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 }
             }
 
-            for (String packageName : PackageManagerApis.getPackagesForUidNoThrow(uid)) {
-                PackageInfo pi = Android17Compat.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS, userId);
-                if (pi == null || pi.requestedPermissions == null || !ArraysKt.contains(pi.requestedPermissions, PERMISSION)) {
-                    continue;
-                }
-
+            for (String packageName : getShizukuPackagesForUid(uid, userId)) {
                 // The record has to name the packages it covers: the app list and the start-up
                 // clean-up both read that list, and leaving it empty is what took a granted app
                 // off the list until the next server start.
