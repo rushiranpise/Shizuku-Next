@@ -208,7 +208,6 @@
     <string name="rotation_gate_off">Выключено, %1$d настроен</string>
     <string name="rotation_gate_disabled">Поворот отключён</string>
     <string name="rotation_note">Авто следует системному повороту. Портретная и Альбомная задерживают дисплей пока приложение открыто и возвращают когда вы выходите.</string>
-    <string name="rotation_filter_not_configured"></string>
     <string name="rotation_filter_configured">Настроено</string>
     <string name="rotation_empty">Ни одно приложение не имеет режим поворота.</string>
     <string name="rotation_needs_shizuku">Запустите Shizuku для смены поворота.</string>
