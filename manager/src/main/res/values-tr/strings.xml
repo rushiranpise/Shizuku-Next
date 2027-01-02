@@ -1219,6 +1219,7 @@
     <string name="permissions_phantom">Arka plan işlemleri</string>
     <string name="permissions_phantom_summary">Android 12 ve üstü bir uygulama kapandıktan sonra uygulama tarafından başlatılan işlemleri sonlandırabilir. Bu, sunucuyu açılıştan sonra durdurabilir. Bu ayar tüm cihazı etkiler ve yeniden başlatma gerektirebilir.</string>
     <string name="permissions_action_deny">Reddet</string>
+    <string name="permissions_action_restore">Geri yükle</string>
     <string name="permissions_phantom_failed">Değiştirilemedi. Shizuku veya WRITE_SECURE_SETTINGS ayarı gerekiyor.</string>
     <string name="manage_status_removed">Kaldırıldı, veriler korundu</string>
     <string name="manage_status_disabled">Devre dışı</string>

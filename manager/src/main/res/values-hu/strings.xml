@@ -1166,6 +1166,7 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="permissions_phantom">Háttérfolyamatok</string>
     <string name="permissions_phantom_summary">Az Android 12 és újabb verziói leállíthatják az alkalmazás által elindított folyamatokat az alkalmazás bezárása után. Ez a rendszerindítás után a szerver leállását okozhatja. Ez a beállítás az egész eszközre vonatkozik, és az eszköz újraindítását teheti szükségessé.</string>
     <string name="permissions_action_deny">Tiltás</string>
+    <string name="permissions_action_restore">Visszaállítás</string>
     <string name="permissions_phantom_failed">Nem sikerült módosítani. Ehhez Shizuku-ra vagy a WRITE_SECURE_SETTINGS jogosultságra van szükség.</string>
     <string name="manage_status_removed">Eltávolítva, adatok megőrizve</string>
     <string name="manage_status_disabled">Letiltva</string>

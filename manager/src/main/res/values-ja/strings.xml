@@ -1187,6 +1187,7 @@
     <string name="permissions_phantom">バックグラウンドプロセス</string>
     <string name="permissions_phantom_summary">Android 12以降では、アプリを閉じた後に、そのアプリが起動したプロセスが停止される場合があります。このため、端末の起動時に自動起動したサーバーが停止することがあります。この設定は端末全体に影響し、再起動が必要になる場合があります。</string>
     <string name="permissions_action_deny">許可しない</string>
+    <string name="permissions_action_restore">復元</string>
     <string name="permissions_phantom_failed">変更できませんでした。ShizukuまたはWRITE_SECURE_SETTINGS権限が必要です。</string>
     <string name="manage_status_removed">削除済み、データは保持</string>
     <string name="manage_status_disabled">無効</string>

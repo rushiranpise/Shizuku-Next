@@ -1199,6 +1199,7 @@
     <string name="permissions_phantom">Procesy na pozadí</string>
     <string name="permissions_phantom_summary">Android 12 a novější může zastavit procesy spuštěné aplikací poté, co je aplikace uzavřena. To může zastavit server po startu systému. Toto nastavení ovlivní celé zařízení a může vyžadovat restart.</string>
     <string name="permissions_action_deny">Zakázat</string>
+    <string name="permissions_action_restore">Obnovit</string>
     <string name="permissions_phantom_failed">Nelze změnit. Shizuku nebo WRITE_SECURE_SETTINGS oprávnění je vyžadováno.</string>
     <string name="manage_status_removed">Odstraněno, data uchována</string>
     <string name="manage_status_disabled">Zakázáno</string>

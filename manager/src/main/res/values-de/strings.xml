@@ -838,6 +838,7 @@
     <string name="permissions_phantom">Hintergrundprozesse</string>
     <string name="permissions_phantom_summary">Ab Android 12 werden Prozesse, die eine App gestartet hat, möglicherweise beendet, nachdem die App geschlossen wurde. Dadurch kann der Server nach einem Start beim Gerätestart beendet werden. Diese Einstellung gilt für das gesamte Gerät und erfordert eventuell einen Neustart.</string>
     <string name="permissions_action_deny">Ablehnen</string>
+    <string name="permissions_action_restore">Wiederherstellen</string>
     <string name="permissions_phantom_failed">Änderung nicht möglich. Shizuku oder die Berechtigung WRITE_SECURE_SETTINGS ist erforderlich.</string>
     <string name="manage_status_removed">Entfernt, Daten behalten</string>
     <string name="manage_status_disabled">Deaktiviert</string>

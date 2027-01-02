@@ -1187,6 +1187,7 @@
     <string name="permissions_phantom">背景程序</string>
     <string name="permissions_phantom_summary">Android 12 以上版本可能會在應用程式關閉後停止該應用程式啟動的程序，開機啟動的伺服器也可能因此停止。此設定影響整台裝置，可能需要重啟才能生效。</string>
     <string name="permissions_action_deny">拒絕</string>
+    <string name="permissions_action_restore">還原設定</string>
     <string name="permissions_phantom_failed">無法更改。需要 Shizuku 或 WRITE_SECURE_SETTINGS 權限。</string>
     <string name="manage_status_removed">已移除，資料保留</string>
     <string name="manage_status_disabled">已停用</string>

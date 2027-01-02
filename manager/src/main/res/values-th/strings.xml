@@ -1209,6 +1209,7 @@
     <string name="permissions_phantom">โปรเซสเบื้องหลัง</string>
     <string name="permissions_phantom_summary">Android 12 ขึ้นไปอาจหยุดโปรเซสที่แอปสร้างขึ้นหลังจากปิดแอป ซึ่งอาจทำให้เซิร์ฟเวอร์หยุดทำงานหลังเริ่มตอนบูต การตั้งค่านี้มีผลทั้งอุปกรณ์และอาจต้องรีสตาร์ทเครื่อง</string>
     <string name="permissions_action_deny">ปฏิเสธ</string>
+    <string name="permissions_action_restore">คืนค่า</string>
     <string name="permissions_phantom_failed">ไม่สามารถเปลี่ยนแปลงได้ จำเป็นต้องใช้ Shizuku หรือสิทธิ์ WRITE_SECURE_SETTINGS</string>
     <string name="manage_status_removed">ลบออกแล้ว (เก็บข้อมูลไว้)</string>
     <string name="manage_status_disabled">ปิดใช้งานอยู่</string>

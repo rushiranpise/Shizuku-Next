@@ -38,10 +38,12 @@
     <string name="diagnostics_default">Método por defecto</string>
     <string name="diagnostics_hiding">Ocultar</string>
     <string name="diagnostics_phantom">Finalizador de procesos</string>
+    <string name="diagnostics_usb_mode">Modo USB predeterminado</string>
     <string name="diagnostics_root">Root</string>
     <string name="diagnostics_granted">permitido</string>
     <string name="diagnostics_missing">ausente</string>
     <string name="diagnostics_not_required">no requirido</string>
+    <string name="diagnostics_unknown">desconocido</string>
     <string name="diagnostics_connected">conectado</string>
     <string name="diagnostics_not_connected">no conectado</string>
     <!-- The platform says "not optimized" and Samsung says "unrestricted" for the same state,
@@ -261,6 +263,8 @@
     <string name="ringer_lock_notification_title">Modo de sonido bloqueado</string>
     <string name="ringer_lock_notification_text">Se mantiene en %1$s mientras el dispositivo está bloqueado.</string>
     <string name="ringer_lock_notification_watching">Esperando a que el dispositivo se bloquee.</string>
+    <string name="ringer_lock_notification_unavailable_title">El bloqueo de sonido necesita Shizuku</string>
+    <string name="ringer_lock_notification_unavailable_text">Inicie Shizuku para bloquear el modo de sonido.</string>
     <string name="ringer_lock_mode_normal">Sonido</string>
     <string name="ringer_lock_mode_vibrate">Vibrar</string>
     <string name="ringer_lock_mode_silent">Silencio</string>
@@ -514,6 +518,8 @@
     <string name="hiding_start_again">Iniciar de nuevo</string>
     <string name="hiding_notification_stopped_title">Ocultación detenida</string>
     <string name="hiding_notification_stopped_text">Shizuku no se está ejecutando, por lo que la ocultación no puede detectar qué aplicación está abierta. Se han restaurado todas las configuraciones ocultas.</string>
+    <string name="hiding_notification_waiting_title">Esperando a Shizuku</string>
+    <string name="hiding_notification_waiting_text">Inicie Shizuku para continuar.</string>
     <string name="hiding_carries_session_wireless">No aplicado: Shizuku utiliza la depuración inalámbrica, por lo que ocultarla detendría a Shizuku.</string>
     <string name="hiding_carries_session_usb">No aplicado: Shizuku usa la depuración por USB, por lo que ocultarla detendría a Shizuku.</string>
     <string name="tab_settings">Configuración</string>
@@ -1191,7 +1197,16 @@
     <string name="permissions_phantom">Procesos en segundo plano</string>
     <string name="permissions_phantom_summary">Android 12 y versiones posteriores pueden detener los procesos iniciados por una aplicación después de que esta se cierre. Esto puede provocar que el servidor se detenga tras iniciarse durante el arranque del sistema. Esta configuración afecta a todo el dispositivo y puede requerir un reinicio.</string>
     <string name="permissions_action_deny">Denegar</string>
+    <string name="permissions_action_restore">Restaurar</string>
     <string name="permissions_phantom_failed">No se pudo cambiar. Se requiere el permiso Shizuku o WRITE_SECURE_SETTINGS.</string>
+    <string name="permissions_usb_mode">Modo USB al bloquear</string>
+    <string name="permissions_usb_mode_summary">En algunos teléfonos, el modo de datos USB cambia cada vez que se bloquea y desbloquea la pantalla. Cada cambio reinicia ADB y detiene el servidor de Shizuku. Establecer el modo USB predeterminado en \"Sin transferencia de datos\" evita estos reinicios. La transferencia de archivos seguirá estando disponible desde la notificación USB cuando conecte un ordenador.</string>
+    <string name="permissions_usb_mode_failed">No se pudo cambiar el modo USB. Asegúrese de que Shizuku se esté ejecutando e inténtelo de nuevo.</string>
+    <string name="usb_mode_none">Sin transferencia de datos</string>
+    <string name="usb_mode_mtp">Transferencia de archivos (MTP)</string>
+    <string name="usb_mode_ptp">Transferencia de fotos (PTP)</string>
+    <string name="usb_mode_tethering">Compartir conexión por USB</string>
+    <string name="usb_mode_midi">MIDI</string>
     <string name="manage_status_removed">Eliminado, datos conservados</string>
     <string name="manage_status_disabled">Desactivado</string>
     <string name="manage_status_suspended">Suspendido</string>
@@ -1722,6 +1737,8 @@
     <string name="dhizuku_activate_confirm_message">Mientras Shizuku-Next sea el Propietario del dispositivo:\n\n- No se pueden crear la Carpeta segura, los perfiles de trabajo, el Espacio privado, Mensajería dual ni las aplicaciones duales\n- En Samsung, Galaxy Store puede ocultarse y Smart Switch puede negarse a ejecutarse\n- Android desactiva el servicio de copia de seguridad; Shizuku-Next intenta volver a activarlo y te avisa si no puede\n- Las aplicaciones permitidas en Dhizuku también pueden cambiar las políticas del dispositivo\n\nEliminar el Propietario del dispositivo más adelante levanta las limitaciones de Android, pero en algunos teléfonos Samsung la Carpeta segura puede permanecer bloqueada hasta restablecer los datos de fábrica.</string>
     <string name="dhizuku_activate_failed_title">No se pudo activar</string>
     <string name="dhizuku_activate_failed_message">Android indicó:\n\n%1$s\n\nSi se mencionan cuentas u otros usuarios, elimínelos primero en Ajustes > Cuentas y vuelva a añadirlos más tarde. Si otra aplicación ya es Propietaria del dispositivo, elimínala primero desde esa aplicación.</string>
+    <string name="dhizuku_activate_restricted_title">El Propietario del dispositivo está restringido en este teléfono</string>
+    <string name="dhizuku_activate_restricted_message">ColorOS, OxygenOS y Realme UI solo permiten el modo Propietario del dispositivo para aplicaciones firmadas con una clave autorizada (en lista blanca), y esta compilación no utiliza una. Instala una compilación firmada con una clave permitida o activa el modo limitado de Dhizuku en Dhizuku Labs para usar el modo Propietario del perfil en su lugar.</string>
     <string name="dhizuku_activate_success">Shizuku-Next es ahora el Propietario del dispositivo</string>
     <string name="dhizuku_activate_backup_off">El servicio de copia de seguridad de Android sigue desactivado. Vuelva a activarlo en Ajustes > Google > Copia de seguridad.</string>
     <string name="dhizuku_limited_mode_success">Shizuku-Next es ahora el Propietario del perfil (modo limitado)</string>

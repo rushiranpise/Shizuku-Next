@@ -1186,6 +1186,7 @@
     <string name="permissions_phantom">Фонові процеси</string>
     <string name="permissions_phantom_summary">Android 12 і новіші версії можуть зупиняти процеси, запущені застосунком, після його закриття. Через це сервер може зупинитися після запуску під час завантаження системи. Цей параметр впливає на весь пристрій, і може знадобитися його перезавантаження.</string>
     <string name="permissions_action_deny">Заборонити</string>
+    <string name="permissions_action_restore">Відновити</string>
     <string name="permissions_phantom_failed">Не вдалося змінити. Потрібен Shizuku або дозвіл WRITE_SECURE_SETTINGS.</string>
     <string name="manage_status_removed">Видалено, дані зберігаються</string>
     <string name="manage_status_disabled">Вимкнено</string>

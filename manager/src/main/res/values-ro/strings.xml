@@ -1208,6 +1208,7 @@
     <string name="permissions_phantom">Procese de fundal</string>
     <string name="permissions_phantom_summary">Android 12 și versiunile ulterioare pot opri procesele pornite de o aplicație după închiderea aplicației. Acest lucru poate opri serverul după un start la pornire. Această setare afectează întregul dispozitiv și poate necesita o repornire.</string>
     <string name="permissions_action_deny">Refuză</string>
+    <string name="permissions_action_restore">Restaurează</string>
     <string name="permissions_phantom_failed">Nu s-a putut modifica. Este necesară permisiunea Shizuku sau WRITE_SECURE_SETTINGS.</string>
     <string name="manage_status_removed">Eliminat, date păstrate</string>
     <string name="manage_status_disabled">Dezactivat</string>
