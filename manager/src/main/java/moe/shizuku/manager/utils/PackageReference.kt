@@ -1,8 +1,10 @@
 package moe.shizuku.manager.utils
 
+import com.reandroid.apk.ApkModule
 import com.reandroid.arsc.chunk.TableBlock
 import com.reandroid.arsc.chunk.xml.AndroidManifestBlock
 import com.reandroid.arsc.chunk.xml.ResXmlElement
+import java.io.File
 import java.util.function.Predicate
 
 /** The package stock Shizuku is installed as, which clients written before a rename still name. */
@@ -93,6 +95,17 @@ internal fun AndroidManifestBlock.renamePackage(
     addCanonicalStartStopActions()
     return rewritten
 }
+
+/**
+ * [file] loaded for renaming, without ARSCLib loading the Android framework for its table.
+ *
+ * ARSCLib looks for the framework resources bundled in its jar as Java resources. The manager
+ * APK excludes every Java resource, so on a device that lookup finds none and the first table
+ * access fails with "No resource found for version: 0" (issue #459). Renaming the table's package
+ * and rewriting the manifest resolve no framework resource, so the default framework load is off.
+ */
+internal fun loadApkForRename(file: File): ApkModule =
+    ApkModule.loadApkFile(file).apply { setLoadDefaultFramework(false) }
 
 /**
  * [this] resource table's package named [oldPackageName] renamed to [newPackageName], and how many

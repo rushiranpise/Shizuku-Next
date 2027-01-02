@@ -18,6 +18,7 @@ import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ktx.registerNotExportedReceiver
 import moe.shizuku.manager.utils.STUB_DEX_ASSET
+import moe.shizuku.manager.utils.loadApkForRename
 import moe.shizuku.manager.utils.renameHiddenCopy
 import moe.shizuku.manager.utils.renamePackage
 import moe.shizuku.manager.utils.renameResourcePackage
@@ -59,7 +60,7 @@ fun File.changePackageName(
     displayName: String? = null,
 ): File {
     Log.i(TAG, "Loading APK")
-    val module = ApkModule.loadApkFile(this)
+    val module = loadApkForRename(this)
     // A module whose manifest could not be parsed comes back with none, and passing that on ends
     // in an NPE from somewhere inside the library rather than in a sentence the screen can show.
     val manifest = module.androidManifest

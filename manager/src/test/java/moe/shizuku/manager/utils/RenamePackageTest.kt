@@ -1,6 +1,9 @@
 package moe.shizuku.manager.utils
 
+import com.reandroid.apk.AndroidFrameworks
 import com.reandroid.apk.ApkModule
+import com.reandroid.apk.FrameworkApk
+import com.reandroid.apk.framework.FrameworkManager
 import com.reandroid.archive.ByteInputSource
 import com.reandroid.arsc.chunk.TableBlock
 import com.reandroid.arsc.chunk.xml.AndroidManifestBlock
@@ -160,5 +163,46 @@ class RenamePackageTest {
 
         assertEquals(0, table.renameResourcePackage(original, reprefixed))
         assertEquals(listOf(suffixed, shared), table.listPackages().map { it.name })
+    }
+
+    /** Stands in for the device, where the manager APK carries none of ARSCLib's framework files. */
+    private class RefusingFrameworks : FrameworkManager() {
+        override fun get(version: Int): FrameworkApk? = null
+
+        override fun getBestMatch(version: Int): FrameworkApk =
+            throw AssertionError("asked for framework $version")
+
+        override fun getNearestVersion(version: Int): Int =
+            throw AssertionError("asked for the nearest framework to $version")
+
+        override fun getLatestVersion(): Int = throw AssertionError("asked for the latest framework")
+
+        override fun getLatest(): FrameworkApk = throw AssertionError("asked for the latest framework")
+    }
+
+    @Test
+    fun `renaming does not ask for framework resources the apk does not carry`() {
+        // The packaged manager excludes all Java resources, so the framework files ARSCLib can
+        // load are not on a device. Opening the table used to ask for them and fail with
+        // "No resource found for version: 0" (issue #459), which this refusal reproduces.
+        val built = File.createTempFile("rename", ".apk")
+        val renamed = File.createTempFile("renamed", ".apk")
+        val previous = AndroidFrameworks.getFrameworkManager()
+        AndroidFrameworks.setFrameworkManager(RefusingFrameworks())
+        try {
+            module().writeApk(built)
+            val loaded = loadApkForRename(built)
+            loaded.androidManifest.renamePackage(original, suffixed)
+            loaded.tableBlock?.renameResourcePackage(original, suffixed)
+            loaded.writeApk(renamed)
+
+            val readBack = loadApkForRename(renamed)
+            assertEquals(suffixed, readBack.androidManifest.packageName)
+            assertEquals(listOf(suffixed), resourcePackages(readBack))
+        } finally {
+            AndroidFrameworks.setFrameworkManager(previous)
+            built.delete()
+            renamed.delete()
+        }
     }
 }
