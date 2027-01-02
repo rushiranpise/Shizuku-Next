@@ -1140,6 +1140,7 @@
     <string name="permissions_phantom">Tiến trình nền</string>
     <string name="permissions_phantom_summary">Android 12 trở về sau có thể tự động dừng các tiến trình do một ứng dụng khởi chạy sau khi ứng dụng đó đóng. Điều này có thể làm dừng máy chủ sau khi khởi động máy. Cài đặt này ảnh hưởng đến toàn bộ thiết bị và có thể cần khởi động lại máy để áp dụng.</string>
     <string name="permissions_action_deny">Từ chối</string>
+    <string name="permissions_action_restore">Khôi phục</string>
     <string name="permissions_phantom_failed">Không thể thay đổi. Cần có Shizuku hoặc quyền WRITE_SECURE_SETTINGS.</string>
     <string name="manage_status_removed">Đã xóa, dữ liệu được giữ lại</string>
     <string name="manage_status_disabled">Đã tắt</string>

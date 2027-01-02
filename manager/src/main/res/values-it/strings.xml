@@ -1187,6 +1187,7 @@
     <string name="permissions_phantom">Processi in background</string>
     <string name="permissions_phantom_summary">Android 12 e versioni successive potrebbe interrompere i processi avviati da un\'app dopo essere stata chiusa. Ciò può arrestare il server dopo un avvio di sistema. Questa impostazione influisce il dispositivo e potrebbe richiedere un riavvio.</string>
     <string name="permissions_action_deny">Nega</string>
+    <string name="permissions_action_restore">Ripristina</string>
     <string name="permissions_phantom_failed">Impossibile modificarlo. È necessario Shizuku oppure il permesso WRITE_SECURE_SETTINGS.</string>
     <string name="manage_status_removed">Rimossi, dati conservati</string>
     <string name="manage_status_disabled">Disabilitato</string>

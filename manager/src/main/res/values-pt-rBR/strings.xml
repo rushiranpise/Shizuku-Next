@@ -199,6 +199,7 @@
     <string name="rotation_gate_off">Desativado, %1$d configurado</string>
     <string name="rotation_gate_disabled">Rotação está desativada</string>
     <string name="rotation_note">O modo automático segue a rotação do sistema. Os modos retrato e paisagem seguram a tela enquanto o aplicativo está aberto e a devolvem ao deixá-lo.</string>
+    <string name="rotation_filter_not_configured">Não configurado</string>
     <string name="rotation_filter_configured">Configurado</string>
     <string name="rotation_empty">Ainda não há nenhum aplicativo com um modo de rotação definido.</string>
     <string name="rotation_needs_shizuku">Inicie o Shizuku para alterar rotação.</string>
@@ -225,6 +226,7 @@
     <string name="hiding_restart_on_open">Fechar e reabrir no lançamento</string>
     <string name="hiding_restart_on_open_summary">Os aplicativos em uma lista são fechados e abertos novamente quando você os inicia, portanto, eles leem as configurações ocultas. Um aplicativo que estava em processo de edição perde o que não havia sido salvo.</string>
     <string name="hiding_restore_delay">Restaurar atraso</string>
+    <string name="hiding_restore_delay_summary">Aguarde antes de restaurar as definições ao sair de uma aplicação. Volte durante a espera para manter o seu progresso. Defina como 0 para restaurar imediatamente.</string>
     <string name="hiding_restore_delay_current">Atual: %1$s</string>
     <string name="hiding_restore_delay_range">Segundos (0-3600)</string>
     <string name="hiding_gate_kept">%1$d mantido</string>
@@ -435,6 +437,7 @@
     <string name="device_cpu_note">Contabilidade do kernel na janela indicada no dump. A carga representa a média de um, cinco e quinze minutos; cada linha mostra o tempo de processador usado pelo processo, e os processos do kernel aparecem porque também executam tarefas, não apenas os aplicativos.</string>
     <string name="tab_log">Registro</string>
     <string name="tab_permission_history">Histórico de permissões</string>
+    <string name="permission_history_note">Um registro das últimas decisões sobre o acesso ao aplicativo. Permanece neste dispositivo, não é copiado de segurança e não altera o que qualquer aplicativo pode fazer.</string>
     <string name="permission_history_clear">Limpar histórico</string>
     <string name="permission_history_clear_message">Isso só remove o registro. Não muda quais aplicativos têm acesso.</string>
     <string name="permission_history_granted">Permitido</string>
@@ -501,6 +504,7 @@
     <string name="hiding_start_again">Começar novamente</string>
     <string name="hiding_notification_stopped_title">Ocultação interrompida</string>
     <string name="hiding_notification_stopped_text">Shizuku não está em execução, então esconder não pode detectar qual aplicativo está aberto. Todas as configurações ocultas foram restauradas.</string>
+    <string name="hiding_notification_waiting_title">Aguardando</string>
     <string name="hiding_carries_session_wireless">Não aplicado: o Shizuku usa a depuração por Wi-Fi, então ocultá-la interromperia o Shizuku.</string>
     <string name="hiding_carries_session_usb">Não aplicado: Shizuku usa depuração USB, então escondê-lo iria parar Shizuku.</string>
     <string name="tab_settings">Configurações</string>
@@ -1161,6 +1165,7 @@
     <string name="permissions_phantom">Processos em segundo plano</string>
     <string name="permissions_phantom_summary">O Android 12 e versões posteriores podem encerrar processos iniciados por um aplicativo após o fechamento do aplicativo. Isso pode fazer com que o servidor seja encerrado após a inicialização do dispositivo. Essa configuração afeta todo o dispositivo e pode exigir uma reinicialização.</string>
     <string name="permissions_action_deny">Negar</string>
+    <string name="permissions_action_restore">Restaurar</string>
     <string name="permissions_phantom_failed">Não foi possível alterar. É necessário ter o Shizuku ou a permissão WRITE_SECURE_SETTINGS.</string>
     <string name="manage_status_removed">Removido, dados mantidos</string>
     <string name="manage_status_disabled">Desabilitado</string>

@@ -950,6 +950,7 @@ Pengaturan baru · %1$s</string>
     <!-- Which part of the project a contributor's commits touched, shown as a badge. -->
     <string name="contributor_area_app">Aplikasi</string>
     <string name="contributor_area_server">Server</string>
+    <string name="contributor_area_i18n">Indonesia</string>
     <!--
       A contributor's summary is composed from what the credits generator found - the areas they
       worked in, and the languages they translated into. There is deliberately no string per
@@ -1079,6 +1080,7 @@ Pengaturan baru · %1$s</string>
     <string name="manage_status_system">Sistem</string>
     <string name="manage_status_user">Pengguna</string>
     <string name="permissions_action_deny">Tolak</string>
+    <string name="permissions_action_restore">Memulihkan</string>
     <string name="manage_status_disabled">Nonaktif</string>
     <string name="manage_status_hidden">Tersembunyi</string>
     <string name="manage_selected_count">%1$d dipilih</string>

@@ -1187,6 +1187,7 @@
     <string name="permissions_phantom">백그라운드 프로세스</string>
     <string name="permissions_phantom_summary">Android 12 이상에서는 앱이 닫힌 후 그 앱이 시작한 프로세스를 종료할 수 있습니다. 이 때문에 부팅 시 시작한 서버가 중지될 수 있습니다. 이 설정은 기기 전체에 적용되며 재부팅이 필요할 수 있습니다.</string>
     <string name="permissions_action_deny">거부</string>
+    <string name="permissions_action_restore">복원</string>
     <string name="permissions_phantom_failed">변경하지 못했습니다. Shizuku 또는 WRITE_SECURE_SETTINGS 권한이 필요합니다.</string>
     <string name="manage_status_removed">제거됨, 데이터 유지</string>
     <string name="manage_status_disabled">사용 안 함</string>

@@ -1180,6 +1180,7 @@
     <string name="permissions_phantom">后台进程</string>
     <string name="permissions_phantom_summary">Android 12 及以上版本可能会在应用关闭后停止该应用启动的进程，开机启动的服务也可能因此停止。此设置影响整个设备，可能需要重启才能生效。</string>
     <string name="permissions_action_deny">拒绝</string>
+    <string name="permissions_action_restore">还原设置</string>
     <string name="permissions_phantom_failed">无法更改。需要 Shizuku 或 WRITE_SECURE_SETTINGS 权限。</string>
     <string name="manage_status_removed">已移除，数据保留</string>
     <string name="manage_status_disabled">已停用</string>
