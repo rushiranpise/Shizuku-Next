@@ -836,9 +836,7 @@
     <string name="settings_watchdog_summary">Restart Shizuku automatically if it crashes</string>
     <string name="settings_auto_disable_wireless_debugging">Disable wireless debugging</string>
     <string name="settings_auto_disable_wireless_debugging_summary">Turn off wireless debugging when Shizuku stops.</string>
-    <string name="settings_auto_disable_wireless_after_start_summary">Also turn off wireless debugging after a USB start that uses an already open port. Other starts turn it off on their own.</string>
-    <string name="settings_keep_wireless_debugging_after_start">Keep wireless debugging on after a start</string>
-    <string name="settings_keep_wireless_debugging_after_start_summary">Turning Wi-Fi off can stop Shizuku on some devices while this is on.</string>
+    <string name="settings_auto_disable_wireless_after_start_summary">Turn off wireless debugging after Shizuku starts. Not applied while Start without Wi-Fi is on.</string>
     <string name="settings_start_method">Default start method</string>
     <string name="settings_adb_fallback">Allow ADB fallback</string>
     <string name="settings_adb_fallback_summary">When Root is unavailable, start over wireless or USB debugging instead. Off fails the start and leaves the ADB settings alone.</string>
@@ -866,7 +864,7 @@
     <string name="settings_forced_off_override">Start without Wi-Fi normally turns this off. You can change it, but that start may stop working.</string>
     <string name="settings_forced_on_override">Start without Wi-Fi needs this on here. You can turn it off, but that start will stop working.</string>
     <string name="settings_force_wireless_debugging">Start without Wi-Fi (experimental)</string>
-    <string name="settings_force_wireless_debugging_summary">Try without Wi-Fi first. Repeated connection failures trigger normal wireless debugging. Retries stop if the device rejects pairing or the start command was sent. Android 17 uses the classic ADB port. Enabling this turns off the Wi-Fi wait. You can turn it back on.</string>
+    <string name="settings_force_wireless_debugging_summary">Try without Wi-Fi first. Repeated connection failures trigger normal wireless debugging. Retries stop if the device rejects pairing or the start command was sent. Android 17 uses the classic ADB port. Enabling this turns off the Wi-Fi wait and stops Shizuku from automatically disabling wireless debugging. You can turn both options back on.</string>
     <!-- One wording for every switch that is nothing but a settings write, so they all say the
          same thing about the permission the write needs. -->
     <string name="settings_needs_write_secure_settings">Needs the WRITE_SECURE_SETTINGS permission. Start Shizuku once to grant it, then come back.</string>

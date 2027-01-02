@@ -132,9 +132,8 @@ object AdbStarter {
             return lines.busy
         }
 
-        // adb_wifi_enabled is not reset here: AdbStartRun turns wireless debugging off
-        // after a successful start (issue #438), so turning Wi-Fi off later cannot make the
-        // framework restart adbd and kill the server, unless the user turns on the keep option.
+        // Deliberately NOT resetting adb_wifi_enabled here: keeping wireless
+        // debugging on lets Shizuku restart without USB debugging or Wi-Fi.
         ShizukuStateMachine.set(ShizukuStateMachine.State.STARTING)
         log?.invoke("Starting with wireless adb...\n")
 
@@ -241,8 +240,10 @@ object AdbStarter {
             ShizukuSettings.setLastAdbTransport(
                 if (viaTcp) ShizukuSettings.ADB_TRANSPORT_TCP else ShizukuSettings.ADB_TRANSPORT_TLS
             )
-            // AdbStartRun turns wireless debugging off after a successful start that used it
-            // (issue #438), so this method only records the transport and port here.
+            // Do not turn wireless debugging off after a TCP start here. The master switch is for
+            // stopping Shizuku; the opt-in after-start switch is what turns wireless debugging off
+            // after a start. Doing it on every TCP start took down other apps' wireless ADB
+            // sessions while Shizuku itself stayed running.
             // And the port itself: a wireless one is random per boot, so this is the only thing that
             // lets the next start reach adbd without searching for it.
             ShizukuSettings.setLastAdbPort(activePort)

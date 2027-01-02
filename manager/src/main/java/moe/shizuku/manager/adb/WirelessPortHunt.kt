@@ -14,7 +14,6 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
@@ -26,7 +25,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.start.ClientWifi
@@ -359,18 +357,16 @@ class WirelessPortHunt(
     }
 
     /** Ends the hunt: discovery, the setting's observer, the asking and the unlock wait. */
-    suspend fun close() {
+    fun close() {
         val toStop: AdbMdns?
         val toUnobserve: ContentObserver?
         val toUnregister: BroadcastReceiver?
-        val job: Job?
         synchronized(lock) {
             if (closed) return
             closed = true
             toStop = mdns
             toUnobserve = observer
             toUnregister = unlockReceiver
-            job = nudgeJob
             unlockReceiver = null
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) runCatching { toStop?.stop() }
@@ -378,9 +374,6 @@ class WirelessPortHunt(
         toUnregister?.let { runCatching { appContext.unregisterReceiver(it) } }
         nudgeJob?.cancel()
         scope.cancel()
-        // Wait for any finally block that restores wireless debugging to finish, so a
-        // start that turns it off after closing the hunt cannot race with that write.
-        withContext(NonCancellable) { job?.join() }
     }
 
     private companion object {

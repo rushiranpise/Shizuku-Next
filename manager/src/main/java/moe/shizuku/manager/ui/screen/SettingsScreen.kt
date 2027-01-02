@@ -250,9 +250,6 @@ fun SettingsScreen(
     var autoDisableWirelessAfterStart by remember {
         mutableStateOf(ShizukuSettings.getAutoDisableWirelessDebuggingAfterStart())
     }
-    var keepWirelessAfterStart by remember {
-        mutableStateOf(ShizukuSettings.getKeepWirelessDebuggingAfterStart())
-    }
     var startMethod by remember { mutableStateOf(ShizukuSettings.getStartMethod()) }
     var adbFallback by remember { mutableStateOf(ShizukuSettings.getAdbFallback()) }
     // Wireless debugging starts at Android 11. On older devices the wireless method and the
@@ -486,8 +483,6 @@ fun SettingsScreen(
                 ShizukuSettings.Keys.KEY_WAIT_FOR_WIFI -> waitForWifi = ShizukuSettings.getWaitForWifi()
                 ShizukuSettings.Keys.KEY_AUTO_DISABLE_WIRELESS_DEBUGGING ->
                     autoDisableWireless = ShizukuSettings.getAutoDisableWirelessDebugging()
-                ShizukuSettings.Keys.KEY_KEEP_WIRELESS_DEBUGGING_AFTER_START ->
-                    keepWirelessAfterStart = ShizukuSettings.getKeepWirelessDebuggingAfterStart()
                 ShizukuSettings.Keys.KEY_TCP_MODE -> tcpMode = ShizukuSettings.getTcpMode()
             }
         }
@@ -683,11 +678,16 @@ fun SettingsScreen(
                                                 !writeSecureSettings ->
                                                     R.string.settings_needs_write_secure_settings
 
+                                                forceWirelessActive ->
+                                                    R.string.settings_forced_off_override
+
                                                 else -> R.string.settings_auto_disable_wireless_debugging_summary
                                             }
                                         )
                                     )
                                 },
+                                // Start without Wi-Fi turns this off once, but it stays the
+                                // user's setting: overriding it may stop that start working.
                                 switchState = autoDisableWireless,
                                 switchEnabled = autoDisableWireless || writeSecureSettings,
                                 onSwitchChange =
@@ -698,7 +698,7 @@ fun SettingsScreen(
                                     }
                             )
                         }
-                        if (autoDisableWireless && !keepWirelessAfterStart) {
+                        if (autoDisableWireless) {
                             item {
                                 SegmentedListItem(
                                     centerSlots = true,
@@ -719,26 +719,6 @@ fun SettingsScreen(
                                         }
                                 )
                             }
-                        }
-                        item {
-                            SegmentedListItem(
-                                centerSlots = true,
-                                leadingContent = { SettingsIcon(Icons.Outlined.Wifi) },
-                                headlineContent = { Text(stringResource(R.string.settings_keep_wireless_debugging_after_start)) },
-                                supportingContent = {
-                                    Text(stringResource(R.string.settings_keep_wireless_debugging_after_start_summary))
-                                },
-                                switchState = keepWirelessAfterStart,
-                                onSwitchChange =
-                                    {
-                                        ShizukuSettings.getPreferences().edit()
-                                            .putBoolean(
-                                                ShizukuSettings.Keys.KEY_KEEP_WIRELESS_DEBUGGING_AFTER_START,
-                                                it
-                                            ).apply()
-                                        keepWirelessAfterStart = it
-                                    }
-                            )
                         }
                     }
                     item {
@@ -2158,8 +2138,10 @@ internal fun setNoWifiStart(checked: Boolean, classicPortFallback: Boolean) {
     val editor = ShizukuSettings.getPreferences().edit()
         .putBoolean(ShizukuSettings.Keys.KEY_FORCE_WIRELESS_DEBUGGING, checked)
     if (checked) {
-        // Waiting for a network is the thing the attempt is trying to start without.
+        // Waiting for a network is the thing the attempt is trying to start without,
+        // and turning wireless debugging off when Shizuku stops would undo it on the way out.
         editor.putBoolean(ShizukuSettings.Keys.KEY_WAIT_FOR_WIFI, false)
+        editor.putBoolean(ShizukuSettings.Keys.KEY_AUTO_DISABLE_WIRELESS_DEBUGGING, false)
         // Android 17 refuses to run adbd's wireless server without a wireless network,
         // so the classic port is this mode's only transport. The same on a head unit
         // whose radio drops Wi-Fi for a hotspot, or with SELinux not enforced.

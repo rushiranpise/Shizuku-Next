@@ -40,7 +40,6 @@ public class ShizukuSettings {
         public static final String KEY_AUTO_DISABLE_USB_DEBUGGING_AFTER_START = "auto_disable_usb_debugging_after_start";
         public static final String KEY_AUTO_DISABLE_WIRELESS_DEBUGGING = "auto_disable_wireless_debugging";
         public static final String KEY_AUTO_DISABLE_WIRELESS_DEBUGGING_AFTER_START = "auto_disable_wireless_debugging_after_start";
-        public static final String KEY_KEEP_WIRELESS_DEBUGGING_AFTER_START = "keep_wireless_debugging_after_start";
 
         /** Whether the ringer mode is kept at its pre-lock value while the keyguard is up. */
         public static final String KEY_RINGER_LOCK = "ringer_lock";
@@ -355,9 +354,8 @@ public class ShizukuSettings {
     }
 
     /**
-     * A start that used wireless debugging turns it off again (see AdbStartRun) unless the
-     * keep option is on, so turning Wi-Fi off cannot take the server down with adbd. Turning
-     * it off when Shizuku stops is still opt-in.
+     * Wireless debugging is left on by default that is what lets Shizuku restart with
+     * no Wi-Fi and USB debugging off so turning it off when stopping is opt-in.
      */
     public static boolean getAutoDisableWirelessDebugging() {
         return getPreferences().getBoolean(Keys.KEY_AUTO_DISABLE_WIRELESS_DEBUGGING, false);
@@ -366,14 +364,6 @@ public class ShizukuSettings {
     /** Whether wireless debugging is also switched off after Shizuku starts. */
     public static boolean getAutoDisableWirelessDebuggingAfterStart() {
         return getPreferences().getBoolean(Keys.KEY_AUTO_DISABLE_WIRELESS_DEBUGGING_AFTER_START, false);
-    }
-
-    /**
-     * Whether to keep wireless debugging on after a start. Off by default: turning Wi-Fi off
-     * while wireless debugging is on makes some devices restart adbd and stop Shizuku (issue #438).
-     */
-    public static boolean getKeepWirelessDebuggingAfterStart() {
-        return getPreferences().getBoolean(Keys.KEY_KEEP_WIRELESS_DEBUGGING_AFTER_START, false);
     }
 
     /** Whether the ringer mode is kept at its pre-lock value while the keyguard is up. */
